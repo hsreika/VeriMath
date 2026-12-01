@@ -1,0 +1,29 @@
+# Mathematical contract
+
+One free variable, lower-case x, ranges over all real numbers. An expression denotes a total polynomial in Q[x]. Decimal literals are base-ten rationals. Coefficients use reduced arbitrary-precision fractions subject to a bit budget. There is no floating point, tolerance, rounding, sampling, variable renaming, or implicit assumption about positivity. Applications requiring approximate answers must select another policy outside this verifier.
+
+~~~ebnf
+answer    = sum, { rel, sum } ;
+sum       = product, { ("+" | "-"), product } ;
+product   = signed, { ("*" | "/"), signed } ;
+signed    = ("+" | "-"), signed | power ;
+power     = atom, [ "^", exponent ] ;
+atom      = decimal | "x" | "(", sum, ")"
+          | "\frac", "{", sum, "}", "{", sum, "}" ;
+exponent  = uint | "{", uint, "}" ;
+decimal   = uint, [ ".", uint ] | ".", uint ;
+uint      = digit, { digit } ;
+rel       = "=" | "!=" | "<" | "<=" | ">" | ">=" ;
+~~~
+
+Whitespace separates tokens. Multiplication must be explicit. Exponents fit an unsigned 32-bit integer. Nested powers need parentheses. Unary minus binds outside powers. Division requires a normalized nonzero constant denominator. A zero denominator yields inconclusive. A variable denominator yields unsupported, even if factors could cancel. Powers use polynomial-ring semantics, including the empty product p^0 = 1. Every operand must be defined before an operation can simplify it. The display and text fraction commands \dfrac and \tfrac have the same meaning as \frac. Accepted TeX operator aliases are \cdot, \times, \le, \leq, \ge, \geq, \ne and \neq. Unicode ≤, ≥, ≠, × and − are aliases.
+
+Two scalar expressions are equivalent exactly when their reduced coefficient vectors are equal. This is sufficient by evaluation and necessary because a nonzero polynomial over the reals has finitely many roots. Comparing a scalar with a predicate is inconclusive. Other variables, functions, approximate numbers in scientific notation, set/interval literals and tuples are outside the grammar.
+
+A relation chain is the conjunction of adjacent comparisons. Each difference of two adjacent polynomials must normalize to degree at most one. A constant comparison selects the whole line or the empty set. For a nonconstant affine comparison, solve at its unique rational root, reversing the inequality for a negative slope. Intersect the resulting half-lines, singletons, and excluded points. Normalize boundary exclusions into open endpoints and discard exclusions outside the interval. The resulting empty set or interval with interior holes is unique. Equality of these sets decides equivalence. A true constant predicate and a false one therefore differ. Adding a redundant true link to a chain preserves its solution set.
+
+**Extraction.** Strict mode accepts a complete raw answer, an entire math-delimited answer, or an entire boxed answer, optionally inside the delimiters. Accepted delimiter pairs are single dollars, double dollars, \( … \) and \[ … \]. A single sentence period inside math delimiters after a closing brace or parenthesis is accepted.
+
+Completion mode recognizes a leading `<think>…</think>` block and reads the final text following it. An unfinished leading block is inconclusive. The final text may be a strict answer or prose containing one terminal box. Multiple boxes are ambiguous. The suffix after the box may contain whitespace, one closing math delimiter and a sentence period. This convention assumes the producer uses a terminal box to identify its answer. A trailing operation fails parsing. Recognized operator prefixes can also make a box ambiguous. This is a formatting contract for final answers and does not interpret arbitrary prose.
+
+**Limits.** Each reference preparation and each candidate evaluation has an independent work counter and cooperative deadline. Input scans, token/node processing and coefficient operations consume work. Size caps bound the work between checks, including individual rational operations. A reduced coefficient may reach the configured bit cap. A single arithmetic step can temporarily require products or a sum of products of two bounded operands. The input, degree, coefficient count and nesting have implementation ceilings even when user-configured limits are higher. Callers requiring a hard wall-clock limit must supervise a process. Time and cancellation are operational outcomes.

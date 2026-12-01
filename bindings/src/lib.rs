@@ -1,0 +1,283 @@
+use pyo3::exceptions::{PyException, PyTypeError, PyValueError};
+use pyo3::prelude::*;
+use pyo3::types::{PyList, PyString};
+use std::time::Duration;
+use verimath::{
+    Config, Extraction, Limits, MAX_BATCH, MAX_BATCH_BYTES, Prepared, Status, Verdict, Verifier,
+};
+
+pyo3::create_exception!(_native, VerificationError, PyException);
+
+#[pyclass(name = "Result", module = "verimath", frozen)]
+struct PyVerdict(Verdict);
+
+#[pymethods]
+impl PyVerdict {
+    #[getter]
+    fn status(&self) -> &str {
+        self.0.status.as_str()
+    }
+    #[getter]
+    fn equivalent(&self) -> Option<bool> {
+        self.0.equivalent()
+    }
+    #[getter]
+    fn message(&self) -> &str {
+        self.0.message
+    }
+    #[getter]
+    fn side(&self) -> Option<&str> {
+        self.0.side
+    }
+    #[getter]
+    fn offset(&self) -> Option<usize> {
+        self.0.offset
+    }
+    #[getter]
+    fn witness(&self) -> Option<&str> {
+        self.0.witness
+    }
+    fn __bool__(&self) -> PyResult<bool> {
+        Err(PyTypeError::new_err(
+            "inspect result.status or result.equivalent",
+        ))
+    }
+    fn __repr__(&self) -> String {
+        format!(
+            "Result(status={:?}, message={:?})",
+            self.status(),
+            self.message()
+        )
+    }
+}
+
+fn error(py: Python<'_>, verdict: Verdict) -> PyErr {
+    let exc = VerificationError::new_err(verdict.message);
+    match exc.value(py).setattr("result", PyVerdict(verdict)) {
+        Ok(()) => exc,
+        Err(e) => e,
+    }
+}
+
+fn diagnostic(status: Status, side: &'static str, message: &'static str) -> Verdict {
+    Verdict {
+        status,
+        message,
+        side: Some(side),
+        offset: None,
+        witness: None,
+    }
+}
+
+// Check code points before asking CPython to allocate its cached UTF-8
+// representation. One code point encodes to at most four bytes.
+fn view<'a>(
+    value: &'a Bound<'_, PyString>,
+    limits: &Limits,
+    side: &'static str,
+) -> Result<&'a str, Verdict> {
+    let length = value.len().map_err(|_| {
+        diagnostic(
+            Status::InternalExecutionFailure,
+            side,
+            "could not read string length",
+        )
+    })?;
+    if length > limits.input_bytes {
+        return Err(diagnostic(
+            Status::ResourceLimitExceeded,
+            side,
+            "input byte limit exceeded",
+        ));
+    }
+    value.to_str().map_err(|_| {
+        diagnostic(
+            Status::ParseFailure,
+            side,
+            "string contains an unpaired Unicode surrogate",
+        )
+    })
+}
+
+fn verify_inputs(
+    py: Python<'_>,
+    v: &Verifier,
+    expected: &Bound<'_, PyString>,
+    actual: &Bound<'_, PyString>,
+) -> PyVerdict {
+    let result = view(expected, v.limits(), "expected").and_then(|a| {
+        let b = view(actual, v.limits(), "actual")?;
+        Ok(py.detach(|| v.verify(a, b)))
+    });
+    PyVerdict(result.unwrap_or_else(|e| e))
+}
+
+#[pyclass(name = "Prepared", module = "verimath", frozen)]
+struct PyPrepared(Prepared);
+
+#[pymethods]
+impl PyPrepared {
+    fn verify(&self, py: Python<'_>, actual: &Bound<'_, PyString>) -> PyVerdict {
+        PyVerdict(
+            view(actual, self.0.limits(), "actual")
+                .map(|s| py.detach(|| self.0.verify(s)))
+                .unwrap_or_else(|e| e),
+        )
+    }
+
+    fn compare(&self, py: Python<'_>, actual: &PyPrepared) -> PyVerdict {
+        PyVerdict(py.detach(|| self.0.compare(&actual.0)))
+    }
+}
+
+#[pyclass(name = "Verifier", module = "verimath", frozen)]
+struct PyVerifier(Verifier);
+
+#[pymethods]
+impl PyVerifier {
+    #[new]
+    #[pyo3(signature = (*, completion=false, cache_size=32, workers=None, input_bytes=65536,
+        depth=24, tokens=2048, bits=1024, degree=32, work=100000, timeout_ms=250))]
+    #[allow(clippy::too_many_arguments)]
+    fn new(
+        completion: bool,
+        cache_size: usize,
+        workers: Option<usize>,
+        input_bytes: usize,
+        depth: usize,
+        tokens: usize,
+        bits: u64,
+        degree: usize,
+        work: u64,
+        timeout_ms: u64,
+    ) -> PyResult<Self> {
+        let config = Config {
+            limits: Limits {
+                input_bytes,
+                depth,
+                tokens,
+                bits,
+                degree,
+                work,
+                timeout: Duration::from_millis(timeout_ms),
+            },
+            extraction: if completion {
+                Extraction::Completion
+            } else {
+                Extraction::Strict
+            },
+            cache_size,
+            workers: workers.unwrap_or_else(|| Config::default().workers),
+        };
+        Verifier::new(config)
+            .map(Self)
+            .map_err(PyValueError::new_err)
+    }
+
+    fn verify(
+        &self,
+        py: Python<'_>,
+        expected: &Bound<'_, PyString>,
+        actual: &Bound<'_, PyString>,
+    ) -> PyVerdict {
+        verify_inputs(py, &self.0, expected, actual)
+    }
+
+    fn prepare(&self, py: Python<'_>, expected: &Bound<'_, PyString>) -> PyResult<PyPrepared> {
+        let expected = view(expected, self.0.limits(), "expected").map_err(|v| error(py, v))?;
+        py.detach(|| self.0.prepare(expected))
+            .map(PyPrepared)
+            .map_err(|v| error(py, v))
+    }
+
+    fn verify_batch(&self, py: Python<'_>, pairs: &Bound<'_, PyList>) -> PyResult<Vec<PyVerdict>> {
+        if pairs.len() > MAX_BATCH {
+            return Err(error(
+                py,
+                Verdict {
+                    status: Status::ResourceLimitExceeded,
+                    message: "batch exceeds 4096 pairs",
+                    side: Some("batch"),
+                    offset: None,
+                    witness: None,
+                },
+            ));
+        }
+        // Strong references keep strings alive across detachment, including if a
+        // different Python thread replaces elements of the caller's mutable list.
+        let owned: Vec<(Py<PyString>, Py<PyString>)> = pairs.extract()?;
+        let mut code_points = 0usize;
+        for (a, b) in &owned {
+            code_points = code_points
+                .saturating_add(a.bind(py).len()?)
+                .saturating_add(b.bind(py).len()?);
+            if code_points > MAX_BATCH_BYTES {
+                return Err(error(
+                    py,
+                    diagnostic(
+                        Status::ResourceLimitExceeded,
+                        "batch",
+                        "batch exceeds 8 MiB of input",
+                    ),
+                ));
+            }
+        }
+        let mut views = Vec::with_capacity(owned.len());
+        let mut rejected = Vec::new();
+        let mut bytes = 0usize;
+        for (i, (a, b)) in owned.iter().enumerate() {
+            let pair = view(a.bind(py), self.0.limits(), "expected")
+                .and_then(|a| view(b.bind(py), self.0.limits(), "actual").map(|b| (a, b)));
+            match pair {
+                Ok((a, b)) => {
+                    bytes = bytes.saturating_add(a.len()).saturating_add(b.len());
+                    if bytes > MAX_BATCH_BYTES {
+                        return Err(error(
+                            py,
+                            diagnostic(
+                                Status::ResourceLimitExceeded,
+                                "batch",
+                                "batch exceeds 8 MiB of input",
+                            ),
+                        ));
+                    }
+                    views.push((a, b));
+                }
+                Err(e) => rejected.push((i, e)),
+            }
+        }
+        let valid = py
+            .detach(|| self.0.verify_batch(&views))
+            .map_err(|v| error(py, v))?;
+        let mut valid = valid.into_iter();
+        let mut rejected = rejected.into_iter().peekable();
+        Ok((0..owned.len())
+            .map(|i| {
+                PyVerdict(
+                    rejected
+                        .next_if(|(index, _)| *index == i)
+                        .map(|(_, e)| e)
+                        .unwrap_or_else(|| valid.next().expect("one verdict per accepted pair")),
+                )
+            })
+            .collect())
+    }
+}
+
+#[pyfunction]
+fn verify(
+    py: Python<'_>,
+    expected: &Bound<'_, PyString>,
+    actual: &Bound<'_, PyString>,
+) -> PyVerdict {
+    verify_inputs(py, verimath::default_verifier(), expected, actual)
+}
+
+#[pymodule(gil_used = true)]
+fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
+    m.add_class::<PyVerdict>()?;
+    m.add_class::<PyVerifier>()?;
+    m.add_class::<PyPrepared>()?;
+    m.add("VerificationError", m.py().get_type::<VerificationError>())?;
+    m.add_function(wrap_pyfunction!(verify, m)?)
+}

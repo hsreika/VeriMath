@@ -1,0 +1,18 @@
+[build-system]
+requires = ["maturin>=1.9,<2"]
+build-backend = "maturin"
+
+[project]
+name = "verimath"
+version = "0.1.0rc1"
+requires-python = ">=3.10"
+description = "Exact mathematical answer verification for polynomials and affine relations"
+license = "Apache-2.0"
+license-files = ["LICENSE", "THIRD-PARTY-NOTICES.txt"]
+readme = "README.md"
+
+[tool.maturin]
+manifest-path = "bindings/Cargo.toml"
+python-source = "python"
+module-name = "verimath._native"
+exclude = ["python/verimath/*.pdb", "python/verimath/__pycache__/**"]

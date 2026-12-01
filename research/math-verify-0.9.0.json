@@ -1,0 +1,69 @@
+{
+  "platform": "Windows-11-10.0.26200-SP0",
+  "packages": {
+    "math-verify": "0.9.0",
+    "sympy": "1.14.0",
+    "latex2sympy2-extended": "1.11.0"
+  },
+  "checks": [
+    {
+      "issue": 102,
+      "reference": "$\\frac \\pi4$",
+      "candidate": "$\\frac{\\pi}{4}$",
+      "mathematical": true,
+      "observed": false
+    },
+    {
+      "issue": 100,
+      "reference": "$x \\neq 1$",
+      "candidate": "$1 \\neq x$",
+      "mathematical": true,
+      "observed": {
+        "error": "KeyError",
+        "message": "<class 'sympy.core.relational.Unequality'>"
+      }
+    },
+    {
+      "issue": 98,
+      "reference": "$-1<x<1$",
+      "candidate": "$|x|<1$",
+      "mathematical": true,
+      "observed": false
+    },
+    {
+      "issue": 96,
+      "reference": "$1<x<3$",
+      "candidate": "$3>x>1$",
+      "mathematical": true,
+      "observed": false
+    },
+    {
+      "issue": 93,
+      "reference": "$1<x<3$",
+      "candidate": "$1<x<3<5$",
+      "mathematical": true,
+      "observed": {
+        "error": "ValueError",
+        "message": "zip() argument 2 is longer than argument 1"
+      }
+    },
+    {
+      "issue": 87,
+      "reference": "$3=4$",
+      "candidate": "$1=1$",
+      "mathematical": false,
+      "observed": true
+    },
+    {
+      "issue": 85,
+      "reference": "$\\frac{1}{3}$",
+      "candidate": "The answer is $\\frac{1}{3}.$",
+      "mathematical": true,
+      "observed": false
+    }
+  ],
+  "79_default": {
+    "error": "AttributeError",
+    "message": "Can't get local object 'timeout.<locals>.decorator.<locals>.wrapper.<locals>.run_func'"
+  }
+}

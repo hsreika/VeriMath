@@ -1,0 +1,29 @@
+# Execution and limits
+
+The root crate contains the public Rust API and the JSON CLI. The binding crate maps Python strings, results and exceptions at the language boundary. The mathematical implementation is shared.
+
+1. Check the operand byte length and charge the scan. Select the expression slice and tokenize it with byte offsets into the original input.
+2. A bounded recursive-descent parser evaluates directly into a dense vector of reduced rational coefficients. Immediate evaluation avoids constructing and traversing a second syntax tree. Powers use squaring and multiplication uses bounded convolution.
+3. A relation chain folds into a canonical interval with optional finite exclusions. Only adjacent expressions are retained while parsing. The result type distinguishes scalars from predicates.
+4. Compare canonical values. Different constant coefficients give an inexpensive certificate at x = 0. Other inequalities are justified by the canonical form without requiring a witness in the result.
+
+| Limit | Default | Implementation ceiling or unit |
+| --- | ---: | --- |
+| Input bytes per operand | 65,536 | 1,048,576 UTF-8 bytes, including prose |
+| Syntax depth | 24 | 32 nested groups, fraction levels or unary signs |
+| Syntax tokens | 2,048 | 8,192, bounds parsed nodes and chain length |
+| Numerator or denominator bits | 1,024 | 4,096 per reduced coefficient |
+| Polynomial degree | 32 | 128, at most 129 stored coefficients |
+| Work per operand | 100,000 | Input bytes, tokens, normalized terms and arithmetic steps consume units |
+| Time per operand | 250 ms | Cooperative elapsed time |
+| Reference cache | 32 | Up to 64 successful strict parses, FIFO, 0 disables |
+| Batch workers | Up to 4 | 1–16 per verifier, initialized on first parallel batch |
+| Batch size | 4,096 pairs | Also 8 MiB of input per call |
+
+Operands, temporary coefficient vectors, exclusions and conversion buffers are bounded. Decimal conversion checks significant digits and decimal places before allocating large integers. Multiplication checks degree before allocating the product. Intermediate integer operations and GCD reductions can temporarily exceed the stored bit limit. Work units do not represent CPU cycles. The Rust cancellation flag and deadline are polled at cooperative checkpoints. Neither can interrupt an individual bigint operation, a lock acquisition or OS scheduling.
+
+A verifier admits one batch at a time. Overlapping batches on the same verifier receive a batch-level resource result. Independent scalar calls and prepared comparisons can run concurrently. Rayon preserves input order. Each pair receives its own budgets. A shared immutable prepared value survives cache eviction. Cache access is locked only for lookup and insertion. The caller controls the lifetime and count of verifier and prepared objects.
+
+Python detaches the interpreter around native grading. Batch conversion holds strong string references until all native workers rejoin. Python owns the original Unicode data and may cache a UTF-8 representation. The binding bounds pair count and preflights character counts before batch conversion. Its wheel targets GIL-enabled CPython. The standard ABI wheel was rejected by a free-threaded 3.14 interpreter on Windows.
+
+The engine performs no evaluation of Python source, subprocess launch, network access or external CAS call. A caller that needs hard time or memory isolation can put a verifier in a supervised process. The CLI accepts one pair and emits one JSON verdict.

@@ -1,0 +1,345 @@
+[
+  {
+    "expected": "1/4",
+    "actual": "<think>Try \\boxed{2}.</think> Thus \\(\\boxed{\\dfrac{1}{4}}\\).",
+    "status": "equivalent",
+    "reason": "one final answer outside reasoning; display fraction",
+    "completion": true
+  },
+  {
+    "expected": "2",
+    "actual": "<think>Try \\boxed{2}",
+    "status": "inconclusive",
+    "reason": "unfinished reasoning contains no final answer",
+    "completion": true
+  },
+  {
+    "expected": "1",
+    "actual": "$2+\\boxed{1}$",
+    "status": "inconclusive",
+    "reason": "boxed operand of a sum",
+    "completion": true
+  },
+  {
+    "expected": "1/2",
+    "actual": "0.50",
+    "status": "equivalent",
+    "reason": "base-ten rational",
+    "completion": false
+  },
+  {
+    "expected": "1/3",
+    "actual": "0.3333333333333333",
+    "status": "not_equivalent",
+    "reason": "decimal numerator times three differs from denominator",
+    "completion": false
+  },
+  {
+    "expected": "9007199254740993",
+    "actual": "9007199254740992",
+    "status": "not_equivalent",
+    "reason": "distinct consecutive integers beyond binary64",
+    "completion": false
+  },
+  {
+    "expected": "-x^2",
+    "actual": "(-x)^2",
+    "status": "not_equivalent",
+    "reason": "at x=1 values are -1 and 1",
+    "completion": false
+  },
+  {
+    "expected": "-x^2",
+    "actual": "0-x*x",
+    "status": "equivalent",
+    "reason": "unary sign precedence",
+    "completion": false
+  },
+  {
+    "expected": "(x-1)^3",
+    "actual": "x^3-3*x^2+3*x-1",
+    "status": "equivalent",
+    "reason": "binomial identity",
+    "completion": false
+  },
+  {
+    "expected": "x^0",
+    "actual": "1",
+    "status": "equivalent",
+    "reason": "empty polynomial product",
+    "completion": false
+  },
+  {
+    "expected": "x^2/x",
+    "actual": "x",
+    "status": "unsupported_expression",
+    "reason": "variable divisor on expected side",
+    "completion": false
+  },
+  {
+    "expected": "0*(1/0)",
+    "actual": "0",
+    "status": "inconclusive",
+    "reason": "undefined subexpression",
+    "completion": false
+  },
+  {
+    "expected": "0^0",
+    "actual": "1",
+    "status": "equivalent",
+    "reason": "polynomial empty product convention",
+    "completion": false
+  },
+  {
+    "expected": "x^2+x<x^2+1",
+    "actual": "x<1",
+    "status": "equivalent",
+    "reason": "quadratic coefficients cancel in difference",
+    "completion": false
+  },
+  {
+    "expected": "x^2=0",
+    "actual": "x=0",
+    "status": "unsupported_expression",
+    "reason": "non-affine difference",
+    "completion": false
+  },
+  {
+    "expected": "1<x<3",
+    "actual": "3>x>1",
+    "status": "equivalent",
+    "reason": "same open interval; #96",
+    "completion": false
+  },
+  {
+    "expected": "1<x<3",
+    "actual": "1<x<3<5",
+    "status": "equivalent",
+    "reason": "true redundant final comparison; #93",
+    "completion": false
+  },
+  {
+    "expected": "x!=1",
+    "actual": "1\\neq x",
+    "status": "equivalent",
+    "reason": "same single excluded point; #100",
+    "completion": false
+  },
+  {
+    "expected": "3=4",
+    "actual": "1=1",
+    "status": "not_equivalent",
+    "reason": "empty and full line; #87",
+    "completion": false
+  },
+  {
+    "expected": "3=4",
+    "actual": "1=2",
+    "status": "equivalent",
+    "reason": "two empty solution sets",
+    "completion": false
+  },
+  {
+    "expected": "3<=x<=3",
+    "actual": "x=3",
+    "status": "equivalent",
+    "reason": "closed singleton",
+    "completion": false
+  },
+  {
+    "expected": "3<=x<3",
+    "actual": "1=2",
+    "status": "equivalent",
+    "reason": "empty half-open interval",
+    "completion": false
+  },
+  {
+    "expected": "x<=2",
+    "actual": "x<2",
+    "status": "not_equivalent",
+    "reason": "2 is only in first set",
+    "completion": false
+  },
+  {
+    "expected": "x!=0",
+    "actual": "x!=1",
+    "status": "not_equivalent",
+    "reason": "0 separates the sets",
+    "completion": false
+  },
+  {
+    "expected": "x!=1<=x",
+    "actual": "x>1",
+    "status": "equivalent",
+    "reason": "excluded lower endpoint opens bound",
+    "completion": false
+  },
+  {
+    "expected": "x!=3<1",
+    "actual": "0=1",
+    "status": "equivalent",
+    "reason": "false comparison empties intersection",
+    "completion": false
+  },
+  {
+    "expected": "0<=x!=0",
+    "actual": "x>0",
+    "status": "equivalent",
+    "reason": "excluded lower endpoint",
+    "completion": false
+  },
+  {
+    "expected": "1<x!=0",
+    "actual": "1<x",
+    "status": "equivalent",
+    "reason": "exclusion outside interval",
+    "completion": false
+  },
+  {
+    "expected": "0<=x!=2",
+    "actual": "x>=0",
+    "status": "not_equivalent",
+    "reason": "interior hole at 2",
+    "completion": false
+  },
+  {
+    "expected": "0<x<1",
+    "actual": "-2<(-2)*x<0",
+    "status": "equivalent",
+    "reason": "negative multiplier reverses both bounds",
+    "completion": false
+  },
+  {
+    "expected": "1",
+    "actual": "x=1",
+    "status": "inconclusive",
+    "reason": "scalar versus predicate",
+    "completion": false
+  },
+  {
+    "expected": "0",
+    "actual": "0/x",
+    "status": "unsupported_expression",
+    "reason": "denominator may vanish",
+    "completion": false
+  },
+  {
+    "expected": "1",
+    "actual": "|x|<1",
+    "status": "unsupported_expression",
+    "reason": "absolute value outside grammar; #98",
+    "completion": false
+  },
+  {
+    "expected": "1",
+    "actual": "{1}",
+    "status": "unsupported_expression",
+    "reason": "ambiguous singleton",
+    "completion": false
+  },
+  {
+    "expected": "1",
+    "actual": "(1,2)",
+    "status": "unsupported_expression",
+    "reason": "tuple syntax",
+    "completion": false
+  },
+  {
+    "expected": "1",
+    "actual": "2x",
+    "status": "unsupported_expression",
+    "reason": "implicit product",
+    "completion": false
+  },
+  {
+    "expected": "1",
+    "actual": "xy",
+    "status": "unsupported_expression",
+    "reason": "different symbol",
+    "completion": false
+  },
+  {
+    "expected": "x",
+    "actual": "X",
+    "status": "unsupported_expression",
+    "reason": "case-sensitive variable identity",
+    "completion": false
+  },
+  {
+    "expected": "1",
+    "actual": "1+",
+    "status": "parse_failure",
+    "reason": "missing operand",
+    "completion": false
+  },
+  {
+    "expected": "1",
+    "actual": "(1",
+    "status": "parse_failure",
+    "reason": "unmatched delimiter",
+    "completion": false
+  },
+  {
+    "expected": "1",
+    "actual": "\\frac1{1}",
+    "status": "parse_failure",
+    "reason": "arguments must be braced; #102",
+    "completion": false
+  },
+  {
+    "expected": "1/3",
+    "actual": "$\\frac{1}{3}.$",
+    "status": "equivalent",
+    "reason": "whole delimited fraction with period; #85",
+    "completion": false
+  },
+  {
+    "expected": "2",
+    "actual": "$2^{10}.$",
+    "status": "not_equivalent",
+    "reason": "1024 differs from 2; #85",
+    "completion": false
+  },
+  {
+    "expected": "1",
+    "actual": "1 2",
+    "status": "unsupported_expression",
+    "reason": "two distinct numeric tokens",
+    "completion": false
+  },
+  {
+    "expected": "1",
+    "actual": "Proof. \\boxed{2}. Final \\boxed{1}.",
+    "status": "inconclusive",
+    "reason": "multiple answers in final text",
+    "completion": true
+  },
+  {
+    "expected": "1",
+    "actual": "Proof. \\boxed{1}+1",
+    "status": "parse_failure",
+    "reason": "operation follows box",
+    "completion": true
+  },
+  {
+    "expected": "1",
+    "actual": "Proof. \\boxed{1} or \\boxed{",
+    "status": "parse_failure",
+    "reason": "unclosed final box",
+    "completion": true
+  },
+  {
+    "expected": "1",
+    "actual": "Proof. \\boxed{1}.",
+    "status": "unsupported_expression",
+    "reason": "strict extraction",
+    "completion": false
+  },
+  {
+    "expected": "1",
+    "actual": "2^99999999999",
+    "status": "resource_limit_exceeded",
+    "reason": "bounded exponent representation",
+    "completion": false
+  }
+]

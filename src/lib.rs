@@ -1,0 +1,395 @@
+//! Bounded, exact comparison of univariate polynomial answers and affine predicates.
+#![forbid(unsafe_code)]
+mod algebra;
+mod budget;
+mod parser;
+mod relation;
+
+use std::collections::VecDeque;
+use std::sync::{Arc, Mutex, OnceLock, atomic::AtomicBool};
+
+use rayon::{ThreadPool, ThreadPoolBuilder, prelude::*};
+use serde::Serialize;
+
+use algebra::Poly;
+use budget::Budget;
+pub use budget::Limits;
+use relation::Solution;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Status {
+    Equivalent,
+    NotEquivalent,
+    Inconclusive,
+    ParseFailure,
+    UnsupportedExpression,
+    ResourceLimitExceeded,
+    Timeout,
+    Cancelled,
+    InternalExecutionFailure,
+}
+
+impl Status {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Equivalent => "equivalent",
+            Self::NotEquivalent => "not_equivalent",
+            Self::Inconclusive => "inconclusive",
+            Self::ParseFailure => "parse_failure",
+            Self::UnsupportedExpression => "unsupported_expression",
+            Self::ResourceLimitExceeded => "resource_limit_exceeded",
+            Self::Timeout => "timeout",
+            Self::Cancelled => "cancelled",
+            Self::InternalExecutionFailure => "internal_execution_failure",
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct Verdict {
+    pub status: Status,
+    pub message: &'static str,
+    pub side: Option<&'static str>,
+    pub offset: Option<usize>,
+    /// A real assignment that distinguishes the inputs, when cheaply available.
+    pub witness: Option<&'static str>,
+}
+
+impl Verdict {
+    fn new(status: Status, message: &'static str) -> Self {
+        Self {
+            status,
+            message,
+            side: None,
+            offset: None,
+            witness: None,
+        }
+    }
+    pub fn equivalent(&self) -> Option<bool> {
+        match self.status {
+            Status::Equivalent => Some(true),
+            Status::NotEquivalent => Some(false),
+            _ => None,
+        }
+    }
+}
+
+#[derive(Debug)]
+struct Fault {
+    status: Status,
+    detail: &'static str,
+    offset: Option<usize>,
+}
+impl Fault {
+    fn new(status: Status, detail: &'static str) -> Self {
+        Self {
+            status,
+            detail,
+            offset: None,
+        }
+    }
+    fn parse(detail: &'static str) -> Self {
+        Self::new(Status::ParseFailure, detail)
+    }
+    fn limit(detail: &'static str) -> Self {
+        Self::new(Status::ResourceLimitExceeded, detail)
+    }
+    fn unsupported(detail: &'static str) -> Self {
+        Self::new(Status::UnsupportedExpression, detail)
+    }
+    fn at(mut self, offset: usize) -> Self {
+        self.offset = Some(offset);
+        self
+    }
+    fn on(self, side: &'static str) -> Verdict {
+        Verdict {
+            status: self.status,
+            message: self.detail,
+            side: Some(side),
+            offset: self.offset,
+            witness: None,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Default, Debug, PartialEq, Eq)]
+pub enum Extraction {
+    #[default]
+    Strict,
+    Completion,
+}
+
+#[derive(Clone, Debug)]
+pub struct Config {
+    pub limits: Limits,
+    /// Extraction applied only to candidates. References always use strict mode.
+    pub extraction: Extraction,
+    /// Number of successful reference preparations to retain in FIFO order.
+    pub cache_size: usize,
+    /// Maximum threads in this verifier's lazy batch pool.
+    pub workers: usize,
+}
+
+impl Default for Config {
+    fn default() -> Self {
+        Self {
+            limits: Limits::default(),
+            extraction: Extraction::Strict,
+            cache_size: 32,
+            workers: std::thread::available_parallelism().map_or(1, |n| n.get().min(4)),
+        }
+    }
+}
+
+#[derive(Debug, PartialEq, Eq)]
+enum Value {
+    Scalar(Poly),
+    Predicate(Solution),
+}
+
+fn compare(a: &Value, b: &Value) -> Verdict {
+    match (a, b) {
+        (Value::Scalar(p), Value::Scalar(q)) if p != q => {
+            let mut result = Verdict::new(Status::NotEquivalent, "polynomial coefficients differ");
+            use num_traits::Zero;
+            if p.0.first().filter(|v| !v.is_zero()) != q.0.first().filter(|v| !v.is_zero()) {
+                result.witness = Some("x = 0");
+            }
+            result
+        }
+        (Value::Predicate(p), Value::Predicate(q)) if p != q => {
+            Verdict::new(Status::NotEquivalent, "real solution sets differ")
+        }
+        (Value::Scalar(_), Value::Scalar(_)) => {
+            Verdict::new(Status::Equivalent, "identical polynomial coefficients")
+        }
+        (Value::Predicate(_), Value::Predicate(_)) => {
+            Verdict::new(Status::Equivalent, "identical real solution sets")
+        }
+        _ => Verdict::new(
+            Status::Inconclusive,
+            "a predicate and a scalar have different answer types",
+        ),
+    }
+}
+
+struct Engine {
+    config: Config,
+    references: Mutex<VecDeque<(String, Arc<Value>)>>,
+    pool: OnceLock<Result<ThreadPool, rayon::ThreadPoolBuildError>>,
+    batch_slot: Mutex<()>,
+}
+
+#[derive(Clone)]
+pub struct Verifier(Arc<Engine>);
+
+#[derive(Clone)]
+pub struct Prepared {
+    verifier: Verifier,
+    reference: Arc<Value>,
+}
+
+/// Maximum number of pairs submitted to a single batch.
+pub const MAX_BATCH: usize = 4096;
+pub const MAX_BATCH_BYTES: usize = 8 * 1024 * 1024;
+
+impl Default for Verifier {
+    fn default() -> Self {
+        Self::new(Config::default()).expect("valid defaults")
+    }
+}
+
+impl Verifier {
+    pub fn new(config: Config) -> Result<Self, &'static str> {
+        config.limits.validate()?;
+        if config.cache_size > 64 || !(1..=16).contains(&config.workers) {
+            return Err("cache_size must be at most 64 and workers must be in 1..=16");
+        }
+        Ok(Self(Arc::new(Engine {
+            config,
+            references: Mutex::default(),
+            pool: OnceLock::new(),
+            batch_slot: Mutex::new(()),
+        })))
+    }
+
+    pub fn limits(&self) -> &Limits {
+        &self.0.config.limits
+    }
+
+    pub fn prepare(&self, expected: &str) -> Result<Prepared, Verdict> {
+        self.prepare_inner(expected, None)
+    }
+
+    fn prepare_inner(
+        &self,
+        expected: &str,
+        cancel: Option<&AtomicBool>,
+    ) -> Result<Prepared, Verdict> {
+        let config = &self.0.config;
+        let mut b = Budget::new(&config.limits, cancel);
+        if expected.len() > config.limits.input_bytes {
+            return Err(Fault::limit("input byte limit exceeded").on("expected"));
+        }
+        let cache = || self.0.references.lock().unwrap_or_else(|e| e.into_inner());
+        let cached = if config.cache_size == 0 {
+            None
+        } else {
+            cache()
+                .iter()
+                .find(|(key, _)| key == expected)
+                .map(|(_, v)| Arc::clone(v))
+        };
+        let reference = match cached {
+            Some(v) => v,
+            None => {
+                let value = Arc::new(
+                    parser::parse(expected, Extraction::Strict, &mut b)
+                        .map_err(|e| e.on("expected"))?,
+                );
+                if config.cache_size != 0 {
+                    let mut entries = cache();
+                    if !entries.iter().any(|(k, _)| k == expected) {
+                        if entries.len() == config.cache_size {
+                            entries.pop_front();
+                        }
+                        entries.push_back((expected.to_owned(), Arc::clone(&value)));
+                    }
+                }
+                value
+            }
+        };
+        b.charge(0).map_err(|e| e.on("expected"))?;
+        Ok(Prepared {
+            verifier: self.clone(),
+            reference,
+        })
+    }
+
+    pub fn verify(&self, expected: &str, actual: &str) -> Verdict {
+        self.verify_inner(expected, actual, None)
+    }
+
+    pub fn verify_cancellable(&self, expected: &str, actual: &str, cancel: &AtomicBool) -> Verdict {
+        self.verify_inner(expected, actual, Some(cancel))
+    }
+
+    fn verify_inner(&self, expected: &str, actual: &str, cancel: Option<&AtomicBool>) -> Verdict {
+        match self.prepare_inner(expected, cancel) {
+            Ok(p) => p.verify_inner(actual, cancel),
+            Err(e) => e,
+        }
+    }
+
+    pub fn verify_batch(&self, pairs: &[(&str, &str)]) -> Result<Vec<Verdict>, Verdict> {
+        if pairs.len() > MAX_BATCH {
+            return Err(Fault::limit("batch exceeds 4096 pairs").on("batch"));
+        }
+        let mut bytes = 0usize;
+        for (expected, actual) in pairs {
+            bytes = bytes
+                .saturating_add(expected.len())
+                .saturating_add(actual.len());
+            if bytes > MAX_BATCH_BYTES {
+                return Err(Fault::limit("batch exceeds 8 MiB of input").on("batch"));
+            }
+        }
+        let _slot =
+            self.0.batch_slot.try_lock().map_err(|_| {
+                Fault::limit("another batch is active on this verifier").on("batch")
+            })?;
+        if self.0.config.workers == 1 || pairs.len() < 2 {
+            return Ok(pairs.iter().map(|&(a, b)| self.verify(a, b)).collect());
+        }
+        let pool = self
+            .0
+            .pool
+            .get_or_init(|| {
+                ThreadPoolBuilder::new()
+                    .num_threads(self.0.config.workers)
+                    .build()
+            })
+            .as_ref()
+            .map_err(|_| {
+                Verdict::new(
+                    Status::InternalExecutionFailure,
+                    "could not initialize batch worker pool",
+                )
+            })?;
+        Ok(pool.install(|| pairs.par_iter().map(|&(a, b)| self.verify(a, b)).collect()))
+    }
+}
+
+impl Prepared {
+    pub fn limits(&self) -> &Limits {
+        self.verifier.limits()
+    }
+
+    /// Compare independently prepared answers under the same exact semantics.
+    pub fn compare(&self, actual: &Prepared) -> Verdict {
+        let mut b = Budget::new(self.limits(), None);
+        let cost = |value: &Value| match value {
+            Value::Scalar(p) => p.0.len(),
+            Value::Predicate(s) => s.size(),
+        };
+        let result = b
+            .charge(1 + cost(&self.reference).min(cost(&actual.reference)) as u64)
+            .and_then(|()| {
+                let verdict = compare(&self.reference, &actual.reference);
+                b.charge(0)?;
+                Ok(verdict)
+            });
+        result.unwrap_or_else(|e| e.on("comparison"))
+    }
+    pub fn verify(&self, actual: &str) -> Verdict {
+        self.verify_inner(actual, None)
+    }
+    fn verify_inner(&self, actual: &str, cancel: Option<&AtomicBool>) -> Verdict {
+        let config = &self.verifier.0.config;
+        let mut b = Budget::new(&config.limits, cancel);
+        let result = parser::parse(actual, config.extraction, &mut b).and_then(|value| {
+            let verdict = compare(&self.reference, &value);
+            b.charge(0)?;
+            Ok(verdict)
+        });
+        result.unwrap_or_else(|e| e.on("actual"))
+    }
+}
+
+pub fn default_verifier() -> &'static Verifier {
+    static DEFAULT: OnceLock<Verifier> = OnceLock::new();
+    DEFAULT.get_or_init(Verifier::default)
+}
+
+pub fn verify(expected: &str, actual: &str) -> Verdict {
+    default_verifier().verify(expected, actual)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn cancellation_reaches_cached_references() {
+        let v = Verifier::default();
+        v.prepare("1").unwrap();
+        assert_eq!(
+            v.verify_cancellable("1", "1", &AtomicBool::new(true))
+                .status,
+            Status::Cancelled
+        );
+    }
+
+    #[test]
+    fn cache_evicts_only_its_own_reference() {
+        let v = Verifier::new(Config {
+            cache_size: 1,
+            ..Config::default()
+        })
+        .unwrap();
+        let first = v.prepare("x").unwrap();
+        v.prepare("3").unwrap();
+        assert_eq!(v.0.references.lock().unwrap().len(), 1);
+        assert_eq!(first.verify("x+0").status, Status::Equivalent);
+    }
+}

@@ -1,0 +1,150 @@
+use serde::Deserialize;
+use verimath::{Config, Extraction, Limits, Status, Verifier, verify};
+
+#[derive(Deserialize)]
+struct Case {
+    expected: String,
+    actual: String,
+    status: String,
+    completion: bool,
+}
+
+#[test]
+fn labelled_corpus() {
+    let cases: Vec<Case> = serde_json::from_str(include_str!("../fixtures/contract.json")).unwrap();
+    let strict = Verifier::default();
+    let completion = Verifier::new(Config {
+        extraction: Extraction::Completion,
+        ..Config::default()
+    })
+    .unwrap();
+    for case in cases {
+        let v = if case.completion {
+            &completion
+        } else {
+            &strict
+        };
+        let got = v.verify(&case.expected, &case.actual);
+        assert_eq!(
+            got.status.as_str(),
+            case.status,
+            "{:?} vs {:?}: {got:?}",
+            case.expected,
+            case.actual
+        );
+    }
+}
+
+#[test]
+fn local_limits_stop_one_candidate_and_allow_the_next() {
+    for (limits, actual) in [
+        (
+            Limits {
+                degree: 3,
+                ..Limits::default()
+            },
+            "x^4",
+        ),
+        (
+            Limits {
+                bits: 5,
+                ..Limits::default()
+            },
+            "16*2",
+        ),
+        (
+            Limits {
+                work: 12,
+                ..Limits::default()
+            },
+            "1+1+1+1+1+1+1",
+        ),
+        (
+            Limits {
+                depth: 1,
+                ..Limits::default()
+            },
+            "((1))",
+        ),
+        (
+            Limits {
+                tokens: 2,
+                ..Limits::default()
+            },
+            "1+1",
+        ),
+        (
+            Limits {
+                input_bytes: 3,
+                ..Limits::default()
+            },
+            "1 + 1",
+        ),
+    ] {
+        let v = Verifier::new(Config {
+            limits,
+            ..Config::default()
+        })
+        .unwrap();
+        let results = v.verify_batch(&[("1", actual), ("1", "1")]).unwrap();
+        assert_eq!(results[0].status, Status::ResourceLimitExceeded);
+        assert_eq!(results[0].side, Some("actual"));
+        assert_eq!(results[1].equivalent(), Some(true));
+    }
+}
+
+#[test]
+fn failures_have_locations_in_original_utf8_input() {
+    let r = verify("1", "  $1+)$");
+    assert_eq!((r.side, r.offset), (Some("actual"), Some(5)));
+    assert_eq!(verify("1", "  $−1+)$").offset, Some(8));
+    assert_eq!(verify("1/0", "1").side, Some("expected"));
+    assert_eq!(verify("1/3", "1/4").witness, Some("x = 0"));
+}
+
+#[test]
+fn deadline_is_operational() {
+    let limits = Limits {
+        timeout: std::time::Duration::ZERO,
+        ..Limits::default()
+    };
+    let v = Verifier::new(Config {
+        limits,
+        ..Config::default()
+    })
+    .unwrap();
+    assert_eq!(v.verify("1", "1").status, Status::Timeout);
+}
+
+#[test]
+fn depth_ceiling_and_batch_order_hold_on_worker_stacks() {
+    let v = Verifier::new(Config {
+        limits: Limits {
+            depth: 32,
+            ..Limits::default()
+        },
+        ..Config::default()
+    })
+    .unwrap();
+    let deep = format!("{}x{}", "(".repeat(32), ")".repeat(32));
+    let pairs = [("x", deep.as_str()), ("0", "1"), ("1", "sqrt(1)")].repeat(20);
+    let result = v.verify_batch(&pairs).unwrap();
+    for group in result.chunks(3) {
+        assert_eq!(group[0].status, Status::Equivalent);
+        assert_eq!(group[1].status, Status::NotEquivalent);
+        assert_eq!(group[2].status, Status::UnsupportedExpression);
+    }
+}
+
+#[test]
+fn cli_distinguishes_mismatch_from_undecided() {
+    for (actual, code) in [("0", 0), ("x", 1), ("1/0", 2)] {
+        let output = std::process::Command::new(env!("CARGO_BIN_EXE_verimath"))
+            .args(["0", actual])
+            .output()
+            .unwrap();
+        assert_eq!(output.status.code(), Some(code));
+        let json: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+        assert!(json["status"].is_string());
+    }
+}

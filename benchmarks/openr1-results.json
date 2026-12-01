@@ -1,0 +1,230 @@
+{
+  "dataset": "open-r1/OpenR1-Math-220k",
+  "revision": "e4e141ec9dea9f8326f4d347be56105859b2bd68",
+  "split": "default/train",
+  "counts": {
+    "unsupported_expression": 12,
+    "parse_failure": 1,
+    "equivalent": 6,
+    "inconclusive": 4,
+    "not_equivalent": 1
+  },
+  "rows": [
+    {
+      "index": 0,
+      "uuid": "586fd646-76d6-5070-8c81-9993ab9d8559",
+      "sha256": "f589a599780c17dcc640a4bd83eb4901442e349570bc9c59e66e8e868508657b",
+      "bytes": 7617,
+      "status": "unsupported_expression",
+      "side": "expected",
+      "median_warm_us": 0.5
+    },
+    {
+      "index": 1,
+      "uuid": "1d57f4b3-c516-5522-91cc-a60dd91f6f66",
+      "sha256": "836ab2191c0a2ff6abeec1e37b9d3af92d48b3e13624ebc580f0eb22ee4569a3",
+      "bytes": 7407,
+      "status": "parse_failure",
+      "side": "actual",
+      "median_warm_us": 1.4
+    },
+    {
+      "index": 2,
+      "uuid": "1cd82e3d-2e7a-5eca-9571-62f5669824c4",
+      "sha256": "cf07e91bbe48e0c547978da41b74db45350679f3d0076bcd910aa238f02cd9e1",
+      "bytes": 51263,
+      "status": "equivalent",
+      "side": null,
+      "median_warm_us": 5.0
+    },
+    {
+      "index": 3,
+      "uuid": "ea24dff6-9e4d-5c55-9ec0-c4d55424997a",
+      "sha256": "da589fb571c349efec873a9774d500b64452f58ad972dd8239b144fb6b5a2681",
+      "bytes": 6177,
+      "status": "unsupported_expression",
+      "side": "expected",
+      "median_warm_us": 0.2
+    },
+    {
+      "index": 4,
+      "uuid": "a583d65c-9b4c-56ce-8263-47edbc22baa3",
+      "sha256": "c31a930276207d4d189611e8aedfcc2c102e21813f19a3184ed78504d1ae6224",
+      "bytes": 4058,
+      "status": "equivalent",
+      "side": null,
+      "median_warm_us": 2.4
+    },
+    {
+      "index": 5,
+      "uuid": "79e837be-2801-5a6a-bc7a-0acee3cdd5fd",
+      "sha256": "3b9da81698873df3ebc7daf7edc12887faf92f7adf9048a4881ad0af65b98e69",
+      "bytes": 29096,
+      "status": "equivalent",
+      "side": null,
+      "median_warm_us": 3.0
+    },
+    {
+      "index": 6,
+      "uuid": "167ecbbb-4270-534f-afa5-75d01d968ab5",
+      "sha256": "ef2b4926bbba806e6a6188aa050b9112e06a0769a087b42f7f3dbe3ea456187f",
+      "bytes": 9819,
+      "status": "unsupported_expression",
+      "side": "expected",
+      "median_warm_us": 0.4
+    },
+    {
+      "index": 7,
+      "uuid": "84f224e8-719b-5b42-a410-27816014bdd3",
+      "sha256": "ed7a1e75a705967d480266c0da82d6dd1ec4ff724bc120e35aee2132419d2a01",
+      "bytes": 37553,
+      "status": "unsupported_expression",
+      "side": "expected",
+      "median_warm_us": 0.3
+    },
+    {
+      "index": 8,
+      "uuid": "f769fc87-fed5-5b73-8403-372cdd409800",
+      "sha256": "a35e2b0fd8a20635125abbaff3234480d71fc850fccc01f91eb724e72c1bd745",
+      "bytes": 9202,
+      "status": "unsupported_expression",
+      "side": "expected",
+      "median_warm_us": 0.4
+    },
+    {
+      "index": 9,
+      "uuid": "2a4c0374-d9ea-538e-8e0f-0811359d6cf6",
+      "sha256": "81392eb08f77483eeb61b53bd1bb807428efdc84365cf7a12298a3f8ea718c86",
+      "bytes": 17872,
+      "status": "unsupported_expression",
+      "side": "expected",
+      "median_warm_us": 0.5
+    },
+    {
+      "index": 10,
+      "uuid": "4cb423e0-0c1b-5c53-943d-58dadc0e8955",
+      "sha256": "c792c9d06510436bb621a3d06785be1df32870beaa745c03bb05eeaf7130d06a",
+      "bytes": 11776,
+      "status": "unsupported_expression",
+      "side": "actual",
+      "median_warm_us": 1.2
+    },
+    {
+      "index": 11,
+      "uuid": "9224d27e-798f-569e-a808-122e2d76c789",
+      "sha256": "5371b0dbebc2decc6c01555b177bac624d7ee3b6576187de4e9ce1c90a0e6b65",
+      "bytes": 23873,
+      "status": "inconclusive",
+      "side": "actual",
+      "median_warm_us": 3.5
+    },
+    {
+      "index": 12,
+      "uuid": "c01ee438-4f54-5585-bbf8-4d10362f295a",
+      "sha256": "c9c6292c85cd34b9f159f28bbb0ec863442a4d9f18c79d9c67537f701fde51d5",
+      "bytes": 17818,
+      "status": "unsupported_expression",
+      "side": "expected",
+      "median_warm_us": 0.5
+    },
+    {
+      "index": 13,
+      "uuid": "7721db8b-0313-545f-a292-7116ab4a5ec3",
+      "sha256": "79c5bf27c14e524810411b288c59379d29785ca6db68388d9031d20407ccfe09",
+      "bytes": 8893,
+      "status": "unsupported_expression",
+      "side": "expected",
+      "median_warm_us": 0.4
+    },
+    {
+      "index": 14,
+      "uuid": "96c9bf5f-cffe-505b-80c0-e679e10d2cf9",
+      "sha256": "013de667b1bb0d78eeb6779d64f9df9281e70e784bbe2c1d7592acac673a6e00",
+      "bytes": 15581,
+      "status": "inconclusive",
+      "side": "actual",
+      "median_warm_us": 1.5
+    },
+    {
+      "index": 15,
+      "uuid": "39a6c760-dfa3-5201-aa87-105127951e16",
+      "sha256": "5126e4d30c24570f79720885a2ecec79fe1103c783ec70405a79c4558979d41d",
+      "bytes": 10599,
+      "status": "equivalent",
+      "side": null,
+      "median_warm_us": 1.9
+    },
+    {
+      "index": 16,
+      "uuid": "bdcc2598-b04d-5cb8-8634-d35d03fc6bf2",
+      "sha256": "aecb49b55ebfe7a10d876d5d51c77aa6be896382ceb428f5c46eed4c8cf75237",
+      "bytes": 28837,
+      "status": "equivalent",
+      "side": null,
+      "median_warm_us": 3.5
+    },
+    {
+      "index": 17,
+      "uuid": "09902996-6e6f-5507-94c7-f8b8045a702b",
+      "sha256": "47c6ffdb6ffd4933814aa10dddba0dc5500e6399fd934a0f958f0fe76e668352",
+      "bytes": 14741,
+      "status": "equivalent",
+      "side": null,
+      "median_warm_us": 2.3
+    },
+    {
+      "index": 18,
+      "uuid": "1eb53f35-0255-526f-b139-9f8efdda61ec",
+      "sha256": "da9aa3301672d3c3d98f5ceaa8fd891cc02a7d7d3d9a2016a8a68edaf7d1e33c",
+      "bytes": 9814,
+      "status": "unsupported_expression",
+      "side": "actual",
+      "median_warm_us": 1.1
+    },
+    {
+      "index": 19,
+      "uuid": "09750c65-bcba-59f8-bcbd-58bba44f0c4f",
+      "sha256": "5c4b87437081252ca16665c29854ac69e812fc62239f71f60b0fa4447760a021",
+      "bytes": 6825,
+      "status": "inconclusive",
+      "side": "actual",
+      "median_warm_us": 0.8
+    },
+    {
+      "index": 20,
+      "uuid": "0c6f58a5-af16-5fc6-b982-cdbffc29350d",
+      "sha256": "7862462352bc5fa6bb677adf5c5b4be96ad6bf4b1507af4b6a816cb25ced5301",
+      "bytes": 31565,
+      "status": "not_equivalent",
+      "side": null,
+      "median_warm_us": 5.4
+    },
+    {
+      "index": 21,
+      "uuid": "fe9fef53-41be-5c76-bbcf-bbc81ece2080",
+      "sha256": "45d831f728dc13e8903afcac07691a5c3a014913df84d3ed0c51b5dd611c5b86",
+      "bytes": 7379,
+      "status": "unsupported_expression",
+      "side": "expected",
+      "median_warm_us": 0.3
+    },
+    {
+      "index": 22,
+      "uuid": "e8e60a66-4791-5625-bbfd-31ac1c2af0d6",
+      "sha256": "fc0da08998c50b12a35c2185b7f2367e6cb438c7ae2a68656f4c90a7dcf9347e",
+      "bytes": 9110,
+      "status": "inconclusive",
+      "side": "actual",
+      "median_warm_us": 1.0
+    },
+    {
+      "index": 23,
+      "uuid": "900794e8-c2d7-5919-88da-32579cf20635",
+      "sha256": "45f0e382d3a522cadcbeb06f3ac2213f42d0e9ce5f5caae020bdd3237de731dc",
+      "bytes": 8509,
+      "status": "unsupported_expression",
+      "side": "actual",
+      "median_warm_us": 0.9
+    }
+  ]
+}

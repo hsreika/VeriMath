@@ -1,0 +1,21 @@
+[workspace]
+members = [".", "bindings"]
+exclude = ["fuzz"]
+resolver = "2"
+
+[package]
+name = "verimath"
+version = "0.1.0-rc.1"
+edition = "2024"
+license = "Apache-2.0"
+description = "Bounded exact verification of polynomial answers and affine relation chains"
+readme = "README.md"
+include = ["src/**", "Cargo.toml", "Cargo.lock", "README.md", "LICENSE", "THIRD-PARTY-NOTICES.txt", "docs/**", "tests/*.rs", "fixtures/*.json", "examples/*.py", "research/**", "benchmarks/*.md", "benchmarks/*.json", "benchmarks/*.py", "benchmarks/*.txt", "CONTRIBUTING.md", "SECURITY.md", "CHANGELOG.md"]
+
+[dependencies]
+num-bigint = "0.4"
+num-rational = "0.4"
+num-traits = "0.2"
+rayon = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

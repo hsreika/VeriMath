@@ -1,0 +1,12 @@
+.tools/
+.venv*/
+target/
+*.pyd
+*.pdb
+*.so
+__pycache__/
+.pytest_cache/
+.hypothesis/
+dist/
+fuzz/artifacts/
+fuzz/corpus/

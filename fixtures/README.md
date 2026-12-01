@@ -1,0 +1,1 @@
+The contract fixtures are project-authored under Apache-2.0. Each row states the mathematical reason or the grammar rule. Issue numbers refer to the Hugging Face Math-Verify tracker. A limit result belongs to the default configuration. Operational tests for cancellation and time limits configure the verifier directly.
