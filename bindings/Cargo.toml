@@ -4,6 +4,7 @@ version = "0.1.0-rc.1"
 edition = "2024"
 publish = false
 license = "Apache-2.0"
+description = "Python extension for the VeriMath exact verifier"
 
 [lib]
 name = "_native"

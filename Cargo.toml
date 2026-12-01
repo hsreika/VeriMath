@@ -10,7 +10,7 @@ edition = "2024"
 license = "Apache-2.0"
 description = "Bounded exact verification of polynomial answers and affine relation chains"
 readme = "README.md"
-include = ["src/**", "Cargo.toml", "Cargo.lock", "README.md", "LICENSE", "THIRD-PARTY-NOTICES.txt", "docs/**", "tests/*.rs", "fixtures/*.json", "examples/*.py", "research/**", "benchmarks/*.md", "benchmarks/*.json", "benchmarks/*.py", "benchmarks/*.txt", "CONTRIBUTING.md", "SECURITY.md", "CHANGELOG.md"]
+include = ["/src/**", "/Cargo.toml", "/Cargo.lock", "/README.md", "/LICENSE", "/THIRD-PARTY-NOTICES.txt", "/docs/**", "/tests/*.rs", "/fixtures/*.json", "/examples/*.py", "/research/*.py", "/research/*.md", "/research/*.json", "/benchmarks/*.md", "/benchmarks/*.json", "/benchmarks/*.py", "/benchmarks/*.txt", "/CONTRIBUTING.md", "/SECURITY.md", "/CHANGELOG.md"]
 
 [dependencies]
 num-bigint = "0.4"
