@@ -3,6 +3,7 @@ import collections
 import hashlib
 import json
 import statistics
+from importlib.metadata import version
 from pathlib import Path
 from time import perf_counter_ns
 from urllib.parse import urlencode
@@ -40,7 +41,7 @@ def main():
             rows.append(dict(index=item["row_idx"], uuid=row["uuid"], sha256=digest,
                              bytes=len(actual.encode()), status=result.status, side=result.side,
                              median_warm_us=statistics.median(samples)/1000))
-    report = dict(dataset=DATASET, revision=REVISION, split="default/train",
+    report = dict(verimath=version("verimath"), dataset=DATASET, revision=REVISION, split="default/train",
                   counts=collections.Counter(r["status"] for r in rows), rows=rows)
     Path(__file__).with_name("openr1-results.json").write_text(json.dumps(report,indent=2)+"\n", encoding="utf-8")
     print(report["counts"])

@@ -9,6 +9,7 @@ product   = signed, { ("*" | "/"), signed } ;
 signed    = ("+" | "-"), signed | power ;
 power     = atom, [ "^", exponent ] ;
 atom      = decimal | "x" | "(", sum, ")"
+          | "|", sum, "|" | "abs", "(", sum, ")"
           | "\frac", "{", sum, "}", "{", sum, "}" ;
 exponent  = uint | "{", uint, "}" ;
 decimal   = uint, [ ".", uint ] | ".", uint ;
@@ -20,7 +21,11 @@ Whitespace separates tokens. Multiplication must be explicit. Exponents fit an u
 
 Two scalar expressions are equivalent exactly when their reduced coefficient vectors are equal. This is sufficient by evaluation and necessary because a nonzero polynomial over the reals has finitely many roots. Comparing a scalar with a predicate is inconclusive. Other variables, functions, approximate numbers in scientific notation, set/interval literals and tuples are outside the grammar.
 
-A relation chain is the conjunction of adjacent comparisons. Each difference of two adjacent polynomials must normalize to degree at most one. A constant comparison selects the whole line or the empty set. For a nonconstant affine comparison, solve at its unique rational root, reversing the inequality for a negative slope. Intersect the resulting half-lines, singletons, and excluded points. Normalize boundary exclusions into open endpoints and discard exclusions outside the interval. The resulting empty set or interval with interior holes is unique. Equality of these sets decides equivalence. A true constant predicate and a false one therefore differ. Adding a redundant true link to a chain preserves its solution set.
+A relation chain is the conjunction of adjacent comparisons. For an ordinary link the difference of the two polynomials must normalize to degree at most one. A link may also compare an absolute value of an affine expression against another absolute value or a signed affine expression, in either order. The TeX pairs \lvert … \rvert and \left| … \right| are accepted. Constant absolute values reduce to rational scalars. An absolute value that depends on x is supported as a whole relation operand. Arithmetic on such a value and standalone grading of absolute-value functions are outside the fragment.
+
+For affine f and g, the sign of |f| − |g| equals the sign of (f − g)(f + g). This follows from multiplying by |f| + |g|, which is positive except when both values vanish, where both differences are zero. For |f| − g with g negative the sign is positive. For g nonnegative the same product rule applies. These rules cover all six comparison operators, including equality, coincident roots and constant-zero factors. The evaluator only needs the signs of affine factors. Each nonconstant factor changes sign at its single rational root.
+
+To identify a solution set, record membership on the leftmost open interval, then at and immediately to the right of each boundary, in order. Discard a boundary when membership is identical on its left, at the point and on its right. This representation is unique for finite unions of intervals and isolated points. Two chains are equivalent exactly when their records are equal, including whether each endpoint belongs to the solution.
 
 **Extraction.** Strict mode accepts a complete raw answer, an entire math-delimited answer, or an entire boxed answer, optionally inside the delimiters. Accepted delimiter pairs are single dollars, double dollars, \( … \) and \[ … \]. A single sentence period inside math delimiters after a closing brace or parenthesis is accepted.
 

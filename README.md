@@ -1,12 +1,13 @@
 # VeriMath
 
-VeriMath compares mathematical answers over the real line. Give it two exact polynomials in x or two affine relation chains. It returns a decision, the reason for that decision and, when available, a counterexample. It can also tell a reward function when an answer could not be graded.
+VeriMath compares mathematical answers over the real line. Give it two exact polynomials in x or two relation chains involving affine expressions and their absolute values. It returns a decision, the reason for that decision and, when available, a counterexample. It can also tell a reward function when an answer could not be graded.
 
 ~~~python
 from verimath import verify
 
 assert verify(expected=r"\frac{1}{2}", actual="0.5").equivalent
 assert verify("1 < x < 3", "3 > x > 1").equivalent
+assert verify("|2*x-1| <= 3", "-1 <= x <= 2").equivalent
 assert verify("x < 2", "x <= 2").equivalent is False
 assert verify("x/x", "1").status == "unsupported_expression"
 ~~~
@@ -48,8 +49,9 @@ Use the status to distinguish mathematical decisions, ambiguity and operational 
 | Integers, finite decimals, rational arithmetic | Exact reduced fractions |
 | Polynomials with nonnegative integer powers and explicit multiplication | Coefficient identity over all real x |
 | Equations, order comparisons, disequalities and chains with affine differences | Equality of real solution sets |
+| Comparisons involving absolute values of affine expressions | Exact intervals, disconnected regions and isolated points |
 | Division by zero or a scalar paired with a predicate | Inconclusive |
-| Variable divisors, other variables, radicals, absolute value, functions, sets, intervals and tuples | Outside the fragment |
+| Variable divisors, other variables, radicals, general functions, literal sets/intervals and tuples | Outside the fragment |
 | Malformed syntax, work/size exhaustion, deadline, cancellation and engine failure | Distinct diagnostic statuses |
 
 The Rust API exposes the same verifier and prepared references. It additionally accepts a cooperative cancellation flag.

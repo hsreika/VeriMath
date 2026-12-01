@@ -6,7 +6,7 @@
   "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)\nbinary: rustc\ncommit-hash: 20ddd01716a87c0fcf06ae4752d85a4abc15bcdf\ncommit-date: 2026-11-25\nhost: x86_64-pc-windows-msvc\nrelease: 1.100.1\nLLVM version: 23.1.5",
   "build": "maturin --release --locked (Cargo default release profile)",
   "packages": {
-    "verimath": "0.1.0rc1",
+    "verimath": "0.1.0rc2",
     "math-verify": "0.9.0",
     "latex2sympy2-extended": "1.11.0",
     "antlr4-python3-runtime": "4.13.2",
@@ -17,46 +17,54 @@
     "psutil": "7.2.2"
   },
   "rounds": 12,
-  "corpus_sha256": "e50cc2beaead90294fdbcffed24d783a4e3eb30406acf94a10d88183930d702b",
+  "corpus_sha256": "7a0113b2a1f3353aacca17060caca6327ba51fabd0bec4f728db494fd003febd",
   "runs": {
     "verimath": {
-      "import_and_init_us": 2175.7,
-      "first_pair_us": 44.8,
+      "import_and_init_us": 1876.0,
+      "first_pair_us": 44.3,
       "integer_literal_only": {
         "n": 768,
         "median_us": 1.8,
-        "p95_us": 2.4
+        "p95_us": 2.6
       },
       "ref_cache_off": {
         "groups": {
           "fraction": {
             "n": 96,
-            "median_us": 3.55,
-            "p95_us": 5.5,
+            "median_us": 3.5,
+            "p95_us": 3.7,
             "outcomes": {
               "correct": 96
             }
           },
           "polynomial": {
             "n": 96,
-            "median_us": 6.4,
-            "p95_us": 10.0,
+            "median_us": 6.5,
+            "p95_us": 9.8,
             "outcomes": {
               "correct": 96
             }
           },
           "relation": {
             "n": 48,
-            "median_us": 4.95,
-            "p95_us": 5.8,
+            "median_us": 4.7,
+            "p95_us": 6.4,
             "outcomes": {
               "correct": 48
             }
           },
+          "absolute_value": {
+            "n": 72,
+            "median_us": 5.3,
+            "p95_us": 7.9,
+            "outcomes": {
+              "correct": 72
+            }
+          },
           "completion": {
             "n": 24,
-            "median_us": 3.45,
-            "p95_us": 5.9,
+            "median_us": 3.5,
+            "p95_us": 3.8,
             "outcomes": {
               "correct": 24
             }
@@ -64,44 +72,52 @@
           "malformed": {
             "n": 12,
             "median_us": 1.5,
-            "p95_us": 2.4,
+            "p95_us": 1.6,
             "outcomes": {
               "ungraded": 12
             }
           }
         },
-        "sweep_pairs_per_sec": 210622.7
+        "sweep_pairs_per_sec": 200138.0
       },
       "ref_cache_on": {
         "groups": {
           "fraction": {
             "n": 96,
             "median_us": 2.1,
-            "p95_us": 2.3,
+            "p95_us": 3.2,
             "outcomes": {
               "correct": 96
             }
           },
           "polynomial": {
             "n": 96,
-            "median_us": 3.75,
-            "p95_us": 5.2,
+            "median_us": 3.8,
+            "p95_us": 5.4,
             "outcomes": {
               "correct": 96
             }
           },
           "relation": {
             "n": 48,
-            "median_us": 2.3,
-            "p95_us": 3.4,
+            "median_us": 2.65,
+            "p95_us": 3.8,
             "outcomes": {
               "correct": 48
+            }
+          },
+          "absolute_value": {
+            "n": 72,
+            "median_us": 3.05,
+            "p95_us": 3.4,
+            "outcomes": {
+              "correct": 72
             }
           },
           "completion": {
             "n": 24,
             "median_us": 2.1,
-            "p95_us": 2.2,
+            "p95_us": 3.2,
             "outcomes": {
               "correct": 24
             }
@@ -109,13 +125,13 @@
           "malformed": {
             "n": 12,
             "median_us": 0.9,
-            "p95_us": 1.0,
+            "p95_us": 1.9,
             "outcomes": {
               "ungraded": 12
             }
           }
         },
-        "sweep_pairs_per_sec": 358814.4
+        "sweep_pairs_per_sec": 350453.2
       },
       "compare_prepared_only": {
         "n": 64,
@@ -132,96 +148,96 @@
       },
       "distinct_fractions": {
         "n": 32,
-        "median_us": 3.75,
-        "p95_us": 4.1,
+        "median_us": 3.8,
+        "p95_us": 7.1,
         "outcomes": {
           "correct": 32
         }
       },
       "warm_prepare": {
         "n": 32,
-        "median_us": 1.4,
-        "p95_us": 1.7
+        "median_us": 1.5,
+        "p95_us": 1.6
       },
       "warm_candidate_with_prepared_ref": {
         "n": 32,
         "median_us": 1.7,
-        "p95_us": 1.9
+        "p95_us": 1.8
       },
       "python_traced_peak_bytes_one_sweep": 200,
       "batch": {
         "1": {
           "n": 15,
-          "median_us": 2393.2,
-          "p95_us": 2706.0,
+          "median_us": 2351.3,
+          "p95_us": 2472.6,
           "pairs": 1024,
-          "pairs_per_sec": 427879.0
+          "pairs_per_sec": 435503.8
         },
         "2": {
           "n": 15,
-          "median_us": 1319.5,
-          "p95_us": 1687.1,
+          "median_us": 1310.7,
+          "p95_us": 1558.7,
           "pairs": 1024,
-          "pairs_per_sec": 776051.5
+          "pairs_per_sec": 781261.9
         },
         "4": {
           "n": 15,
-          "median_us": 769.3,
-          "p95_us": 961.7,
+          "median_us": 750.0,
+          "p95_us": 864.8,
           "pairs": 1024,
-          "pairs_per_sec": 1331080.2
+          "pairs_per_sec": 1365333.3
         },
         "8": {
           "n": 15,
-          "median_us": 517.4,
-          "p95_us": 867.4,
+          "median_us": 566.1,
+          "p95_us": 676.4,
           "pairs": 1024,
-          "pairs_per_sec": 1979126.4
+          "pairs_per_sec": 1808867.7
         }
       },
       "native_common_batch": {
         "n": 15,
-        "median_us": 133.6,
-        "p95_us": 186.1,
+        "median_us": 121.6,
+        "p95_us": 167.0,
         "pairs": 128,
-        "pairs_per_sec": 958083.8
+        "pairs_per_sec": 1052631.6
       },
       "tiny_work_budget": "resource_limit_exceeded",
       "zero_deadline": "timeout",
       "serial_common_batch": {
         "n": 9,
-        "median_us": 325.3,
-        "p95_us": 349.1,
+        "median_us": 317.8,
+        "p95_us": 509.2,
         "pairs": 128,
-        "pairs_per_sec": 393482.9
+        "pairs_per_sec": 402769.0
       },
-      "peak_rss_mib": 28.08
+      "peak_rss_mib": 28.24
     },
     "math-verify": {
-      "import_and_init_us": 566288.0,
-      "first_pair_us": 53730.2,
+      "import_and_init_us": 570178.6,
+      "first_pair_us": 51325.6,
       "ref_cache_off": {
         "groups": {
           "fraction": {
             "n": 96,
-            "median_us": 1588.7,
-            "p95_us": 1956.6,
+            "median_us": 1495.4,
+            "p95_us": 1785.0,
             "outcomes": {
               "correct": 96
             }
           },
           "polynomial": {
             "n": 96,
-            "median_us": 4323.9,
-            "p95_us": 7445.6,
+            "median_us": 3892.35,
+            "p95_us": 7152.3,
             "outcomes": {
               "correct": 96
             }
           },
           "relation": {
             "n": 48,
-            "median_us": 2261.95,
-            "p95_us": 6362.1,
+            "median_us": 1954.75,
+            "p95_us": 5610.2,
             "outcomes": {
               "false_negative": 12,
               "correct": 12,
@@ -229,47 +245,56 @@
               "false_positive": 12
             }
           },
+          "absolute_value": {
+            "n": 72,
+            "median_us": 1874.1,
+            "p95_us": 16666.2,
+            "outcomes": {
+              "false_negative": 48,
+              "correct": 24
+            }
+          },
           "completion": {
             "n": 24,
-            "median_us": 1218.1,
-            "p95_us": 1561.6,
+            "median_us": 1349.85,
+            "p95_us": 1465.2,
             "outcomes": {
               "correct": 24
             }
           },
           "malformed": {
             "n": 12,
-            "median_us": 976.25,
-            "p95_us": 1293.2,
+            "median_us": 872.35,
+            "p95_us": 1047.8,
             "outcomes": {
               "decided_unlabelled": 12
             }
           }
         },
-        "sweep_pairs_per_sec": 374.8
+        "sweep_pairs_per_sec": 337.3
       },
       "ref_cache_on": {
         "groups": {
           "fraction": {
             "n": 96,
-            "median_us": 820.65,
-            "p95_us": 1090.9,
+            "median_us": 786.15,
+            "p95_us": 1090.4,
             "outcomes": {
               "correct": 96
             }
           },
           "polynomial": {
             "n": 96,
-            "median_us": 3191.55,
-            "p95_us": 6321.4,
+            "median_us": 2963.5,
+            "p95_us": 5488.8,
             "outcomes": {
               "correct": 96
             }
           },
           "relation": {
             "n": 48,
-            "median_us": 1895.45,
-            "p95_us": 5503.1,
+            "median_us": 1658.15,
+            "p95_us": 4771.6,
             "outcomes": {
               "false_negative": 12,
               "correct": 12,
@@ -277,241 +302,250 @@
               "false_positive": 12
             }
           },
+          "absolute_value": {
+            "n": 72,
+            "median_us": 930.95,
+            "p95_us": 15369.3,
+            "outcomes": {
+              "false_negative": 48,
+              "correct": 24
+            }
+          },
           "completion": {
             "n": 24,
-            "median_us": 1052.75,
-            "p95_us": 1384.2,
+            "median_us": 1322.2,
+            "p95_us": 1495.3,
             "outcomes": {
               "correct": 24
             }
           },
           "malformed": {
             "n": 12,
-            "median_us": 489.75,
-            "p95_us": 649.6,
+            "median_us": 555.35,
+            "p95_us": 838.9,
             "outcomes": {
               "decided_unlabelled": 12
             }
           }
         },
-        "sweep_pairs_per_sec": 493.8
+        "sweep_pairs_per_sec": 430.3
       },
       "compare_prepared_only": {
         "n": 64,
-        "median_us": 2.8,
-        "p95_us": 4.9
+        "median_us": 2.7,
+        "p95_us": 2.9
       },
       "both_operands_cached": {
         "n": 192,
-        "median_us": 21.1,
-        "p95_us": 1980.1,
+        "median_us": 20.8,
+        "p95_us": 1960.3,
         "outcomes": {
           "correct": 192
         }
       },
       "distinct_fractions": {
         "n": 32,
-        "median_us": 1677.95,
-        "p95_us": 2127.9,
+        "median_us": 1601.45,
+        "p95_us": 2291.7,
         "outcomes": {
           "correct": 32
         }
       },
       "warm_prepare": {
         "n": 32,
-        "median_us": 75.55,
-        "p95_us": 133.3
+        "median_us": 59.85,
+        "p95_us": 90.5
       },
       "warm_candidate_with_prepared_ref": {
         "n": 32,
-        "median_us": 65.9,
-        "p95_us": 99.4
+        "median_us": 71.05,
+        "p95_us": 113.4
       },
-      "python_traced_peak_bytes_one_sweep": 178952,
+      "python_traced_peak_bytes_one_sweep": 354475,
       "serial_common_batch": {
         "n": 9,
-        "median_us": 77790.4,
-        "p95_us": 80998.3,
+        "median_us": 75594.8,
+        "p95_us": 107084.5,
         "pairs": 128,
-        "pairs_per_sec": 1645.4
+        "pairs_per_sec": 1693.2
       },
-      "peak_rss_mib": 71.61
+      "peak_rss_mib": 71.67
     },
     "mathhook": {
-      "import_and_init_us": 4962.1,
-      "first_pair_us": 1670.1,
+      "import_and_init_us": 2796385.4,
+      "first_pair_us": 1680.6,
       "ref_cache_off": {
         "groups": {
           "fraction": {
             "n": 96,
-            "median_us": 1332.2,
-            "p95_us": 1589.3,
+            "median_us": 1460.4,
+            "p95_us": 1934.7,
             "outcomes": {
               "correct": 96
             }
           },
           "polynomial": {
             "n": 96,
-            "median_us": 1373.45,
-            "p95_us": 1644.8,
+            "median_us": 1453.05,
+            "p95_us": 1784.9,
             "outcomes": {
               "correct": 96
             }
           }
         },
-        "sweep_pairs_per_sec": 721.0
+        "sweep_pairs_per_sec": 670.0
       },
       "ref_cache_on": {
         "groups": {
           "fraction": {
             "n": 96,
-            "median_us": 594.85,
-            "p95_us": 739.7,
+            "median_us": 632.65,
+            "p95_us": 863.6,
             "outcomes": {
               "correct": 96
             }
           },
           "polynomial": {
             "n": 96,
-            "median_us": 619.8,
-            "p95_us": 762.6,
+            "median_us": 646.6,
+            "p95_us": 929.8,
             "outcomes": {
               "correct": 96
             }
           }
         },
-        "sweep_pairs_per_sec": 1625.7
+        "sweep_pairs_per_sec": 1534.1
       },
       "compare_prepared_only": {
         "n": 64,
-        "median_us": 2.0,
-        "p95_us": 2.2
+        "median_us": 1.9,
+        "p95_us": 3.3
       },
       "both_operands_cached": {
         "n": 192,
-        "median_us": 2.85,
-        "p95_us": 14.5,
+        "median_us": 2.8,
+        "p95_us": 14.7,
         "outcomes": {
           "correct": 192
         }
       },
       "distinct_fractions": {
         "n": 32,
-        "median_us": 1212.35,
-        "p95_us": 1503.8,
+        "median_us": 1229.2,
+        "p95_us": 2213.0,
         "outcomes": {
           "correct": 32
         }
       },
       "warm_prepare": {
         "n": 32,
-        "median_us": 596.35,
-        "p95_us": 738.1
+        "median_us": 607.75,
+        "p95_us": 844.6
       },
       "warm_candidate_with_prepared_ref": {
         "n": 32,
-        "median_us": 612.5,
-        "p95_us": 727.6
+        "median_us": 608.2,
+        "p95_us": 677.8
       },
       "python_traced_peak_bytes_one_sweep": 248,
       "serial_common_batch": {
         "n": 9,
-        "median_us": 85104.2,
-        "p95_us": 96096.5,
+        "median_us": 88158.3,
+        "p95_us": 92114.5,
         "pairs": 128,
-        "pairs_per_sec": 1504.0
+        "pairs_per_sec": 1451.9
       },
-      "peak_rss_mib": 30.86
+      "peak_rss_mib": 30.88
     },
     "sympy": {
-      "import_and_init_us": 487591.1,
-      "first_pair_us": 779.4,
+      "import_and_init_us": 445119.9,
+      "first_pair_us": 711.2,
       "ref_cache_off": {
         "groups": {
           "fraction": {
             "n": 96,
-            "median_us": 383.45,
-            "p95_us": 576.9,
+            "median_us": 356.8,
+            "p95_us": 488.9,
             "outcomes": {
               "correct": 96
             }
           },
           "polynomial": {
             "n": 96,
-            "median_us": 428.55,
-            "p95_us": 568.3,
+            "median_us": 385.2,
+            "p95_us": 513.6,
             "outcomes": {
               "correct": 96
             }
           }
         },
-        "sweep_pairs_per_sec": 2342.4
+        "sweep_pairs_per_sec": 2566.7
       },
       "ref_cache_on": {
         "groups": {
           "fraction": {
             "n": 96,
-            "median_us": 193.75,
-            "p95_us": 290.7,
+            "median_us": 175.45,
+            "p95_us": 212.3,
             "outcomes": {
               "correct": 96
             }
           },
           "polynomial": {
             "n": 96,
-            "median_us": 224.3,
-            "p95_us": 360.3,
+            "median_us": 196.9,
+            "p95_us": 241.4,
             "outcomes": {
               "correct": 96
             }
           }
         },
-        "sweep_pairs_per_sec": 4695.8
+        "sweep_pairs_per_sec": 5351.0
       },
       "compare_prepared_only": {
         "n": 64,
         "median_us": 1.7,
-        "p95_us": 1.9
+        "p95_us": 3.4
       },
       "both_operands_cached": {
         "n": 192,
         "median_us": 2.5,
-        "p95_us": 4.8,
+        "p95_us": 4.7,
         "outcomes": {
           "correct": 192
         }
       },
       "distinct_fractions": {
         "n": 32,
-        "median_us": 425.9,
-        "p95_us": 618.9,
+        "median_us": 368.1,
+        "p95_us": 464.4,
         "outcomes": {
           "correct": 32
         }
       },
       "warm_prepare": {
         "n": 32,
-        "median_us": 201.9,
-        "p95_us": 274.4
+        "median_us": 164.85,
+        "p95_us": 201.5
       },
       "warm_candidate_with_prepared_ref": {
         "n": 32,
-        "median_us": 202.85,
-        "p95_us": 286.4
+        "median_us": 170.2,
+        "p95_us": 200.5
       },
       "python_traced_peak_bytes_one_sweep": 56912,
       "serial_common_batch": {
         "n": 9,
-        "median_us": 26213.5,
-        "p95_us": 28538.7,
+        "median_us": 24012.8,
+        "p95_us": 24832.1,
         "pairs": 128,
-        "pairs_per_sec": 4883.0
+        "pairs_per_sec": 5330.5
       },
-      "peak_rss_mib": 61.17
+      "peak_rss_mib": 61.27
     },
     "fraction": {
-      "import_and_init_us": 6.5,
-      "first_pair_us": 28.9,
+      "import_and_init_us": 5.0,
+      "first_pair_us": 32.1,
       "integer_literal_only": {
         "n": 768,
         "median_us": 0.2,
@@ -522,26 +556,26 @@
           "fraction": {
             "n": 96,
             "median_us": 3.1,
-            "p95_us": 4.2,
+            "p95_us": 5.7,
             "outcomes": {
               "correct": 96
             }
           }
         },
-        "sweep_pairs_per_sec": 289330.9
+        "sweep_pairs_per_sec": 291439.0
       },
       "ref_cache_on": {
         "groups": {
           "fraction": {
             "n": 96,
             "median_us": 1.8,
-            "p95_us": 2.0,
+            "p95_us": 1.9,
             "outcomes": {
               "correct": 96
             }
           }
         },
-        "sweep_pairs_per_sec": 459770.1
+        "sweep_pairs_per_sec": 463768.1
       },
       "compare_prepared_only": {
         "n": 64,
@@ -551,7 +585,7 @@
       "both_operands_cached": {
         "n": 96,
         "median_us": 0.4,
-        "p95_us": 0.5,
+        "p95_us": 0.6,
         "outcomes": {
           "correct": 96
         }
@@ -559,58 +593,58 @@
       "distinct_fractions": {
         "n": 32,
         "median_us": 3.2,
-        "p95_us": 4.4,
+        "p95_us": 4.2,
         "outcomes": {
           "correct": 32
         }
       },
       "warm_prepare": {
         "n": 32,
-        "median_us": 1.3,
+        "median_us": 1.4,
         "p95_us": 1.6
       },
       "warm_candidate_with_prepared_ref": {
         "n": 32,
-        "median_us": 1.7,
-        "p95_us": 1.9
+        "median_us": 1.8,
+        "p95_us": 2.2
       },
       "python_traced_peak_bytes_one_sweep": 1820,
-      "peak_rss_mib": 26.89
+      "peak_rss_mib": 27.03
     },
     "texform": {
-      "parser_init_us": 2872.6,
+      "parser_init_us": 2767326.8,
       "parse_only": {
         "n": 192,
         "median_us": 1.6,
-        "p95_us": 2.7
+        "p95_us": 2.4
       },
-      "peak_rss_mib": 28.18
+      "peak_rss_mib": 28.32
     },
     "math-verify@ba3d3aaff23b3f4cac7a14672b4f6e293d97c98b": {
-      "import_and_init_us": 551108.9,
-      "first_pair_us": 52207.6,
+      "import_and_init_us": 510107.4,
+      "first_pair_us": 49628.7,
       "ref_cache_off": {
         "groups": {
           "fraction": {
             "n": 96,
-            "median_us": 1604.9,
-            "p95_us": 2049.9,
+            "median_us": 1529.4,
+            "p95_us": 1860.1,
             "outcomes": {
               "correct": 96
             }
           },
           "polynomial": {
             "n": 96,
-            "median_us": 4157.6,
-            "p95_us": 7646.8,
+            "median_us": 3993.0,
+            "p95_us": 6844.4,
             "outcomes": {
               "correct": 96
             }
           },
           "relation": {
             "n": 48,
-            "median_us": 2331.9,
-            "p95_us": 6369.8,
+            "median_us": 2097.85,
+            "p95_us": 5971.8,
             "outcomes": {
               "false_negative": 12,
               "correct": 12,
@@ -618,47 +652,56 @@
               "false_positive": 12
             }
           },
+          "absolute_value": {
+            "n": 72,
+            "median_us": 2037.35,
+            "p95_us": 16490.1,
+            "outcomes": {
+              "false_negative": 48,
+              "correct": 24
+            }
+          },
           "completion": {
             "n": 24,
-            "median_us": 1289.45,
-            "p95_us": 1634.8,
+            "median_us": 1395.85,
+            "p95_us": 1605.0,
             "outcomes": {
               "correct": 24
             }
           },
           "malformed": {
             "n": 12,
-            "median_us": 954.7,
-            "p95_us": 1247.4,
+            "median_us": 888.8,
+            "p95_us": 1440.2,
             "outcomes": {
               "decided_unlabelled": 12
             }
           }
         },
-        "sweep_pairs_per_sec": 371.7
+        "sweep_pairs_per_sec": 332.6
       },
       "ref_cache_on": {
         "groups": {
           "fraction": {
             "n": 96,
-            "median_us": 829.75,
-            "p95_us": 1214.5,
+            "median_us": 769.7,
+            "p95_us": 1010.7,
             "outcomes": {
               "correct": 96
             }
           },
           "polynomial": {
             "n": 96,
-            "median_us": 3251.6,
-            "p95_us": 6348.4,
+            "median_us": 3072.7,
+            "p95_us": 5903.6,
             "outcomes": {
               "correct": 96
             }
           },
           "relation": {
             "n": 48,
-            "median_us": 1836.9,
-            "p95_us": 5027.1,
+            "median_us": 1553.1,
+            "p95_us": 4417.7,
             "outcomes": {
               "false_negative": 12,
               "correct": 12,
@@ -666,164 +709,33 @@
               "false_positive": 12
             }
           },
+          "absolute_value": {
+            "n": 72,
+            "median_us": 947.9,
+            "p95_us": 14954.4,
+            "outcomes": {
+              "false_negative": 48,
+              "correct": 24
+            }
+          },
           "completion": {
             "n": 24,
-            "median_us": 1115.85,
-            "p95_us": 1506.7,
+            "median_us": 1297.3,
+            "p95_us": 1408.3,
             "outcomes": {
               "correct": 24
             }
           },
           "malformed": {
             "n": 12,
-            "median_us": 471.8,
-            "p95_us": 563.3,
+            "median_us": 477.95,
+            "p95_us": 592.6,
             "outcomes": {
               "decided_unlabelled": 12
             }
           }
         },
-        "sweep_pairs_per_sec": 502.4
-      },
-      "compare_prepared_only": {
-        "n": 64,
-        "median_us": 2.8,
-        "p95_us": 2.9
-      },
-      "both_operands_cached": {
-        "n": 192,
-        "median_us": 25.7,
-        "p95_us": 2021.3,
-        "outcomes": {
-          "correct": 192
-        }
-      },
-      "distinct_fractions": {
-        "n": 32,
-        "median_us": 1626.65,
-        "p95_us": 2069.7,
-        "outcomes": {
-          "correct": 32
-        }
-      },
-      "warm_prepare": {
-        "n": 32,
-        "median_us": 62.2,
-        "p95_us": 96.9
-      },
-      "warm_candidate_with_prepared_ref": {
-        "n": 32,
-        "median_us": 66.35,
-        "p95_us": 99.0
-      },
-      "python_traced_peak_bytes_one_sweep": 180123,
-      "serial_common_batch": {
-        "n": 9,
-        "median_us": 77459.2,
-        "p95_us": 79695.4,
-        "pairs": 128,
-        "pairs_per_sec": 1652.5
-      },
-      "peak_rss_mib": 71.41
-    },
-    "math-verify@eb44afc815f1ed9d10a91836c2246b8c17c3da97": {
-      "import_and_init_us": 529946.1,
-      "first_pair_us": 51868.9,
-      "ref_cache_off": {
-        "groups": {
-          "fraction": {
-            "n": 96,
-            "median_us": 1619.75,
-            "p95_us": 2072.0,
-            "outcomes": {
-              "correct": 96
-            }
-          },
-          "polynomial": {
-            "n": 96,
-            "median_us": 4048.5,
-            "p95_us": 7523.4,
-            "outcomes": {
-              "correct": 96
-            }
-          },
-          "relation": {
-            "n": 48,
-            "median_us": 2285.1,
-            "p95_us": 6135.4,
-            "outcomes": {
-              "false_negative": 12,
-              "correct": 12,
-              "error_ValueError": 12,
-              "false_positive": 12
-            }
-          },
-          "completion": {
-            "n": 24,
-            "median_us": 1181.0,
-            "p95_us": 1478.5,
-            "outcomes": {
-              "correct": 24
-            }
-          },
-          "malformed": {
-            "n": 12,
-            "median_us": 973.9,
-            "p95_us": 1096.5,
-            "outcomes": {
-              "decided_unlabelled": 12
-            }
-          }
-        },
-        "sweep_pairs_per_sec": 372.7
-      },
-      "ref_cache_on": {
-        "groups": {
-          "fraction": {
-            "n": 96,
-            "median_us": 799.4,
-            "p95_us": 1061.7,
-            "outcomes": {
-              "correct": 96
-            }
-          },
-          "polynomial": {
-            "n": 96,
-            "median_us": 3164.05,
-            "p95_us": 6041.1,
-            "outcomes": {
-              "correct": 96
-            }
-          },
-          "relation": {
-            "n": 48,
-            "median_us": 1752.0,
-            "p95_us": 5168.6,
-            "outcomes": {
-              "false_negative": 12,
-              "correct": 12,
-              "error_ValueError": 12,
-              "false_positive": 12
-            }
-          },
-          "completion": {
-            "n": 24,
-            "median_us": 1011.1,
-            "p95_us": 1138.3,
-            "outcomes": {
-              "correct": 24
-            }
-          },
-          "malformed": {
-            "n": 12,
-            "median_us": 462.45,
-            "p95_us": 535.9,
-            "outcomes": {
-              "decided_unlabelled": 12
-            }
-          }
-        },
-        "sweep_pairs_per_sec": 512.5
+        "sweep_pairs_per_sec": 435.3
       },
       "compare_prepared_only": {
         "n": 64,
@@ -832,39 +744,197 @@
       },
       "both_operands_cached": {
         "n": 192,
-        "median_us": 19.0,
-        "p95_us": 1991.2,
+        "median_us": 21.8,
+        "p95_us": 2151.0,
         "outcomes": {
           "correct": 192
         }
       },
       "distinct_fractions": {
         "n": 32,
-        "median_us": 1697.7,
-        "p95_us": 2219.3,
+        "median_us": 1676.95,
+        "p95_us": 2017.7,
         "outcomes": {
           "correct": 32
         }
       },
       "warm_prepare": {
         "n": 32,
-        "median_us": 64.1,
-        "p95_us": 100.1
+        "median_us": 64.05,
+        "p95_us": 149.2
       },
       "warm_candidate_with_prepared_ref": {
         "n": 32,
-        "median_us": 67.65,
-        "p95_us": 100.0
+        "median_us": 66.9,
+        "p95_us": 138.4
       },
-      "python_traced_peak_bytes_one_sweep": 179980,
+      "python_traced_peak_bytes_one_sweep": 354616,
       "serial_common_batch": {
         "n": 9,
-        "median_us": 80657.0,
-        "p95_us": 84911.1,
+        "median_us": 76735.5,
+        "p95_us": 104242.2,
         "pairs": 128,
-        "pairs_per_sec": 1587.0
+        "pairs_per_sec": 1668.1
       },
-      "peak_rss_mib": 71.16
+      "peak_rss_mib": 71.12
+    },
+    "math-verify@eb44afc815f1ed9d10a91836c2246b8c17c3da97": {
+      "import_and_init_us": 508781.7,
+      "first_pair_us": 50453.2,
+      "ref_cache_off": {
+        "groups": {
+          "fraction": {
+            "n": 96,
+            "median_us": 1538.0,
+            "p95_us": 1789.1,
+            "outcomes": {
+              "correct": 96
+            }
+          },
+          "polynomial": {
+            "n": 96,
+            "median_us": 3940.95,
+            "p95_us": 7265.9,
+            "outcomes": {
+              "correct": 96
+            }
+          },
+          "relation": {
+            "n": 48,
+            "median_us": 2088.9,
+            "p95_us": 5805.8,
+            "outcomes": {
+              "false_negative": 12,
+              "correct": 12,
+              "error_ValueError": 12,
+              "false_positive": 12
+            }
+          },
+          "absolute_value": {
+            "n": 72,
+            "median_us": 1984.05,
+            "p95_us": 17279.9,
+            "outcomes": {
+              "false_negative": 48,
+              "correct": 24
+            }
+          },
+          "completion": {
+            "n": 24,
+            "median_us": 1404.4,
+            "p95_us": 1740.1,
+            "outcomes": {
+              "correct": 24
+            }
+          },
+          "malformed": {
+            "n": 12,
+            "median_us": 981.5,
+            "p95_us": 1205.1,
+            "outcomes": {
+              "decided_unlabelled": 12
+            }
+          }
+        },
+        "sweep_pairs_per_sec": 324.4
+      },
+      "ref_cache_on": {
+        "groups": {
+          "fraction": {
+            "n": 96,
+            "median_us": 783.95,
+            "p95_us": 1130.0,
+            "outcomes": {
+              "correct": 96
+            }
+          },
+          "polynomial": {
+            "n": 96,
+            "median_us": 3021.85,
+            "p95_us": 5948.7,
+            "outcomes": {
+              "correct": 96
+            }
+          },
+          "relation": {
+            "n": 48,
+            "median_us": 1661.65,
+            "p95_us": 4781.1,
+            "outcomes": {
+              "false_negative": 12,
+              "correct": 12,
+              "error_ValueError": 12,
+              "false_positive": 12
+            }
+          },
+          "absolute_value": {
+            "n": 72,
+            "median_us": 997.6,
+            "p95_us": 15250.4,
+            "outcomes": {
+              "false_negative": 48,
+              "correct": 24
+            }
+          },
+          "completion": {
+            "n": 24,
+            "median_us": 1333.8,
+            "p95_us": 1584.3,
+            "outcomes": {
+              "correct": 24
+            }
+          },
+          "malformed": {
+            "n": 12,
+            "median_us": 519.55,
+            "p95_us": 697.2,
+            "outcomes": {
+              "decided_unlabelled": 12
+            }
+          }
+        },
+        "sweep_pairs_per_sec": 427.8
+      },
+      "compare_prepared_only": {
+        "n": 64,
+        "median_us": 2.8,
+        "p95_us": 4.9
+      },
+      "both_operands_cached": {
+        "n": 192,
+        "median_us": 30.3,
+        "p95_us": 2795.9,
+        "outcomes": {
+          "correct": 192
+        }
+      },
+      "distinct_fractions": {
+        "n": 32,
+        "median_us": 2251.4,
+        "p95_us": 2833.8,
+        "outcomes": {
+          "correct": 32
+        }
+      },
+      "warm_prepare": {
+        "n": 32,
+        "median_us": 81.9,
+        "p95_us": 176.2
+      },
+      "warm_candidate_with_prepared_ref": {
+        "n": 32,
+        "median_us": 110.0,
+        "p95_us": 162.3
+      },
+      "python_traced_peak_bytes_one_sweep": 354999,
+      "serial_common_batch": {
+        "n": 9,
+        "median_us": 81884.2,
+        "p95_us": 118445.2,
+        "pairs": 128,
+        "pairs_per_sec": 1563.2
+      },
+      "peak_rss_mib": 71.14
     }
   }
 }

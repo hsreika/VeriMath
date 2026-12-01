@@ -71,6 +71,7 @@ def test_bindings_lifecycle_and_accounting():
 
 def test_trl_reward_contract():
     reward = make_reward()
+    assert reward([r"Thus $\boxed{|x|<1}$.", "|x|<=1"], ["-1<x<1"]*2) == [1., 0.]
     responses = ["Here is my result. " + r"\boxed{.5}", [{"role": "assistant", "content": "2"}], "1/0"]
     assert reward(completions=responses, ground_truth=["1/2","1","1"], prompts=[]) == [1., 0., None]
     assert make_reward(lambda r: -0.25)(["1/0"], ["1"]) == [-0.25]
@@ -88,6 +89,9 @@ def test_python_text_boundary_and_prepared_comparison():
     a, b = v.prepare("1<x<3"), v.prepare("3>x>1")
     assert a.compare(b).equivalent is True
     assert a.compare(v.prepare("x")).status == "inconclusive"
+    assert v.prepare("|x|=x").compare(v.prepare("x>=0")).equivalent
+    results = Verifier(bits=5).verify_batch([("1=1", "|16*x| < 16*x+1"), ("1=1","|x|>=0")])
+    assert [(r.status, r.side) for r in results] == [("resource_limit_exceeded", "actual"), ("equivalent", None)]
     with pytest.raises(VerificationError) as exc:
         v.verify_batch([("1", " " * 4096)] * 2048)
     assert exc.value.result.side == "batch"

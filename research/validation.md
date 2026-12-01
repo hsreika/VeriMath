@@ -12,7 +12,7 @@ The [probe](check_upstream.py) records the actual verdict or exception beside a 
 | --- | --- | --- |
 | [#102](https://github.com/huggingface/Math-Verify/issues/102) | Command-argument fraction shorthand failed against its braced equivalent. | Require braces. Pi and radicals are outside this fragment. |
 | [#100](https://github.com/huggingface/Math-Verify/issues/100) | Swapping the sides of a disequality raised KeyError. | Compare the excluded point. |
-| [#98](https://github.com/huggingface/Math-Verify/issues/98) | An absolute-value inequality failed against its equivalent open interval. | Mark absolute-value syntax unsupported. |
+| [#98](https://github.com/huggingface/Math-Verify/issues/98) | An absolute-value inequality failed against its equivalent open interval. | RC2 compares affine absolute values by their exact real solution sets. |
 | [#96](https://github.com/huggingface/Math-Verify/issues/96) | A reversed affine chain returned false. | Intersect adjacent comparisons. |
 | [#93](https://github.com/huggingface/Math-Verify/issues/93) | A redundant link raised ValueError. | The reported example appends the true proposition 3 < 5. The solution set stays the same. |
 | [#87](https://github.com/huggingface/Math-Verify/issues/87) | A true equation matched a false equation. | Compare empty and full sets. Two false constant predicates do have the same solution set under this contract. |

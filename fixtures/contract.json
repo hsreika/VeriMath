@@ -1,5 +1,180 @@
 [
   {
+    "expected": "|x|<1",
+    "actual": "-1<x<1",
+    "status": "equivalent",
+    "reason": "open unit interval, Math-Verify #98",
+    "completion": false
+  },
+  {
+    "expected": "-1<=x<=2",
+    "actual": "abs(2*x-1)<=3",
+    "status": "equivalent",
+    "reason": "solving both linear bounds includes both endpoints",
+    "completion": false
+  },
+  {
+    "expected": "|x|<2",
+    "actual": "-2<=x<2",
+    "status": "not_equivalent",
+    "reason": "the left endpoint separates the predicates",
+    "completion": false
+  },
+  {
+    "expected": "1<|x|<2",
+    "actual": "2>|-x|>1",
+    "status": "equivalent",
+    "reason": "two disjoint open intervals",
+    "completion": false
+  },
+  {
+    "expected": "|x|>1",
+    "actual": "x>1",
+    "status": "not_equivalent",
+    "reason": "x = -2 lies in the left ray",
+    "completion": false
+  },
+  {
+    "expected": "|x-1|=2",
+    "actual": "|2*x-2|=4",
+    "status": "equivalent",
+    "reason": "the two isolated roots are -1 and 3",
+    "completion": false
+  },
+  {
+    "expected": "|x-1|!=2",
+    "actual": "x!=3",
+    "status": "not_equivalent",
+    "reason": "the excluded point -1 matters",
+    "completion": false
+  },
+  {
+    "expected": "|x|=x",
+    "actual": "0<=x",
+    "status": "equivalent",
+    "reason": "the negative half-line fails the equality",
+    "completion": false
+  },
+  {
+    "expected": "|x| < x",
+    "actual": "1=0",
+    "status": "equivalent",
+    "reason": "magnitude is always at least the signed value",
+    "completion": false
+  },
+  {
+    "expected": "x<|x|",
+    "actual": "x<0",
+    "status": "equivalent",
+    "reason": "strict comparison with the signed value",
+    "completion": false
+  },
+  {
+    "expected": "|x|=-2",
+    "actual": "1=0",
+    "status": "equivalent",
+    "reason": "negative right-hand side has no solutions",
+    "completion": false
+  },
+  {
+    "expected": "|x|>=0",
+    "actual": "1=1",
+    "status": "equivalent",
+    "reason": "coincident roots of the two factors",
+    "completion": false
+  },
+  {
+    "expected": "|x|!=0",
+    "actual": "x!=0",
+    "status": "equivalent",
+    "reason": "a single missing point",
+    "completion": false
+  },
+  {
+    "expected": "|x+1| <= |x-1|",
+    "actual": "x<=0",
+    "status": "equivalent",
+    "reason": "closer to -1 than to 1, including the midpoint",
+    "completion": false
+  },
+  {
+    "expected": "|x|=|-x|",
+    "actual": "1=1",
+    "status": "equivalent",
+    "reason": "one affine factor is identically zero",
+    "completion": false
+  },
+  {
+    "expected": "0<x<=|x|!=1",
+    "actual": "0<x!=1",
+    "status": "equivalent",
+    "reason": "coincident boundary changes and a puncture",
+    "completion": false
+  },
+  {
+    "expected": "\\left|x-\\frac{1}{3}\\right|<=0",
+    "actual": "\\lvert 3*x-1\\rvert=0",
+    "status": "equivalent",
+    "reason": "sized and named TeX delimiters with an exact rational endpoint",
+    "completion": false
+  },
+  {
+    "expected": "1/2",
+    "actual": "abs(-1/4)+|-.25|",
+    "status": "equivalent",
+    "reason": "constant absolute values in arithmetic",
+    "completion": false
+  },
+  {
+    "expected": "1",
+    "actual": "|x|",
+    "status": "unsupported_expression",
+    "reason": "standalone nonconstant magnitude",
+    "completion": false
+  },
+  {
+    "expected": "1",
+    "actual": "|x|+1<2",
+    "status": "unsupported_expression",
+    "reason": "arithmetic on a nonconstant magnitude",
+    "completion": false
+  },
+  {
+    "expected": "1",
+    "actual": "|x^2|<4",
+    "status": "unsupported_expression",
+    "reason": "non-affine magnitude",
+    "completion": false
+  },
+  {
+    "expected": "1",
+    "actual": "|x|<x^2",
+    "status": "unsupported_expression",
+    "reason": "non-affine signed operand",
+    "completion": false
+  },
+  {
+    "expected": "1",
+    "actual": "|x/0|<1",
+    "status": "inconclusive",
+    "reason": "division by zero before magnitude",
+    "completion": false
+  },
+  {
+    "expected": "1",
+    "actual": "|x<1",
+    "status": "parse_failure",
+    "reason": "missing closing bar",
+    "completion": false
+  },
+  {
+    "expected": "1",
+    "actual": "\\left|x\\rvert<1",
+    "status": "parse_failure",
+    "reason": "mismatched TeX absolute-value delimiters",
+    "completion": false
+  },
+  {
     "expected": "1/4",
     "actual": "<think>Try \\boxed{2}.</think> Thus \\(\\boxed{\\dfrac{1}{4}}\\).",
     "status": "equivalent",
@@ -226,8 +401,8 @@
   {
     "expected": "1",
     "actual": "|x|<1",
-    "status": "unsupported_expression",
-    "reason": "absolute value outside grammar; #98",
+    "status": "inconclusive",
+    "reason": "scalar versus supported absolute-value predicate",
     "completion": false
   },
   {

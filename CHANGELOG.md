@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.0-rc.2 · local candidate
+
+- Compare all six relation operators with affine absolute values on either side, including chained constraints and disconnected solution sets.
+- Support vertical bars, abs(...), and named or sized TeX bars. Constant absolute values also work inside scalar arithmetic.
+- Compare generated chains against an independent piecewise-affine oracle and report a dedicated absolute-value benchmark.
+
 ## 0.1.0-rc.1 · local candidate
 
 - Exact polynomial and affine solution-set verification with typed outcomes.

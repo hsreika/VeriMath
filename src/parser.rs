@@ -1,5 +1,5 @@
 use crate::algebra::{Poly, decimal};
-use crate::relation::{Op, Solution};
+use crate::relation::{Conjunction, Op, Term};
 use crate::{Budget, Extraction, Fault, Status, Value};
 
 fn unbox(s: &str) -> Result<(&str, &str), Fault> {
@@ -96,6 +96,12 @@ enum Kind<'a> {
     LBrace,
     RBrace,
     Frac,
+    Abs,
+    Bar,
+    LVert,
+    RVert,
+    LeftBar,
+    RightBar,
     Relation(Op),
     End,
 }
@@ -141,7 +147,7 @@ fn lex<'a>(mut s: &'a str, mut offset: usize, b: &mut Budget) -> Result<Vec<Toke
             }
             b'a'..=b'z' | b'A'..=b'Z' | b'\\' => {
                 let start = usize::from(bytes[0] == b'\\');
-                let len = start
+                let mut len = start
                     + bytes[start..]
                         .iter()
                         .take_while(|c| c.is_ascii_alphabetic())
@@ -149,6 +155,17 @@ fn lex<'a>(mut s: &'a str, mut offset: usize, b: &mut Budget) -> Result<Vec<Toke
                 (
                     match &s[..len] {
                         "x" => X,
+                        "abs" => Abs,
+                        r"\lvert" => LVert,
+                        r"\rvert" => RVert,
+                        r"\left" if s[len..].starts_with('|') => {
+                            len += 1;
+                            LeftBar
+                        }
+                        r"\right" if s[len..].starts_with('|') => {
+                            len += 1;
+                            RightBar
+                        }
                         r"\frac" | r"\dfrac" | r"\tfrac" => Frac,
                         r"\cdot" | r"\times" => Mul,
                         r"\le" | r"\leq" => Relation(Op::Le),
@@ -180,6 +197,7 @@ fn lex<'a>(mut s: &'a str, mut offset: usize, b: &mut Budget) -> Result<Vec<Toke
                             '*' | '×' => Mul,
                             '/' => Div,
                             '^' => Pow,
+                            '|' => Bar,
                             '(' => LParen,
                             ')' => RParen,
                             '{' => LBrace,
@@ -242,14 +260,13 @@ impl<'a> Parser<'a, '_, '_> {
         let mut lhs = self.sum(0)?;
         if !matches!(self.peek(), Kind::Relation(_)) {
             self.end()?;
-            return Ok(Value::Scalar(lhs));
+            return Ok(Value::Scalar(lhs.polynomial()?));
         }
-        let mut solution = Solution::default();
+        let mut solution = Conjunction::default();
         while let Kind::Relation(op) = self.peek() {
             self.cursor += 1;
             let rhs = self.sum(0)?;
-            let diff = lhs.add(&rhs, true, self.budget)?;
-            solution.intersect(diff, op, self.budget)?;
+            solution.intersect(lhs, op, &rhs, self.budget)?;
             lhs = rhs;
         }
         self.end()?;
@@ -267,38 +284,43 @@ impl<'a> Parser<'a, '_, '_> {
         }
     }
 
-    fn sum(&mut self, depth: usize) -> Result<Poly, Fault> {
+    fn sum(&mut self, depth: usize) -> Result<Term, Fault> {
         let mut lhs = self.product(depth)?;
         while matches!(self.peek(), Kind::Plus | Kind::Minus) {
             let subtract = self.peek() == Kind::Minus;
             self.cursor += 1;
-            lhs = lhs.add(&self.product(depth)?, subtract, self.budget)?;
+            let left = lhs.polynomial()?;
+            let right = self.product(depth)?.polynomial()?;
+            lhs = Term::Polynomial(left.add(&right, subtract, self.budget)?);
         }
         Ok(lhs)
     }
 
-    fn product(&mut self, depth: usize) -> Result<Poly, Fault> {
+    fn product(&mut self, depth: usize) -> Result<Term, Fault> {
         let mut lhs = self.signed(depth)?;
         while matches!(self.peek(), Kind::Mul | Kind::Div) {
             let divide = self.peek() == Kind::Div;
             self.cursor += 1;
-            let rhs = self.signed(depth)?;
-            lhs = if divide {
-                lhs.div(rhs, self.budget)?
+            let left = lhs.polynomial()?;
+            let right = self.signed(depth)?.polynomial()?;
+            lhs = Term::Polynomial(if divide {
+                left.div(right, self.budget)?
             } else {
-                lhs.mul(&rhs, self.budget)?
-            };
+                left.mul(&right, self.budget)?
+            });
         }
         Ok(lhs)
     }
 
-    fn signed(&mut self, depth: usize) -> Result<Poly, Fault> {
+    fn signed(&mut self, depth: usize) -> Result<Term, Fault> {
         if depth > self.budget.limits.depth {
             return Err(Fault::limit("syntax depth exceeded").at(self.offset()));
         }
         self.budget.charge(1)?;
         if self.take(Kind::Minus) {
-            return Ok(self.signed(depth + 1)?.neg());
+            return Ok(Term::Polynomial(
+                self.signed(depth + 1)?.polynomial()?.neg(),
+            ));
         }
         if self.take(Kind::Plus) {
             return self.signed(depth + 1);
@@ -306,11 +328,11 @@ impl<'a> Parser<'a, '_, '_> {
         let base = match self.peek() {
             Kind::Number(s) => {
                 self.cursor += 1;
-                Poly::constant(decimal(s, self.budget)?)
+                Term::Polynomial(Poly::constant(decimal(s, self.budget)?))
             }
             Kind::X => {
                 self.cursor += 1;
-                Poly::variable(self.budget)?
+                Term::Polynomial(Poly::variable(self.budget)?)
             }
             Kind::LParen => {
                 self.cursor += 1;
@@ -322,7 +344,22 @@ impl<'a> Parser<'a, '_, '_> {
                 self.cursor += 1;
                 let a = self.group(depth)?;
                 let b = self.group(depth)?;
-                a.div(b, self.budget)?
+                Term::Polynomial(a.div(b, self.budget)?)
+            }
+            open @ (Kind::Bar | Kind::Abs | Kind::LVert | Kind::LeftBar) => {
+                self.cursor += 1;
+                let close = match open {
+                    Kind::Abs => {
+                        self.require(Kind::LParen, "abs requires a parenthesized argument")?;
+                        Kind::RParen
+                    }
+                    Kind::LVert => Kind::RVert,
+                    Kind::LeftBar => Kind::RightBar,
+                    _ => Kind::Bar,
+                };
+                let inner = self.sum(depth + 1)?;
+                self.require(close, "expected matching absolute-value delimiter")?;
+                inner.absolute()?
             }
             Kind::LBrace => {
                 return Err(
@@ -353,14 +390,14 @@ impl<'a> Parser<'a, '_, '_> {
         if braced {
             self.require(Kind::RBrace, "expected closing exponent brace")?;
         }
-        base.pow(n, self.budget)
+        Ok(Term::Polynomial(base.polynomial()?.pow(n, self.budget)?))
     }
 
     fn group(&mut self, depth: usize) -> Result<Poly, Fault> {
         self.require(Kind::LBrace, "fraction arguments require braces")?;
         let value = self.sum(depth + 1)?;
         self.require(Kind::RBrace, "expected closing fraction brace")?;
-        Ok(value)
+        value.polynomial()
     }
 }
 

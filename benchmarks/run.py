@@ -32,6 +32,12 @@ def corpus():
     row("relation", "x<2", "x<=2", False)
     row("relation", "1<x<3", "1<x<3<5", True)
     row("relation", "3=4", "1=1", False)
+    row("absolute_value", "|x|<1", "-1<x<1", True)
+    row("absolute_value", "|2*x-1|<=3", "-1<=x<=2", True)
+    row("absolute_value", "|x|<2", "-2<=x<=2", False)
+    row("absolute_value", "|x|=x", "x>=0", True)
+    row("absolute_value", "|x|>1", "x>1", False)
+    row("absolute_value", "|x+1|=|x-1|", "x=0", True)
     rows.append(("completion", "$1/2$", "A line of working. " * 160 + r"Therefore $\boxed{\frac{1}{2}}$.", True))
     rows.append(("completion", "$1/2$", "A line of working. " * 160 + r"Therefore $\boxed{\frac{1}{3}}$.", False))
     rows.append(("malformed", "$1$", "$1+$", None))
@@ -46,7 +52,7 @@ def stats(samples):
 
 def adapter(engine, cache):
     """Return prepare, verify-prepared-candidate, eligible groups."""
-    groups = {"fraction", "polynomial", "relation", "completion", "malformed"}
+    groups = {"fraction", "polynomial", "relation", "absolute_value", "completion", "malformed"}
     if engine == "verimath":
         from verimath import Verifier
         v = Verifier(cache_size=0, completion=True)

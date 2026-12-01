@@ -4,7 +4,7 @@ The root crate contains the public Rust API and the JSON CLI. The binding crate 
 
 1. Check the operand byte length and charge the scan. Select the expression slice and tokenize it with byte offsets into the original input.
 2. A bounded recursive-descent parser evaluates directly into a dense vector of reduced rational coefficients. Immediate evaluation avoids constructing and traversing a second syntax tree. Powers use squaring and multiplication uses bounded convolution.
-3. A relation chain folds into a canonical interval with optional finite exclusions. Only adjacent expressions are retained while parsing. The result type distinguishes scalars from predicates.
+3. Each comparison contributes changes in the number of failed conditions at rational roots. An affine difference contributes at most one root. An absolute-value comparison needs at most three. The parser holds two adjacent operands and a sorted map of changes. A final pass retains just the boundaries where membership changes or an isolated point differs from both neighbors. This covers bounded intervals, rays, isolated points and their unions.
 4. Compare canonical values. Different constant coefficients give an inexpensive certificate at x = 0. Other inequalities are justified by the canonical form without requiring a witness in the result.
 
 | Limit | Default | Implementation ceiling or unit |
@@ -20,7 +20,7 @@ The root crate contains the public Rust API and the JSON CLI. The binding crate 
 | Batch workers | Up to 4 | 1–16 per verifier, initialized on first parallel batch |
 | Batch size | 4,096 pairs | Also 8 MiB of input per call |
 
-Operands, temporary coefficient vectors, exclusions and conversion buffers are bounded. Decimal conversion checks significant digits and decimal places before allocating large integers. Multiplication checks degree before allocating the product. Intermediate integer operations and GCD reductions can temporarily exceed the stored bit limit. Work units do not represent CPU cycles. The Rust cancellation flag and deadline are polled at cooperative checkpoints. Neither can interrupt an individual bigint operation, a lock acquisition or OS scheduling.
+Operand, coefficient, boundary and conversion storage are bounded. For a chain of m comparisons, at most 3m rational roots enter the map, each subject to the coefficient bit limit. The sweep uses O(m log m) rational comparisons and O(m) storage. Decimal conversion checks significant digits and decimal places before allocating large integers. Multiplication checks degree before allocating the product. Intermediate integer operations and GCD reductions can temporarily exceed the stored bit limit. Work units do not represent CPU cycles. The Rust cancellation flag and deadline are polled at cooperative checkpoints. Neither can interrupt an individual bigint operation, a lock acquisition or OS scheduling.
 
 A verifier admits one batch at a time. Overlapping batches on the same verifier receive a batch-level resource result. Independent scalar calls and prepared comparisons can run concurrently. Rayon preserves input order. Each pair receives its own budgets. A shared immutable prepared value survives cache eviction. Cache access is locked only for lookup and insertion. The caller controls the lifetime and count of verifier and prepared objects.
 
