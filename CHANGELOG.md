@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-rc.28
+
+- Recognize bold Markdown answer headings in completion mode. Conflicting Markdown and plain answer declarations now abstain. This corrects full-credit rewards for some ambiguous submissions. [Grading rules](docs/semantics.md#extraction) · [Field evaluation](benchmarks/markdown-answers.md)
+
 ## 0.1.0-rc.27
 
 - Import a local OpenR1 Parquet shard from Python or the CLI, select a generation and grade question-declared choices, including TeX-wrapped keys. [Guide](docs/openr1.md) · [Field results](benchmarks/openr1-import.md)

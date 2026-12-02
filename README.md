@@ -70,7 +70,7 @@ Have an OpenR1 Parquet shard? The optional importer on current main preserves th
 
 ## Choose a build
 
-| Capability | Public RC14 | Current main (RC27) |
+| Capability | Public RC14 | Current main (RC28) |
 | --- | --- | --- |
 | Fractions, exact square-root constants, single-variable polynomials and affine solution sets | Yes | Yes |
 | Question-declared tuples, sets, intervals, variables and multiple-choice labels | Yes | Yes |

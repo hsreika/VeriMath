@@ -43,5 +43,17 @@
   {"id":"wrong-alternative","expected":"3","actual":"Final answer: 3 or 4","completion":null,"final_line":null},
   {"id":"qualifier-after","expected":"3","actual":"Final answer: 3 approximately","completion":null,"final_line":null},
   {"id":"marker-in-question","expected":"3","actual":"Is the Final answer: 3?","completion":null,"final_line":null},
-  {"id":"reasoning-plus-plain","expected":"3/10","actual":"<think>Perhaps 7.</think>\nFinal answer: 0.3","completion":true,"final_line":true}
+  {"id":"reasoning-plus-plain","expected":"3/10","actual":"<think>Perhaps 7.</think>\nFinal answer: 0.3","completion":true,"final_line":true},
+  {"id":"md-inline-choice","expected":"B","actual":"**Answer:** \\(\\boxed{B}\\).","completion":true,"final_line":null,"choices":"ABCD"},
+  {"id":"md-inline-choice-mismatch","expected":"B","actual":"**Correct answer**: (C).","completion":false,"final_line":null,"choices":"ABCD"},
+  {"id":"md-math","expected":"3/2","actual":"**Final Answer**: $1.5$.","completion":true,"final_line":null},
+  {"id":"md-next","expected":"3","actual":"**Final Answer**\n3","completion":true,"final_line":null},
+  {"id":"md-prior-conflict","expected":"B","actual":"**Answer:** A\nFinal answer: B","completion":null,"final_line":true,"choices":"ABCD"},
+  {"id":"md-second-conflict","expected":"B","actual":"Final answer: A\n**Answer:** B","completion":null,"final_line":null,"choices":"ABCD"},
+  {"id":"md-both-conflict","expected":"2","actual":"**Final Answer:** 1\n**Answer:** $\\boxed{2}$.","completion":null,"final_line":null},
+  {"id":"md-misleading","expected":"B","actual":"**Answer:** Do not select $\\boxed{B}$.","completion":null,"final_line":null,"choices":"ABCD"},
+  {"id":"md-operator","expected":"3","actual":"**Answer:** $2 \\times \\boxed{3}$.","completion":null,"final_line":null},
+  {"id":"md-unsupported-header","expected":"B","actual":"**Possible answer:** B","completion":null,"final_line":null,"choices":"ABCD"},
+  {"id":"md-multi","expected":"B","actual":"**Answer:** A or B","completion":null,"final_line":null,"choices":"ABCD"},
+  {"id":"md-reasoning","expected":"3","actual":"<think>**Answer:** 7</think>\n**Answer:** 3","completion":true,"final_line":null}
 ]

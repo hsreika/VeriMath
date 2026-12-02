@@ -211,6 +211,20 @@ expected inconclusive
 
 The verifier admits up to 4,096 pairs and 8 MiB total input per batch. One verifier admits one batch at a time. Scalar and prepared calls can run concurrently. Constructor keywords include `extraction`, `completion`, `workers`, `cache_size`, `input_bytes`, `depth`, `tokens`, `bits`, `degree`, `work` and `timeout_ms`. An invalid worker count such as zero raises `ValueError`. A negative value for an unsigned limit raises `OverflowError`. [Defaults, ceilings and concurrency behavior](architecture.md)
 
+## Grading Markdown answers
+
+Completion mode accepts one bold answer heading. A second declaration makes the completion ambiguous. For example, a training callback using the default reward policy skips the conflicting row.
+
+~~~pycon
+>>> from verimath import Verifier
+>>> grader = Verifier(completion=True, choices="ABCD")
+>>> grader.verify("A", "**Answer:** (A)").equivalent
+True
+>>> grader.verify("A", "**Answer:** B\nFinal answer: A").status
+'inconclusive'
+
+~~~
+
 ## Grading a final answer line
 
 If you write the model prompt, ask it to end with exactly one line of the form `Final answer: <expression>`. Select `final_line` to enforce that format. Missing or repeated final markers abstain. This works with scalar results, prepared references, batches and TRL.

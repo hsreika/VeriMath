@@ -14,6 +14,9 @@ const ANSWER_LEADS: &[&str] = &[
 
 fn declaration(line: &str) -> Option<&str> {
     let line = line.trim();
+    if line.starts_with("**") {
+        return markdown_declaration(line);
+    }
     let line = match line.split_once(',') {
         Some((word, rest))
             if ["therefore", "thus", "hence", "so"]
@@ -40,17 +43,25 @@ fn declaration(line: &str) -> Option<&str> {
     })
 }
 
-fn answer_heading(line: &str) -> bool {
-    let Some(title) = line
-        .trim_end_matches(':')
-        .strip_prefix("**")
-        .and_then(|s| s.strip_suffix("**"))
-    else {
-        return false;
-    };
-    ["answer", "final answer", "correct answer"]
+fn markdown_declaration(line: &str) -> Option<&str> {
+    let (heading, rest) = line.strip_prefix("**")?.split_once("**")?;
+    let title = heading.strip_suffix(':').unwrap_or(heading);
+    if !["answer", "final answer", "correct answer"]
         .iter()
-        .any(|s| title.trim_end_matches(':').eq_ignore_ascii_case(s))
+        .any(|name| title.eq_ignore_ascii_case(name))
+    {
+        return None;
+    }
+    let value = if heading.ends_with(':') {
+        rest
+    } else if let Some(value) = rest.strip_prefix(':') {
+        value
+    } else if rest.is_empty() || rest.starts_with(char::is_whitespace) {
+        rest
+    } else {
+        return None;
+    };
+    Some(value.trim())
 }
 
 // A declaration with an answer, including one split across two lines, must
@@ -68,7 +79,7 @@ fn already_answered(context: &str) -> bool {
         match declaration(line) {
             Some("") => awaiting_value = true,
             Some(_) => return true,
-            None => awaiting_value = answer_heading(line),
+            None => {}
         }
     }
     false
@@ -255,10 +266,15 @@ fn boxed_completion<'a>(
             ambiguous("boxed value is introduced as a qualified or rejected answer").at(box_offset),
         );
     }
+    let line = context.rsplit('\n').next().unwrap_or_default();
+    if markdown_declaration(line.trim()).is_some_and(|payload| !payload.is_empty()) {
+        return Err(
+            ambiguous("expected a standalone box after the Markdown answer heading").at(box_offset),
+        );
+    }
     if already_answered(context) {
         return Err(ambiguous("multiple final answer declarations").at(box_offset));
     }
-    let (previous, line) = context.rsplit_once('\n').unwrap_or(("", context));
     if matches!(domain, Domain::Choices(_))
         && !(line.trim().is_empty() || declaration(line) == Some(""))
     {
@@ -266,10 +282,14 @@ fn boxed_completion<'a>(
             ambiguous("expected a single final choice on its own answer line").at(box_offset),
         );
     }
-    // Markdown delimiters in a heading designate the answer on the following line.
-    if line.trim().is_empty()
-        && answer_heading(previous.trim_end().lines().next_back().unwrap_or("").trim())
-    {
+    // The closing asterisks of a bold answer heading are Markdown, not multiplication.
+    let intro = context
+        .trim_end()
+        .lines()
+        .next_back()
+        .unwrap_or("")
+        .trim_start();
+    if markdown_declaration(intro) == Some("") {
         return Ok(answer);
     }
     let before = before.trim_end();
@@ -342,9 +362,8 @@ pub(crate) fn extract<'a>(
         return boxed_completion(input, s, i, domain, units);
     }
     let heading = previous.trim_end().lines().next_back().unwrap_or("").trim();
-    let declared = declaration(last).or_else(|| {
-        (answer_heading(heading) || declaration(heading) == Some("")).then(|| last.trim())
-    });
+    let declared =
+        declaration(last).or_else(|| (declaration(heading) == Some("")).then(|| last.trim()));
     if let Some(answer) = declared {
         if already_answered(previous) {
             return Err(

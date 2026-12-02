@@ -1,0 +1,287 @@
+{
+  "dataset": "open-r1/OpenR1-Math-220k",
+  "revision": "e4e141ec9dea9f8326f4d347be56105859b2bd68",
+  "split": "all/train",
+  "generation": 0,
+  "python": "3.12.16",
+  "platform": "Windows-11-10.0.26200-SP0",
+  "field": [
+    {
+      "shard": 0,
+      "rows": 11257,
+      "identical": 11203,
+      "compared_to_label_or_value": 44,
+      "transitions": {
+        "inconclusive to equivalent": 44,
+        "equivalent to inconclusive": 8,
+        "inconclusive to inconclusive": 2
+      },
+      "withdrawn": [
+        {
+          "line": 1139,
+          "status": "equivalent",
+          "reason": "multiple final answer declarations"
+        },
+        {
+          "line": 2345,
+          "status": "equivalent",
+          "reason": "expected a standalone box after the Markdown answer heading"
+        },
+        {
+          "line": 2805,
+          "status": "equivalent",
+          "reason": "multiple final answer declarations"
+        },
+        {
+          "line": 3242,
+          "status": "equivalent",
+          "reason": "expected a standalone box after the Markdown answer heading"
+        },
+        {
+          "line": 5020,
+          "status": "equivalent",
+          "reason": "expected a standalone box after the Markdown answer heading"
+        },
+        {
+          "line": 5097,
+          "status": "equivalent",
+          "reason": "expected a standalone box after the Markdown answer heading"
+        },
+        {
+          "line": 6031,
+          "status": "equivalent",
+          "reason": "multiple final answer declarations"
+        },
+        {
+          "line": 9718,
+          "status": "equivalent",
+          "reason": "expected a standalone box after the Markdown answer heading"
+        }
+      ],
+      "new_differences": [],
+      "baseline": {
+        "rows": 11257,
+        "invalid_records": 0,
+        "statuses": {
+          "equivalent": 5364,
+          "inconclusive": 1582,
+          "not_equivalent": 99,
+          "parse_failure": 411,
+          "resource_limit_exceeded": 29,
+          "unsupported_expression": 3772
+        }
+      },
+      "candidate": {
+        "rows": 11257,
+        "invalid_records": 0,
+        "statuses": {
+          "equivalent": 5400,
+          "inconclusive": 1546,
+          "not_equivalent": 99,
+          "parse_failure": 411,
+          "resource_limit_exceeded": 29,
+          "unsupported_expression": 3772
+        }
+      },
+      "input_sha256": "fcdb5ea28f43290455982362d1dabafa0dda15856dfb0ec835651572f5ef3b27",
+      "verdicts_sha256": "62a6607aa97af01babd36d3062bc612c283c51780a77fb24997d999edd13044a"
+    },
+    {
+      "shard": 1,
+      "rows": 11257,
+      "identical": 11201,
+      "compared_to_label_or_value": 48,
+      "transitions": {
+        "inconclusive to equivalent": 46,
+        "inconclusive to not_equivalent": 2,
+        "inconclusive to unsupported_expression": 2,
+        "equivalent to inconclusive": 5,
+        "inconclusive to inconclusive": 1
+      },
+      "withdrawn": [
+        {
+          "line": 5474,
+          "status": "equivalent",
+          "reason": "expected a standalone box after the Markdown answer heading"
+        },
+        {
+          "line": 6619,
+          "status": "equivalent",
+          "reason": "multiple final answer declarations"
+        },
+        {
+          "line": 7699,
+          "status": "equivalent",
+          "reason": "expected a standalone box after the Markdown answer heading"
+        },
+        {
+          "line": 8575,
+          "status": "equivalent",
+          "reason": "expected a standalone box after the Markdown answer heading"
+        },
+        {
+          "line": 10543,
+          "status": "equivalent",
+          "reason": "expected a standalone box after the Markdown answer heading"
+        }
+      ],
+      "new_differences": [
+        2412,
+        8882
+      ],
+      "baseline": {
+        "rows": 11257,
+        "invalid_records": 0,
+        "statuses": {
+          "equivalent": 5288,
+          "inconclusive": 1622,
+          "not_equivalent": 111,
+          "parse_failure": 411,
+          "resource_limit_exceeded": 30,
+          "unsupported_expression": 3795
+        }
+      },
+      "candidate": {
+        "rows": 11257,
+        "invalid_records": 0,
+        "statuses": {
+          "equivalent": 5329,
+          "inconclusive": 1577,
+          "not_equivalent": 113,
+          "parse_failure": 411,
+          "resource_limit_exceeded": 30,
+          "unsupported_expression": 3797
+        }
+      },
+      "input_sha256": "ec5e14f0e61a77841a06238000844115bc6a2bb65a2c6ba328e5e067863b405f",
+      "verdicts_sha256": "8d23e2b5729024f81bfd5e4fa55ed60a03d0d81872115fbc710f501ac6a73a66"
+    },
+    {
+      "shard": 19,
+      "rows": 11256,
+      "identical": 11216,
+      "compared_to_label_or_value": 38,
+      "transitions": {
+        "inconclusive to equivalent": 36,
+        "inconclusive to not_equivalent": 1,
+        "unsupported_expression to equivalent": 1,
+        "unsupported_expression to unsupported_expression": 1,
+        "equivalent to inconclusive": 1
+      },
+      "withdrawn": [
+        {
+          "line": 6034,
+          "status": "equivalent",
+          "reason": "multiple final answer declarations"
+        }
+      ],
+      "new_differences": [
+        2202
+      ],
+      "baseline": {
+        "rows": 11256,
+        "invalid_records": 0,
+        "statuses": {
+          "equivalent": 5319,
+          "inconclusive": 1695,
+          "not_equivalent": 107,
+          "parse_failure": 397,
+          "resource_limit_exceeded": 35,
+          "unsupported_expression": 3703
+        }
+      },
+      "candidate": {
+        "rows": 11256,
+        "invalid_records": 0,
+        "statuses": {
+          "equivalent": 5355,
+          "inconclusive": 1659,
+          "not_equivalent": 108,
+          "parse_failure": 397,
+          "resource_limit_exceeded": 35,
+          "unsupported_expression": 3702
+        }
+      },
+      "input_sha256": "127ccd06bd0407020d525702898217284aa3944308e1ff1f35c9b5e8c1463ec1",
+      "verdicts_sha256": "8e15b4cb886f14cb82bc0fd16f3c8b2c42b65ed29f783cac302ed1d868b353c9"
+    }
+  ],
+  "controls": {
+    "rc27": {
+      "total": 57,
+      "disagreements": [
+        {
+          "id": "md-inline-choice",
+          "expected": true,
+          "observed": "inconclusive"
+        },
+        {
+          "id": "md-inline-choice-mismatch",
+          "expected": false,
+          "observed": "unsupported_expression"
+        },
+        {
+          "id": "md-math",
+          "expected": true,
+          "observed": "unsupported_expression"
+        },
+        {
+          "id": "md-prior-conflict",
+          "expected": null,
+          "observed": "equivalent"
+        },
+        {
+          "id": "md-reasoning",
+          "expected": true,
+          "observed": "unsupported_expression"
+        }
+      ]
+    },
+    "rc28": {
+      "total": 57,
+      "disagreements": []
+    }
+  },
+  "samples": 3072,
+  "timed_input_sha256": "8a9cbce319722ae521ccf70c9ed929abda5052d0f4a3bbd8094571e59862df1a",
+  "verdict_hashes": {
+    "rc27": "95e8c6cb9b5d6ef6dfdead9091fcf3f17fc9eafe3746012c088df4ad60cedb6d",
+    "rc28": "3e493c0bf42a84a3996cb4991185e45a8d315cf2620c479d0011869794d574c6"
+  },
+  "timing": {
+    "rc27": {
+      "median_ms": 283.0268,
+      "p95_ms": 426.3832,
+      "samples_ns": [
+        281673300,
+        294921200,
+        333232800,
+        302670300,
+        262403600,
+        258523900,
+        255252900,
+        256719100,
+        283026800,
+        426383200,
+        296136900
+      ]
+    },
+    "rc28": {
+      "median_ms": 275.9135,
+      "p95_ms": 406.2793,
+      "samples_ns": [
+        345054800,
+        240666900,
+        333088400,
+        332744300,
+        275913500,
+        275032900,
+        269596200,
+        256163700,
+        287699500,
+        406279300,
+        272249900
+      ]
+    }
+  }
+}

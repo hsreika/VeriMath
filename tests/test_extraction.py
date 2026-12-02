@@ -35,6 +35,9 @@ def test_references_remain_strict_and_offsets_address_original_utf8():
         result = v.verify("1", s)
         assert (result.status, result.side, result.offset) == ("parse_failure", "actual", s.encode().index(b")"))
         assert v.verify("Final answer: 1", "Final answer: 1").side == "expected"
+    bold = "数学\n**Answer:** 1+)"
+    failure = Verifier(completion=True).verify("1", bold)
+    assert (failure.side, failure.offset) == ("actual", bold.encode().index(b")"))
     assert verify("3", "Final answer: 3").equivalent is None
     with pytest.raises(ValueError, match="extraction"):
         Verifier(extraction="unrecognized")
