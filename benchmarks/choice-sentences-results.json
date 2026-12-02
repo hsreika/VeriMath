@@ -1,0 +1,697 @@
+{
+  "dataset": "open-r1/OpenR1-Math-220k",
+  "revision": "e4e141ec9dea9f8326f4d347be56105859b2bd68",
+  "generation": 0,
+  "versions": [
+    "verimath 0.1.0-rc.36",
+    "verimath 0.1.0-rc.37"
+  ],
+  "python": "Python 3.12.16",
+  "platform": "Windows-11-10.0.26200-SP0",
+  "workers": 4,
+  "field": [
+    {
+      "shard": 0,
+      "input_sha256": "fcdb5ea28f43290455982362d1dabafa0dda15856dfb0ec835651572f5ef3b27",
+      "rows": 11257,
+      "output_sha256": [
+        "3044e831c93b86d6ab0877da488eb31048b19219a2fbc2b58d54f2789121e49f",
+        "ab9ec4d691f37aa26e1894b0f4054f6e82aa67b8a1d5798f676277bc9c1754cb"
+      ],
+      "summaries": [
+        {
+          "rows": 11257,
+          "invalid_records": 0,
+          "statuses": {
+            "equivalent": 5394,
+            "inconclusive": 1568,
+            "not_equivalent": 99,
+            "parse_failure": 396,
+            "resource_limit_exceeded": 29,
+            "unsupported_expression": 3771
+          }
+        },
+        {
+          "rows": 11257,
+          "invalid_records": 0,
+          "statuses": {
+            "equivalent": 5391,
+            "inconclusive": 1574,
+            "not_equivalent": 98,
+            "parse_failure": 396,
+            "resource_limit_exceeded": 29,
+            "unsupported_expression": 3769
+          }
+        }
+      ],
+      "transitions": {
+        "inconclusive -> equivalent": 8,
+        "equivalent -> inconclusive": 11,
+        "not_equivalent -> inconclusive": 1,
+        "unsupported_expression -> inconclusive": 2
+      },
+      "different_key_controls": 8,
+      "conflicting_declaration_controls": 8,
+      "changed": [
+        {
+          "line": 399,
+          "before": "inconclusive",
+          "after": "equivalent",
+          "key": "B",
+          "submitted": "B"
+        },
+        {
+          "line": 426,
+          "before": "equivalent",
+          "after": "inconclusive"
+        },
+        {
+          "line": 1033,
+          "before": "not_equivalent",
+          "after": "inconclusive"
+        },
+        {
+          "line": 1639,
+          "before": "equivalent",
+          "after": "inconclusive"
+        },
+        {
+          "line": 1656,
+          "before": "equivalent",
+          "after": "inconclusive"
+        },
+        {
+          "line": 2103,
+          "before": "equivalent",
+          "after": "inconclusive"
+        },
+        {
+          "line": 2427,
+          "before": "equivalent",
+          "after": "inconclusive"
+        },
+        {
+          "line": 4235,
+          "before": "equivalent",
+          "after": "inconclusive"
+        },
+        {
+          "line": 4677,
+          "before": "inconclusive",
+          "after": "equivalent",
+          "key": "C",
+          "submitted": "C"
+        },
+        {
+          "line": 4890,
+          "before": "inconclusive",
+          "after": "equivalent",
+          "key": "A",
+          "submitted": "A"
+        },
+        {
+          "line": 5841,
+          "before": "equivalent",
+          "after": "inconclusive"
+        },
+        {
+          "line": 5946,
+          "before": "unsupported_expression",
+          "after": "inconclusive"
+        },
+        {
+          "line": 6611,
+          "before": "inconclusive",
+          "after": "equivalent",
+          "key": "C",
+          "submitted": "C"
+        },
+        {
+          "line": 6647,
+          "before": "inconclusive",
+          "after": "equivalent",
+          "key": "C",
+          "submitted": "C"
+        },
+        {
+          "line": 7185,
+          "before": "inconclusive",
+          "after": "equivalent",
+          "key": "D",
+          "submitted": "D"
+        },
+        {
+          "line": 7850,
+          "before": "inconclusive",
+          "after": "equivalent",
+          "key": "B",
+          "submitted": "B"
+        },
+        {
+          "line": 8214,
+          "before": "equivalent",
+          "after": "inconclusive"
+        },
+        {
+          "line": 8632,
+          "before": "equivalent",
+          "after": "inconclusive"
+        },
+        {
+          "line": 8684,
+          "before": "unsupported_expression",
+          "after": "inconclusive"
+        },
+        {
+          "line": 9591,
+          "before": "inconclusive",
+          "after": "equivalent",
+          "key": "A",
+          "submitted": "A"
+        },
+        {
+          "line": 10438,
+          "before": "equivalent",
+          "after": "inconclusive"
+        },
+        {
+          "line": 10558,
+          "before": "equivalent",
+          "after": "inconclusive"
+        }
+      ]
+    },
+    {
+      "shard": 1,
+      "input_sha256": "ec5e14f0e61a77841a06238000844115bc6a2bb65a2c6ba328e5e067863b405f",
+      "rows": 11257,
+      "output_sha256": [
+        "8bfbbea28ece4330572090732782a30a09ca2d10c7abbc26fb1b939209405723",
+        "9b1f0ebbd0d627069a733a395a4b4d5acc2eb1e911044f3e4c1ade19bac9605e"
+      ],
+      "summaries": [
+        {
+          "rows": 11257,
+          "invalid_records": 0,
+          "statuses": {
+            "equivalent": 5330,
+            "inconclusive": 1590,
+            "not_equivalent": 113,
+            "parse_failure": 398,
+            "resource_limit_exceeded": 30,
+            "unsupported_expression": 3796
+          }
+        },
+        {
+          "rows": 11257,
+          "invalid_records": 0,
+          "statuses": {
+            "equivalent": 5326,
+            "inconclusive": 1594,
+            "not_equivalent": 113,
+            "parse_failure": 398,
+            "resource_limit_exceeded": 30,
+            "unsupported_expression": 3796
+          }
+        }
+      ],
+      "transitions": {
+        "equivalent -> inconclusive": 19,
+        "inconclusive -> equivalent": 15,
+        "inconclusive -> inconclusive": 1
+      },
+      "different_key_controls": 15,
+      "conflicting_declaration_controls": 15,
+      "changed": [
+        {
+          "line": 14,
+          "before": "equivalent",
+          "after": "inconclusive"
+        },
+        {
+          "line": 532,
+          "before": "equivalent",
+          "after": "inconclusive"
+        },
+        {
+          "line": 1658,
+          "before": "inconclusive",
+          "after": "equivalent",
+          "key": "C",
+          "submitted": "C"
+        },
+        {
+          "line": 2547,
+          "before": "inconclusive",
+          "after": "equivalent",
+          "key": "B",
+          "submitted": "B"
+        },
+        {
+          "line": 2591,
+          "before": "inconclusive",
+          "after": "equivalent",
+          "key": "A",
+          "submitted": "A"
+        },
+        {
+          "line": 2621,
+          "before": "equivalent",
+          "after": "inconclusive"
+        },
+        {
+          "line": 2646,
+          "before": "inconclusive",
+          "after": "equivalent",
+          "key": "B",
+          "submitted": "B"
+        },
+        {
+          "line": 2771,
+          "before": "equivalent",
+          "after": "inconclusive"
+        },
+        {
+          "line": 3166,
+          "before": "inconclusive",
+          "after": "equivalent",
+          "key": "A",
+          "submitted": "A"
+        },
+        {
+          "line": 3576,
+          "before": "inconclusive",
+          "after": "equivalent",
+          "key": "B",
+          "submitted": "B"
+        },
+        {
+          "line": 3672,
+          "before": "inconclusive",
+          "after": "inconclusive"
+        },
+        {
+          "line": 3834,
+          "before": "equivalent",
+          "after": "inconclusive"
+        },
+        {
+          "line": 4396,
+          "before": "inconclusive",
+          "after": "equivalent",
+          "key": "B",
+          "submitted": "B"
+        },
+        {
+          "line": 4447,
+          "before": "inconclusive",
+          "after": "equivalent",
+          "key": "A",
+          "submitted": "A"
+        },
+        {
+          "line": 5111,
+          "before": "inconclusive",
+          "after": "equivalent",
+          "key": "A",
+          "submitted": "A"
+        },
+        {
+          "line": 5176,
+          "before": "equivalent",
+          "after": "inconclusive"
+        },
+        {
+          "line": 5320,
+          "before": "equivalent",
+          "after": "inconclusive"
+        },
+        {
+          "line": 5429,
+          "before": "equivalent",
+          "after": "inconclusive"
+        },
+        {
+          "line": 5709,
+          "before": "equivalent",
+          "after": "inconclusive"
+        },
+        {
+          "line": 5783,
+          "before": "equivalent",
+          "after": "inconclusive"
+        },
+        {
+          "line": 6189,
+          "before": "equivalent",
+          "after": "inconclusive"
+        },
+        {
+          "line": 6295,
+          "before": "inconclusive",
+          "after": "equivalent",
+          "key": "C",
+          "submitted": "C"
+        },
+        {
+          "line": 6373,
+          "before": "inconclusive",
+          "after": "equivalent",
+          "key": "B",
+          "submitted": "B"
+        },
+        {
+          "line": 6654,
+          "before": "equivalent",
+          "after": "inconclusive"
+        },
+        {
+          "line": 6875,
+          "before": "equivalent",
+          "after": "inconclusive"
+        },
+        {
+          "line": 8585,
+          "before": "equivalent",
+          "after": "inconclusive"
+        },
+        {
+          "line": 8599,
+          "before": "equivalent",
+          "after": "inconclusive"
+        },
+        {
+          "line": 9139,
+          "before": "equivalent",
+          "after": "inconclusive"
+        },
+        {
+          "line": 9651,
+          "before": "equivalent",
+          "after": "inconclusive"
+        },
+        {
+          "line": 9940,
+          "before": "equivalent",
+          "after": "inconclusive"
+        },
+        {
+          "line": 10327,
+          "before": "inconclusive",
+          "after": "equivalent",
+          "key": "B",
+          "submitted": "B"
+        },
+        {
+          "line": 10739,
+          "before": "equivalent",
+          "after": "inconclusive"
+        },
+        {
+          "line": 10794,
+          "before": "inconclusive",
+          "after": "equivalent",
+          "key": "C",
+          "submitted": "C"
+        },
+        {
+          "line": 10901,
+          "before": "inconclusive",
+          "after": "equivalent",
+          "key": "A",
+          "submitted": "A"
+        },
+        {
+          "line": 11236,
+          "before": "inconclusive",
+          "after": "equivalent",
+          "key": "A",
+          "submitted": "A"
+        }
+      ]
+    },
+    {
+      "shard": 19,
+      "input_sha256": "127ccd06bd0407020d525702898217284aa3944308e1ff1f35c9b5e8c1463ec1",
+      "rows": 11256,
+      "output_sha256": [
+        "b1a529fd320a76660746eff902d4cd73af2aeccc75b3bd0455490722587dc8e8",
+        "ad492d8b4b460cd55d38a01fc775fe85651e90eb6de7ba9418aa886a6c183ef4"
+      ],
+      "summaries": [
+        {
+          "rows": 11256,
+          "invalid_records": 0,
+          "statuses": {
+            "equivalent": 5358,
+            "inconclusive": 1666,
+            "not_equivalent": 109,
+            "parse_failure": 388,
+            "resource_limit_exceeded": 35,
+            "unsupported_expression": 3700
+          }
+        },
+        {
+          "rows": 11256,
+          "invalid_records": 0,
+          "statuses": {
+            "equivalent": 5363,
+            "inconclusive": 1664,
+            "not_equivalent": 108,
+            "parse_failure": 388,
+            "resource_limit_exceeded": 35,
+            "unsupported_expression": 3698
+          }
+        }
+      ],
+      "transitions": {
+        "equivalent -> inconclusive": 12,
+        "unsupported_expression -> inconclusive": 2,
+        "not_equivalent -> inconclusive": 1,
+        "inconclusive -> equivalent": 17
+      },
+      "different_key_controls": 17,
+      "conflicting_declaration_controls": 17,
+      "changed": [
+        {
+          "line": 160,
+          "before": "equivalent",
+          "after": "inconclusive"
+        },
+        {
+          "line": 681,
+          "before": "unsupported_expression",
+          "after": "inconclusive"
+        },
+        {
+          "line": 813,
+          "before": "equivalent",
+          "after": "inconclusive"
+        },
+        {
+          "line": 1032,
+          "before": "not_equivalent",
+          "after": "inconclusive"
+        },
+        {
+          "line": 1103,
+          "before": "equivalent",
+          "after": "inconclusive"
+        },
+        {
+          "line": 1476,
+          "before": "inconclusive",
+          "after": "equivalent",
+          "key": "B",
+          "submitted": "B"
+        },
+        {
+          "line": 2060,
+          "before": "equivalent",
+          "after": "inconclusive"
+        },
+        {
+          "line": 2178,
+          "before": "inconclusive",
+          "after": "equivalent",
+          "key": "B",
+          "submitted": "B"
+        },
+        {
+          "line": 2186,
+          "before": "inconclusive",
+          "after": "equivalent",
+          "key": "C",
+          "submitted": "C"
+        },
+        {
+          "line": 2325,
+          "before": "inconclusive",
+          "after": "equivalent",
+          "key": "B",
+          "submitted": "B"
+        },
+        {
+          "line": 2911,
+          "before": "inconclusive",
+          "after": "equivalent",
+          "key": "C",
+          "submitted": "C"
+        },
+        {
+          "line": 3158,
+          "before": "inconclusive",
+          "after": "equivalent",
+          "key": "D",
+          "submitted": "D"
+        },
+        {
+          "line": 3751,
+          "before": "unsupported_expression",
+          "after": "inconclusive"
+        },
+        {
+          "line": 4356,
+          "before": "equivalent",
+          "after": "inconclusive"
+        },
+        {
+          "line": 4533,
+          "before": "inconclusive",
+          "after": "equivalent",
+          "key": "A",
+          "submitted": "A"
+        },
+        {
+          "line": 5695,
+          "before": "equivalent",
+          "after": "inconclusive"
+        },
+        {
+          "line": 5920,
+          "before": "inconclusive",
+          "after": "equivalent",
+          "key": "B",
+          "submitted": "B"
+        },
+        {
+          "line": 7244,
+          "before": "equivalent",
+          "after": "inconclusive"
+        },
+        {
+          "line": 7560,
+          "before": "inconclusive",
+          "after": "equivalent",
+          "key": "C",
+          "submitted": "C"
+        },
+        {
+          "line": 7702,
+          "before": "inconclusive",
+          "after": "equivalent",
+          "key": "A",
+          "submitted": "A"
+        },
+        {
+          "line": 7726,
+          "before": "inconclusive",
+          "after": "equivalent",
+          "key": "C",
+          "submitted": "C"
+        },
+        {
+          "line": 7790,
+          "before": "inconclusive",
+          "after": "equivalent",
+          "key": "B",
+          "submitted": "B"
+        },
+        {
+          "line": 8089,
+          "before": "equivalent",
+          "after": "inconclusive"
+        },
+        {
+          "line": 8378,
+          "before": "equivalent",
+          "after": "inconclusive"
+        },
+        {
+          "line": 8568,
+          "before": "inconclusive",
+          "after": "equivalent",
+          "key": "B",
+          "submitted": "B"
+        },
+        {
+          "line": 8700,
+          "before": "inconclusive",
+          "after": "equivalent",
+          "key": "B",
+          "submitted": "B"
+        },
+        {
+          "line": 9010,
+          "before": "equivalent",
+          "after": "inconclusive"
+        },
+        {
+          "line": 9302,
+          "before": "equivalent",
+          "after": "inconclusive"
+        },
+        {
+          "line": 10018,
+          "before": "inconclusive",
+          "after": "equivalent",
+          "key": "A",
+          "submitted": "A"
+        },
+        {
+          "line": 10111,
+          "before": "equivalent",
+          "after": "inconclusive"
+        },
+        {
+          "line": 10441,
+          "before": "inconclusive",
+          "after": "equivalent",
+          "key": "B",
+          "submitted": "B"
+        },
+        {
+          "line": 11114,
+          "before": "inconclusive",
+          "after": "equivalent",
+          "key": "C",
+          "submitted": "C"
+        }
+      ]
+    }
+  ],
+  "elapsed_ms": [
+    [
+      832.8316,
+      807.3956,
+      810.633,
+      820.4996,
+      843.6322,
+      812.8557,
+      831.3078
+    ],
+    [
+      828.6937,
+      826.0101,
+      835.3359,
+      844.5206,
+      848.1886,
+      844.788,
+      835.1443
+    ]
+  ],
+  "median_ms": [
+    820.4996,
+    835.3359
+  ]
+}

@@ -1,4 +1,4 @@
-use super::{declaration, disclaims_answer, without_connector};
+use super::{declaration, may_introduce_answer, without_connector};
 use crate::Domain;
 
 fn allows_approximation(domain: &Domain) -> bool {
@@ -134,34 +134,6 @@ fn approximate_subject(subject: &str) -> bool {
     inline_math(object).is_some()
 }
 
-// An approximate answer cannot complete a request to withhold, guess or illustrate
-// the next value. Read past a pending answer heading to check the preceding line.
-pub(super) fn may_start_approximation(prior: &str) -> bool {
-    let last = prior
-        .lines()
-        .rev()
-        .map(str::trim)
-        .find(|line| !line.is_empty() && declaration(line) != Some(""));
-    last.is_none_or(|line| {
-        if matches!(line, r"\]" | r"\)" | "$$") {
-            return true;
-        }
-        if !line.ends_with(['.', '!']) {
-            return false;
-        }
-        let lower = line.to_ascii_lowercase();
-        !lower
-            .split(|c: char| !(c.is_alphanumeric() || matches!(c, '\'' | '’')))
-            .any(|word| {
-                disclaims_answer(word)
-                    || matches!(
-                        word,
-                        "if" | "unless" | "hypothetical" | "discard" | "ignore"
-                    )
-            })
-    })
-}
-
 // Return the original value slice so diagnostics retain the source byte offset.
 pub(super) fn completion_declaration<'a>(
     line: &'a str,
@@ -203,6 +175,6 @@ pub(super) fn approximate_box_history<'a>(context: &'a str, domain: &Domain) -> 
     }
     let context = context.trim_end();
     let (prior, line) = context.rsplit_once('\n').unwrap_or(("", context));
-    (completion_declaration(line, domain) == Some(("", true)) && may_start_approximation(prior))
+    (completion_declaration(line, domain) == Some(("", true)) && may_introduce_answer(prior))
         .then_some(prior)
 }

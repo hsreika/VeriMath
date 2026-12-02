@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-rc.37
+
+- Completion grading detects an earlier explicit answer inside a sentence-delimited paragraph before assigning credit to a later declaration. A choice grader can read a concluding option after a calculation on the same line. [Rules](docs/semantics.md#single-choice-answers) · [Field results and recording](benchmarks/answer-headings.md#inline-declarations-in-rc37)
+
 ## 0.1.0-rc.36
 
 - Recognize explicit approximate submissions when the grader has a positive absolute tolerance. A submitted answer such as `Final answer: approximately 3.01` keeps its original diagnostic offsets. [Usage](docs/python.md#reading-an-approximate-submission) · [Evaluation](benchmarks/mu-math.md#recognizing-approximate-submissions)

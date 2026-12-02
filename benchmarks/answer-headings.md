@@ -33,3 +33,28 @@ Use the generation-zero JSONL exports from shards 0, 1 and 19 and install the tw
 ~~~sh
 python benchmarks/answer_headings.py shard0.jsonl shard1.jsonl shard19.jsonl --baseline-python PATH_TO_RC29_PYTHON --candidate-python PATH_TO_RC30_PYTHON --output local-headings.json
 ~~~
+
+## Inline declarations in RC37
+
+With B as the key, both public RC33 and RC36 gave full credit to the response below. RC37 returns `inconclusive` in completion mode. An explicit choice after a calculation such as `The sum is 4. Therefore, the correct answer is B.` can still earn credit. [Regression cases](../tests/test_choice_sentences.py) · [Terminal recording](../examples/choice-sentences.cast)
+
+~~~text
+I solved it. The correct answer is A.
+Final answer: B
+~~~
+
+| OpenR1 shard | Responses | Newly graded choices | Earlier decisions sent to review |
+| --- | ---: | ---: | ---: |
+| 0 | 11,257 | 8 | 12 |
+| 1 | 11,257 | 15 | 19 |
+| 19 | 11,256 | 17 | 13 |
+
+An independent terminal-label reader confirmed that all 40 newly graded responses selected their supplied key. Replacing the key with a different valid letter yielded 40 rejections. Adding an earlier conflicting declaration yielded 40 abstentions. The latter two checks use generated controls. The label check compares the submission with its supplied key. Verifying the worked solution requires a separate mathematical review. [Results and affected row numbers](choice-sentences-results.json)
+
+Of the 44 decisions sent to review, 42 had previously earned credit and two had been graded wrong. They include repeated matching choices and responses that stated a calculation in prose before boxing an option. For example, shard 1 line 532 stated D and later boxed D. The stricter rule therefore costs some valid grades. Five other undecided rows changed diagnostics. The remaining 33,681 verdict records were byte-identical.
+
+The four-worker CLI ran through all 33,770 responses in a median of **820.50 ms on RC36** and **835.34 ms on RC37** on Windows 11 x64 with a Ryzen 7 7840HS, CPython 3.12.16 and Rust 1.100.1 release builds. Each sweep starts one CLI per shard, reads the same pinned JSONL files and writes all verdicts. The driver alternates engine order over seven measured sweeps following warm-up. OS file caches can persist. [Benchmark driver](choice_sentences.py) · [Input preparation](parallel-jsonl.md)
+
+~~~sh
+python benchmarks/choice_sentences.py shard0.jsonl shard1.jsonl shard19.jsonl --baseline-python PATH_TO_RC36_PYTHON --candidate-python PATH_TO_RC37_PYTHON --output choice-results.json
+~~~

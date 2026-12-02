@@ -2,9 +2,7 @@ mod approximation;
 
 use crate::units::Suffix;
 use crate::{Domain, Extraction, Fault, Status};
-use approximation::{
-    approximate_box_history, completion_declaration, marked_approximation, may_start_approximation,
-};
+use approximation::{approximate_box_history, completion_declaration, marked_approximation};
 
 const ANSWER_LEADS: &[&str] = &[
     "final answer:",
@@ -30,7 +28,10 @@ fn declaration(line: &str) -> Option<&str> {
     if line.starts_with("**") {
         return markdown_declaration(line);
     }
-    let line = without_connector(line);
+    plain_declaration(without_connector(line))
+}
+
+fn plain_declaration(line: &str) -> Option<&str> {
     ANSWER_LEADS.iter().find_map(|lead| {
         let (head, rest) = line.split_at_checked(lead.len())?;
         if !head.eq_ignore_ascii_case(lead) {
@@ -48,16 +49,64 @@ fn declaration(line: &str) -> Option<&str> {
 }
 
 fn without_connector(line: &str) -> &str {
-    match line.split_once(',') {
-        Some((word, rest))
-            if ["therefore", "thus", "hence", "so"]
-                .iter()
-                .any(|prefix| word.eq_ignore_ascii_case(prefix)) =>
+    for prefix in ["therefore,", "thus,", "hence,", "so,"] {
+        if let Some((head, rest)) = line.split_at_checked(prefix.len())
+            && head.eq_ignore_ascii_case(prefix)
         {
-            rest.trim_start()
+            return rest.trim_start();
         }
-        _ => line,
     }
+    line
+}
+
+// A decimal point or punctuation inside a word does not start an answer sentence.
+fn sentence_starts(line: &str) -> impl DoubleEndedIterator<Item = (&str, &str)> {
+    line.match_indices(['.', '!', '?', ';'])
+        .filter_map(|(i, _)| {
+            let (before, after) = line.split_at(i + 1);
+            after
+                .starts_with([' ', '\t'])
+                .then(|| (before, after.trim_start_matches([' ', '\t'])))
+        })
+}
+
+fn inline_choice<'a>(text: &'a str, line: &'a str, domain: &Domain) -> Option<(&'a str, &'a str)> {
+    let Domain::Choices(labels) = domain else {
+        return None;
+    };
+    let (before, sentence) = sentence_starts(line.trim_end()).next_back()?;
+    let intro = without_connector(sentence);
+    if intro.len() == sentence.len() {
+        return None;
+    }
+    let value = plain_declaration(intro)?;
+    // The connector must follow a completed calculation. A second selection,
+    // quotation or example on the same line is not evidence for a new choice.
+    let result = before.strip_suffix('.')?.trim_end();
+    if !(result.ends_with(|c: char| c.is_ascii_digit())
+        || result.ends_with(r"\)")
+        || result.ends_with(r"\]")
+        || result.ends_with('$'))
+        || result.split(|c: char| !c.is_alphanumeric()).any(|word| {
+            matches!(word.as_bytes(), [c @ b'A'..=b'Z'] if labels & (1 << (c - b'A')) != 0)
+                || [
+                    "suppose",
+                    "assuming",
+                    "pretend",
+                    "quote",
+                    "quoted",
+                    "illustration",
+                ]
+                .iter()
+                .any(|marker| word.eq_ignore_ascii_case(marker))
+        })
+    {
+        return None;
+    }
+    let start = pos(text, before);
+    let history = &text[..start + before.len()];
+    (may_introduce_answer(history) && may_introduce_answer(&text[..start]))
+        .then_some((value, history))
 }
 
 fn answer_title(title: &str) -> bool {
@@ -113,10 +162,23 @@ fn markdown_declaration(line: &str) -> Option<&str> {
 fn already_answered(context: &str, domain: &Domain) -> bool {
     let mut awaiting_value = false;
     for line in context.lines().filter(|line| !line.trim().is_empty()) {
-        match completion_declaration(line, domain).map(|(value, _)| value) {
+        let whole = completion_declaration(line, domain).map(|(value, _)| value);
+        if awaiting_value && whole.is_none() {
+            return true;
+        }
+        let declared = whole.or_else(|| {
+            sentence_starts(line.trim_end()).find_map(|(_, tail)| {
+                let tail = without_connector(tail);
+                if tail.starts_with("**") {
+                    markdown_declaration(tail)
+                } else {
+                    plain_declaration(tail)
+                }
+            })
+        });
+        match declared {
             Some("") => awaiting_value = true,
             Some(_) => return true,
-            None if awaiting_value => return true,
             None => {}
         }
     }
@@ -150,6 +212,34 @@ fn disclaims_answer(word: &str) -> bool {
             | "or"
     ) || word.ends_with("n't")
         || word.ends_with("n’t")
+}
+
+// A new answer sentence cannot complete a request to withhold, guess or illustrate
+// the next value. Read past a pending answer heading to check the preceding line.
+fn may_introduce_answer(prior: &str) -> bool {
+    let last = prior
+        .lines()
+        .rev()
+        .map(str::trim)
+        .find(|line| !line.is_empty() && declaration(line) != Some(""));
+    last.is_none_or(|line| {
+        if matches!(line, r"\]" | r"\)" | "$$") {
+            return true;
+        }
+        if !line.ends_with(['.', '!']) {
+            return false;
+        }
+        let lower = line.to_ascii_lowercase();
+        !lower
+            .split(|c: char| !(c.is_alphanumeric() || matches!(c, '\'' | '’')))
+            .any(|word| {
+                disclaims_answer(word)
+                    || matches!(
+                        word,
+                        "if" | "unless" | "hypothetical" | "discard" | "ignore"
+                    )
+            })
+    })
 }
 
 fn qualified_intro(context: &str) -> bool {
@@ -354,6 +444,8 @@ fn boxed_completion<'a>(
         );
     }
     let (prior, line) = context.rsplit_once('\n').unwrap_or(("", context));
+    let inline = inline_choice(context, line, domain)
+        .and_then(|(value, history)| value.is_empty().then_some(history));
     if approximate_history.is_none()
         && markdown_declaration(line.trim()).is_some_and(|payload| !payload.is_empty())
     {
@@ -363,12 +455,14 @@ fn boxed_completion<'a>(
     }
     // "The probability is" immediately before the box introduces this value.
     // A completed line or an earlier assertion in the same sentence still counts.
-    let history =
-        approximate_history.unwrap_or_else(|| if boxed_subject(line) { prior } else { context });
+    let history = approximate_history
+        .or(inline)
+        .unwrap_or_else(|| if boxed_subject(line) { prior } else { context });
     if already_answered(history, domain) {
         return Err(ambiguous("multiple final answer declarations").at(box_offset));
     }
     if matches!(domain, Domain::Choices(_))
+        && inline.is_none()
         && !(line.trim().is_empty() || declaration(line) == Some(""))
     {
         return Err(
@@ -578,7 +672,7 @@ pub(crate) fn extract<'a>(
             if already_answered(prior, domain) {
                 return Err(ambiguous("multiple final answer declarations").at(pos(input, line)));
             }
-            if approximate && !may_start_approximation(prior) {
+            if approximate && !may_introduce_answer(prior) {
                 return Err(
                     ambiguous("approximate answer follows a qualified introduction")
                         .at(pos(input, line)),
@@ -593,6 +687,7 @@ pub(crate) fn extract<'a>(
         .unwrap_or(("", previous_trimmed));
     let declared = completion_declaration(last, domain)
         .map(|(v, approx)| (v, approx, previous))
+        .or_else(|| inline_choice(s, last, domain).map(|(v, prior)| (v, false, prior)))
         .or_else(|| {
             let ("", approximate) = completion_declaration(heading, domain)? else {
                 return None;
@@ -612,7 +707,7 @@ pub(crate) fn extract<'a>(
                 ambiguous("multiple final answer declarations").at(pos(input, last.trim_start()))
             );
         }
-        if approximate && !may_start_approximation(prior) {
+        if approximate && !may_introduce_answer(prior) {
             return Err(
                 ambiguous("approximate answer follows a qualified introduction")
                     .at(pos(input, answer)),

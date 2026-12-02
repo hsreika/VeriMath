@@ -2,6 +2,8 @@
 
 ## Current source build
 
+RC37 fixes a case where an earlier choice declaration inside a paragraph was ignored and a conflicting later choice earned full credit. Across 33,770 original responses it recovered 40 labelled choices and sent 44 earlier decisions to review, including repeated answers. [Cases, timings and recording](../benchmarks/answer-headings.md#inline-declarations-in-rc37)
+
 The veRL callback can now read each question's rubric from its Parquet answer key. A CPU integration check feeds six rewards into veRL's GRPO estimator, clipped policy loss and optimizer, and verifies the model update. [Training example](verl.md#train-on-questions-with-different-grading-rules)
 
 Contributors can rebuild the checkout and run its Python tests with one command. The contributor guide includes a recording of a native diagnostic edit reaching both Python CLI entry points. [Run the tests](../CONTRIBUTING.md#run-the-tests-from-a-checkout)
