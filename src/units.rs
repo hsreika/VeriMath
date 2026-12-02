@@ -6,9 +6,10 @@ enum Dimension {
     Length,
     Mass,
     Volume,
+    Dimensionless,
 }
 
-/// A scale in milliseconds, micrometres, milligrams or millilitres.
+/// Scale in the smallest supported unit of the dimension (percent for dimensionless values).
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Unit {
     dimension: Dimension,
@@ -40,6 +41,8 @@ impl Unit {
                 (Volume, 1)
             }
             "L" | "l" | "liter" | "liters" | "litre" | "litres" => (Volume, 1_000),
+            "%" | r"\%" | "％" | "percent" => (Dimensionless, 1),
+            "ratio" => (Dimensionless, 100),
             _ => return None,
         };
         Some(Self { dimension, scale })
@@ -104,6 +107,11 @@ impl<'a> Suffix<'a> {
                 return Ok(text);
             };
             (before, body.trim().trim_start_matches('~').trim_start())
+        } else if let Some(before) = s
+            .strip_suffix(r"\%")
+            .or_else(|| s.strip_suffix(['%', '％']))
+        {
+            (before, &s[before.len()..])
         } else {
             let before =
                 s.trim_end_matches(|c: char| c.is_ascii_alphabetic() || matches!(c, 'µ' | 'μ'));

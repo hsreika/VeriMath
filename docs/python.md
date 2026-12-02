@@ -96,6 +96,33 @@ True
 
 Inspection uses the configured extraction policy and handles invalid inputs with the same structured verdicts as `verify`. The second item is `None` for equal sets, ungraded pairs and other answer types. An established set mismatch can also return `None` if the remaining work, time or rational size limit prevents producing a point. `Result.witness` continues to expose the existing inexpensive polynomial assignment when available. [CLI example](cli.md#inspect-one-row) · [Independent membership checks and timings](../benchmarks/membership-witness.md)
 
+## Grading percentages and ratios
+
+Use the question to choose the scale of bare numbers. For “what percent?”, a bare `35` means 35%. For a probability expressed as a fraction, a bare `0.35` means 35%. If a percent sign is printed, it always means one hundredth. [NIST guide, section 7.10.2](https://www.nist.gov/pml/special-publication-811/nist-guide-si-chapter-7-rules-and-style-conventions-expressing-values)
+
+~~~pycon
+>>> from verimath import Verifier
+>>> percent = Verifier(unit="percent", completion=True)
+>>> percent.verify(r"35\%", r"The answer is \(\boxed{35}\).").equivalent
+True
+>>> percent.verify("35%", "0.35").equivalent
+False
+>>> probability = Verifier(unit="ratio")
+>>> probability.verify("20%", "1/5").equivalent
+True
+>>> probability.verify("0.2", "20％").equivalent
+True
+>>> probability.verify("0.2", "20").equivalent
+False
+>>> Verifier(unit="percent", abs_tol=".05").verify("35%", "35.05%").equivalent
+True
+
+~~~
+
+The last example allows 0.05 percentage points of absolute error. In ratio units the same bound is `.0005`. To require the response to name its unit, set `require_unit=True`. A question about percentage *change* also needs a convention for the sign. For example, a box that gives the magnitude of a decrease may omit information needed by a signed-change rubric.
+
+For the CLI, use `verimath --unit ratio "0.2" "20%"`. For JSONL or TRL, set `unit` separately on each question. [OpenR1 measurements and recording](../benchmarks/percentages.md)
+
 ## Grading physical quantities
 
 From an RC16 source checkout, run `python -m pip install .` with a Rust toolchain and native linker. If the question asks “How many minutes?”, declare `unit="min"`. A bare number then denotes minutes. A student can still submit an equivalent duration in another supported unit.

@@ -14,7 +14,7 @@ const HELP: &str = "Compare mathematical answers and print JSON verdicts.
   --final-line  Require a final line starting with 'Final answer:'.
   --variable    Declare the single real variable (a-z, default x).
   --answer-type  Interpret mathematical answers as auto, interval, tuple or set.
-  --require-unit  Require an explicit unit on the submitted quantity.\n  --unit        Convert quantities to the question's unit (e.g. min, cm, kg, L).\n  --abs-tol     Grade real constants within a nonnegative absolute error bound.\n  --choices     Grade one option from the given uppercase labels, e.g. ABCD.
+  --require-unit  Require an explicit unit on the submitted quantity.\n  --unit        Convert quantities to the question's unit (e.g. min, cm, percent, ratio).\n  --abs-tol     Grade real constants within a nonnegative absolute error bound.\n  --choices     Grade one option from the given uppercase labels, e.g. ABCD.
   --version     Print the version.
 
 Example: verimath \"|2*x-1| <= 3\" \"-1 <= x <= 2\"

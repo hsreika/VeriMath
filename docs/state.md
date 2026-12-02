@@ -2,6 +2,8 @@
 
 ## Current source build
 
+RC22 grades percentages and ratios using the scale from each question. It decided 24 of 25 reviewed answers and rejected 48 of 50 constructed scale errors. The remaining responses stayed ungraded. Both default CLIs gave byte-identical output on 3,048 earlier rows, and the updated native target completed 50,000 AddressSanitizer fuzz inputs. [Reproduction, timings and recording](../benchmarks/percentages.md)
+
 RC21 adds an optional Inspect AI scorer for saved evaluation logs. Both VeriMath and Inspect math agreed with 24 reviewed OpenR1 integer pairs. Their median rescoring times were 97.08 ms and 285.00 ms on Windows x64. [Results and recording](../benchmarks/inspect-saved-eval.md)
 
 RC20 accepts explicit absolute-error rubrics for π and radical expressions. All five eligible rounded-key examples on two OpenR1 shards and 192 boundary controls agreed with independent Arb arithmetic. [Benchmark and recording](../benchmarks/certified-tolerance.md)

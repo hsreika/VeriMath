@@ -71,6 +71,19 @@ fuzz_target!(|data: &[u8]| {
             }
         }
     }
+    if let [b'%', n, spacing, ..] = data {
+        static RATIO: OnceLock<Verifier> = OnceLock::new();
+        let ratio = RATIO
+            .get_or_init(|| Verifier::with_unit(Config::default(), "ratio", None, false).unwrap());
+        let sign = ["%", r"\%", "％", " percent"][usize::from(*spacing) % 4];
+        let candidate = format!(r"\boxed{{{n}{sign}}}");
+        for (numerator, expected) in [(u16::from(*n), true), (u16::from(*n) + 1, false)] {
+            let verdict = ratio.verify(&format!("{numerator}/100"), &candidate);
+            if verdict.status != Status::Timeout {
+                assert_eq!(verdict.equivalent(), Some(expected));
+            }
+        }
+    }
     static DURATION: OnceLock<Verifier> = OnceLock::new();
     let duration = DURATION.get_or_init(|| {
         Verifier::with_unit(

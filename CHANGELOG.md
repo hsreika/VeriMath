@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-rc.22
+
+- Grade percentage and ratio answers on the scale declared by each question. Percent signs in plain text, TeX and fullwidth Unicode convert exactly. [Examples](docs/python.md#grading-percentages-and-ratios) · [Evaluation](benchmarks/percentages.md)
+
 ## 0.1.0-rc.21
 
 - Rescore a saved Inspect AI evaluation with the optional `verimath/math_answer` scorer. Logs retain candidate abstentions and their diagnostics. [Usage](docs/inspect.md) · [Benchmark](benchmarks/inspect-saved-eval.md)

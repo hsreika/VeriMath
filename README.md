@@ -73,6 +73,7 @@ Install from a checkout to use these features. The released-wheel quick start ab
 | Grade exact geometry answers containing π | `verify("pi/4", "π/4").equivalent` returns `True`. [Examples and limits](docs/python.md#grading-answers-with-π) |
 | Show where two solution sets differ | `verimath explain --variable t "t < 2" "t <= 2"` displays the distinguishing value. [Use it from Python](docs/python.md#finding-a-counterexample) |
 | Mix question types in one training batch | `make_reward_from_columns()` reads each question’s rubric. [Trainer example and benchmark](benchmarks/mixed-rewards.md) |
+| Grade a percent or a probability | `Verifier(unit="ratio")` accepts `20%` for `0.2`. Use `unit="percent"` when a bare `20` means 20%. [Examples](docs/python.md#grading-percentages-and-ratios) |
 | Grade a duration, length, mass or volume | `Verifier(unit="min")` accepts `3/4 h` against a key of `45`. [Supported units](docs/python.md#grading-physical-quantities) |
 | Accept a stated numerical tolerance | `Verifier(abs_tol="0.00005")` accepts `4-2sqrt(3)-pi/6` against the rounded key `0.0123`. [Boundary examples](docs/python.md#grading-with-an-absolute-tolerance) |
 
