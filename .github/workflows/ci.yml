@@ -139,6 +139,24 @@ jobs:
           path: dist/*.whl
           archive: false
           if-no-files-found: error
+  trl-reward:
+    runs-on: ubuntu-latest
+    env:
+      HF_HUB_OFFLINE: "1"
+      HF_DATASETS_OFFLINE: "1"
+      OMP_NUM_THREADS: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Compare single and alternative keys in CPU GRPO training
+        run: |
+          python -m pip install torch==2.11.0 --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install . trl==1.19.0 transformers==5.25.0
+          python examples/trl_cpu_smoke.py --box-key single
+          python examples/trl_cpu_smoke.py --box-key alternatives
   verl-reward:
     runs-on: ubuntu-latest
     env:

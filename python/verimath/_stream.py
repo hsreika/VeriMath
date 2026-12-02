@@ -1,7 +1,15 @@
 """Ordered grading for one-pass Python datasets."""
 from collections.abc import Iterable, Iterator
+from typing import TYPE_CHECKING, TypeVar
 
-from ._native import _MAX_BATCH, _MAX_BATCH_BYTES, Result, Verifier
+from ._native import _MAX_BATCH, _MAX_BATCH_BYTES
+
+if TYPE_CHECKING:
+    from . import Result, Verifier
+else:
+    from ._native import Result, Verifier
+
+_Row = TypeVar("_Row")
 
 
 def _byte_bound(text: str) -> int:
@@ -10,33 +18,24 @@ def _byte_bound(text: str) -> int:
     return length if str.isascii(text) else 4 * length
 
 
-def _batches(pairs: Iterable[tuple[str, str]], max_pairs: int) -> Iterator[list[tuple[str, str]]]:
-    source = iter(pairs)
-    batch: list[tuple[str, str]] = []
+def _sized_batches(rows: Iterable[tuple[_Row, int]], max_pairs: int) -> Iterator[list[_Row]]:
+    source = iter(rows)
+    batch: list[_Row] = []
     size = 0
-    row = 0
     while True:
         try:
-            pair = next(source)
+            row, pair_size = next(source)
         except StopIteration:
             break
         except Exception:
             if batch:
                 yield batch
             raise
-        row += 1
-        if (not isinstance(pair, (tuple, list)) or len(pair) != 2
-                or not isinstance(pair[0], str) or not isinstance(pair[1], str)):
-            if batch:
-                yield batch
-            raise TypeError(f"row {row} must be a pair of strings (expected, actual)")
-        expected, actual = pair
-        pair_size = _byte_bound(expected) + _byte_bound(actual)
         if batch and size + pair_size > _MAX_BATCH_BYTES:
             yield batch
             batch = []
             size = 0
-        batch.append((expected, actual))
+        batch.append(row)
         size += pair_size
         if len(batch) == max_pairs or size >= _MAX_BATCH_BYTES:
             yield batch
@@ -44,6 +43,17 @@ def _batches(pairs: Iterable[tuple[str, str]], max_pairs: int) -> Iterator[list[
             size = 0
     if batch:
         yield batch
+
+
+def _batches(pairs: Iterable[tuple[str, str]], max_pairs: int) -> Iterator[list[tuple[str, str]]]:
+    def sized() -> Iterator[tuple[tuple[str, str], int]]:
+        for row, pair in enumerate(pairs, 1):
+            if (not isinstance(pair, (tuple, list)) or len(pair) != 2
+                    or not isinstance(pair[0], str) or not isinstance(pair[1], str)):
+                raise TypeError(f"row {row} must be a pair of strings (expected, actual)")
+            expected, actual = pair
+            yield (expected, actual), _byte_bound(expected) + _byte_bound(actual)
+    return _sized_batches(sized(), max_pairs)
 
 
 def _grade_batch(verifier: Verifier, batch: list[tuple[str, str]]) -> list[Result]:

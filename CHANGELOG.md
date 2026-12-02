@@ -2,6 +2,8 @@
 
 ## Main
 
+- RC46 accepts alternative reference answers in both TRL reward callbacks. A real CPU optimizer check exercises a second valid box area, a nearby wrong answer and a missing unit. [Python guide](docs/python.md#rewarding-any-of-several-accepted-answers) · [Measurements](benchmarks/accepted-answers.md)
+
 - RC45 grades metric areas with exact squared scale factors. A question can require an explicit area unit or supply the unit for bare numbers. [Python examples](docs/python.md#grading-areas) · [OpenR1 evaluation](benchmarks/metric-area.md)
 
 - Open a self-contained answer checker offline or import the same Rust engine from a browser ES module. [Download and integration guide](docs/browser.md)

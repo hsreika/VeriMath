@@ -11,10 +11,15 @@ from trl import GRPOConfig, GRPOTrainer
 from verimath.trl import make_reward, make_reward_from_columns
 
 
-def main(*, choices=False, final_line=False, answer_type=None, tolerance=False, unit=False, mixed=False, rounded_key=False):
+def main(*, choices=False, final_line=False, answer_type=None, tolerance=False, unit=False, mixed=False,
+         rounded_key=False, box_key=None):
     torch.manual_seed(43)
     torch.set_num_threads(1)
-    if answer_type:
+    if box_key:
+        truth = ["22", "94"] if box_key == "alternatives" else "22"
+        answers = ["22 cm²", "0.0094 m²", "95 cm²", "94"]
+        reward = make_reward_from_columns()
+    elif answer_type:
         truth, answers = {
             "tuple": ("(1,2)", ["(1,2)", "(2,1)", "2"]),
             "set": ("{1,2}", ["{2,1,2}", "{2}", "(1,2)"]),
@@ -39,6 +44,8 @@ def main(*, choices=False, final_line=False, answer_type=None, tolerance=False, 
         truth = answers[0]
         reward = make_reward(choices="ABCD") if choices else make_reward()
     columns = {"prompt": ["answer"], "ground_truth": [truth]}
+    if box_key:
+        columns.update(unit=["cm²"], require_unit=[True])
     by_prompt = {"answer": answers}
     if mixed:
         columns = {"prompt": ["duration", "choice"], "ground_truth": ["45", "B"],
@@ -81,14 +88,19 @@ def main(*, choices=False, final_line=False, answer_type=None, tolerance=False, 
             rollout_func=rollout,
             args=GRPOConfig(
                 output_dir=output_dir, use_cpu=True, bf16=False, fp16=False, beta=0,
-                num_generations=3, per_device_train_batch_size=len(answers), max_steps=1,
+                num_generations=len(next(iter(by_prompt.values()))), per_device_train_batch_size=len(answers), max_steps=1,
                 max_completion_length=2, scale_rewards="none", report_to="none",
                 save_strategy="no", disable_tqdm=True, seed=43,
             ),
         )
         result = trainer.train()
     assert result.global_step == 1
-    assert observed == dict(zip(answers, [0.5, -0.5, 0.0] * len(by_prompt), strict=True)), observed
+    if box_key:
+        expected = [1/3, 1/3, -2/3, 0] if box_key == "alternatives" else [2/3, -1/3, -1/3, 0]
+        assert set(observed) == set(answers)
+        assert all(abs(observed[a] - v) < 1e-6 for a, v in zip(answers, expected, strict=True)), observed
+    else:
+        assert observed == dict(zip(answers, [0.5, -0.5, 0.0] * len(by_prompt), strict=True)), observed
     weights = model.get_input_embeddings().weight.detach()
     assert torch.isfinite(weights).all() and not torch.equal(before, weights)
     print(f"Verified optimizer step {result.global_step} with advantages {observed}")
@@ -98,6 +110,7 @@ if __name__ == "__main__":
     import argparse
     parser = argparse.ArgumentParser(description=__doc__)
     modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--box-key", choices=("single", "alternatives"), help="compare rewards on the two feasible box areas")
     modes.add_argument("--mixed", action="store_true", help="grade two question types in one trainer step")
     modes.add_argument("--unit", action="store_true", help="require a labelled duration")
     modes.add_argument("--rounded-key", action="store_true", help="test exact constants against a rounded geometry key")

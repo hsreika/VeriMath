@@ -5,7 +5,8 @@ from anyio.to_thread import run_sync
 from inspect_ai.scorer import CORRECT, INCORRECT, Score, Scorer, Target, accuracy, scorer
 from inspect_ai.solver import TaskState
 
-from . import Result, VerificationError, Verifier
+from . import Verifier
+from ._references import OPERATIONAL, grade_references
 
 
 class _VerifierLimits(TypedDict, total=False):
@@ -33,29 +34,11 @@ def math_answer(*, variable: str | None = None, choices: str | None = None,
                         require_unit=require_unit, abs_tol=abs_tol, extraction=extraction, **limits)
 
     def grade(actual: str, target: Target) -> Score:
-        if not target:
-            raise ValueError("VeriMath requires at least one reference answer")
-        # Validate every alternative, including those following a matching key.
-        references = []
-        for index, expected in enumerate(target, 1):
-            try:
-                references.append(verifier.prepare(expected))
-            except VerificationError as exc:
-                raise ValueError(f"reference {index}: {exc.result.status}: {exc.result.message}") from exc
-
-        selected: tuple[int, Result] | None = None
-        for index, reference in enumerate(references, 1):
-            result = reference.verify(actual)
-            if result.status in {"resource_limit_exceeded", "timeout", "cancelled", "internal_execution_failure"}:
-                raise RuntimeError(f"reference {index}, {result.side}: {result.status}: {result.message}")
-            if result.equivalent is True:
-                selected = (index, result)
-                break
-            if selected is None or (selected[1].equivalent is False and result.equivalent is None):
-                selected = (index, result)
-
-        assert selected is not None
-        index, result = selected
+        index, result = grade_references(verifier, target, actual)
+        if result.side == "expected":
+            raise ValueError(f"reference {index}: {result.status}: {result.message}")
+        if result.status in OPERATIONAL:
+            raise RuntimeError(f"reference {index}, {result.side}: {result.status}: {result.message}")
         metadata = {"reference_index": index, "status": result.status, "side": result.side,
                     "offset": result.offset, "witness": result.witness}
         if result.equivalent is None:

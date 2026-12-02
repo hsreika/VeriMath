@@ -518,6 +518,24 @@ Rationalized results can be reused as rational coefficients in polynomials. A sq
 
 Install the current checkout or its CI wheel for these examples. Each section names its minimum release candidate. [Build and download options](../README.md#choose-a-build)
 
+### Rewarding any of several accepted answers
+
+RC46 accepts a list of reference strings for each question in a TRL `ground_truth` column. Use this when the question permits any one of the listed answers. Choose `answer_type="set"` with a single set-valued key when the student must give every member.
+
+~~~pycon
+>>> from verimath.trl import make_reward_from_columns
+>>> reward = make_reward_from_columns()
+>>> keys = [["22", "94"]] * 4
+>>> reward(["22 cm²", "0.0094 m²", "95 cm²", "94"], keys,
+...        unit=["cm²"] * 4, require_unit=[True] * 4)
+[1.0, 1.0, 0.0, None]
+
+~~~
+
+`make_reward()` accepts the same ground truths with a fixed rubric. A single string remains a single key. For a Hugging Face Dataset with a list-valued column, put lone keys in one-item lists so every row has the same Arrow type. A list or tuple can hold 1–64 answers. This bounds the number of full comparisons per response.
+
+The grader checks the reference answers before awarding credit. Any match earns 1.0, and a difference from every key earns 0.0. An undecided comparison with no match goes to `on_ungraded`. The default policy also surfaces invalid keys and operational failures. The submission must still contain a single unambiguous final answer. Inspect AI accepts the same mathematical alternatives through its target list. [Training example and measurements](../benchmarks/accepted-answers.md) · [Inspect scorer](inspect.md)
+
 ### Grading mixed numbers
 
 In RC34, set `answer_type="mixed_number"` when an answer key or a worksheet uses schoolbook fractions. A clock problem asks for the number of minutes before 16:00 and gives its key as a mixed number. The model can give an improper fraction or an exact arithmetic expression.

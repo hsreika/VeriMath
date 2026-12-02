@@ -1,5 +1,7 @@
 # VeriMath benchmarks
 
+Two valid box areas received the same positive training advantage under a reviewed two-key rubric. A separate DROP replay checked numerical agreement on 5,573 questions with multiple annotations. [Training and benchmark results](accepted-answers.md)
+
 An area rubric graded 53 of 58 original geometry responses, including 38 with explicit area labels that the default parser left ungraded. One box problem admits two different surface areas under its written equations. [Results, calculations and timing](metric-area.md)
 
 The offline browser checker returned its first verdict in 20–110 ms across three desktop engines. All three matched the native CLI on 5,276 GSM8K responses. [Browser measurements and recording](browser-grading.md)

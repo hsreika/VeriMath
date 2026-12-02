@@ -4,7 +4,7 @@ build-backend = "maturin"
 
 [project]
 name = "verimath"
-version = "0.1.0rc45"
+version = "0.1.0rc46"
 requires-python = ">=3.10"
 description = "Rust-native mathematical answer verification for model evaluation and training, with exact grading and structured diagnostics"
 license = "Apache-2.0"

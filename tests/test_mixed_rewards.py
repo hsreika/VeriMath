@@ -93,3 +93,53 @@ def test_policy_cache_eviction_keeps_tolerance_and_reference_separate():
     for ordered in (limits, list(reversed(limits))):
         got = grade(["11"] * 20, ["1"] * 20, abs_tol=ordered)
         assert got == [float(int(bound) >= 10) for bound in ordered]
+
+
+def test_acceptable_keys_in_fixed_and_mixed_rewards():
+    keys = [["22", "94"]] * 4
+    inputs = ["22 cm²", "0.0094 m²", "95 cm²", "94"]
+    wanted = [1.0, 1.0, 0.0, None]
+    assert make_reward(unit="cm²", require_unit=True)(inputs, keys) == wanted
+    mixed = make_reward_from_columns(workers=2)
+    assert mixed(inputs + ["B", "C", ".5"], keys + [("A", "B"), ["A", "B"], "1/2"],
+                 unit=["cm²"] * 4 + [None] * 3, require_unit=[True] * 4 + [None] * 3,
+                 choices=[None] * 4 + ["ABC", "ABC", None]) == wanted + [1.0, 0.0, 1.0]
+    ambiguous = "Final answer: 22\nFinal answer: 94"
+    assert make_reward()([ambiguous, "22 or 94", "1"], [keys[0], keys[0], ["x<1", "1"]]) == [None, None, 1.0]
+    assert make_reward()(["2"], [["1", "x<1"]]) == [None]
+
+
+def test_acceptable_keys_preserve_reference_errors_and_score_order():
+    seen = []
+
+    def ungraded(result):
+        seen.append((result.side, result.status))
+        return None
+
+    grade = make_reward_from_columns(ungraded)
+    assert grade(["1", "unreadable", "B"], [["1", "x/x"], ["2", "3"], ["A", "B"]],
+                 choices=[None, None, "AB"]) == [None, None, 1.0]
+    assert seen == [("expected", "unsupported_expression"), ("actual", "unsupported_expression")]
+    assert grade(["1"] * 4095 + ["2", "3"], ["1"] * 4095 + [["1", "2"], ("1", "2")]) == [1.0] * 4096 + [0.0]
+    with pytest.raises(RuntimeError, match="expected"):
+        make_reward()(["1"], [["1", "x/x"]])
+    for bad in ([], ["1"] * 65, [1], {"1", "2"}):
+        with pytest.raises((TypeError, ValueError), match="row 2"):
+            grade(["1", "2"], ["1", bad])
+
+
+def test_acceptable_keys_snapshot_before_the_next_row():
+    shared = ["1", "2"]
+
+    def rows():
+        yield shared
+        shared[1] = "3"
+        yield shared
+
+    class AlwaysEqual(str):
+        def __eq__(self, other):
+            return True
+
+    reward = make_reward()
+    assert reward(["2", "2"], rows()) == [1.0, 0.0]
+    assert reward(["2", "2"], [[AlwaysEqual("1"), "2"], ["1", "1"]]) == [1.0, 0.0]

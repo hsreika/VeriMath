@@ -16,6 +16,7 @@ stream: Iterator[Result] = verify_iter((("1", str(i)) for i in range(3)), verifi
 choice_result: Result = Verifier(choices="ABCD").verify("B", "C")
 choice_reward: RewardFunction = make_reward(choices="ABCD")
 gsm8k_reward: RewardFunction = make_reward(extraction="gsm8k")
+box_rewards: list[float | None] = make_reward(unit="cm²")(["94 cm²"], [["22", "94"]])
 formatted_reward: RewardFunction = make_reward(extraction="final_line")
 formatted_result: Result = Verifier(extraction="final_line").verify("3", "Final answer: 3")
 scores: list[float | None] = reward(

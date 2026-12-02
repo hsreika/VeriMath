@@ -1,26 +1,29 @@
 """A reward function for TRL trainers that supply a ground_truth column."""
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from functools import lru_cache
-from typing import Any, Literal, Protocol
+from itertools import groupby
+from typing import Any, Literal, Protocol, cast
 
 from . import Result, VerificationError, Verifier
-from ._native import _MAX_BATCH
-from ._stream import _batches, _grade_batch
+from ._native import _MAX_BATCH, _MAX_BATCH_BYTES
+from ._references import OPERATIONAL, grade_references
+from ._stream import _byte_bound, _grade_batch, _sized_batches
 
 Completion = str | Sequence[Mapping[str, str]]
+GroundTruth = str | list[str] | tuple[str, ...]
+_Pair = tuple[str | tuple[str, ...], str]
+_MAX_REFERENCES = 64
 Score = float | None
 
 
 class RewardFunction(Protocol):
-    def __call__(self, completions: Iterable[Completion], ground_truth: Iterable[str],
+    def __call__(self, completions: Iterable[Completion], ground_truth: Iterable[GroundTruth],
                  **kwargs: object) -> list[Score]: ...
 
 
 def default_ungraded(result: Result) -> Score:
     """Skip ungraded candidates and surface invalid references and operational failures."""
-    if result.side == "expected" or result.status in {
-        "timeout", "resource_limit_exceeded", "cancelled", "internal_execution_failure"
-    }:
+    if result.side == "expected" or result.status in OPERATIONAL:
         raise RuntimeError(f"reward verification failed ({result.side}): {result.message}")
     return None
 
@@ -36,18 +39,51 @@ def _answer(completion: Completion) -> str:
     return content
 
 
-def _pairs(completions: Iterable[Completion], ground_truth: Iterable[str]) -> Iterator[tuple[str, str]]:
-    for expected, completion in zip(ground_truth, completions, strict=True):
-        if not isinstance(expected, str):
-            raise TypeError("ground_truth must contain text")
-        yield expected, _answer(completion)
+def _rows(completions: Iterable[Completion], ground_truth: Iterable[GroundTruth]) -> Iterator[tuple[_Pair, int]]:
+    for row, (expected, completion) in enumerate(zip(ground_truth, completions, strict=True), 1):
+        key: str | tuple[str, ...]
+        if isinstance(expected, str):
+            key, size = expected, _byte_bound(expected)
+        else:
+            if not isinstance(expected, (list, tuple)):
+                raise TypeError(f"ground_truth at row {row} must be text or a list or tuple of reference answers")
+            # Snapshot a bounded slice before inspection, including on free-threaded Python.
+            prefix = slice(0, _MAX_REFERENCES + 1)
+            keys = (tuple(list.__getitem__(expected, prefix)) if isinstance(expected, list)
+                    else tuple.__getitem__(expected, prefix))
+            if not 1 <= len(keys) <= _MAX_REFERENCES:
+                raise ValueError(f"ground_truth at row {row} must contain 1 to {_MAX_REFERENCES} reference answers")
+            if not all(isinstance(k, str) for k in keys):
+                raise TypeError(f"ground_truth at row {row} must contain text for each reference")
+            # Repeated annotations of the same text can use the ordinary native batch.
+            first = keys[0]
+            first_size = _byte_bound(first)
+            if len(keys) == 1 or (first_size * len(keys) <= _MAX_BATCH_BYTES
+                                  and all(str.__eq__(first, k) for k in keys[1:])):
+                key, size = first, first_size
+            else:
+                key, size = keys, sum(map(_byte_bound, keys))
+        actual = _answer(completion)
+        yield (key, actual), size + _byte_bound(actual)
 
 
-def _verify_batch(verifier: Verifier, batch: list[tuple[str, str]]) -> list[Result]:
+def _scalar_batch(verifier: Verifier, batch: list[tuple[str, str]]) -> list[Result]:
     try:
         return _grade_batch(verifier, batch)
     except VerificationError as error:
         return [error.result] * len(batch)
+
+
+def _verify_batch(verifier: Verifier, batch: list[_Pair]) -> list[Result]:
+    if all(isinstance(key, str) for key, _ in batch):
+        return _scalar_batch(verifier, cast(list[tuple[str, str]], batch))
+    results = []
+    for scalar, group in groupby(batch, key=lambda pair: isinstance(pair[0], str)):
+        if scalar:
+            results.extend(_scalar_batch(verifier, list(cast(Iterator[tuple[str, str]], group))))
+        else:
+            results.extend(grade_references(verifier, keys, actual)[1] for keys, actual in group)
+    return results
 
 
 def _score(result: Result, on_ungraded: Callable[[Result], Score]) -> Score:
@@ -56,8 +92,8 @@ def _score(result: Result, on_ungraded: Callable[[Result], Score]) -> Score:
 
 
 def _fixed_scores(verifier: Verifier, on_ungraded: Callable[[Result], Score],
-                  completions: Iterable[Completion], ground_truth: Iterable[str]) -> list[Score]:
-    return [_score(result, on_ungraded) for batch in _batches(_pairs(completions, ground_truth), _MAX_BATCH)
+                  completions: Iterable[Completion], ground_truth: Iterable[GroundTruth]) -> list[Score]:
+    return [_score(result, on_ungraded) for batch in _sized_batches(_rows(completions, ground_truth), _MAX_BATCH)
             for result in _verify_batch(verifier, batch)]
 
 
@@ -68,13 +104,14 @@ def make_reward(on_ungraded: Callable[[Result], Score] = default_ungraded, *,
                 extraction: Literal["strict", "completion", "final_line", "gsm8k"] = "completion") -> RewardFunction:
     """Create a GRPO-compatible reward callback for text or assistant messages.
 
+    A ground_truth entry can be text or a list of acceptable answer strings.
     Correct and incorrect answers earn 1.0 and 0.0 respectively. on_ungraded
     receives the original structured diagnostic for every other outcome.
     """
     verifier = Verifier(extraction=extraction, variable=variable, choices=choices,
                         answer_type=answer_type, abs_tol=abs_tol, unit=unit, require_unit=require_unit)
 
-    def reward(completions: Iterable[Completion], ground_truth: Iterable[str],
+    def reward(completions: Iterable[Completion], ground_truth: Iterable[GroundTruth],
                **kwargs: object) -> list[Score]:
         return _fixed_scores(verifier, on_ungraded, completions, ground_truth)
 
@@ -118,14 +155,14 @@ def make_reward_from_columns(on_ungraded: Callable[[Result], Score] = default_un
         options.update(settings)
         return Verifier(**options)
 
-    def reward(completions: Iterable[Completion], ground_truth: Iterable[str],
+    def reward(completions: Iterable[Completion], ground_truth: Iterable[GroundTruth],
                **kwargs: object) -> list[Score]:
         names = tuple(name for name in _SETTINGS if name in kwargs)
         if not names:
             return _fixed_scores(default, on_ungraded, completions, ground_truth)
         columns = zip(*(_column(name, kwargs[name]) for name in names), strict=True)
         scores: list[Score] = []
-        for batch in _batches(_pairs(completions, ground_truth), _MAX_BATCH):
+        for batch in _sized_batches(_rows(completions, ground_truth), _MAX_BATCH):
             groups: dict[tuple[_Setting, ...], list[int]] = {}
             for index in range(len(batch)):
                 values = next(columns, None)
