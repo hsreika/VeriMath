@@ -2,6 +2,8 @@
 
 ## Current source build
 
+RC22 CI produces Linux wheels for x86-64 and ARM64 with a glibc 2.17 minimum. The native runners installed each wheel offline on CPython 3.10 through 3.15 and checked all 92 labelled corpus rows on every interpreter. [Measured installation times and recording](../benchmarks/README.md#offline-installation-on-linux)
+
 RC22 grades percentages and ratios using the scale from each question. It decided 24 of 25 reviewed answers and rejected 48 of 50 constructed scale errors. The remaining responses stayed ungraded. Both default CLIs gave byte-identical output on 3,048 earlier rows, and the updated native target completed 50,000 AddressSanitizer fuzz inputs. [Reproduction, timings and recording](../benchmarks/percentages.md)
 
 RC21 adds an optional Inspect AI scorer for saved evaluation logs. Both VeriMath and Inspect math agreed with 24 reviewed OpenR1 integer pairs. Their median rescoring times were 97.08 ms and 285.00 ms on Windows x64. [Results and recording](../benchmarks/inspect-saved-eval.md)

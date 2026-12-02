@@ -6,6 +6,19 @@ On Windows 11 x64 with CPython 3.12.16, three fresh environments reached the fir
 
 Run `python benchmarks/first_verdict.py --trials 3 --output first-verdict.json` on a supported wheel platform with Python, venv and bundled pip 22.2+. Each trial checks the wheel digest against the published manifest, grades the four-row release example, and inspects its ambiguous answer. The total covers environment creation through the first fraction verdict. The dataset checks run afterwards. [Raw times and hashes](first-verdict-windows.json) · [Terminal recording](../examples/first-verdict.cast)
 
+### Offline installation on Linux
+
+The RC22 CI wheels installed on native x86-64 and ARM64 Linux with glibc 2.17. Each GIL-enabled interpreter from CPython 3.10 through 3.15 selected the wheel for its architecture. Each installation ran the four-row quick start and reproduced all 92 labelled statuses, including the resource-limit case. The previous x86-64 wheel required glibc 2.34, and the earlier build offered no ARM64 Linux wheel. [Build and test jobs](https://github.com/hsreika/VeriMath/actions/runs/46852217101)
+
+| Native Linux runner | CPython | Wheel install | First CLI process | Environment creation through first verdict |
+| --- | --- | ---: | ---: | ---: |
+| ARM64 | 3.10.22 | 425 ms | 17.5 ms | 3.72 s |
+| ARM64 | 3.15.2 | 406 ms | 15.9 ms | 2.52 s |
+| x86-64 | 3.10.22 | 418 ms | 17.2 ms | 3.78 s |
+| x86-64 | 3.15.2 | 376 ms | 14.9 ms | 2.57 s |
+
+Each table entry is a median of three fresh environments on one GitHub-hosted runner. CPython 3.11 through 3.14 had one trial each. Pip installed a local SHA-256-checked wheel with its cache disabled inside a container with networking disabled. Totals include environment creation, pip installation and the first CLI comparison. The wheel build, container pull and subsequent corpus checks are outside the timed interval. Runner variation and interpreter startup both affect these numbers. The terminal replay uses the original timestamps from the ARM64 job on CPython 3.15.2. [All timings, wheel hashes and runtime images](linux-wheel-install.json) · [Terminal replay](../examples/linux-wheel.cast) · [Reproduction instructions](../CONTRIBUTING.md#linux-wheels)
+
 ## Grading workloads
 
 The [certified tolerance evaluation](certified-tolerance.md) compares five original exact submissions against rounded keys and tests 192 nearby decisions against Arb.
