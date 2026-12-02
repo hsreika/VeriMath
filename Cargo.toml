@@ -1,5 +1,5 @@
 [workspace]
-members = [".", "bindings"]
+members = [".", "bindings", "bindings-node"]
 exclude = ["fuzz"]
 resolver = "2"
 
@@ -11,7 +11,7 @@ license = "Apache-2.0"
 description = "Rust-native mathematical answer verification for model evaluation and training, with exact grading and structured diagnostics"
 readme = "README.md"
 repository = "https://github.com/hsreika/VeriMath"
-include = ["/src/**", "/Cargo.toml", "/Cargo.lock", "/README.md", "/LICENSE", "/THIRD-PARTY-NOTICES.txt", "/docs/**", "/tests/*.rs", "/tests/check_python_guide.py", "/fixtures/*.json", "/examples/quickstart.ipynb", "/examples/percentage-rubric.gif", "/examples/*.py", "/examples/*.jsonl", "/examples/*.cast", "/research/*.py", "/research/*.md", "/research/*.json", "/benches/*.rs", "/benchmarks/*.md", "/benchmarks/*.json", "/benchmarks/*.py", "/benchmarks/*.mjs", "/benchmarks/*.txt", "/CONTRIBUTING.md", "/SECURITY.md", "/CHANGELOG.md"]
+include = ["/src/**", "/Cargo.toml", "/Cargo.lock", "/README.md", "/LICENSE", "/THIRD-PARTY-NOTICES.txt", "/docs/**", "/tests/*.rs", "/tests/check_python_guide.py", "/fixtures/*.json", "/examples/quickstart.ipynb", "/examples/percentage-rubric.gif", "/examples/*.py", "/examples/*.mjs", "/examples/*.jsonl", "/examples/*.cast", "/research/*.py", "/research/*.md", "/research/*.json", "/benches/*.rs", "/benchmarks/*.md", "/benchmarks/*.json", "/benchmarks/*.py", "/benchmarks/*.mjs", "/benchmarks/*.txt", "/CONTRIBUTING.md", "/SECURITY.md", "/CHANGELOG.md"]
 
 [features]
 default = ["cli"]
@@ -33,6 +33,9 @@ rayon = "1"
 serde = { version = "1", features = ["derive"], optional = true }
 serde_json = { version = "1", optional = true }
 unicode-width = { version = "0.2", default-features = false }
+
+[target.'cfg(all(target_arch = "wasm32", target_os = "unknown"))'.dependencies]
+web-time = "1.1"
 
 [dev-dependencies]
 serde = { version = "1", features = ["derive"] }

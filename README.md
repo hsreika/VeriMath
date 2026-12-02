@@ -37,6 +37,8 @@ To try the Python API in your browser, open the [editable Colab notebook](https:
 
 **Use the Rust library.** Add VeriMath as a Cargo dependency to grade directly in a Rust application. The library-only configuration includes parallel batches and prepared references. [Runnable Rust quick start and Cargo features](docs/rust.md)
 
+**Use JavaScript or TypeScript.** Call `verify("1/2", ".5")` directly in Node.js. One WebAssembly bundle includes the Rust grader and TypeScript declarations. Download it from a successful Node.js build or build it locally. [Node.js quick start](docs/node.md)
+
 ## Grade model answers
 
 Use `Verifier(completion=True)` when a submission includes working. It looks for a declared final answer or a terminal box. The answer key always uses strict parsing. For a prompt you control, `extraction="final_line"` requires an explicit final answer line and allows intermediate boxes earlier in the response. [Extraction rules](docs/python.md#grading-a-final-answer-line)

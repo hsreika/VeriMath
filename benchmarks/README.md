@@ -1,5 +1,7 @@
 # VeriMath benchmarks
 
+The Node.js WebAssembly bundle and native Rust CLI returned identical diagnostics on 5,276 GSM8K submissions. The benchmark measures complete single-worker runs from process startup through the last output row. [Timings and recording](node-gsm8k.md)
+
 The angle review compares three unit conventions on 144 original OpenR1 responses, with 432 exact radian controls. [Degree and radian results](angle-units.md)
 
 Comparing the contents of shuffled options exposed eight wrong AQuA keys in independently resolved rows. Grading three original rationales against the reviewed keys removed their incorrect rewards. [Review workflow and timings](choice-key-review.md)

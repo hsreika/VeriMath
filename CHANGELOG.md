@@ -1,5 +1,9 @@
 # Changelog
 
+## Main
+
+- Call the Rust grader from JavaScript or TypeScript through a portable Node.js bundle with four extraction policies and structured verdicts. [Quick start](docs/node.md)
+
 ## 0.1.0-rc.43
 
 - Grade angle measures in degrees and radians with exact π conversion, optional unit labels and a tolerance expressed in the declared unit. [Python examples](docs/python.md#grading-angles) · [Original responses and timing](benchmarks/angle-units.md)
