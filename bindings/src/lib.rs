@@ -3,8 +3,8 @@ use pyo3::prelude::*;
 use pyo3::types::{PyList, PyString};
 use std::time::Duration;
 use verimath::{
-    AnswerType, Config, Extraction, Limits, MAX_BATCH, MAX_BATCH_BYTES, Prepared, Status, Verdict,
-    Verifier,
+    AnswerType, Config, Extraction, Limits, MAX_BATCH, MAX_BATCH_BYTES, MAX_INPUT_BYTES, Prepared,
+    Status, Verdict, Verifier,
 };
 
 pyo3::create_exception!(_native, VerificationError, PyException);
@@ -40,6 +40,27 @@ impl PyVerdict {
     fn witness(&self) -> Option<&str> {
         self.0.witness
     }
+    /// Show the offending source line when an original operand and an offset are available.
+    #[pyo3(signature = (expected=None, actual=None))]
+    fn explain(
+        &self,
+        expected: Option<&Bound<'_, PyString>>,
+        actual: Option<&Bound<'_, PyString>>,
+    ) -> String {
+        // An oversized or non-UTF-8 Python operand still has a printable verdict.
+        // Convert only the relevant operand and only if a location was recorded.
+        fn source<'a>(value: Option<&'a Bound<'_, PyString>>) -> Option<&'a str> {
+            value
+                .filter(|s| s.len().is_ok_and(|n| n <= MAX_INPUT_BYTES))
+                .and_then(|s| s.to_str().ok())
+        }
+        match (self.0.side, self.0.offset) {
+            (Some("expected"), Some(_)) => self.0.explain(source(expected), None),
+            (Some("actual"), Some(_)) => self.0.explain(None, source(actual)),
+            _ => self.0.explain(None, None),
+        }
+    }
+
     fn __bool__(&self) -> PyResult<bool> {
         Err(PyTypeError::new_err(
             "inspect result.status or result.equivalent",

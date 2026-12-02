@@ -52,6 +52,27 @@ For example, the three-byte Unicode minus sign affects where the caret belongs. 
 
 ~~~
 
+## Showing a diagnostic
+
+Use `Result.explain` to display a verdict. Pass the original strings when you want a source excerpt. The marker uses the original operand, including any reasoning block or math delimiters. The line and column count from one. The column counts Unicode code points. The byte offset counts UTF-8 bytes from zero.
+
+~~~pycon
+>>> from verimath import Verifier
+>>> actual = "数学\nFinal answer: 1/0"
+>>> result = Verifier(completion=True).verify("3", actual)
+>>> print(result.explain(actual=actual))
+[inconclusive] division by zero
+  --> actual:2:16 (byte 22)
+2 | Final answer: 1/0
+  |                ^
+>>> print(result.explain())
+[inconclusive] division by zero
+  --> actual (byte 22)
+
+~~~
+
+For a reference failure, pass `expected=reference`. When both original strings are available, `result.explain(expected, actual)` selects the relevant one. Rendering uses up to 32 source characters on each side of the location and escapes control characters. An operand-size failure has no individual offending token. A scalar/predicate comparison can fail at the level of the whole pair. In those cases the explanation shows the information the engine has. [Inspect an original JSONL row in the CLI](cli.md#inspect-one-row)
+
 ## Reusing references
 
 Use `Verifier(completion=True)` when the candidate is model output containing a terminal box. The expected answer always uses strict mode. A prepared reference holds the configuration with which it was created.
@@ -121,7 +142,7 @@ False
 
 ## Declaring the answer type
 
-The RC13 source build accepts `answer_type`. Obtain the type from the question. Coordinates use ordered tuples, finite lists of distinct solutions use sets, and ranges of real values use intervals. A single response can be valid under more than one interpretation.
+The verifier accepts `answer_type`. Obtain the type from the question. Coordinates use ordered tuples, finite lists of distinct solutions use sets, and ranges of real values use intervals. A single response can be valid under more than one interpretation.
 
 ~~~pycon
 >>> from verimath import Verifier

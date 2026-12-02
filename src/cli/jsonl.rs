@@ -5,6 +5,7 @@ use std::io::{self, BufRead, Read, Write};
 use serde::{Deserialize, Serialize};
 
 use super::Settings;
+use crate::diagnostic::visible;
 use crate::{Extraction, Status, Verdict, Verifier};
 
 const MAX_RECORD_BYTES: usize = 1024 * 1024;
@@ -16,6 +17,20 @@ enum Id {
     Text(String),
     Unsigned(u64),
     Signed(i64),
+}
+
+impl Id {
+    fn label(&self) -> String {
+        match self {
+            Self::Text(s) => {
+                let end = s.char_indices().nth(48).map_or(s.len(), |(i, _)| i);
+                let more = if end == s.len() { "" } else { "..." };
+                format!("{:?}{more}", &s[..end])
+            }
+            Self::Signed(n) => n.to_string(),
+            Self::Unsigned(n) => n.to_string(),
+        }
+    }
 }
 
 #[derive(Deserialize)]
@@ -54,12 +69,18 @@ impl Record<'_> {
 #[serde(rename_all = "snake_case")]
 enum Outcome {
     Result(Verdict),
-    Error { code: &'static str, message: String },
+    Error(RecordError),
 }
 
-impl Outcome {
+#[derive(Serialize)]
+struct RecordError {
+    code: &'static str,
+    message: String,
+}
+
+impl RecordError {
     fn invalid(message: &str) -> Self {
-        Self::Error {
+        Self {
             code: "invalid_record",
             message: message.chars().take(256).collect(),
         }
@@ -102,16 +123,17 @@ impl Summary {
     }
 }
 
-fn parse_record(bytes: &[u8]) -> Result<Record<'_>, Outcome> {
-    let text = std::str::from_utf8(bytes).map_err(|_| Outcome::invalid("record must be UTF-8"))?;
+fn parse_record(bytes: &[u8]) -> Result<Record<'_>, RecordError> {
+    let text =
+        std::str::from_utf8(bytes).map_err(|_| RecordError::invalid("record must be UTF-8"))?;
     // Serde also accepts a struct represented as a positional array. Require
     // field names so an accidentally reversed pair cannot silently be graded.
     if !text.trim_ascii_start().starts_with('{') {
-        return Err(Outcome::invalid(
+        return Err(RecordError::invalid(
             "expected a JSON object with expected and actual strings",
         ));
     }
-    serde_json::from_str(text).map_err(|e| Outcome::invalid(&e.to_string()))
+    serde_json::from_str(text).map_err(|e| RecordError::invalid(&e.to_string()))
 }
 
 #[derive(Default)]
@@ -121,7 +143,7 @@ impl Graders {
     fn verify(&mut self, row: &Record<'_>, default: Settings) -> Outcome {
         let settings = match row.settings(default) {
             Ok(settings) => settings,
-            Err(message) => return Outcome::invalid(message),
+            Err(message) => return Outcome::Error(RecordError::invalid(message)),
         };
         if let Some((_, verifier)) = self.0.iter().find(|(key, _)| *key == settings) {
             return Outcome::Result(verifier.verify(&row.expected, &row.actual));
@@ -136,6 +158,82 @@ impl Graders {
     }
 }
 
+// A bounded physical-line read shared by grading and inspection.
+fn read_record<'a>(
+    reader: &mut impl BufRead,
+    input: &'a mut Vec<u8>,
+    first: bool,
+) -> io::Result<Option<Result<Record<'a>, RecordError>>> {
+    input.clear();
+    let read = reader
+        .by_ref()
+        .take(MAX_RECORD_BYTES as u64 + 1)
+        .read_until(b'\n', input)?;
+    if read == 0 {
+        return Ok(None);
+    }
+    if input.last() == Some(&b'\n') {
+        input.pop();
+    }
+    if input.len() > MAX_RECORD_BYTES {
+        reader.skip_until(b'\n')?;
+        return Ok(Some(Err(RecordError {
+            code: "record_too_large",
+            message: "record exceeds 1 MiB of encoded input".into(),
+        })));
+    }
+    let bytes = if first {
+        input.strip_prefix(b"\xef\xbb\xbf").unwrap_or(input)
+    } else {
+        input
+    };
+    Ok(Some(parse_record(bytes)))
+}
+
+pub(super) fn explain_line(
+    mut reader: impl BufRead,
+    writer: &mut impl Write,
+    line: u64,
+    default: Settings,
+) -> io::Result<u8> {
+    // Skip earlier records without allocating, parsing or grading them.
+    for n in 1..line {
+        if reader.skip_until(b'\n')? == 0 {
+            return super::invalid(&format!("requested line {line}, input has {} lines", n - 1));
+        }
+    }
+    let mut input = Vec::new();
+    let Some(parsed) = read_record(&mut reader, &mut input, line == 1)? else {
+        return super::invalid(&format!(
+            "requested line {line}, input has {} lines",
+            line - 1
+        ));
+    };
+    write!(writer, "JSONL line {line}")?;
+    if let Ok(row) = &parsed
+        && let Some(id) = &row.id
+    {
+        write!(writer, " (id {})", id.label())?;
+    }
+    writeln!(writer)?;
+    let outcome = parsed.and_then(|row| {
+        let settings = row.settings(default).map_err(RecordError::invalid)?;
+        let result = settings.verifier().verify(&row.expected, &row.actual);
+        let text = result.explain(Some(&row.expected), Some(&row.actual));
+        Ok((text, super::exit_code(&result)))
+    });
+    match outcome {
+        Ok((text, code)) => {
+            writeln!(writer, "{text}")?;
+            Ok(code)
+        }
+        Err(e) => {
+            writeln!(writer, "[{}] {}", e.code, visible(&e.message))?;
+            Ok(2)
+        }
+    }
+}
+
 pub(super) fn grade(
     mut reader: impl BufRead,
     writer: &mut impl Write,
@@ -145,37 +243,10 @@ pub(super) fn grade(
     let mut graders = Graders::default();
     let mut input = Vec::new();
     let mut encoded = Vec::new();
-    loop {
-        input.clear();
-        // The extra byte distinguishes an exactly full line ending in LF from
-        // an oversized record. Drain its remainder without growing the buffer.
-        let read = reader
-            .by_ref()
-            .take(MAX_RECORD_BYTES as u64 + 1)
-            .read_until(b'\n', &mut input)?;
-        if read == 0 {
-            break;
-        }
+    while let Some(parsed) = read_record(&mut reader, &mut input, summary.rows == 0)? {
         summary.rows += 1;
-        if input.last() == Some(&b'\n') {
-            input.pop();
-        }
-        let parsed = if input.len() > MAX_RECORD_BYTES {
-            reader.skip_until(b'\n')?;
-            Err(Outcome::Error {
-                code: "record_too_large",
-                message: "record exceeds 1 MiB of encoded input".into(),
-            })
-        } else {
-            let bytes = if summary.rows == 1 {
-                input.strip_prefix(b"\xef\xbb\xbf").unwrap_or(&input)
-            } else {
-                &input
-            };
-            parse_record(bytes)
-        };
         let (id, outcome) = match parsed {
-            Err(error) => (None, error),
+            Err(error) => (None, Outcome::Error(error)),
             Ok(row) => {
                 let outcome = graders.verify(&row, default);
                 (row.id, outcome)
@@ -183,7 +254,7 @@ pub(super) fn grade(
         };
         match &outcome {
             Outcome::Result(v) => *summary.statuses.entry(v.status.as_str()).or_default() += 1,
-            Outcome::Error { .. } => summary.invalid_records += 1,
+            Outcome::Error(_) => summary.invalid_records += 1,
         }
         encoded.clear();
         serde_json::to_writer(

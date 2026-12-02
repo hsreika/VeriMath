@@ -30,8 +30,14 @@ fuzz_target!(|data: &[u8]| {
             final_line,
         )
     });
-    let _ = completion.verify("1", s);
-    let _ = final_line.verify("1", s);
+    for grader in [completion, final_line] {
+        let result = grader.verify("1", s);
+        if let Some(offset) = result.offset {
+            assert_eq!(result.side, Some("actual"));
+            assert!(s.is_char_boundary(offset));
+        }
+        assert!(result.explain(Some("1"), Some(s)).len() < 1024);
+    }
     if s.starts_with('F') && s.len() <= 2048 {
         let duplicate = format!("{s}\nFinal answer: 2\nFinal answer: 1");
         assert!(final_line.verify("1", &duplicate).equivalent().is_none());

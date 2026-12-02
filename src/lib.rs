@@ -4,6 +4,7 @@ mod algebra;
 mod budget;
 mod choice;
 mod cli;
+mod diagnostic;
 mod extraction;
 mod parser;
 mod radical;
@@ -18,7 +19,7 @@ use serde::Serialize;
 
 use algebra::Poly;
 use budget::Budget;
-pub use budget::Limits;
+pub use budget::{Limits, MAX_INPUT_BYTES};
 #[doc(hidden)]
 pub use cli::run_cli;
 use relation::Solution;

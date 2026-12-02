@@ -296,9 +296,12 @@ impl<'a> Parser<'a, '_, '_> {
         }
         let mut solution = Conjunction::default();
         while let Kind::Relation(op) = self.peek() {
+            let offset = self.offset();
             self.cursor += 1;
             let rhs = self.sum(0)?;
-            solution.intersect(lhs, op, &rhs, self.budget)?;
+            solution
+                .intersect(lhs, op, &rhs, self.budget)
+                .map_err(|e| e.at(offset))?;
             lhs = rhs;
         }
         self.end()?;
@@ -414,7 +417,7 @@ impl<'a> Parser<'a, '_, '_> {
             }
             return Ok(None);
         }
-        let p = self.sum(1)?.polynomial()?;
+        let p = self.sum(1)?.polynomial().map_err(|e| e.at(pos))?;
         if p.0.len() > 1 {
             return Err(
                 Fault::unsupported("interval endpoints must be rational constants").at(pos),
@@ -439,13 +442,16 @@ impl<'a> Parser<'a, '_, '_> {
     fn sum(&mut self, depth: usize) -> Result<Term, Fault> {
         let mut lhs = self.product(depth)?;
         while matches!(self.peek(), Kind::Plus | Kind::Minus) {
+            let offset = self.offset();
             let op = if self.peek() == Kind::Minus {
                 Arithmetic::Subtract
             } else {
                 Arithmetic::Add
             };
             self.cursor += 1;
-            lhs = lhs.calculate(op, self.product(depth)?, self.budget)?;
+            lhs = lhs
+                .calculate(op, self.product(depth)?, self.budget)
+                .map_err(|e| e.at(offset))?;
         }
         Ok(lhs)
     }
@@ -455,6 +461,7 @@ impl<'a> Parser<'a, '_, '_> {
         let mut saw_slash = false;
         let mut lhs = self.signed(depth)?;
         loop {
+            let offset = self.offset();
             let op = if self.take(Kind::Mul) {
                 Arithmetic::Multiply
             } else if self.take(Kind::Div) {
@@ -478,7 +485,9 @@ impl<'a> Parser<'a, '_, '_> {
                 break;
             };
             start = self.cursor;
-            lhs = lhs.calculate(op, self.signed(depth)?, self.budget)?;
+            lhs = lhs
+                .calculate(op, self.signed(depth)?, self.budget)
+                .map_err(|e| e.at(offset))?;
         }
         Ok(lhs)
     }
@@ -494,14 +503,17 @@ impl<'a> Parser<'a, '_, '_> {
         if self.take(Kind::Plus) {
             return self.signed(depth + 1);
         }
+        let offset = self.offset();
         let base = match self.peek() {
             Kind::Number(s) => {
                 self.cursor += 1;
-                Term::Polynomial(Poly::constant(decimal(s, self.budget)?))
+                Term::Polynomial(Poly::constant(
+                    decimal(s, self.budget).map_err(|e| e.at(offset))?,
+                ))
             }
             Kind::Variable => {
                 self.cursor += 1;
-                Term::Polynomial(Poly::variable(self.budget)?)
+                Term::Polynomial(Poly::variable(self.budget).map_err(|e| e.at(offset))?)
             }
             Kind::LParen => {
                 self.cursor += 1;
@@ -513,7 +525,8 @@ impl<'a> Parser<'a, '_, '_> {
                 self.cursor += 1;
                 let a = self.group(depth)?;
                 let b = self.group(depth)?;
-                a.calculate(Arithmetic::Divide, b, self.budget)?
+                a.calculate(Arithmetic::Divide, b, self.budget)
+                    .map_err(|e| e.at(offset))?
             }
             kind @ (Kind::Root | Kind::TexRoot) => {
                 let offset = self.offset();
@@ -542,7 +555,7 @@ impl<'a> Parser<'a, '_, '_> {
                 };
                 let inner = self.sum(depth + 1)?;
                 self.require(close, "expected matching absolute-value delimiter")?;
-                inner.absolute()?
+                inner.absolute().map_err(|e| e.at(offset))?
             }
             Kind::LBrace => {
                 return Err(
@@ -556,6 +569,7 @@ impl<'a> Parser<'a, '_, '_> {
                 );
             }
         };
+        let power_offset = self.offset();
         if !self.take(Kind::Pow) {
             return Ok(base);
         }
@@ -573,7 +587,7 @@ impl<'a> Parser<'a, '_, '_> {
         if braced {
             self.require(Kind::RBrace, "expected closing exponent brace")?;
         }
-        base.pow(n, self.budget)
+        base.pow(n, self.budget).map_err(|e| e.at(power_offset))
     }
 
     fn group(&mut self, depth: usize) -> Result<Term, Fault> {

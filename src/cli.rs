@@ -7,7 +7,7 @@ mod jsonl;
 
 const USAGE: &str =
     "Usage: verimath [--completion | --final-line] [[--variable LETTER] [--answer-type TYPE] | --choices LABELS] EXPECTED ACTUAL
-       verimath batch [--completion | --final-line] [[--variable LETTER] [--answer-type TYPE] | --choices LABELS] [FILE|-]";
+       verimath explain [OPTIONS] EXPECTED ACTUAL\n       verimath explain --line N [OPTIONS] [FILE|-]\n       verimath batch [--completion | --final-line] [[--variable LETTER] [--answer-type TYPE] | --choices LABELS] [FILE|-]";
 const HELP: &str = "Compare mathematical answers and print JSON verdicts.
 
   --completion  Read a final boxed or declared answer from the candidate.
@@ -19,7 +19,7 @@ const HELP: &str = "Compare mathematical answers and print JSON verdicts.
 
 Example: verimath \"|2*x-1| <= 3\" \"-1 <= x <= 2\"
 Exit 0 for equivalent, 1 for different, or 2 for an ungraded answer or invalid invocation.
-Run 'verimath batch --help' to grade a JSON Lines file or pipe.";
+Run 'verimath explain --help' to inspect a verdict or 'verimath batch --help' to grade a dataset.";
 const BATCH_HELP: &str =
     "Usage: verimath batch [--completion | --final-line] [[--variable LETTER] [--answer-type TYPE] | --choices LABELS] [FILE|-]
 
@@ -52,7 +52,8 @@ impl Settings {
     }
 }
 
-fn options(mut args: &[String]) -> Result<(Settings, &[String]), &'static str> {
+fn options(mut args: &[String]) -> Result<(Settings, Option<u64>, &[String]), &'static str> {
+    let mut line = None;
     let mut extraction = Extraction::Strict;
     let (mut variable, mut choices, mut answer_type) = (None, None, None);
     while let Some((flag, rest)) = args.split_first() {
@@ -68,6 +69,19 @@ fn options(mut args: &[String]) -> Result<(Settings, &[String]), &'static str> {
             "--final-line" if extraction == Extraction::Strict => {
                 extraction = Extraction::FinalLine;
                 args = rest;
+            }
+            "--line" if line.is_none() => {
+                let (value, tail) = rest
+                    .split_first()
+                    .ok_or("--line requires a positive line number")?;
+                line = Some(
+                    value
+                        .parse::<u64>()
+                        .ok()
+                        .filter(|n| *n > 0)
+                        .ok_or("--line requires a positive line number")?,
+                );
+                args = tail;
             }
             "--variable" | "--choices" | "--answer-type" => {
                 let (value, tail) = rest.split_first().ok_or(USAGE)?;
@@ -98,6 +112,7 @@ fn options(mut args: &[String]) -> Result<(Settings, &[String]), &'static str> {
                 answer_type,
             )?,
         },
+        line,
         args,
     ))
 }
@@ -113,7 +128,8 @@ fn batch(args: &[String]) -> io::Result<u8> {
         return Ok(0);
     }
     let (settings, paths) = match options(args) {
-        Ok(v) => v,
+        Ok((settings, None, paths)) => (settings, paths),
+        Ok(_) => return invalid("--line is available with verimath explain"),
         Err(message) => return invalid(message),
     };
     let mut out = io::stdout().lock();
@@ -135,6 +151,52 @@ fn batch(args: &[String]) -> io::Result<u8> {
     Ok(summary.exit_code())
 }
 
+fn exit_code(result: &crate::Verdict) -> u8 {
+    match result.equivalent() {
+        Some(true) => 0,
+        Some(false) => 1,
+        None => 2,
+    }
+}
+
+const EXPLAIN_HELP: &str = "Usage: verimath explain [OPTIONS] EXPECTED ACTUAL
+       verimath explain --line N [OPTIONS] [FILE|-]
+
+Display the verdict and the relevant source excerpt when a location is available.
+Use --line to read a one-based physical line from the original JSON Lines input.
+Omit FILE or use - to read from stdin. Row settings override command options.
+Options: --completion, --final-line, --answer-type TYPE, --variable LETTER, --choices LABELS.
+Exit 0 for a match, 1 for a mismatch and 2 for an ungraded result or an error.";
+
+fn explain(args: &[String]) -> io::Result<u8> {
+    if matches!(args, [arg] if arg == "--help" || arg == "-h") {
+        writeln!(io::stdout().lock(), "{EXPLAIN_HELP}")?;
+        return Ok(0);
+    }
+    let (settings, line, rest) = match options(args) {
+        Ok(options) => options,
+        Err(message) => return invalid(message),
+    };
+    let mut out = io::stdout().lock();
+    if let Some(n) = line {
+        return match rest {
+            [] => jsonl::explain_line(io::stdin().lock(), &mut out, n, settings),
+            [path] if path == "-" => jsonl::explain_line(io::stdin().lock(), &mut out, n, settings),
+            [path] => match File::open(path) {
+                Ok(f) => jsonl::explain_line(BufReader::new(f), &mut out, n, settings),
+                Err(e) => invalid(&format!("could not open {path:?}: {e}")),
+            },
+            _ => invalid(EXPLAIN_HELP),
+        };
+    }
+    let [expected, actual] = rest else {
+        return invalid(EXPLAIN_HELP);
+    };
+    let verdict = settings.verifier().verify(expected, actual);
+    writeln!(out, "{}", verdict.explain(Some(expected), Some(actual)))?;
+    Ok(exit_code(&verdict))
+}
+
 /// Run the native command for both the standalone executable and the Python entry point.
 pub fn run_cli(args: &[String]) -> io::Result<u8> {
     match args {
@@ -150,11 +212,13 @@ pub fn run_cli(args: &[String]) -> io::Result<u8> {
             )?;
             return Ok(0);
         }
-        [cmd, rest @ ..] if cmd == "batch" => {
-            return match batch(rest) {
-                Ok(code) => Ok(code),
-                Err(e) => invalid(&format!("batch I/O error: {e}")),
+        [cmd, rest @ ..] if cmd == "explain" || cmd == "batch" => {
+            let outcome = if cmd == "batch" {
+                batch(rest)
+            } else {
+                explain(rest)
             };
+            return outcome.or_else(|e| invalid(&format!("{cmd} I/O error: {e}")));
         }
         _ => {}
     }
@@ -162,7 +226,7 @@ pub fn run_cli(args: &[String]) -> io::Result<u8> {
         return invalid(USAGE);
     };
     let settings = match options(flags) {
-        Ok((settings, [])) => settings,
+        Ok((settings, None, [])) => settings,
         Ok(_) => return invalid(USAGE),
         Err(message) => return invalid(message),
     };
@@ -170,9 +234,5 @@ pub fn run_cli(args: &[String]) -> io::Result<u8> {
     let mut out = io::stdout().lock();
     serde_json::to_writer(&mut out, &result)?;
     writeln!(out)?;
-    Ok(match result.equivalent() {
-        Some(true) => 0,
-        Some(false) => 1,
-        None => 2,
-    })
+    Ok(exit_code(&result))
 }

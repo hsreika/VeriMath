@@ -3,6 +3,9 @@ use std::time::{Duration, Instant};
 
 use crate::{Fault, Status};
 
+/// Largest supported operand, in UTF-8 bytes.
+pub const MAX_INPUT_BYTES: usize = 1_048_576;
+
 /// Limits for one operand. Each field can be lowered independently.
 #[derive(Clone, Debug)]
 pub struct Limits {
@@ -31,7 +34,7 @@ impl Default for Limits {
 
 impl Limits {
     pub(crate) fn validate(&self) -> Result<(), &'static str> {
-        if self.input_bytes > 1_048_576
+        if self.input_bytes > MAX_INPUT_BYTES
             || self.depth > 32
             || self.tokens > 8192
             || self.bits > 4096

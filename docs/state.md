@@ -1,16 +1,16 @@
 # Development state · 2 December 2026
 
-## Current development
+## Public release candidate
+
+RC14 packages answer types and adds source diagnostics. Across 2,048 model responses the engine located 1,130 of 1,138 ungraded results. All 910 grading decisions and all 834 prior source locations agreed with RC13. The Windows release build passed 77 Python tests, 60 Python documentation examples, 12 Rust tests and the Rust documentation example. AddressSanitizer completed 50,000 fuzz inputs with seed 103. [Field audit and recording](../benchmarks/diagnostics.md) · [Release files](https://github.com/hsreika/VeriMath/releases/tag/v0.1.0-rc.14)
+
+## Earlier versions
 
 RC13 allows the question to declare a tuple, a finite set or an interval. It agreed with the supplied keys on 70 of 76 reviewed model answers and abstained on six. All 2,048 verdicts in the previous default-mode workload were identical to the public RC12 wheel. On Windows, the installed wheel passed 73 Python tests and 55 executable Python API examples. AddressSanitizer completed 50,000 fuzz inputs. Each of the three new types also passed a one-step CPU GRPO run that checked the optimizer updated weights and that match, mismatch and ungraded answers received advantages of +0.5, −0.5 and 0. [Type-specific evaluation, limitations and recording](../benchmarks/answer-types.md)
-
-## Public release candidate
 
 RC12 adds final-line grading and corrects full credit for a rejected boxed answer in RC10. Flexible extraction retained all 909 RC11 decisions across two OpenR1 samples and graded one more declared answer. On Windows, 69 Python tests, 12 Rust tests and 44 executable documentation examples passed. AddressSanitizer fuzzing completed 50,000 inputs with seed 83. A one-step CPU GRPO run gave the declared match, declared mismatch and unmarked rejection advantages of +0.5, −0.5 and 0 respectively and changed model weights. The public wheels also include the RC11 arithmetic below. [Release downloads](https://github.com/hsreika/VeriMath/releases/tag/v0.1.0-rc.12) · [Extraction measurements](../benchmarks/extraction.md)
 
 RC11 added exact square-root constants. On two OpenR1 samples totalling 2,048 rows, it decided 74 more answers than RC10. An independent symbolic oracle confirmed each new decision. [Field controls, timing comparisons and recording](../benchmarks/radicals.md)
-
-## Earlier versions
 
 RC10 adds streaming JSON Lines grading. The standalone CLI, installed Python command and Python grading loop agreed on all 1,024 model answers after correcting the handling of a bad reference paired with an oversized candidate. [Throughput measurements and reproduction](../benchmarks/jsonl.md) · [Dataset quick start](cli.md) · [Release downloads](https://github.com/hsreika/VeriMath/releases/tag/v0.1.0-rc.10)
 

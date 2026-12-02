@@ -1,6 +1,6 @@
 # Grading a JSON Lines file
 
-Install the RC12 wheel and download the example file into your working directory. From a repository checkout, the same file is at `examples/answers.jsonl`. The standalone Rust executable accepts the same arguments. [Installation](../README.md#get-your-first-verdict) · [Download the example](https://github.com/hsreika/VeriMath/releases/download/v0.1.0-rc.12/answers.jsonl)
+Install the RC14 wheel and download the example file into your working directory. From a repository checkout, the same file is at `examples/answers.jsonl`. The standalone Rust executable accepts the same arguments. [Installation](../README.md#get-your-first-verdict) · [Download the example](https://github.com/hsreika/VeriMath/releases/download/v0.1.0-rc.14/answers.jsonl)
 
 ~~~sh
 python -m verimath batch --completion answers.jsonl > verdicts.jsonl
@@ -24,14 +24,14 @@ Supply one UTF-8 JSON object per line. The file is optional. With no file, or wi
 | `extraction` | Optional string. Selects `strict`, `completion` or `final_line` for this row. The command defaults to strict. |
 | `completion` | Optional boolean. Selects completion or strict mode. Supply only one extraction option per row. |
 | `variable` | One lowercase ASCII letter for a real variable. The default math domain uses `x`. |
-| `answer_type` | RC13 source build. Selects `auto`, `interval`, `tuple` or `set` for a mathematical question. |
+| `answer_type` | Selects `auto`, `interval`, `tuple` or `set` for a mathematical question. |
 | `choices` | Two or more distinct uppercase ASCII letters from the question's allowed labels, such as `"ABCD"`. |
 
 A row can set either `variable` or `choices` to override the domain selected on the command line. For example, within a math dataset, set `"choices":"ABCD"` only on questions with those four options. Additional metadata fields are ignored. The reader accepts LF or CRLF, an initial UTF-8 BOM and a final line without a newline.
 
 For runs prompted to end with exactly one `Final answer: <expression>` line, use `python -m verimath batch --final-line answers.jsonl`. A missing or duplicate marker produces an inconclusive verdict. [Prompt and Python examples](python.md#grading-a-final-answer-line)
 
-For a mixed worksheet in RC13, declare the question's type in each input record. With `python -m verimath batch` these rows produce a coordinate mismatch, a set match and an interval match, in that order.
+For a mixed worksheet, declare the question's type in each input record. With `python -m verimath batch` these rows produce a coordinate mismatch, a set match and an interval match, in that order.
 
 ~~~jsonl
 {"id":"point","answer_type":"tuple","expected":"(1,2)","actual":"(2,1)"}
@@ -54,3 +54,20 @@ jq -c 'select(.error or (.result.status != "equivalent" and .result.status != "n
 ~~~
 
 After consuming the input, the CLI writes the row count, invalid-record count and status counts to stderr. Exit **0** means the run completed with ordinary decisions or abstentions. Exit **2** flags malformed records, resource exhaustion, cancellation, timeout, engine failure or an I/O error. Inspect the row results even after an exit of 2. On a file or pipe failure, an error message can replace the final summary. Single-pair mode still returns **1** for a mathematical mismatch.
+
+## Inspect one row
+
+Run `verimath explain` with an expected and an actual answer to print a human-readable verdict. Use the same variable, answer type and extraction policy as during grading.
+
+~~~sh
+python -m verimath explain --answer-type interval "(0,1)" "0 < x < 1"
+python -m verimath explain --final-line "3" "Final answer: 1/0"
+~~~
+
+When batch output identifies a row to review, supply its physical line number and the **original input file**. For example, to inspect the fourth question in the downloadable sample, run the command below.
+
+~~~sh
+python -m verimath explain --completion --line 4 answers.jsonl
+~~~
+
+The heading includes the line number and its ID when available. The explanation points into the original reference or model answer. Earlier rows are skipped without grading. The command finishes as soon as it reads the selected row, including when reading from a pipe. An oversized selected row or an invalid record produces its row error. A line number past the end reports how many lines were present. Single-result exit codes apply: **0** for a match, **1** for a mismatch and **2** for an ungraded answer or command error. [Python rendering](python.md#showing-a-diagnostic) · [Measured inspection time](../benchmarks/diagnostics.md)

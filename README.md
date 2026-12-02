@@ -14,10 +14,10 @@ verify("x/x", "1").status                                          # 'unsupporte
 
 Try the editable [quick start in Colab](https://colab.research.google.com/github/hsreika/VeriMath/blob/main/examples/quickstart.ipynb), or [read its examples on GitHub](examples/quickstart.ipynb).
 
-With GIL-enabled CPython 3.10 or later, run these commands in your Python environment. Pip selects a tested wheel for Windows x64, Apple Silicon macOS 11+, or x86-64 Linux with glibc 2.34+. [Release files](https://github.com/hsreika/VeriMath/releases/tag/v0.1.0-rc.12)
+With GIL-enabled CPython 3.10 or later, run these commands in your Python environment. Pip selects a tested wheel for Windows x64, Apple Silicon macOS 11+, or x86-64 Linux with glibc 2.34+. [Release files](https://github.com/hsreika/VeriMath/releases/tag/v0.1.0-rc.14)
 
 ~~~sh
-python -m pip install --no-index -f https://github.com/hsreika/VeriMath/releases/expanded_assets/v0.1.0-rc.12 verimath==0.1.0rc12
+python -m pip install --no-index -f https://github.com/hsreika/VeriMath/releases/expanded_assets/v0.1.0-rc.14 verimath==0.1.0rc14
 python -m verimath "1/2" "0.5"
 ~~~
 
@@ -40,13 +40,29 @@ For a multiple-choice exam, declare the question's option labels. For example, `
 
 ## Grade a dataset
 
-Download the four-question example into your working directory. Each question carries its own answer key and can declare a variable or a set of option labels. [Download answers.jsonl](https://github.com/hsreika/VeriMath/releases/download/v0.1.0-rc.12/answers.jsonl)
+Download the four-question example into your working directory. Each question carries its own answer key and can declare a variable or a set of option labels. [Download answers.jsonl](https://github.com/hsreika/VeriMath/releases/download/v0.1.0-rc.14/answers.jsonl)
 
 ~~~sh
 python -m verimath batch --completion answers.jsonl > verdicts.jsonl
 ~~~
 
-The four-row example produces two matches, one mismatch and one ambiguous response. Output rows preserve input order and IDs. A summary on stderr counts each outcome. Omit the filename to stream questions from another program. [File format and review workflow](docs/cli.md) · [Throughput measurements](benchmarks/jsonl.md) · [Watch the CLI, tests and benchmark](https://github.com/hsreika/VeriMath/releases/download/v0.1.0-rc.12/verimath-rc12-verification.mp4)
+The four-row example produces two matches, one mismatch and one ambiguous response. Output rows preserve input order and IDs. A summary on stderr counts each outcome. Omit the filename to stream questions from another program. [File format and review workflow](docs/cli.md) · [Throughput measurements](benchmarks/jsonl.md) · [Watch the CLI, tests and benchmark](https://github.com/hsreika/VeriMath/releases/download/v0.1.0-rc.14/verimath-rc14-verification.mp4)
+
+To inspect the ambiguous answer in the example, open its original row. The command prints the reason and marks the relevant part of the answer.
+
+~~~sh
+python -m verimath explain --completion --line 4 answers.jsonl
+~~~
+
+~~~text
+JSONL line 4 (id "exam-18")
+[unsupported_expression] expected one uppercase option label
+  --> actual:1:1 (byte 0)
+1 | A or C
+  | ^
+~~~
+
+In Python, pass the original operand to `result.explain(actual=completion)`. [Inspecting a verdict](docs/cli.md#inspect-one-row) · [Diagnostic coverage and timings](benchmarks/diagnostics.md)
 
 ## Repeated grading
 
@@ -98,7 +114,7 @@ assert_eq!(result.status, Status::Equivalent);
 
 With the released wheel, `verify("1/(sqrt(3)-sqrt(2))", "sqrt(3)+sqrt(2)").equivalent` returns `True`. A finite decimal approximation to `sqrt(2)` returns `False`. [Mathematical scope](docs/semantics.md#exact-square-root-constants) · [Field results and benchmarks](benchmarks/radicals.md)
 
-The RC13 source build also accepts the answer type supplied by a question. `Verifier(answer_type="tuple")` distinguishes `(1,2)` from `(2,1)`. Under `answer_type="set"`, `{1,2}` and `{2,1}` agree. Under `answer_type="interval"`, `(0,1)` agrees with `0<x<1`. Install the checkout with `python -m pip install .` to use these options. [Python examples](docs/python.md#declaring-the-answer-type) · [Benchmark and reviewed examples](benchmarks/answer-types.md)
+The released wheel also accepts the answer type supplied by a question. `Verifier(answer_type="tuple")` distinguishes `(1,2)` from `(2,1)`. Under `answer_type="set"`, `{1,2}` and `{2,1}` agree. Under `answer_type="interval"`, `(0,1)` agrees with `0<x<1`. [Python examples](docs/python.md#declaring-the-answer-type) · [Benchmark and reviewed examples](benchmarks/answer-types.md)
 
 ## Use in evaluation
 

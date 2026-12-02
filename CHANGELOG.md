@@ -1,6 +1,12 @@
 # Changelog
 
-## 0.1.0-rc.13 · in development
+## 0.1.0-rc.14
+
+- Inspect a single pair or an original dataset row with `verimath explain`. Read the same source excerpt from Python and Rust verdicts. [CLI guide](docs/cli.md#inspect-one-row)
+- Report original UTF-8 locations for rejected final boxes, malformed reasoning, arithmetic and unsupported interval endpoints. Verified 296 added locations across 2,048 full model responses. [Measurement and reproduction](benchmarks/diagnostics.md)
+- Ship RC13's declared tuple, set and interval grading in the downloadable wheels. [API examples](docs/python.md#declaring-the-answer-type)
+
+## 0.1.0-rc.13
 
 - Grade ordered numeric tuples, finite numeric sets and bare real intervals when the question declares its answer type. The same policy works with Rust, Python, prepared answers, batches, TRL and JSON Lines. [Usage](docs/python.md#declaring-the-answer-type) · [Field and near-miss evaluation](benchmarks/answer-types.md)
 
