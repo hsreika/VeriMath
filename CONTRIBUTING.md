@@ -25,7 +25,7 @@ Run `python -m examples.trl_cpu_smoke --mixed` from an RC17 checkout to grade du
 
 ## Linux wheels
 
-CI builds the distributable CPython ABI3 wheels on native x86-64 and ARM64 Linux runners. Maturin uses Zig to link against the manylinux2014 baseline. Each wheel goes through the regular host test suite and a second installation on glibc 2.17, inside a digest-pinned PyPA container with networking disabled. CPython 3.10 and 3.13 independently let pip choose the wheel and then run the CLI quick start and the labelled contract corpus.
+CI builds the distributable CPython ABI3 wheels on native x86-64 and ARM64 Linux runners. Maturin uses Zig to link against the manylinux2014 baseline. Each wheel goes through the regular host test suite and a second installation on glibc 2.17, inside a digest-pinned PyPA container with networking disabled. GIL-enabled CPython 3.10 through 3.15 independently let pip choose the wheel and then run the CLI quick start and the labelled contract corpus.
 
 On either Linux architecture, reproduce the wheel build with a Rust toolchain and the following commands. The local installation benchmark prints timings and checks the installed wheel's SHA-256.
 

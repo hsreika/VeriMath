@@ -4,6 +4,7 @@ permissions:
   contents: read
 jobs:
   test:
+    name: test (${{ matrix.os }}, ${{ matrix.python }})
     strategy:
       fail-fast: false
       matrix:
@@ -45,9 +46,12 @@ jobs:
             --env EXPECT_ARCH="$(uname -m)" "$FLOOR_IMAGE" bash -euc '
               test "$(uname -m)" = "$EXPECT_ARCH"
               test "$(getconf GNU_LIBC_VERSION)" = "glibc 2.17"
+              lscpu
               auditwheel show /src/dist/*.whl
-              for abi in cp310-cp310 cp313-cp313; do
-                /opt/python/$abi/bin/python -I /src/benchmarks/first_verdict.py --wheelhouse /src/dist --output "/tmp/$abi.json"
+              for abi in cp310-cp310 cp311-cp311 cp312-cp312 cp313-cp313 cp314-cp314 cp315-cp315; do
+                trials=1
+                case "$abi" in cp310-*|cp315-*) trials=3 ;; esac
+                /opt/python/$abi/bin/python -I /src/benchmarks/first_verdict.py --wheelhouse /src/dist --trials "$trials" --output "/tmp/$abi.json"
                 cat "/tmp/$abi.json"
               done'
       - run: python -c "import glob,subprocess,sys;subprocess.check_call([sys.executable,'-m','pip','install',glob.glob('dist/*.whl')[0]])"

@@ -38,10 +38,13 @@ def trial(work, sums, sample, links, version, cases):
     env = work / "env"
     python = env / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
     _, create = run([sys.executable, "-I", "-m", "venv", env], work)
+    requirements = work / "requirements.txt"
+    hashes = [f"--hash=sha256:{digest}" for name, digest in sums.items() if name.endswith(".whl")]
+    requirements.write_text(" ".join([f"verimath=={version}", *hashes]) + "\n", encoding="utf-8")
     _, install = run([
         python, "-I", "-m", "pip", "--isolated", "--disable-pip-version-check", "--no-input", "--no-cache-dir",
         "install", "--no-index", "--only-binary=:all:", "--report", "install.json",
-        "-f", links, f"verimath=={version}",
+        "--require-hashes", "-f", links, "-r", requirements,
     ], work)
     cli = [python, "-I", "-m", "verimath"]
     result, first = run([*cli, "1/2", "0.5"], work)
@@ -50,7 +53,14 @@ def trial(work, sums, sample, links, version, cases):
     assert installed["metadata"]["version"] == version
     info = installed["download_info"]
     wheel = Path(unquote(urlsplit(info["url"]).path)).name
-    assert wheel.endswith(".whl") and info["archive_info"]["hashes"]["sha256"] == sums[wheel]
+    # Older pip reports can omit the digest. Pip has already checked the allowed
+    # wheel hashes before installation, including on those interpreter versions.
+    assert wheel.endswith(".whl") and wheel in sums
+    archive = info["archive_info"]
+    if digest := archive.get("hashes", {}).get("sha256"):
+        assert digest == sums[wheel]
+    elif legacy := archive.get("hash"):
+        assert legacy == f"sha256={sums[wheel]}"
 
     (work / SAMPLE).write_bytes(sample)
     batch, _ = run([*cli, "batch", "--completion", SAMPLE], work)
