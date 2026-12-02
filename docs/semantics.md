@@ -47,6 +47,14 @@ A completed line after a heading counts as answer content when the verifier enco
 
 Final-line mode reserves a single ASCII case-insensitive `Final answer:` marker at the start of the last nonempty line, after trimming whitespace. It consumes the whole payload as a strict expression, optionally followed by a sentence period. One closed leading reasoning block is skipped. Earlier boxes are allowed. Missing, empty or repeated marker lines abstain. In both candidate modes, stray or nested reasoning tags are inconclusive. These two modes and strict mode read references as complete mathematical answers.
 
+### Approximate declarations
+
+A positive `abs_tol` enables the prefix `approximately` in a declared completion or final-line answer. For example, `Final answer: approximately 7.01` supplies the numerical expression `7.01`. Strict references still require a complete mathematical expression. Zero tolerance uses the exact declaration rules.
+
+Completion mode also accepts `The result is approximately …` and corresponding declarations of an answer, value, sum or estimate. A value or sum may name a single inline math subject, the integral or the series. An optional accuracy clause can give an unsigned decimal or a braced TeX fraction. This clause describes the submission. Only the configured `abs_tol` sets the grading bound. The submitted magnitude follows `approximately` and can appear in a math span or a single box. The usual unit, ambiguity and resource checks apply.
+
+In free-form completions, an approximate assertion can start the final text or follow a completed sentence or display. The preceding prose line must end in a period or exclamation mark and pass the qualifier checks. A standalone display closer also establishes a boundary. Pending answer headings lead into the assertion. A preceding conflicting declaration, question, rejection or guess can leave the response undecided. The final-line protocol uses its explicit terminal marker. [Executable examples](python.md#reading-an-approximate-submission)
+
 ### GSM8K numeric records
 
 Select `extraction="gsm8k"` for GSM8K records. The final nonempty line of a submission starts with `####` or uppercase `A:`, followed by an ASCII space or tab and one signed or unsigned decimal. A reference accepts the same record format or a bare decimal. Digits are ASCII, a decimal point requires following digits, and comma-separated integer groups must have three digits after a leading group of one to three. For example, `+1,200.50` and `1200.5` denote the same exact rational.

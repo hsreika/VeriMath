@@ -1,5 +1,10 @@
+mod approximation;
+
 use crate::units::Suffix;
 use crate::{Domain, Extraction, Fault, Status};
+use approximation::{
+    approximate_box_history, completion_declaration, marked_approximation, may_start_approximation,
+};
 
 const ANSWER_LEADS: &[&str] = &[
     "final answer:",
@@ -25,16 +30,7 @@ fn declaration(line: &str) -> Option<&str> {
     if line.starts_with("**") {
         return markdown_declaration(line);
     }
-    let line = match line.split_once(',') {
-        Some((word, rest))
-            if ["therefore", "thus", "hence", "so"]
-                .iter()
-                .any(|prefix| word.eq_ignore_ascii_case(prefix)) =>
-        {
-            rest.trim_start()
-        }
-        _ => line,
-    };
+    let line = without_connector(line);
     ANSWER_LEADS.iter().find_map(|lead| {
         let (head, rest) = line.split_at_checked(lead.len())?;
         if !head.eq_ignore_ascii_case(lead) {
@@ -49,6 +45,19 @@ fn declaration(line: &str) -> Option<&str> {
         }
         None
     })
+}
+
+fn without_connector(line: &str) -> &str {
+    match line.split_once(',') {
+        Some((word, rest))
+            if ["therefore", "thus", "hence", "so"]
+                .iter()
+                .any(|prefix| word.eq_ignore_ascii_case(prefix)) =>
+        {
+            rest.trim_start()
+        }
+        _ => line,
+    }
 }
 
 fn answer_title(title: &str) -> bool {
@@ -101,10 +110,10 @@ fn markdown_declaration(line: &str) -> Option<&str> {
 
 // A declaration with an answer, including one split across two lines, must
 // not be overwritten by a later answer. Ignore a heading still awaiting its value.
-fn already_answered(context: &str) -> bool {
+fn already_answered(context: &str, domain: &Domain) -> bool {
     let mut awaiting_value = false;
     for line in context.lines().filter(|line| !line.trim().is_empty()) {
-        match declaration(line) {
+        match completion_declaration(line, domain).map(|(value, _)| value) {
             Some("") => awaiting_value = true,
             Some(_) => return true,
             None if awaiting_value => return true,
@@ -112,6 +121,35 @@ fn already_answered(context: &str) -> bool {
         }
     }
     false
+}
+
+fn disclaims_answer(word: &str) -> bool {
+    matches!(
+        word,
+        "not"
+            | "never"
+            | "cannot"
+            | "except"
+            | "reject"
+            | "rejected"
+            | "exclude"
+            | "excluded"
+            | "incorrect"
+            | "wrong"
+            | "false"
+            | "possibly"
+            | "maybe"
+            | "perhaps"
+            | "might"
+            | "could"
+            | "guess"
+            | "example"
+            | "candidate"
+            | "alternative"
+            | "either"
+            | "or"
+    ) || word.ends_with("n't")
+        || word.ends_with("n’t")
 }
 
 fn qualified_intro(context: &str) -> bool {
@@ -139,11 +177,9 @@ fn qualified_intro(context: &str) -> bool {
             word
         };
         match word {
-            "not" | "never" | "cannot" | "except" | "reject" | "rejected" | "exclude"
-            | "excluded" | "incorrect" | "wrong" | "false" | "approximately" | "approx"
-            | "roughly" | "about" | "estimate" | "estimated" | "approximation" | "rounded"
-            | "possibly" | "maybe" | "perhaps" | "might" | "could" | "guess" | "example"
-            | "candidate" | "alternative" | "either" | "or" => return true,
+            w if disclaims_answer(w) => return true,
+            "approximately" | "approx" | "roughly" | "about" | "estimate" | "estimated"
+            | "approximation" | "rounded" => return true,
             "bound" | "bounds" | "than" | "most" | "least" | "from" => {
                 let patterns: &[&str] = match word {
                     "bound" | "bounds" => &["upper", "lower"],
@@ -156,7 +192,6 @@ fn qualified_intro(context: &str) -> bool {
                     .is_some_and(|prior| patterns.iter().any(|p| prior.eq_ignore_ascii_case(p)));
             }
             "close" | "instead" => return true,
-            w if w.ends_with("n't") || w.ends_with("n’t") => return true,
             "is" | "are" | "was" | "be" | "as" | "of" | "to" | "a" | "an" | "the" | "this"
             | "following" | "answer" | "option" | "number" | "value" | "result" | "choice"
             | "equal" | "equals" | "choose" | "submit" | "use" | "select" | "write" | "give"
@@ -312,21 +347,25 @@ fn boxed_completion<'a>(
         return Err(Fault::parse("mismatched dollar delimiter around final box").at(box_offset));
     }
     let context = if open.is_empty() { leading } else { before };
-    if qualified_intro(context) {
+    let approximate_history = approximate_box_history(context, domain);
+    if approximate_history.is_none() && qualified_intro(context) {
         return Err(
             ambiguous("boxed value is introduced as a qualified or rejected answer").at(box_offset),
         );
     }
     let (prior, line) = context.rsplit_once('\n').unwrap_or(("", context));
-    if markdown_declaration(line.trim()).is_some_and(|payload| !payload.is_empty()) {
+    if approximate_history.is_none()
+        && markdown_declaration(line.trim()).is_some_and(|payload| !payload.is_empty())
+    {
         return Err(
             ambiguous("expected a standalone box after the Markdown answer heading").at(box_offset),
         );
     }
     // "The probability is" immediately before the box introduces this value.
     // A completed line or an earlier assertion in the same sentence still counts.
-    let history = if boxed_subject(line) { prior } else { context };
-    if already_answered(history) {
+    let history =
+        approximate_history.unwrap_or_else(|| if boxed_subject(line) { prior } else { context });
+    if already_answered(history, domain) {
         return Err(ambiguous("multiple final answer declarations").at(box_offset));
     }
     if matches!(domain, Domain::Choices(_))
@@ -508,6 +547,7 @@ pub(crate) fn extract<'a>(
                 ambiguous("multiple final answer declarations").at(pos(input, last.trim_start()))
             );
         }
+        let answer = marked_approximation(answer, domain).unwrap_or(answer);
         return strict(input, declared_value(answer, domain), units);
     }
     if let Some(offset) = unfinished_fence(s) {
@@ -533,23 +573,49 @@ pub(crate) fn extract<'a>(
     {
         let start = pos(s, line);
         let lead = s[..start].trim_end();
-        if lead.lines().next_back().and_then(declaration) == Some("") {
-            if already_answered(lead) {
+        let (prior, intro) = lead.rsplit_once('\n').unwrap_or(("", lead));
+        if let Some(("", approximate)) = completion_declaration(intro, domain) {
+            if already_answered(prior, domain) {
                 return Err(ambiguous("multiple final answer declarations").at(pos(input, line)));
+            }
+            if approximate && !may_start_approximation(prior) {
+                return Err(
+                    ambiguous("approximate answer follows a qualified introduction")
+                        .at(pos(input, line)),
+                );
             }
             return strict(input, s[start..].trim(), units);
         }
     }
-    let heading = previous.trim_end().lines().next_back().unwrap_or("");
-    let declared =
-        declaration(last).or_else(|| (declaration(heading) == Some("")).then(|| last.trim()));
-    if let Some(answer) = declared {
+    let previous_trimmed = previous.trim_end();
+    let (before_heading, heading) = previous_trimmed
+        .rsplit_once('\n')
+        .unwrap_or(("", previous_trimmed));
+    let declared = completion_declaration(last, domain)
+        .map(|(v, approx)| (v, approx, previous))
+        .or_else(|| {
+            let ("", approximate) = completion_declaration(heading, domain)? else {
+                return None;
+            };
+            let value = last.trim();
+            if !approximate && let Some(rest) = marked_approximation(value, domain) {
+                return Some((rest, true, before_heading));
+            }
+            Some((value, approximate, before_heading))
+        });
+    if let Some((answer, approximate, prior)) = declared {
         if answer.is_empty() {
             return Err(ambiguous("answer declaration has no value").at(pos(input, last.trim())));
         }
-        if already_answered(previous) {
+        if already_answered(prior, domain) {
             return Err(
                 ambiguous("multiple final answer declarations").at(pos(input, last.trim_start()))
+            );
+        }
+        if approximate && !may_start_approximation(prior) {
+            return Err(
+                ambiguous("approximate answer follows a qualified introduction")
+                    .at(pos(input, answer)),
             );
         }
         return strict(input, declared_value(answer, domain), units);

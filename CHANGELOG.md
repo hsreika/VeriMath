@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-rc.36
+
+- Recognize explicit approximate submissions when the grader has a positive absolute tolerance. A submitted answer such as `Final answer: approximately 3.01` keeps its original diagnostic offsets. [Usage](docs/python.md#reading-an-approximate-submission) · [Evaluation](benchmarks/mu-math.md#recognizing-approximate-submissions)
+
 ## 0.1.0-rc.35
 
 - Combine mixed-number answer notation with declared units, required labels and absolute tolerances. [Usage](docs/python.md#mixed-numbers-with-units-or-a-tolerance) · [Field evaluation](benchmarks/mixed-quantities.md)

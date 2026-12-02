@@ -180,6 +180,24 @@ True
 
 Use `make_reward(abs_tol="0.01")` for a TRL rollout that shares a bound. For a dataset with different policies per question, supply `abs_tol` in the relevant JSONL rows. [CLI examples](cli.md#absolute-error-for-a-numerical-question) · [Supported operands and boundaries](semantics.md#absolute-error)
 
+### Reading an approximate submission
+
+RC36 accepts the word `approximately` at the start of a declared answer when `abs_tol` is positive. The configured tolerance determines the grade. Use `extraction="final_line"` when you control the response format and `completion=True` for supported prose declarations.
+
+~~~pycon
+>>> from verimath import Verifier
+>>> grader = Verifier(abs_tol="0.01", completion=True)
+>>> grader.verify("3", "Final answer: approximately 3.01").equivalent
+True
+>>> grader.verify("3", "The result is approximately 3.02.").equivalent
+False
+>>> grader.verify("3", "The result might be approximately 3.01.").equivalent is None
+True
+
+~~~
+
+The value may be inline, on the next line, or boxed. For an integral or sum, the declaration can name the quantity and state a written accuracy. VeriMath grades the submitted value after `approximately`. The caller supplies the reference independently. [Accepted declarations](semantics.md#approximate-declarations) · [Evaluation and recording](../benchmarks/mu-math.md#recognizing-approximate-submissions)
+
 ### When the reference is approximate
 
 An error allowance is measured from the mathematical answer. Centering it on an approximate key can change a grade. For example, the cube root of 30 lies between 3.10723 and 3.10724, as cubing the endpoints confirms. The submission `3.108` is within `0.001` of every value in that interval. Applying the same tolerance directly to the published key `755/243` rejects it.

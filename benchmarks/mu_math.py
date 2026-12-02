@@ -14,7 +14,6 @@ from statistics import median
 import sys
 from time import perf_counter_ns
 
-import pyarrow.parquet as pq
 from verimath import Verifier
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "examples"))
@@ -96,6 +95,8 @@ def numeric_label(text, bounds, tolerance):
 
 
 def select(path):
+    import pyarrow.parquet as pq
+
     if hashlib.sha256(path.read_bytes()).hexdigest() != PARQUET_SHA256:
         raise ValueError("unrecognized μ-MATH file")
     rows = pq.read_table(path).to_pylist()

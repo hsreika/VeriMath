@@ -1,6 +1,8 @@
-# Development state · 2 December 2026
+# Development state · 3 December 2026
 
 ## Current source build
+
+RC36 grades explicit approximate submissions under a positive absolute tolerance. On the 32 μ-MATH responses it accepts nine, rejects five and abstains on eighteen using certified reference bounds. [Field comparison and recording](../benchmarks/mu-math.md#recognizing-approximate-submissions)
 
 The public RC33 wheel can grade against certified rational bounds using two prepared references. On 32 original μ-MATH responses, it decided nine and abstained on 23. The independent numeric review identified four differences from the published solution labels. [Example and benchmark](../benchmarks/mu-math.md)
 
