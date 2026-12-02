@@ -1,5 +1,9 @@
 # Development state · 2 December 2026
 
+## Current development
+
+RC11 adds exact square-root constants in source builds. On two OpenR1 samples totalling 2,048 rows, it decided 74 more answers than RC10. An independent symbolic oracle confirmed each new decision. [Field controls, timing comparisons and recording](../benchmarks/radicals.md)
+
 ## Public release candidate
 
 RC10 adds streaming JSON Lines grading. The standalone CLI, installed Python command and Python grading loop agreed on all 1,024 model answers after correcting the handling of a bad reference paired with an oversized candidate. [Throughput measurements and reproduction](../benchmarks/jsonl.md) · [Dataset quick start](cli.md) · [Release downloads](https://github.com/hsreika/VeriMath/releases/tag/v0.1.0-rc.10)

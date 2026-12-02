@@ -1,6 +1,8 @@
 use crate::algebra::{Poly, Q, decimal};
 use crate::choice;
-use crate::relation::{Conjunction, IntervalUnion, Op, Term};
+use crate::radical::Radical;
+use crate::relation::{Conjunction, IntervalUnion, Op};
+use crate::term::{Arithmetic, Term};
 use crate::{Budget, Domain, Extraction, Fault, Status, Value};
 
 // A final box can designate a whole answer, but boxing an operand does not
@@ -134,7 +136,9 @@ fn extract(input: &str, mode: Extraction, domain: Domain) -> Result<&str, Fault>
         if before.ends_with([
             '+', '-', '−', '*', '×', '/', '^', '<', '>', '=', '≤', '≥', '≠', '(', '{', '|', '∈',
             '∪', '[',
-        ]) || TEX_INFIX.iter().any(|(op, _)| before.ends_with(op))
+        ]) || before.ends_with("sqrt")
+            || before.ends_with('√')
+            || TEX_INFIX.iter().any(|(op, _)| before.ends_with(op))
             || before.strip_suffix("in").is_some_and(|s| {
                 s.ends_with(char::is_whitespace) && ends_in_single_letter(s.trim_end())
             })
@@ -204,6 +208,8 @@ enum Kind<'a> {
     LBrace,
     RBrace,
     Frac,
+    Root,
+    TexRoot,
     Abs,
     Bar,
     LVert,
@@ -271,6 +277,8 @@ fn lex<'a>(
                         "in" => In,
                         "inf" | r"\infty" => Infinity,
                         "abs" => Abs,
+                        "sqrt" => Root,
+                        r"\sqrt" => TexRoot,
                         r"\lvert" => LVert,
                         r"\rvert" => RVert,
                         r"\left" if s[len..].starts_with('|') => {
@@ -402,7 +410,7 @@ impl<'a> Parser<'a, '_, '_> {
         let mut lhs = self.sum(0)?;
         if !matches!(self.peek(), Kind::Relation(_)) {
             self.end()?;
-            return Ok(Value::Scalar(lhs.polynomial()?));
+            return lhs.scalar();
         }
         let mut solution = Conjunction::default();
         while let Kind::Relation(op) = self.peek() {
@@ -485,27 +493,46 @@ impl<'a> Parser<'a, '_, '_> {
     fn sum(&mut self, depth: usize) -> Result<Term, Fault> {
         let mut lhs = self.product(depth)?;
         while matches!(self.peek(), Kind::Plus | Kind::Minus) {
-            let subtract = self.peek() == Kind::Minus;
+            let op = if self.peek() == Kind::Minus {
+                Arithmetic::Subtract
+            } else {
+                Arithmetic::Add
+            };
             self.cursor += 1;
-            let left = lhs.polynomial()?;
-            let right = self.product(depth)?.polynomial()?;
-            lhs = Term::Polynomial(left.add(&right, subtract, self.budget)?);
+            lhs = lhs.calculate(op, self.product(depth)?, self.budget)?;
         }
         Ok(lhs)
     }
 
     fn product(&mut self, depth: usize) -> Result<Term, Fault> {
+        let mut start = self.cursor;
+        let mut saw_slash = false;
         let mut lhs = self.signed(depth)?;
-        while matches!(self.peek(), Kind::Mul | Kind::Div) {
-            let divide = self.peek() == Kind::Div;
-            self.cursor += 1;
-            let left = lhs.polynomial()?;
-            let right = self.signed(depth)?.polynomial()?;
-            lhs = Term::Polynomial(if divide {
-                left.div(right, self.budget)?
+        loop {
+            let op = if self.take(Kind::Mul) {
+                Arithmetic::Multiply
+            } else if self.take(Kind::Div) {
+                saw_slash = true;
+                Arithmetic::Divide
+            } else if matches!(self.peek(), Kind::Root | Kind::TexRoot) {
+                let factor = &self.tokens[start..self.cursor];
+                if saw_slash
+                    || !matches!(factor.last().map(|t| t.kind), Some(Kind::Number(_)))
+                    || !factor[..factor.len() - 1]
+                        .iter()
+                        .all(|t| matches!(t.kind, Kind::Plus | Kind::Minus))
+                {
+                    return Err(Fault::unsupported(
+                        "use explicit multiplication or group the radical denominator",
+                    )
+                    .at(self.offset()));
+                }
+                Arithmetic::Multiply
             } else {
-                left.mul(&right, self.budget)?
-            });
+                break;
+            };
+            start = self.cursor;
+            lhs = lhs.calculate(op, self.signed(depth)?, self.budget)?;
         }
         Ok(lhs)
     }
@@ -516,9 +543,7 @@ impl<'a> Parser<'a, '_, '_> {
         }
         self.budget.charge(1)?;
         if self.take(Kind::Minus) {
-            return Ok(Term::Polynomial(
-                self.signed(depth + 1)?.polynomial()?.neg(),
-            ));
+            return self.signed(depth + 1)?.neg();
         }
         if self.take(Kind::Plus) {
             return self.signed(depth + 1);
@@ -542,7 +567,21 @@ impl<'a> Parser<'a, '_, '_> {
                 self.cursor += 1;
                 let a = self.group(depth)?;
                 let b = self.group(depth)?;
-                Term::Polynomial(a.div(b, self.budget)?)
+                a.calculate(Arithmetic::Divide, b, self.budget)?
+            }
+            kind @ (Kind::Root | Kind::TexRoot) => {
+                let offset = self.offset();
+                self.cursor += 1;
+                let arg = if kind == Kind::TexRoot {
+                    self.group(depth)?
+                } else {
+                    self.require(Kind::LParen, "sqrt requires a parenthesized argument")?;
+                    let arg = self.sum(depth + 1)?;
+                    self.require(Kind::RParen, "expected closing square-root parenthesis")?;
+                    arg
+                };
+                let q = arg.constant().map_err(|e| e.at(offset))?;
+                Term::from_radical(Radical::root(q, self.budget).map_err(|e| e.at(offset))?)
             }
             open @ (Kind::Bar | Kind::Abs | Kind::LVert | Kind::LeftBar) => {
                 self.cursor += 1;
@@ -588,14 +627,14 @@ impl<'a> Parser<'a, '_, '_> {
         if braced {
             self.require(Kind::RBrace, "expected closing exponent brace")?;
         }
-        Ok(Term::Polynomial(base.polynomial()?.pow(n, self.budget)?))
+        base.pow(n, self.budget)
     }
 
-    fn group(&mut self, depth: usize) -> Result<Poly, Fault> {
-        self.require(Kind::LBrace, "fraction arguments require braces")?;
+    fn group(&mut self, depth: usize) -> Result<Term, Fault> {
+        self.require(Kind::LBrace, "TeX argument requires braces")?;
         let value = self.sum(depth + 1)?;
-        self.require(Kind::RBrace, "expected closing fraction brace")?;
-        value.polynomial()
+        self.require(Kind::RBrace, "expected closing argument brace")?;
+        Ok(value)
     }
 }
 

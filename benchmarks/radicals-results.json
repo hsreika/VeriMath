@@ -1,0 +1,522 @@
+{
+  "dataset": "open-r1/OpenR1-Math-220k",
+  "revision": "e4e141ec9dea9f8326f4d347be56105859b2bd68",
+  "baseline_version": "0.1.0rc10",
+  "versions": {
+    "verimath": "0.1.0rc11",
+    "sympy": "1.14.0",
+    "lark": "1.2.2",
+    "math-verify": "0.9.0",
+    "pyarrow": "26.0.1"
+  },
+  "python": "3.12.16",
+  "platform": "Windows-11-10.0.26200-SP0",
+  "field": [
+    {
+      "shard": 0,
+      "shard_sha256": "fc09ca74674fdb9b2586b562ec494b94a80b90a899e3550492b952a213e7e7aa",
+      "input_sha256": "56fe11f9e0a2bd8c4646dcfe66d8fd311e92934ff18c5baf0c0dd0f268aa02a2",
+      "rows": 1024,
+      "baseline": {
+        "equivalent": 389,
+        "unsupported_expression": 487,
+        "inconclusive": 105,
+        "parse_failure": 30,
+        "not_equivalent": 8,
+        "resource_limit_exceeded": 5
+      },
+      "candidate": {
+        "equivalent": 435,
+        "unsupported_expression": 423,
+        "inconclusive": 118,
+        "parse_failure": 35,
+        "not_equivalent": 8,
+        "resource_limit_exceeded": 5
+      },
+      "oracle": {
+        "True": 46
+      },
+      "shifted_keys": {
+        "not_equivalent": 46
+      },
+      "independently_parsed_radical_keys": 70,
+      "independently_labelled_pairs": {
+        "True/equivalent": 46,
+        "True/parse_failure": 1
+      },
+      "reassigned_model_completions": {
+        "not_equivalent": 45,
+        "parse_failure": 2
+      },
+      "new_decisions": [
+        {
+          "id": "1885f3a5-ddac-5cc9-830d-6d32181cb3ba",
+          "status": "equivalent",
+          "sympy_equivalent": true
+        },
+        {
+          "id": "64613606-ae08-5077-b008-ac34863ed9dc",
+          "status": "equivalent",
+          "sympy_equivalent": true
+        },
+        {
+          "id": "dc551bdd-14af-56ed-87fe-0b11568f33c8",
+          "status": "equivalent",
+          "sympy_equivalent": true
+        },
+        {
+          "id": "591a5d3b-e9da-5206-8b83-acf0b9adafa4",
+          "status": "equivalent",
+          "sympy_equivalent": true
+        },
+        {
+          "id": "f3ff0317-670e-5326-a280-6d5b7bed1db8",
+          "status": "equivalent",
+          "sympy_equivalent": true
+        },
+        {
+          "id": "29475373-4678-5d34-bb7a-d1b709972e03",
+          "status": "equivalent",
+          "sympy_equivalent": true
+        },
+        {
+          "id": "6feb67b9-2ff2-52fb-81e0-af7405ccfa5a",
+          "status": "equivalent",
+          "sympy_equivalent": true
+        },
+        {
+          "id": "ac5f538a-9e16-536d-9083-965a737a25e4",
+          "status": "equivalent",
+          "sympy_equivalent": true
+        },
+        {
+          "id": "41534291-216f-5e1f-afb7-43068bad63c3",
+          "status": "equivalent",
+          "sympy_equivalent": true
+        },
+        {
+          "id": "dc2d26ef-6088-5086-be8b-b7831acca842",
+          "status": "equivalent",
+          "sympy_equivalent": true
+        },
+        {
+          "id": "06f6969f-458d-5ee8-b827-486af08a7ea9",
+          "status": "equivalent",
+          "sympy_equivalent": true
+        },
+        {
+          "id": "ac59c4ce-ab52-59e8-aeff-4c9a6b5573e0",
+          "status": "equivalent",
+          "sympy_equivalent": true
+        },
+        {
+          "id": "550d679d-ff61-5a24-9c2f-9ebde07b53be",
+          "status": "equivalent",
+          "sympy_equivalent": true
+        },
+        {
+          "id": "46cfd531-14bf-5dbf-bf78-232637b0e87d",
+          "status": "equivalent",
+          "sympy_equivalent": true
+        },
+        {
+          "id": "a1e69c21-82c1-5468-8b00-05bf213e6b9c",
+          "status": "equivalent",
+          "sympy_equivalent": true
+        },
+        {
+          "id": "75475b91-624c-5110-a719-8403f45c30d4",
+          "status": "equivalent",
+          "sympy_equivalent": true
+        },
+        {
+          "id": "b183217c-212f-5773-baba-28cb70312d7d",
+          "status": "equivalent",
+          "sympy_equivalent": true
+        },
+        {
+          "id": "33b061da-1bde-5a88-bbd3-9ba166cc543e",
+          "status": "equivalent",
+          "sympy_equivalent": true
+        },
+        {
+          "id": "bb867f40-53b5-525b-8966-b746b282d3d3",
+          "status": "equivalent",
+          "sympy_equivalent": true
+        },
+        {
+          "id": "a7b4970c-0467-59ea-8419-0c1b7b36f171",
+          "status": "equivalent",
+          "sympy_equivalent": true
+        },
+        {
+          "id": "b7c3e8fc-82a2-5517-ad15-caaa4e00e94e",
+          "status": "equivalent",
+          "sympy_equivalent": true
+        },
+        {
+          "id": "71565bba-d128-509d-b449-6db1331dd6e9",
+          "status": "equivalent",
+          "sympy_equivalent": true
+        },
+        {
+          "id": "00cba5ac-32ec-5716-843b-5b1e87e3a060",
+          "status": "equivalent",
+          "sympy_equivalent": true
+        },
+        {
+          "id": "d03d172c-922f-5be7-82e0-e8708db86e00",
+          "status": "equivalent",
+          "sympy_equivalent": true
+        },
+        {
+          "id": "3c6b2c1d-e4fa-5e8c-966d-253aafe317ac",
+          "status": "equivalent",
+          "sympy_equivalent": true
+        },
+        {
+          "id": "be392423-93ac-54c4-a8f6-dedfe12785c9",
+          "status": "equivalent",
+          "sympy_equivalent": true
+        },
+        {
+          "id": "3739cd0f-3710-5717-b2a7-fc0297a39acd",
+          "status": "equivalent",
+          "sympy_equivalent": true
+        },
+        {
+          "id": "64a44626-2d8a-5b97-bfd3-f1fbcb37e0e9",
+          "status": "equivalent",
+          "sympy_equivalent": true
+        },
+        {
+          "id": "1dd7371b-da6a-5adc-8f27-8a897c8c7a58",
+          "status": "equivalent",
+          "sympy_equivalent": true
+        },
+        {
+          "id": "24c9bf00-5f55-5632-8986-47678a929059",
+          "status": "equivalent",
+          "sympy_equivalent": true
+        },
+        {
+          "id": "215f68aa-5cb7-543b-90ed-266bdf0a1d16",
+          "status": "equivalent",
+          "sympy_equivalent": true
+        },
+        {
+          "id": "ff3157b9-f196-5a43-aeea-4fee18b4e8be",
+          "status": "equivalent",
+          "sympy_equivalent": true
+        },
+        {
+          "id": "5d787239-367a-570a-954c-707253c51cea",
+          "status": "equivalent",
+          "sympy_equivalent": true
+        },
+        {
+          "id": "59368bd3-d1a0-54e3-828f-38deaad22a06",
+          "status": "equivalent",
+          "sympy_equivalent": true
+        },
+        {
+          "id": "4717597d-309c-557e-8cc5-1b00a729e49e",
+          "status": "equivalent",
+          "sympy_equivalent": true
+        },
+        {
+          "id": "59edaf7e-e3f7-5a48-be12-30b1446c00bc",
+          "status": "equivalent",
+          "sympy_equivalent": true
+        },
+        {
+          "id": "3a062985-0ef7-5a5c-a026-dbb8e9da8a15",
+          "status": "equivalent",
+          "sympy_equivalent": true
+        },
+        {
+          "id": "c9b15596-2fc6-5275-a1f6-47261e52e1cc",
+          "status": "equivalent",
+          "sympy_equivalent": true
+        },
+        {
+          "id": "bc991fc4-d592-5326-ba46-124a212f5566",
+          "status": "equivalent",
+          "sympy_equivalent": true
+        },
+        {
+          "id": "63be3bfe-9b0c-5ce5-8dee-3ae97be3c38f",
+          "status": "equivalent",
+          "sympy_equivalent": true
+        },
+        {
+          "id": "fa8ce8ac-5713-5452-977f-0499145fdeff",
+          "status": "equivalent",
+          "sympy_equivalent": true
+        },
+        {
+          "id": "86351bd5-797b-5d5e-84a6-837004fc47a9",
+          "status": "equivalent",
+          "sympy_equivalent": true
+        },
+        {
+          "id": "e41eeac7-22ee-5769-a82f-6d2d482cd263",
+          "status": "equivalent",
+          "sympy_equivalent": true
+        },
+        {
+          "id": "dc27d82d-433c-507b-9554-12446258b41e",
+          "status": "equivalent",
+          "sympy_equivalent": true
+        },
+        {
+          "id": "be70dae1-d3ef-5f54-a6d4-18018c1dc27c",
+          "status": "equivalent",
+          "sympy_equivalent": true
+        },
+        {
+          "id": "20b1aa88-fcb2-5939-8f13-4347b9666470",
+          "status": "equivalent",
+          "sympy_equivalent": true
+        }
+      ]
+    },
+    {
+      "shard": 1,
+      "shard_sha256": "9c3aa4f99ccc3c3a9a3ca7e9da5d88335fc4a062e1f2972d9099b7cacf56b7ea",
+      "input_sha256": "db9c060db4b3e633d0499cf9aad8cd8216d130bcb41fdfb6728f0aaaf486760e",
+      "rows": 1024,
+      "baseline": {
+        "unsupported_expression": 446,
+        "equivalent": 429,
+        "inconclusive": 108,
+        "not_equivalent": 9,
+        "parse_failure": 29,
+        "resource_limit_exceeded": 3
+      },
+      "candidate": {
+        "unsupported_expression": 404,
+        "equivalent": 457,
+        "inconclusive": 121,
+        "not_equivalent": 9,
+        "parse_failure": 30,
+        "resource_limit_exceeded": 3
+      },
+      "oracle": {
+        "True": 28
+      },
+      "shifted_keys": {
+        "not_equivalent": 28
+      },
+      "independently_parsed_radical_keys": 48,
+      "independently_labelled_pairs": {
+        "True/equivalent": 28,
+        "True/unsupported_expression": 2
+      },
+      "reassigned_model_completions": {
+        "not_equivalent": 27,
+        "unsupported_expression": 3
+      },
+      "new_decisions": [
+        {
+          "id": "a09473dc-1880-5d18-892e-cc107753bbec",
+          "status": "equivalent",
+          "sympy_equivalent": true
+        },
+        {
+          "id": "b0d69887-f00f-566a-92bf-01bb29e62fdb",
+          "status": "equivalent",
+          "sympy_equivalent": true
+        },
+        {
+          "id": "a610a043-9f69-564e-8bf8-9d9f657b506e",
+          "status": "equivalent",
+          "sympy_equivalent": true
+        },
+        {
+          "id": "7d84fe56-cf56-5910-8580-0f5d353626bc",
+          "status": "equivalent",
+          "sympy_equivalent": true
+        },
+        {
+          "id": "3eabf8e0-7e8a-520f-8da9-995b1710e997",
+          "status": "equivalent",
+          "sympy_equivalent": true
+        },
+        {
+          "id": "3e9bb475-cd34-5046-8131-b0aaab3a7403",
+          "status": "equivalent",
+          "sympy_equivalent": true
+        },
+        {
+          "id": "efe0a9c1-f0ff-573e-b2b2-b80bbdb06e8d",
+          "status": "equivalent",
+          "sympy_equivalent": true
+        },
+        {
+          "id": "4b442e00-6e88-5787-8c1d-90fcfed1c131",
+          "status": "equivalent",
+          "sympy_equivalent": true
+        },
+        {
+          "id": "6f28fa1c-2fd1-5cee-b063-0265b9e1ba8e",
+          "status": "equivalent",
+          "sympy_equivalent": true
+        },
+        {
+          "id": "80253513-e262-5bac-9236-90b4dca25409",
+          "status": "equivalent",
+          "sympy_equivalent": true
+        },
+        {
+          "id": "6f6a82b9-bee9-54b4-947b-02c799ada6e2",
+          "status": "equivalent",
+          "sympy_equivalent": true
+        },
+        {
+          "id": "e86cf31e-9b94-5b7e-9881-77290221c24f",
+          "status": "equivalent",
+          "sympy_equivalent": true
+        },
+        {
+          "id": "f46d0591-0038-575b-bace-17bd893b2310",
+          "status": "equivalent",
+          "sympy_equivalent": true
+        },
+        {
+          "id": "9bbc6694-321c-5576-acaa-81115af5dcb0",
+          "status": "equivalent",
+          "sympy_equivalent": true
+        },
+        {
+          "id": "eb7b6be5-dd7b-589c-ab0e-6db07020320d",
+          "status": "equivalent",
+          "sympy_equivalent": true
+        },
+        {
+          "id": "b9a71902-1b68-50d4-b6f0-faf6c03d4589",
+          "status": "equivalent",
+          "sympy_equivalent": true
+        },
+        {
+          "id": "dce0f308-5156-5d78-950f-1e3cfe0b0059",
+          "status": "equivalent",
+          "sympy_equivalent": true
+        },
+        {
+          "id": "6fbd38cf-bfb3-5a75-afac-a717939a0cf2",
+          "status": "equivalent",
+          "sympy_equivalent": true
+        },
+        {
+          "id": "907619d9-2b9e-5ac8-a87e-56d5850d8ffb",
+          "status": "equivalent",
+          "sympy_equivalent": true
+        },
+        {
+          "id": "cd622875-a4f9-5444-9256-d3535ec54490",
+          "status": "equivalent",
+          "sympy_equivalent": true
+        },
+        {
+          "id": "d6fd06b9-2133-56e2-9eab-23d25188148a",
+          "status": "equivalent",
+          "sympy_equivalent": true
+        },
+        {
+          "id": "c91a0a1e-f9ae-5d31-8843-82093424fe78",
+          "status": "equivalent",
+          "sympy_equivalent": true
+        },
+        {
+          "id": "d38ebe96-88c9-54b9-8777-93dd14ea5cf5",
+          "status": "equivalent",
+          "sympy_equivalent": true
+        },
+        {
+          "id": "ceddc63f-803a-541b-a9e4-cca6120ec00d",
+          "status": "equivalent",
+          "sympy_equivalent": true
+        },
+        {
+          "id": "5cd20d87-62ca-5b36-be51-add9e49fd70f",
+          "status": "equivalent",
+          "sympy_equivalent": true
+        },
+        {
+          "id": "af0e0cc3-83e2-5a21-adcf-ed9ec08bdd6f",
+          "status": "equivalent",
+          "sympy_equivalent": true
+        },
+        {
+          "id": "06ed9edd-396e-5c22-bdf5-fd565b3d494c",
+          "status": "equivalent",
+          "sympy_equivalent": true
+        },
+        {
+          "id": "96ac5617-121c-564d-9dbd-f8d53a26e3d8",
+          "status": "equivalent",
+          "sympy_equivalent": true
+        }
+      ]
+    }
+  ],
+  "timing": {
+    "pairs": 32,
+    "equivalent": 16,
+    "verimath": {
+      "median_ms": 0.1683,
+      "p95_ms": 0.2781,
+      "samples_ns": [
+        160300,
+        157000,
+        253700,
+        233400,
+        233900,
+        278100,
+        221500,
+        164500,
+        157900,
+        198900,
+        168300,
+        159500,
+        159400,
+        159200,
+        178800,
+        163100,
+        290700,
+        199400,
+        165600,
+        163300,
+        168600
+      ]
+    },
+    "math_verify": {
+      "median_ms": 124.4382,
+      "p95_ms": 143.8975,
+      "samples_ns": [
+        121293700,
+        114947200,
+        111592700,
+        118591800,
+        132473000,
+        130507600,
+        113120200,
+        120330900,
+        115646300,
+        129268100,
+        129070500,
+        123073200,
+        124438200,
+        143897500,
+        112615300,
+        121531200,
+        134941200,
+        183567400,
+        135077700,
+        139949900,
+        133149700
+      ]
+    }
+  }
+}

@@ -75,7 +75,8 @@ Use the status to distinguish mathematical decisions, ambiguity and operational 
 | Equations, order comparisons, disequalities and chains with affine differences | Equality of real solution sets |
 | Comparisons involving absolute values of affine expressions | Exact intervals, disconnected regions and isolated points |
 | Division by zero or a scalar paired with a predicate | Inconclusive |
-| Variable divisors, other variables, radicals, general functions, arbitrary sets and tuples | Outside the fragment |
+| Variable divisors, other variables, general functions, arbitrary sets and tuples | Outside the fragment |
+| Square roots | RC11 source builds grade finite sums and products of square roots of nonnegative rational constants |
 | Malformed syntax, work/size exhaustion, deadline, cancellation and engine failure | Distinct diagnostic statuses |
 
 The Rust API exposes the same verifier and prepared references. It additionally accepts a cooperative cancellation flag.
@@ -88,6 +89,8 @@ use verimath::{Status, verify};
 let result = verify("0 <= x != 0", "x > 0");
 assert_eq!(result.status, Status::Equivalent);
 ~~~
+
+With the RC11 source build, `verify("1/(sqrt(3)-sqrt(2))", "sqrt(3)+sqrt(2)").equivalent` returns `True`. A finite decimal approximation to `sqrt(2)` returns `False`. Build from the checkout with `python -m pip install .`. [Mathematical scope](docs/semantics.md#exact-square-root-constants) · [Field results and benchmarks](benchmarks/radicals.md)
 
 ## Use in evaluation
 

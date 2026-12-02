@@ -101,8 +101,8 @@ def test_python_text_boundary_and_prepared_comparison():
 def test_bad_reference_precedes_candidate_conversion_failure():
     v = Verifier(input_bytes=12)
     for actual in ("1" * 13, "\ud800"):
-        result = v.verify("sqrt(2)", actual)
-        (batch_result,) = v.verify_batch([("sqrt(2)", actual)])
+        result = v.verify("sin(2)", actual)
+        (batch_result,) = v.verify_batch([("sin(2)", actual)])
         for verdict in (result, batch_result):
             assert (verdict.status, verdict.side) == ("unsupported_expression", "expected")
     for expected, side in (("é" * 8, "expected"), ("1", "actual")):

@@ -3,6 +3,7 @@ use std::collections::BTreeMap;
 use num_traits::{Signed, Zero};
 
 use crate::algebra::{Poly, Q, checked};
+use crate::term::Term;
 use crate::{Budget, Fault};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -34,35 +35,6 @@ impl Op {
             Self::Le => sign <= 0,
             Self::Gt => sign > 0,
             Self::Ge => sign >= 0,
-        }
-    }
-}
-
-pub(crate) enum Term {
-    Polynomial(Poly),
-    Magnitude(Poly),
-}
-
-impl Term {
-    pub fn polynomial(self) -> Result<Poly, Fault> {
-        match self {
-            Self::Polynomial(p) => Ok(p),
-            Self::Magnitude(_) => Err(Fault::unsupported(
-                "variable absolute value requires a whole relation operand",
-            )),
-        }
-    }
-
-    pub fn absolute(self) -> Result<Self, Fault> {
-        let p = match self {
-            Self::Magnitude(_) => return Ok(self),
-            Self::Polynomial(p) => p,
-        };
-        match p.0.as_slice() {
-            [] => Ok(Self::Polynomial(p)),
-            [constant] => Ok(Self::Polynomial(Poly::constant(constant.abs()))),
-            [_, _] => Ok(Self::Magnitude(p)),
-            _ => Err(Fault::unsupported("absolute-value argument must be affine")),
         }
     }
 }
@@ -193,6 +165,9 @@ impl Conjunction {
     ) -> Result<(), Fault> {
         use Term::{Magnitude, Polynomial};
         match (lhs, rhs) {
+            (Term::Radical(_), _) | (_, Term::Radical(_)) => Err(Fault::unsupported(
+                "irrational relation operands are outside the solver",
+            )),
             (Polynomial(p), Polynomial(q)) => {
                 let diff = p.add(q, true, b)?;
                 self.record([&diff], op, |[d]| d, b)

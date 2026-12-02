@@ -3,7 +3,7 @@
 The root crate contains the public Rust API and the JSON CLI. The binding crate maps Python strings, results and exceptions at the language boundary. The mathematical implementation is shared.
 
 1. Check the operand byte length and charge the scan. Select the expression slice and tokenize it with byte offsets into the original input.
-2. A bounded recursive-descent parser evaluates directly into a dense vector of reduced rational coefficients. Immediate evaluation avoids constructing and traversing a second syntax tree. Powers use squaring and multiplication uses bounded convolution.
+2. A bounded recursive-descent parser evaluates rational polynomials directly into a dense vector of reduced coefficients. Square-root constants use a sparse map from square-free integers to rational coefficients. Products pull the greatest common divisor of two keys outside the root before multiplying the remaining factors. Immediate evaluation avoids constructing and traversing a second syntax tree. Powers use squaring and multiplication uses bounded convolution.
 3. Each comparison contributes changes in the number of failed conditions at rational roots. An affine difference contributes at most one root. An absolute-value comparison needs at most three. The parser holds two adjacent operands and a sorted map of changes. A final pass retains just the boundaries where membership changes or an isolated point differs from both neighbors. This covers bounded intervals, rays, isolated points and their unions.
 4. Compare canonical values. Different constant coefficients give an inexpensive certificate at zero in the declared variable. Other inequalities are justified by the canonical form without requiring a witness in the result.
 

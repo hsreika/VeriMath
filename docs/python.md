@@ -134,3 +134,21 @@ True
 ~~~
 
 Use `python -m verimath --completion --choices ABCD B "Final answer: C"` in a terminal. The JSON verdict is `not_equivalent` and the exit code is 1. Rust exposes `Verifier::with_choices(Config::default(), "ABCD")`. Different alphabets on independently prepared references return `inconclusive`. [Full answer-line grammar](semantics.md#single-choice-answers)
+
+## Exact square roots
+
+With the RC11 source build, use the usual verifier with a nonnegative rational under each square root. Cache a reference when several students or model generations answer the same question.
+
+~~~pycon
+>>> from verimath import Verifier
+>>> key = Verifier(completion=True).prepare("1/(sqrt(3)-sqrt(2))")
+>>> key.verify(r"Final: \boxed{\sqrt{3}+\sqrt{2}}.").equivalent
+True
+>>> key.verify("sqrt(3)-sqrt(2)").equivalent
+False
+>>> key.verify("sqrt(-2)").status
+'inconclusive'
+
+~~~
+
+Rationalized results can be reused as rational coefficients in polynomials. A square root that depends on a variable, such as `sqrt(x^2)`, requires a different domain analysis and remains ungraded. [Supported arithmetic and limits](semantics.md#exact-square-root-constants)

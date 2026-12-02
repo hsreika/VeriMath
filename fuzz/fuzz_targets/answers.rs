@@ -41,4 +41,20 @@ fuzz_target!(|data: &[u8]| {
             Status::Equivalent | Status::Timeout
         ));
     }
+    // Positive real roots obey sqrt(n*k²) = k*sqrt(n), including zero.
+    if let [b'R', n, k, ..] = data {
+        let (n, k) = (u32::from(*n), u32::from(*k));
+        let root = format!("sqrt({})", n * k * k);
+        let scaled = format!("{k}*sqrt({n})");
+        let equivalent = strict.verify(&root, &scaled);
+        let perturbed = strict.verify(&root, &format!("{scaled}+1"));
+        assert!(matches!(
+            equivalent.status,
+            Status::Equivalent | Status::Timeout
+        ));
+        assert!(matches!(
+            perturbed.status,
+            Status::NotEquivalent | Status::Timeout
+        ));
+    }
 });

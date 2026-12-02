@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-rc.11 · in development
+
+- Grade exact real square-root constants, including rationalized denominators and sums containing different roots. Inputs outside the scalar grammar get a diagnostic. [Semantics](docs/semantics.md#exact-square-root-constants) · [Measurements](benchmarks/radicals.md)
+
 ## 0.1.0-rc.10
 
 - Grade JSON Lines files or pipes with `verimath batch`. Stream ordered verdicts with row IDs, per-question options and a final summary. [CLI guide](docs/cli.md)

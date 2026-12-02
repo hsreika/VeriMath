@@ -14,16 +14,17 @@ signed    = ("+" | "-"), signed | power ;
 power     = atom, [ "^", exponent ] ;
 atom      = decimal | "x" | "(", sum, ")"
           | "|", sum, "|" | "abs", "(", sum, ")"
-          | "\frac", "{", sum, "}", "{", sum, "}" ;
+          | "\frac", "{", sum, "}", "{", sum, "}"
+          | "sqrt", "(", sum, ")" | "\sqrt", "{", sum, "}" ;
 exponent  = uint | "{", uint, "}" ;
 decimal   = uint, [ ".", uint ] | ".", uint ;
 uint      = digit, { digit } ;
 rel       = "=" | "!=" | "<" | "<=" | ">" | ">=" ;
 ~~~
 
-Whitespace separates tokens. Multiplication must be explicit. Exponents fit an unsigned 32-bit integer. Nested powers need parentheses. Unary minus binds outside powers. Division requires a normalized nonzero constant denominator. A zero denominator yields inconclusive. A variable denominator yields unsupported, even if factors could cancel. Powers use polynomial-ring semantics, including the empty product p^0 = 1. Every operand must be defined before an operation can simplify it. The display and text fraction commands \dfrac and \tfrac have the same meaning as \frac. Accepted TeX operator aliases are \cdot, \times, \le, \leq, \ge, \geq, \ne and \neq. Unicode ≤, ≥, ≠, × and − are aliases.
+Whitespace separates tokens. Multiplication uses an explicit operator, with the literal-coefficient shortcut for square roots described below. Exponents fit an unsigned 32-bit integer. Nested powers need parentheses. Unary minus binds outside powers. For rational polynomials, division requires a normalized nonzero constant denominator. A zero denominator yields inconclusive. A variable denominator yields unsupported, even if factors could cancel. Powers use polynomial-ring semantics, including the empty product p^0 = 1. Every operand must be defined before an operation can simplify it. The display and text fraction commands \dfrac and \tfrac have the same meaning as \frac. Accepted TeX operator aliases are \cdot, \times, \le, \leq, \ge, \geq, \ne and \neq. Unicode ≤, ≥, ≠, × and − are aliases.
 
-Two scalar expressions are equivalent exactly when their reduced coefficient vectors are equal. This is sufficient by evaluation and necessary because a nonzero polynomial over the reals has finitely many roots. Comparing a scalar with a predicate is inconclusive. Other variables, general functions, scientific notation, arbitrary sets and tuples are outside the grammar. Interval support starts with RC7.
+Two rational polynomials are equivalent exactly when their reduced coefficient vectors are equal. This is sufficient by evaluation and necessary because a nonzero polynomial over the reals has finitely many roots. Comparing a scalar with a predicate is inconclusive. Other variables, general functions, scientific notation, arbitrary sets and tuples are outside the grammar. Interval support starts with RC7.
 
 A relation chain is the conjunction of adjacent comparisons. For an ordinary link the difference of the two polynomials must normalize to degree at most one. A link may also compare an absolute value of an affine expression against another absolute value or a signed affine expression, in either order. The TeX pairs \lvert … \rvert and \left| … \right| are accepted. Constant absolute values reduce to rational scalars. An absolute value that depends on x is supported as a whole relation operand. Arithmetic on such a value and standalone grading of absolute-value functions are outside the fragment.
 
@@ -44,6 +45,14 @@ An explicit membership statement, such as \(x \in (0,1]\), denotes the real numb
 Each endpoint is a rational constant expression under the usual arithmetic limits, or an open infinity on the appropriate side. Separate endpoints with a comma or semicolon. Parentheses exclude an endpoint and square brackets include it. TeX's paired `\left` and `\right` may size either interval delimiter. Equal finite endpoints give a singleton if both ends are closed and the empty set otherwise. Reversed finite endpoints are rejected as inconclusive. Open negative and positive infinity may be written with `∞`, `inf` or `\infty`. A scalar and an interval have different answer types.
 
 For each finite endpoint, the verifier records how many intervals cover the point and how many cover the open segment immediately to its right, relative to the segment on its left. Membership means that at least one interval covers the location. The same boundary representation used for inequalities makes overlaps, duplicates, isolated points and open holes comparable exactly.
+
+## Exact square-root constants
+
+RC11 accepts the principal real square root of a nonnegative rational constant using `sqrt(8)` or `\sqrt{8}`. It represents sums as rational coefficients of square roots of distinct positive square-free integers. Key 1 denotes the rational part. These basis elements are linearly independent over the rationals, so coefficient equality decides scalar identity. A result whose irrational coefficients cancel enters the usual rational polynomial path. [Carr and O’Sullivan, On the Linear Independence of Roots](https://arxiv.org/abs/math/0703522)
+
+Addition, subtraction, multiplication and nonnegative integer powers operate on this basis. A denominator with one or two nonzero basis terms can be inverted exactly by rationalization. A literal coefficient may precede a root, as in `3\sqrt{2}`. After a slash, write an explicit multiplication or parenthesize the intended denominator. A negative radicand is undefined in the real domain. Variable radicands, irrational radicands, irrational coefficients in polynomials and irrational interval endpoints are outside the fragment.
+
+Each reduced radicand numerator and denominator fits an unsigned 32-bit integer. Trial division charges the work budget. A normalized sum contains at most 32 basis terms, each with a square-free key fitting an unsigned 64-bit integer. Exceeding any of these bounds produces a resource-limit result.
 
 ## Single-choice answers
 

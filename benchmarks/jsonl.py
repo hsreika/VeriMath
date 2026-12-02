@@ -27,7 +27,7 @@ def python_stream(path):
     return 2 if failures.intersection(statuses) else 0
 
 
-def make_workload(shard, path, count):
+def make_workload(shard, path, count, shard_index=0):
     import hashlib
     import pyarrow.parquet as pq
     from openr1_choices import SHARDS, choices_for
@@ -36,8 +36,8 @@ def make_workload(shard, path, count):
     with shard.open("rb") as stream:
         for block in iter(lambda: stream.read(1024 * 1024), b""):
             digest.update(block)
-    if digest.hexdigest() != SHARDS[0]:
-        raise ValueError("expected the first pinned OpenR1 all/train shard")
+    if digest.hexdigest() != SHARDS[shard_index]:
+        raise ValueError(f"unexpected contents for pinned OpenR1 all/train shard {shard_index}")
     rows = choices = 0
     columns = ["uuid", "problem", "answer", "question_type", "generations"]
     with pq.ParquetFile(shard) as table, path.open("wb") as stream:

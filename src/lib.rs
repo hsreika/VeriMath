@@ -5,7 +5,9 @@ mod budget;
 mod choice;
 mod cli;
 mod parser;
+mod radical;
 mod relation;
+mod term;
 
 use std::collections::VecDeque;
 use std::sync::{Arc, Mutex, OnceLock, atomic::AtomicBool};
@@ -149,6 +151,7 @@ impl Default for Config {
 #[derive(Debug, PartialEq, Eq)]
 enum Value {
     Scalar(Poly),
+    Radical(radical::Radical),
     Predicate(Solution),
     Choice(u8),
 }
@@ -190,6 +193,13 @@ impl Domain {
 
 fn compare(a: &Value, b: &Value, domain: Domain) -> Verdict {
     match (a, b) {
+        (Value::Radical(p), Value::Radical(q)) if p == q => {
+            Verdict::new(Status::Equivalent, "identical square-root coefficients")
+        }
+        (Value::Radical(_), Value::Radical(_) | Value::Scalar(_))
+        | (Value::Scalar(_), Value::Radical(_)) => {
+            Verdict::new(Status::NotEquivalent, "exact scalar values differ")
+        }
         (Value::Scalar(p), Value::Scalar(q)) if p != q => {
             let mut result = Verdict::new(Status::NotEquivalent, "polynomial coefficients differ");
             use num_traits::Zero;
@@ -408,6 +418,7 @@ impl Prepared {
         }
         let mut b = Budget::new(self.limits(), None);
         let cost = |value: &Value| match value {
+            Value::Radical(r) => r.0.len(),
             Value::Choice(_) => 1,
             Value::Scalar(p) => p.0.len(),
             Value::Predicate(s) => s.size(),

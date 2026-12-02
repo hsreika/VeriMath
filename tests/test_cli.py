@@ -75,7 +75,7 @@ def test_batch_file_matches_python_policies(command, tmp_path):
         {"id": "日本", "choices": "AB", "completion": False, "expected": "A", "actual": "Answer: A"},
         {"id": "parse", "expected": "1", "actual": "1+", "metadata": {"split": "test"}},
         {"id": "budget", "expected": "2", "actual": "2" * 65537},
-        {"id": "both-invalid", "expected": "sqrt(2)", "actual": "2" * 65537},
+        {"id": "both-invalid", "expected": "sin(2)", "actual": "2" * 65537},
     ]
     # More domains than the stream cache can hold, then revisit the first.
     rows.extend({"variable": c, "expected": c, "actual": c + "+1"} for c in "abcdefghijk")

@@ -210,7 +210,7 @@ fn depth_ceiling_and_batch_order_hold_on_worker_stacks() {
     })
     .unwrap();
     let deep = format!("{}x{}", "(".repeat(32), ")".repeat(32));
-    let pairs = [("x", deep.as_str()), ("0", "1"), ("1", "sqrt(1)")].repeat(20);
+    let pairs = [("x", deep.as_str()), ("0", "1"), ("1", "sin(1)")].repeat(20);
     let result = v.verify_batch(&pairs).unwrap();
     for group in result.chunks(3) {
         assert_eq!(group[0].status, Status::Equivalent);

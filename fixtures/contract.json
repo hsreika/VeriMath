@@ -1,5 +1,40 @@
 [
   {
+    "expected": "\\frac{13-2\\sqrt{30}}{7}",
+    "actual": "Final: \\boxed{(13-sqrt(120))/7}.",
+    "status": "equivalent",
+    "reason": "positive square factor extracted from a constant radicand, adapted from an OpenR1 answer key",
+    "completion": true
+  },
+  {
+    "expected": "1/(sqrt(3)-sqrt(2))",
+    "actual": "sqrt(3)+sqrt(2)",
+    "status": "equivalent",
+    "reason": "product of the two conjugates is 3 minus 2",
+    "completion": false
+  },
+  {
+    "expected": "sqrt(2)",
+    "actual": "1.4142135623730951",
+    "status": "not_equivalent",
+    "reason": "every finite decimal is rational",
+    "completion": false
+  },
+  {
+    "expected": "3",
+    "actual": "1/2\\sqrt{36}",
+    "status": "unsupported_expression",
+    "reason": "unparenthesized radical adjacency after division has ambiguous scope",
+    "completion": false
+  },
+  {
+    "expected": "0",
+    "actual": "0*sqrt(-1)",
+    "status": "inconclusive",
+    "reason": "a real expression must be defined before multiplication by zero",
+    "completion": false
+  },
+  {
     "expected": "x\\in(-\\infty;-0.1]\\cup[-0.001;0)",
     "actual": "The solution is \\[\\boxed{(-\\infty,-1/10] \\cup [-1/1000,0)}\\]",
     "status": "equivalent",
