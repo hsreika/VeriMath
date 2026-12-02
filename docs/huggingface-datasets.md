@@ -34,6 +34,10 @@ Using this example, RC42 decides 197 of 254 test rationales. RC33 with the stand
 
 By default the inputs are `expected` and `actual`, and the new column is `verdict`. Use `column="grade"` to choose another unused name. Each verdict contains `status`, `equivalent`, `message`, `side`, `offset` and `witness`. A match gives `True`, a difference gives `False`, and a row needing review gives `None`. Check the status and diagnostic before assigning a reward. A missing input column raises an error with its name. A null or non-text value identifies the operand and its zero-based row index. [Verdict statuses and grader settings](python.md) · [Dataset card](https://huggingface.co/datasets/deepmind/aqua_rat)
 
+## Review the source keys
+
+Before treating a choice letter as ground truth, check whether the same question appears with reordered options. On AQuA, two copies of a rectangle problem both name B, but one B is the breadth and the other is the requested length. A separate Polars example compares the selected option texts and identifies the original rows for review. [Review keys across Parquet files](../benchmarks/choice-key-review.md#run-the-review)
+
 ## Reuse a graded split
 
 For a disk-backed dataset with caching enabled, repeating the same call reopens the saved Arrow result. Changing a grading rule or upgrading VeriMath produces a separate result. To retry a cached timeout or test a local engine edit at the same version, pass a new `cache_revision` such as `"review-2"`. Earlier results can stay open. Two processes using the adapter on the same local cache coordinate the first write. [How Datasets fingerprints cache entries](https://huggingface.co/docs/datasets/en/about_cache)

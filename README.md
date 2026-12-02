@@ -113,6 +113,7 @@ To build from source, install from a checkout with Rust and a native linker usin
 
 | Tool | How to use it | Build |
 | --- | --- | --- |
+| Polars | Find repeated multiple-choice questions whose keys point to different option text after shuffling. [Review answer keys in Parquet files](benchmarks/choice-key-review.md#run-the-review) | Public RC33 and the example script |
 | Hugging Face Datasets | Grade two text columns and keep each verdict with its row. Repeat runs can reuse the saved grades. [Grade a dataset split](docs/huggingface-datasets.md) | RC41 with the `datasets` extra, or public RC33 with the adapter file |
 | TRL | Pass `make_reward()` to `GRPOTrainer` or run a CPU step on a pretrained model’s own math answers. [Reward policies](docs/python.md#using-trl) · [Generated-answer example](docs/python.md#train-on-generated-numeric-choices) | RC33, including per-question rubric columns |
 | veRL | Grade across Ray workers with a fixed rule or per-question answer keys. Carry rewards into a CPU policy update. [Configuration and example](docs/verl.md#train-on-questions-with-different-grading-rules) | RC33 and the callback file |

@@ -2,6 +2,8 @@
 
 ## Current source build
 
+A Polars example works with the public RC33 wheel to find repeated questions with conflicting reference values. The full AQuA scan surfaced nine groups. Independent review resolved eight groups, including eight incorrect source keys. [Runnable example, benchmark and recording](../benchmarks/choice-key-review.md)
+
 RC42 grades 197 of 254 AQuA test rationales and 192 of 254 validation rationales. It fixes a false reward for conflicting choice lines and identifies 66,580 readable choices across the training split. An independent check of nine label disagreements found two incorrect source keys. [Cases, timing and recording](../benchmarks/choice-records.md)
 
 RC41 adds a Hugging Face Datasets adapter. It preserved all 5,276 GSM8K grades and diagnostics and matched 105 of 254 annotated AQuA final choices, with 149 abstentions. A saved grade is recomputed after an engine upgrade. [Integration](huggingface-datasets.md) · [Timing, controls and recording](../benchmarks/dataset-map.md)

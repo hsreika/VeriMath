@@ -110,6 +110,11 @@ jobs:
           python -m pip install uv==0.13.10
           python benchmarks/first_verdict.py --trials 1
           python benchmarks/uvx_first_verdict.py --trials 1
+      - name: Review permuted choice keys across Parquet files
+        if: matrix.python == '3.13' && (matrix.os == 'ubuntu-latest' || matrix.os == 'windows-latest')
+        run: |
+          python -m pip install polars==2.2.0
+          python -m pytest -q tests/test_choice_key_review.py
       - name: Check typing and execute the quick start from the source distribution
         if: matrix.os == 'ubuntu-latest' && matrix.python == '3.13'
         run: |
