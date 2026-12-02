@@ -452,6 +452,29 @@ Pass `make_reward()` to a trainer as `reward_funcs` and include a `ground_truth`
 
 The default policy raises on reference and operational failures. Pass a callable as `on_ungraded` to inspect `Result` and select your own reward policy. [CPU trainer example](../examples/trl_cpu_smoke.py) · [Supported mathematical grammar](semantics.md)
 
+### Train on generated numeric choices
+
+When a model writes `B. 0.50`, you can check both parts against the question. The example below uses four option values in A–D order and a letter answer key. It accepts a completed `B. 0.50` for option B valued at `2/4`. It leaves `A. 0.50` ungraded if option A is `1/4`. Missing end-of-sequence tokens, conflicting values, multiline answers and unsupported text also return `None`. Invalid question data raises an error. The callback accepts plain or conversational TRL completions. [Callback source](../examples/trl_numeric_choices.py)
+
+~~~python
+from examples.trl_numeric_choices import make_numeric_choice_reward
+
+reward = make_numeric_choice_reward(tokenizer.eos_token_id)
+# Dataset columns for this question:
+# ground_truth="B", option_values=["1/4", "2/4", "3/4", "4/4"]
+trainer = GRPOTrainer(model=model, processing_class=tokenizer, args=config,
+                      train_dataset=questions, reward_funcs=reward)
+~~~
+
+To run a complete example, use a checkout with Python 3.12 and the [public VeriMath wheel](../README.md#get-your-first-verdict). These extra dependencies are needed only for training. The first run downloads a pinned SmolLM2-135M-Instruct snapshot, including 269 MB of weights. For offline use, pass `--model-dir PATH_TO_SNAPSHOT`.
+
+~~~sh
+python -m pip install trl==1.19.0 transformers==5.25.0 torch==2.15.0 accelerate==1.16.0 datasets==5.2.0 tokenizers==0.23.3
+python examples/trl_generated_step.py
+~~~
+
+The trainer samples six replies per question and updates the final transformer block on CPU. The example checks all 24 advantages at the loss function, including replies TRL shuffled. [Trainer example](../examples/trl_generated_step.py) · [Benchmark and recording](../benchmarks/mixed-rewards.md#training-on-model-generated-replies)
+
 ## Training on mixed question types
 
 Use `make_reward_from_columns()` when questions in a training dataset have different rubrics. Pass the callback as `GRPOTrainer(..., reward_funcs=reward)`. Keep `ground_truth` and the rubric fields in the dataset. GRPO passes those columns alongside each group of completions. [TRL reward-function interface](https://huggingface.co/docs/trl/grpo_trainer#using-a-custom-reward-function)

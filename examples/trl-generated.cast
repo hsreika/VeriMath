@@ -1,0 +1,8 @@
+{"version": 2, "width": 106, "height": 30, "title": "Training on generated answers", "duration": 17.39099999999962}
+[0.0, "o", "> python -X utf8 examples/trl_generated_step.py --model-dir .tools/model-rollout/model --seeds 43 --output .tools/model-rollout/offline-demo.json\r\n"]
+[5.484, "o", "Sampling 24 replies and taking one CPU optimizer step (seed 43)."]
+[5.484, "o", "\r\n"]
+[9.031, "o", "[RANK 0] All reward functions returned None for the following kwargs:\r\n{'ground_truth': 'A', 'option_values': ['12', '7', '9', '16'], 'prompt': '<|im_start|>system\\nAnswer the multiple-choice math question with just one letter.<|im_end|>\\n<|im_start|>user\\nWhat is 3 times 4?\\nA. 12\\nB. 7\\nC. 9\\nD. 16\\nReply with A, B, C or D only.<|im_end|>\\n<|im_start|>assistant\\n', 'completion': 'The correct answer, D. 16, is not in the options provided'}\r\nPlease ensure that at least one reward function returns a valid reward.\r\n"]
+[13.016, "o", "Key A | reply 'A. 12' | reward 1.0 | advantage +0.500"]
+[13.016, "o", "\r\nKey A | reply 'D. 16' | reward 0.0 | advantage -0.500\r\nKey A | reply 'The correct answer, D. 16, is not in the options provided' | reward None | advantage +0.000\r\n{'correct': 2, 'wrong': 9, 'ungraded': 13}, 12 reached the token limit\r\nChecked all 24 training advantages. Max weight change 0.00001001.\r\nTrainer 7.06 s, grading 0.388 ms.\r\n"]
+[13.797, "o", "exit 0\r\n"]

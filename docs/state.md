@@ -2,6 +2,8 @@
 
 ## Current source build
 
+A public RC33 training example now samples SmolLM2's own answers through TRL. Its numeric-option callback decided 30 of 72 replies, and the check matched all 72 advantages entering three CPU optimizer steps. [Outcomes, timings and recording](../benchmarks/mixed-rewards.md#training-on-model-generated-replies)
+
 RC38 accepts factored one-variable polynomials. It recovered 11 independently confirmed equivalences across 33,770 original OpenR1 responses. In Khan Academy’s 144-pair algebra suite it decided 39, including one difference in numerical tolerance. [Coverage, timings and recording](../benchmarks/literal-coefficients.md#factored-polynomials)
 
 RC37 fixes a case where an earlier choice declaration inside a paragraph was ignored and a conflicting later choice earned full credit. Across 33,770 original responses it recovered 40 labelled choices and sent 44 earlier decisions to review, including repeated answers. [Cases, timings and recording](../benchmarks/answer-headings.md#inline-declarations-in-rc37)

@@ -29,3 +29,21 @@ python -m pip install . pyarrow==26.0.1
 python benchmarks/mixed_rewards.py shard0.parquet shard1.parquet --output local-results.json
 python -m examples.trl_cpu_smoke --mixed
 ~~~
+
+## Training on model-generated replies
+
+The public RC33 wheel graded replies sampled by Hugging Face's SmolLM2-135M-Instruct in the standard TRL generation path. Four short questions have numerical options and letter keys. For example, a question about one half offers A = 1/4 and B = 2/4. The optional callback accepts a letter alone or a letter followed by its verified numerical value. It requires the model's end-of-sequence token. Scores are 1 for the right selection, 0 for a different consistent selection and `None` for an ungraded reply. [Rubric and installation](../docs/python.md#train-on-generated-numeric-choices) · [Terminal recording](../examples/trl-generated.cast)
+
+| Seed | Correct | Wrong | Ungraded | Of those, token limit | Trainer time | Grading time |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 43 | 2 | 9 | 13 | 12 | 6.922 s | 0.289 ms |
+| 44 | 1 | 11 | 12 | 9 | 6.930 s | 0.137 ms |
+| 45 | 1 | 6 | 17 | 14 | 7.124 s | 0.125 ms |
+
+On these same 72 responses the standard completion-mode letter grader decided two. The numeric-option rubric retained both and decided another 28. A completed reply put the correct letter A in a heading and its value 12 on the next line. The single-line rubric left it ungraded. Across all three runs the trainer gave zero advantage to all 42 ungraded responses. Groups with only one observed score also gave zero advantage to their graded answers. All three runs changed the final layer's query weights. The replay test reads the original token IDs and compares the 72 scores against the observed single-line spellings built independently from each question's option table. Removing EOS withdrew all 30 decisions. Rotating the listed values withdrew all 28 decisions containing both a letter and a value. [All generated text, IDs, scores and advantages](trl-generated-results.json) · [Replay test](../tests/test_trl_numeric_choices.py)
+
+Each trial starts from the same pretrained weights and uses one optimizer step, six samples per prompt and a 16-token limit. We used four CPU threads on a Ryzen 7 7840HS, Windows 11 x64 build 26200, CPython 3.12.16 and TRL 1.19.0. The 3,540,096 parameters in the final transformer block are trainable. The timer surrounds `trainer.train()` and includes sampling, grading and the optimizer update. Grading time covers the first callback on its 24 replies, including preparing its four option tables. Model loading, trainer construction and the subsequent letter-only comparison are outside both timers. The three trials ran sequentially with no separate timing warm-up. The median trainer time was 6.930 s. Four questions and one update establish that the training integration works. A learning-quality estimate would require held-out evaluation. [Model snapshot and Apache 2.0 license](https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct/tree/12fd25f77366fa6b3b4b768ec3050bf629380bac)
+
+~~~sh
+python examples/trl_generated_step.py --seeds 43 44 45 --output local-generated-results.json
+~~~
