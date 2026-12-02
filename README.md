@@ -36,6 +36,8 @@ From a checkout with a Rust toolchain and a native linker, run `python -m pip in
 
 Source builds for RC8 also accept a declared variable. For a problem in `t`, use `Verifier(variable="t")` in Python or `verimath --variable t "t <= 1" "t in (0,1]"` in the terminal. This example returns `not_equivalent` because zero satisfies only the first answer. [Variable semantics and examples](docs/python.md#declaring-the-problems-variable)
 
+For a multiple-choice exam, the RC9 source build can grade the question's option labels. For example, `Verifier(choices="ABCD").verify("B", "(C)").equivalent` returns `False`. A response of `B or C` stays ungraded. [Python and CLI examples](docs/python.md#grading-multiple-choice-questions) · [Results on real model answers](benchmarks/choices.md)
+
 ## Repeated grading
 
 ~~~python

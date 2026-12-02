@@ -100,6 +100,8 @@ False
 
 ## Using TRL
 
+Pass `choices="ABCD"` to `make_reward` for a rollout of single-choice questions sharing those labels. For mixed datasets, select the grader using the question's declared answer format. A numeric answer and an option letter can be compared only when the dataset supplies a mapping between them.
+
 Pass `make_reward()` to a trainer as `reward_funcs` and include a `ground_truth` string per completion. Conversational inputs must end in an assistant message whose content is text. The installed adapter splits a rollout across native batches as needed.
 
 ~~~pycon
@@ -113,3 +115,22 @@ Pass `make_reward()` to a trainer as `reward_funcs` and include a `ground_truth`
 ~~~
 
 The default policy raises on reference and operational failures. Pass a callable as `on_ungraded` to inspect `Result` and select your own reward policy. [CPU trainer example](../examples/trl_cpu_smoke.py) · [Supported mathematical grammar](semantics.md)
+
+## Grading multiple-choice questions
+
+RC9 source builds accept 2–26 distinct uppercase ASCII letters as the question's labels. A verifier takes either `choices` or `variable`. A choice reference is one label, optionally parenthesized, wrapped in a supported text command or boxed. A candidate must select exactly one declared option. Matching labels are equivalent and distinct allowed labels are different. Case matters. Option values, multi-select questions, and guesses about what a letter means require a separate policy.
+
+~~~pycon
+>>> from verimath import Verifier
+>>> options = Verifier(choices="ABCD", completion=True)
+>>> key = options.prepare("B")
+>>> [key.verify(answer).equivalent for answer in ["(B)", r"\text{C}", "B or C", "E"]]
+[True, False, None, None]
+>>> key.verify("Working above.\nFinal answer: B").status
+'equivalent'
+>>> key.verify(r"Do not choose \boxed{B}.").equivalent is None
+True
+
+~~~
+
+Use `python -m verimath --completion --choices ABCD B "Final answer: C"` in a terminal. The JSON verdict is `not_equivalent` and the exit code is 1. Rust exposes `Verifier::with_choices(Config::default(), "ABCD")`. Different alphabets on independently prepared references return `inconclusive`. [Full answer-line grammar](semantics.md#single-choice-answers)

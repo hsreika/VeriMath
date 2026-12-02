@@ -11,6 +11,8 @@ reference: Prepared = Verifier(variable="t").prepare("1/2")
 verdict: Result = reference.verify("0.5")
 equivalent: bool | None = verify("x/x", "1").equivalent
 reward: RewardFunction = make_reward(on_ungraded=train_score, variable="t")
+choice_result: Result = Verifier(choices="ABCD").verify("B", "C")
+choice_reward: RewardFunction = make_reward(choices="ABCD")
 scores: list[float | None] = reward(
     completions=["0.5", [{"role": "assistant", "content": "2"}]],
     ground_truth=["1/2", "1/2"],

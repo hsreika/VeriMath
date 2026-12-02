@@ -2,6 +2,7 @@
 #![forbid(unsafe_code)]
 mod algebra;
 mod budget;
+mod choice;
 mod cli;
 mod parser;
 mod relation;
@@ -149,14 +150,23 @@ impl Default for Config {
 enum Value {
     Scalar(Poly),
     Predicate(Solution),
+    Choice(u8),
 }
 
-fn compare(a: &Value, b: &Value, variable: char) -> Verdict {
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Domain {
+    Math(char),
+    Choices(u32),
+}
+
+fn compare(a: &Value, b: &Value, domain: Domain) -> Verdict {
     match (a, b) {
         (Value::Scalar(p), Value::Scalar(q)) if p != q => {
             let mut result = Verdict::new(Status::NotEquivalent, "polynomial coefficients differ");
             use num_traits::Zero;
-            if p.0.first().filter(|v| !v.is_zero()) != q.0.first().filter(|v| !v.is_zero()) {
+            if let Domain::Math(variable) = domain
+                && p.0.first().filter(|v| !v.is_zero()) != q.0.first().filter(|v| !v.is_zero())
+            {
                 // Keep the public witness borrowed, including for configured variables.
                 const AT_ZERO: [&str; 26] = [
                     "a = 0", "b = 0", "c = 0", "d = 0", "e = 0", "f = 0", "g = 0", "h = 0",
@@ -177,6 +187,12 @@ fn compare(a: &Value, b: &Value, variable: char) -> Verdict {
         (Value::Predicate(_), Value::Predicate(_)) => {
             Verdict::new(Status::Equivalent, "identical real solution sets")
         }
+        (Value::Choice(a), Value::Choice(b)) if a == b => {
+            Verdict::new(Status::Equivalent, "same option label")
+        }
+        (Value::Choice(_), Value::Choice(_)) => {
+            Verdict::new(Status::NotEquivalent, "different option labels")
+        }
         _ => Verdict::new(
             Status::Inconclusive,
             "a predicate and a scalar have different answer types",
@@ -186,7 +202,7 @@ fn compare(a: &Value, b: &Value, variable: char) -> Verdict {
 
 struct Engine {
     config: Config,
-    variable: char,
+    domain: Domain,
     references: Mutex<VecDeque<(String, Arc<Value>)>>,
     pool: OnceLock<Result<ThreadPool, rayon::ThreadPoolBuildError>>,
     batch_slot: Mutex<()>,
@@ -221,13 +237,37 @@ impl Verifier {
         if !variable.is_ascii_lowercase() {
             return Err("variable must be one lowercase ASCII letter");
         }
+        Self::build(config, Domain::Math(variable))
+    }
+
+    /// Grade one selection from the question's distinct uppercase ASCII labels.
+    pub fn with_choices(config: Config, labels: &str) -> Result<Self, &'static str> {
+        const INVALID: &str = "choices must contain 2 to 26 distinct uppercase ASCII letters";
+        if !(2..=26).contains(&labels.len()) {
+            return Err(INVALID);
+        }
+        let mut mask = 0;
+        for label in labels.bytes() {
+            if !label.is_ascii_uppercase() {
+                return Err(INVALID);
+            }
+            let bit = 1 << (label - b'A');
+            if mask & bit != 0 {
+                return Err(INVALID);
+            }
+            mask |= bit;
+        }
+        Self::build(config, Domain::Choices(mask))
+    }
+
+    fn build(config: Config, domain: Domain) -> Result<Self, &'static str> {
         config.limits.validate()?;
         if config.cache_size > 64 || !(1..=16).contains(&config.workers) {
             return Err("cache_size must be at most 64 and workers must be in 1..=16");
         }
         Ok(Self(Arc::new(Engine {
             config,
-            variable,
+            domain,
             references: Mutex::default(),
             pool: OnceLock::new(),
             batch_slot: Mutex::new(()),
@@ -265,7 +305,7 @@ impl Verifier {
             Some(v) => v,
             None => {
                 let value = Arc::new(
-                    parser::parse(expected, Extraction::Strict, self.0.variable, &mut b)
+                    parser::parse(expected, Extraction::Strict, self.0.domain, &mut b)
                         .map_err(|e| e.on("expected"))?,
                 );
                 if config.cache_size != 0 {
@@ -348,22 +388,23 @@ impl Prepared {
 
     /// Compare independently prepared answers under the same exact semantics.
     pub fn compare(&self, actual: &Prepared) -> Verdict {
-        let variable = self.verifier.0.variable;
-        if variable != actual.verifier.0.variable {
+        let domain = self.verifier.0.domain;
+        if domain != actual.verifier.0.domain {
             return Verdict::new(
                 Status::Inconclusive,
-                "prepared answers declare different variables",
+                "prepared answers use different grading domains",
             );
         }
         let mut b = Budget::new(self.limits(), None);
         let cost = |value: &Value| match value {
+            Value::Choice(_) => 1,
             Value::Scalar(p) => p.0.len(),
             Value::Predicate(s) => s.size(),
         };
         let result = b
             .charge(1 + cost(&self.reference).min(cost(&actual.reference)) as u64)
             .and_then(|()| {
-                let verdict = compare(&self.reference, &actual.reference, variable);
+                let verdict = compare(&self.reference, &actual.reference, domain);
                 b.charge(0)?;
                 Ok(verdict)
             });
@@ -375,9 +416,9 @@ impl Prepared {
     fn verify_inner(&self, actual: &str, cancel: Option<&AtomicBool>) -> Verdict {
         let config = &self.verifier.0.config;
         let mut b = Budget::new(&config.limits, cancel);
-        let variable = self.verifier.0.variable;
-        let result = parser::parse(actual, config.extraction, variable, &mut b).and_then(|value| {
-            let verdict = compare(&self.reference, &value, variable);
+        let domain = self.verifier.0.domain;
+        let result = parser::parse(actual, config.extraction, domain, &mut b).and_then(|value| {
+            let verdict = compare(&self.reference, &value, domain);
             b.charge(0)?;
             Ok(verdict)
         });

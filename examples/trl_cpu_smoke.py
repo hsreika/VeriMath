@@ -11,10 +11,12 @@ from trl import GRPOConfig, GRPOTrainer
 from verimath.trl import make_reward
 
 
-def main():
+def main(*, choices=False):
     torch.manual_seed(43)
     torch.set_num_threads(1)
-    tokens = ["<pad>", "<eos>", "<unk>", "answer", "1", "2", "1/0"]
+    answers = ["B", "C", "B/C"] if choices else ["1", "2", "1/0"]
+    reward = make_reward(choices="ABCD") if choices else make_reward()
+    tokens = ["<pad>", "<eos>", "<unk>", "answer", *answers]
     tokenizer = PreTrainedTokenizerFast(
         tokenizer_object=Tokenizer(WordLevel(dict(zip(tokens, range(len(tokens)))), unk_token="<unk>")),
         pad_token="<pad>", eos_token="<eos>", unk_token="<unk>",
@@ -23,7 +25,6 @@ def main():
         vocab_size=len(tokens), n_layer=1, n_head=1, n_embd=16, n_positions=8,
         bos_token_id=None, eos_token_id=1, pad_token_id=0,
     ))
-    answers = ["1", "2", "1/0"]
 
     def rollout(prompts, trainer):
         assert prompts == ["answer"] * 3
@@ -44,8 +45,8 @@ def main():
     before = model.get_input_embeddings().weight.detach().clone()
     with TemporaryDirectory() as output_dir:
         trainer = ObservedGRPOTrainer(
-            model=model, processing_class=tokenizer, reward_funcs=make_reward(),
-            train_dataset=Dataset.from_dict({"prompt": ["answer"], "ground_truth": ["1"]}),
+            model=model, processing_class=tokenizer, reward_funcs=reward,
+            train_dataset=Dataset.from_dict({"prompt": ["answer"], "ground_truth": [answers[0]]}),
             rollout_func=rollout,
             args=GRPOConfig(
                 output_dir=output_dir, use_cpu=True, bf16=False, fp16=False, beta=0,
@@ -56,11 +57,14 @@ def main():
         )
         result = trainer.train()
     assert result.global_step == 1
-    assert observed == {"1": 0.5, "2": -0.5, "1/0": 0.0}, observed
+    assert observed == dict(zip(answers, [0.5, -0.5, 0.0], strict=True)), observed
     weights = model.get_input_embeddings().weight.detach()
     assert torch.isfinite(weights).all() and not torch.equal(before, weights)
     print(f"Verified optimizer step {result.global_step} with advantages {observed}")
 
 
 if __name__ == "__main__":
-    main()
+    import argparse
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--choices", action="store_true", help="test a single-choice rollout")
+    main(choices=parser.parse_args().choices)

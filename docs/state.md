@@ -2,6 +2,8 @@
 
 ## Public release candidate
 
+RC9 on main adds single-choice grading with caller-supplied labels. It made 1,939 decisions on 3,176 eligible model answers and agreed with the independent terminal-label reading on every decision. The mixed-math sample rose from 21 to 24 decisions when the caller selected choice grading from the question. [Results, abstentions and reproduction](../benchmarks/choices.md)
+
 RC7 is the public release. The RC8 development build adds explicit variable selection for polynomials, predicates and interval membership. The two-shard evaluation records 102 decisions and 102 one-point controls. [Field measurements](../benchmarks/named-variables.md) · [RC7 recording](https://github.com/hsreika/VeriMath/releases/download/v0.1.0-rc.7/verimath-rc7-verification.mp4)
 
 RC7 compares explicit interval unions with affine real solution sets. The field evaluation records 49 decisions on 52 qualifying OpenR1 pairs and 52 rejected one-point differences. The sole naturally different pair was outside the single-variable grammar. [RC7 evidence and reproduction](../benchmarks/rc7.md)

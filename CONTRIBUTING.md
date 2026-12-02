@@ -14,3 +14,5 @@ To exercise a real TRL trainer, use a separate Python 3.12 environment with the 
 python -m pip install "trl==1.19.0" "transformers==5.25.0" "torch==2.15.0" "accelerate==1.16.0" "datasets==5.2.0"
 python -m examples.trl_cpu_smoke
 ~~~
+
+With an RC9 source build, run `python -m examples.trl_cpu_smoke --choices` in the same environment for a single-choice rollout. The key is `B`. The fixed completions select `B`, select `C`, or give the ambiguous response `B/C`.

@@ -1,4 +1,5 @@
 """Replay the independently reviewed stratified sample against the installed wheel."""
+import argparse
 import hashlib
 import json
 import random
@@ -8,24 +9,31 @@ from importlib.metadata import version
 from pathlib import Path
 
 from openr1 import DATASET, REVISION, fetch
+from openr1_choices import choices_for
 from verimath import Verifier
 
 
-def fetch_pair(review):
+def fetch_case(review, *, choice_mode):
     item, = fetch(review["index"], length=1)
     row = item["row"]
     if item["row_idx"] != review["index"] or row["uuid"] != review["uuid"]:
         raise ValueError(f"Row identity changed at index {review['index']}")
-    if {"answer", "generations"}.intersection(item["truncated_cells"]):
+    required = {"answer", "generations"}
+    if choice_mode:
+        required.update(("question_type", "problem"))
+    if required.intersection(item["truncated_cells"]):
         raise ValueError(f"Truncated input at index {review['index']}")
     pair = [row["answer"], row["generations"][0]]
     digest = hashlib.sha256(json.dumps(pair, ensure_ascii=False).encode()).hexdigest()
     if digest != review["sha256"]:
         raise ValueError(f"Input changed at index {review['index']}")
-    return pair
+    return pair, choices_for(row) if choice_mode else None
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--choices", action="store_true", help="use declared option labels for eligible MCQs")
+    args = parser.parse_args()
     audit = json.loads(Path(__file__).with_name("openr1-review.json").read_text(encoding="utf-8"))
     if (audit["dataset"], audit["revision"], audit["split"]) != (DATASET, REVISION, "default/train"):
         raise ValueError("Unexpected dataset or revision")
@@ -37,11 +45,15 @@ def main():
         raise ValueError("Reviewed rows differ from the sampling plan")
 
     verifier = Verifier(completion=True)
+    choice_graders = {}
     counts, statuses = Counter(), Counter()
     outcomes = []
     with ThreadPoolExecutor(4) as workers:
-        for review, pair in zip(rows, workers.map(fetch_pair, rows), strict=True):
-            result = verifier.verify(*pair)
+        cases = workers.map(lambda review: fetch_case(review, choice_mode=args.choices), rows)
+        for review, (pair, alphabet) in zip(rows, cases, strict=True):
+            if alphabet and alphabet not in choice_graders:
+                choice_graders[alphabet] = Verifier(completion=True, choices=alphabet)
+            result = choice_graders.get(alphabet, verifier).verify(*pair)
             label = review["label"]
             if label is None:
                 category = "unlabelled_abstention" if result.equivalent is None else "unlabelled_decision"

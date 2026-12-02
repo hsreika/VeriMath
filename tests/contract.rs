@@ -231,3 +231,38 @@ fn cli_distinguishes_mismatch_from_undecided() {
         assert!(json["status"].is_string());
     }
 }
+
+#[test]
+fn choice_domains_and_preparations_keep_label_identity() {
+    let labels = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+    let v = Verifier::with_choices(Config::default(), labels).unwrap();
+    for a in labels.chars() {
+        let p = v.prepare(&a.to_string()).unwrap();
+        for b in labels.chars() {
+            assert_eq!(p.verify(&format!("({b})")).equivalent(), Some(a == b));
+        }
+    }
+    let reference = v.prepare("B").unwrap();
+    let reversed = labels.chars().rev().collect::<String>();
+    for (other, expected) in [(reversed.as_str(), Some(true)), ("ABC", None)] {
+        let o = Verifier::with_choices(Config::default(), other)
+            .unwrap()
+            .prepare("B")
+            .unwrap();
+        assert_eq!(reference.compare(&o).equivalent(), expected);
+    }
+    assert_eq!(
+        reference
+            .compare(&Verifier::default().prepare("1").unwrap())
+            .equivalent(),
+        None
+    );
+    for invalid in ["", "A", "ABA", "aB", "AＢ", "A,B"] {
+        assert!(Verifier::with_choices(Config::default(), invalid).is_err());
+    }
+    assert_eq!(
+        v.verify_cancellable("B", "B", &std::sync::atomic::AtomicBool::new(true))
+            .status,
+        Status::Cancelled
+    );
+}

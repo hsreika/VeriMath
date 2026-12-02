@@ -1,6 +1,11 @@
 # Changelog
 
-## 0.1.0-rc.8 · in development
+## 0.1.0-rc.9 · in development
+
+- Use an explicit set of option labels in Rust, Python, the CLI and TRL. Strict, prepared, batch and completion grading distinguish a different allowed option from an ambiguous selection.
+- Measure coverage and latency on two full OpenR1 multiple-choice cohorts and replay the mixed-math review. [Benchmark report](benchmarks/choices.md)
+
+## 0.1.0-rc.8
 
 - Declare one real variable in Rust, Python, the CLI or a TRL callback. References and candidates share the declaration, and diagnostics use the problem's symbol.
 - Check named variables on two OpenR1 shards against exact SymPy sets. [Results and reproduction](benchmarks/named-variables.md)

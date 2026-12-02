@@ -1,0 +1,310 @@
+{
+  "dataset": "open-r1/OpenR1-Math-220k",
+  "revision": "e4e141ec9dea9f8326f4d347be56105859b2bd68",
+  "shard_index": 0,
+  "shard_sha256": "fc09ca74674fdb9b2586b562ec494b94a80b90a899e3550492b952a213e7e7aa",
+  "generation": 0,
+  "scanned": 11257,
+  "eligible": 1586,
+  "platform": "Windows-11-10.0.26200-SP0",
+  "baseline": {
+    "version": "0.1.0rc8",
+    "python": "3.12.16",
+    "samples_ns": [
+      742200,
+      806200,
+      620400,
+      623000,
+      662700,
+      488000,
+      440900,
+      467800,
+      558000,
+      573600,
+      469600,
+      465300,
+      501000,
+      484500,
+      472900,
+      540300,
+      581300,
+      518300,
+      440700,
+      508300,
+      466100
+    ],
+    "median_ms": 0.5083,
+    "p95_ms": 0.7422,
+    "outcomes": {
+      "unsupported_expression": 1586
+    }
+  },
+  "candidate": {
+    "version": "0.1.0rc9",
+    "python": "3.12.16",
+    "samples_ns": [
+      9556900,
+      9778100,
+      9678000,
+      9538100,
+      9212700,
+      9985700,
+      10074300,
+      10232300,
+      9828400,
+      9751700,
+      9748400,
+      9817300,
+      10338100,
+      9528800,
+      9722700,
+      9042300,
+      9411400,
+      9972500,
+      9821700,
+      9911100,
+      8996600
+    ],
+    "median_ms": 9.7517,
+    "p95_ms": 10.2323
+  },
+  "counts": {
+    "confirmed_match": 960,
+    "abstained_match": 595,
+    "confirmed_mismatch": 5,
+    "abstained_mismatch": 4,
+    "unlabelled_abstention": 22
+  },
+  "math_verify": {
+    "version": "0.9.0",
+    "samples_ns": [
+      134729500,
+      138522900,
+      133038500,
+      132883200,
+      137221400
+    ],
+    "median_ms": 134.7295,
+    "p95_ms": 138.5229,
+    "counts": {
+      "confirmed_match": 352,
+      "abstained_match": 911,
+      "false_negative": 292,
+      "confirmed_mismatch": 3,
+      "abstained_mismatch": 4,
+      "false_positive": 2,
+      "unlabelled_abstention": 13,
+      "unlabelled_decision": 9
+    }
+  },
+  "changed_reference_controls": {
+    "not_equivalent": 965,
+    "inconclusive": 596,
+    "parse_failure": 3
+  },
+  "ordered_outcomes_sha256": "b7556678e350e1a9a7fd74da9b6c5ad88379ee344f1d56fe7fed375ccc6047e5",
+  "examples": {
+    "confirmed_match": [
+      [
+        8,
+        "58b8e34e-edcc-569f-b428-d37f133992b0",
+        "ABCD",
+        "D",
+        "D",
+        "equivalent"
+      ],
+      [
+        9,
+        "8f516f74-d020-5224-9a79-b44df0603a7e",
+        "ABCD",
+        "C",
+        "C",
+        "equivalent"
+      ],
+      [
+        22,
+        "acfd28d3-23e8-59cd-80d7-c61e486a87b7",
+        "ABCD",
+        "A",
+        "A",
+        "equivalent"
+      ],
+      [
+        36,
+        "fa89c77d-d656-542e-b174-5fff24925401",
+        "ABCD",
+        "B",
+        "B",
+        "equivalent"
+      ],
+      [
+        55,
+        "6fe374b7-65c5-5dcc-9922-1c387abf3835",
+        "ABCD",
+        "B",
+        "B",
+        "equivalent"
+      ]
+    ],
+    "abstained_match": [
+      [
+        19,
+        "9d2be56e-d8ef-57da-951e-3b9fc678e686",
+        "ABCD",
+        "D",
+        "D",
+        "inconclusive"
+      ],
+      [
+        80,
+        "0694f1d4-e2fb-51e4-a934-50280bb2c3f2",
+        "ABCD",
+        "A",
+        "A",
+        "inconclusive"
+      ],
+      [
+        94,
+        "154cb879-b30b-57bd-8dc2-1e347d82efa0",
+        "ABCD",
+        "B",
+        "B",
+        "inconclusive"
+      ],
+      [
+        108,
+        "408cd47c-d4af-5afa-93cd-5b8e2076572f",
+        "ABCD",
+        "A",
+        "A",
+        "inconclusive"
+      ],
+      [
+        116,
+        "08f08abe-2f70-5353-a5f7-f5489cbd8eda",
+        "ABCD",
+        "A",
+        "A",
+        "inconclusive"
+      ]
+    ],
+    "confirmed_mismatch": [
+      [
+        70,
+        "b636277e-784b-5226-bcfa-1bbe28350431",
+        "ABCD",
+        "D",
+        "B",
+        "not_equivalent"
+      ],
+      [
+        496,
+        "4cf512a6-b879-5b83-a5d5-949600ea7aef",
+        "ABCD",
+        "A",
+        "B",
+        "not_equivalent"
+      ],
+      [
+        4566,
+        "4680f590-0796-5247-8e04-7db1e906d28d",
+        "ABCD",
+        "D",
+        "B",
+        "not_equivalent"
+      ],
+      [
+        4570,
+        "2206ecc4-7b95-5f4d-9701-427a789c5fec",
+        "ABCD",
+        "A",
+        "C",
+        "not_equivalent"
+      ],
+      [
+        4708,
+        "2ade5322-9335-5b34-876f-fc6987ff0b6e",
+        "ABCD",
+        "A",
+        "D",
+        "not_equivalent"
+      ]
+    ],
+    "abstained_mismatch": [
+      [
+        486,
+        "209ee352-f017-5765-9f2c-28bd7a80e63f",
+        "ABCD",
+        "D",
+        "C",
+        "inconclusive"
+      ],
+      [
+        7409,
+        "792eb0b8-9e07-5522-b1e7-a83e93d69b38",
+        "ABCD",
+        "B",
+        "C",
+        "inconclusive"
+      ],
+      [
+        9524,
+        "98411ac6-e2bf-54b6-b4a8-644a92085c55",
+        "ABCD",
+        "B",
+        "C",
+        "inconclusive"
+      ],
+      [
+        10847,
+        "52949cfd-a4e9-5e69-96c2-bb43d434ccb7",
+        "ABCDE",
+        "D",
+        "C",
+        "inconclusive"
+      ]
+    ],
+    "unlabelled_abstention": [
+      [
+        867,
+        "fde31125-1508-5847-9687-42d3d8026506",
+        "ABCD",
+        "B",
+        null,
+        "unsupported_expression"
+      ],
+      [
+        1386,
+        "cd5a162d-0968-540c-9111-def0d8f48fac",
+        "ABCD",
+        "B",
+        null,
+        "inconclusive"
+      ],
+      [
+        2986,
+        "cb9eb67e-69f3-5853-8a4d-1c3c0d0a101d",
+        "ABCD",
+        "A",
+        null,
+        "inconclusive"
+      ],
+      [
+        3108,
+        "7959b0a2-bdd2-59b8-8955-5855648fab55",
+        "ABCD",
+        "D",
+        null,
+        "parse_failure"
+      ],
+      [
+        3315,
+        "250a917c-a4d4-5f8d-b53b-41ff08100c95",
+        "ABCD",
+        "C",
+        null,
+        "inconclusive"
+      ]
+    ]
+  }
+}

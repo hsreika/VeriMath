@@ -1,6 +1,7 @@
 use crate::algebra::{Poly, Q, decimal};
+use crate::choice;
 use crate::relation::{Conjunction, IntervalUnion, Op, Term};
-use crate::{Budget, Extraction, Fault, Status, Value};
+use crate::{Budget, Domain, Extraction, Fault, Status, Value};
 
 // A final box can designate a whole answer, but boxing an operand does not
 // remove the operation around it. Share the named operators with the lexer.
@@ -43,7 +44,7 @@ fn ends_in_single_letter(s: &str) -> bool {
         && !chars.next().is_some_and(char::is_alphabetic)
 }
 
-fn extract(input: &str, mode: Extraction) -> Result<&str, Fault> {
+fn extract(input: &str, mode: Extraction, domain: Domain) -> Result<&str, Fault> {
     let mut s = input.trim();
     if mode == Extraction::Completion
         && let Some(thinking) = s.strip_prefix("<think>")
@@ -102,6 +103,33 @@ fn extract(input: &str, mode: Extraction) -> Result<&str, Fault> {
         if open.starts_with('$') && before.ends_with('$') {
             return Err(Fault::parse("mismatched dollar delimiter around final box"));
         }
+        if matches!(domain, Domain::Choices(_)) {
+            // Require a distinct final-answer line. Inline prose can discuss
+            // or reject an option even when its letter is boxed.
+            let context = if open.is_empty() { leading } else { before };
+            let (previous, line) = context.rsplit_once('\n').unwrap_or(("", context));
+            if choice::earlier_declaration(previous)
+                || !(line.trim().is_empty() || choice::declaration(line) == Some(""))
+            {
+                return Err(Fault::new(
+                    Status::Inconclusive,
+                    "expected a single final choice on its own answer line",
+                ));
+            }
+            // A Markdown heading ending in ** on the previous line is a label
+            // for the box, even though * is an arithmetic operator in math mode.
+            let heading = previous.trim_end().rsplit('\n').next().unwrap_or("").trim();
+            if line.trim().is_empty()
+                && let Some(title) = heading
+                    .strip_prefix("**")
+                    .and_then(|s| s.strip_suffix("**"))
+                && ["answer", "final answer", "correct answer"]
+                    .iter()
+                    .any(|s| title.trim_end_matches(':').eq_ignore_ascii_case(s))
+            {
+                return Ok(answer);
+            }
+        }
         let before = before.trim_end();
         if before.ends_with([
             '+', '-', '−', '*', '×', '/', '^', '<', '>', '=', '≤', '≥', '≠', '(', '{', '|', '∈',
@@ -114,6 +142,21 @@ fn extract(input: &str, mode: Extraction) -> Result<&str, Fault> {
             return Err(operand());
         }
         return Ok(answer);
+    }
+    if mode == Extraction::Completion && matches!(domain, Domain::Choices(_)) {
+        let (previous, final_line) = s.rsplit_once('\n').unwrap_or(("", s));
+        if let Some(label) = choice::declaration(final_line) {
+            if choice::earlier_declaration(previous) {
+                return Err(Fault::new(
+                    Status::Inconclusive,
+                    "multiple final choice declarations",
+                ));
+            }
+            s = label
+                .strip_suffix('.')
+                .filter(|inner| inner.trim_end().ends_with(['$', ')', ']']))
+                .map_or(label, str::trim_end);
+        }
     }
     for (left, right) in [("$$", "$$"), ("$", "$"), (r"\[", r"\]"), (r"\(", r"\)")] {
         if let Some(rest) = s.strip_prefix(left) {
@@ -559,14 +602,18 @@ impl<'a> Parser<'a, '_, '_> {
 pub(crate) fn parse(
     input: &str,
     mode: Extraction,
-    variable: char,
+    domain: Domain,
     budget: &mut Budget,
 ) -> Result<Value, Fault> {
     if input.len() > budget.limits.input_bytes {
         return Err(Fault::limit("input byte limit exceeded"));
     }
     budget.charge(1 + input.len() as u64)?;
-    let s = extract(input, mode)?;
+    let s = extract(input, mode, domain)?;
+    let variable = match domain {
+        Domain::Choices(labels) => return choice::parse(input, s, labels, budget),
+        Domain::Math(variable) => variable,
+    };
     let offset = s.as_ptr() as usize - input.as_ptr() as usize;
     let tokens = lex(s, offset, variable, budget)?;
     let value = Parser {

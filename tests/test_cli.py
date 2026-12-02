@@ -56,3 +56,9 @@ def test_cli_named_variable(command, tmp_path):
     invalid = subprocess.run([*command, "--variable", "tt", "1", "1"], cwd=tmp_path,
                              capture_output=True, text=True, timeout=30)
     assert invalid.returncode == 2 and "variable" in invalid.stderr and not invalid.stdout
+
+
+def test_cli_choice_mode(command, tmp_path):
+    args = [*command, "--choices", "ABCD", "--completion", "B", "Final answer: C"]
+    answer = subprocess.run(args, cwd=tmp_path, capture_output=True, text=True, timeout=30)
+    assert answer.returncode == 1 and json.loads(answer.stdout)["message"] == "different option labels"
