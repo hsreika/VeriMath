@@ -1,0 +1,66 @@
+"""Exercise extraction policy using the installed wheel and independently labelled responses."""
+import json
+from pathlib import Path
+import subprocess
+import sys
+
+import pytest
+
+from verimath import Verifier, verify
+from verimath.trl import make_reward
+
+
+CASES = json.loads((Path(__file__).resolve().parents[1] / "fixtures/completions.json").read_bytes())
+
+
+@pytest.mark.parametrize("mode", ["completion", "final_line"])
+def test_policies_across_scalar_prepared_batch_and_reward(mode):
+    for alphabet in (None, "ABCD"):
+        cases = [r for r in CASES if r.get("choices") == alphabet]
+        pairs = [(r["expected"], r["actual"]) for r in cases]
+        v = Verifier(extraction=mode, choices=alphabet)
+        batch = v.verify_batch(pairs)
+        scores = make_reward(choices=alphabet, extraction=mode)(
+            [[{"role": "assistant", "content": actual}] for _, actual in pairs], [key for key, _ in pairs])
+        for row, (key, actual), b, score in zip(cases, pairs, batch, scores, strict=True):
+            for result in (v.verify(key, actual), v.prepare(key).verify(actual), b):
+                assert result.equivalent is row[mode], row["id"]
+            assert score == (None if row[mode] is None else float(row[mode])), row["id"]
+
+
+def test_references_remain_strict_and_offsets_address_original_utf8():
+    s = "数学\nFinal answer: 1+)"
+    for mode in ("completion", "final_line"):
+        v = Verifier(extraction=mode)
+        result = v.verify("1", s)
+        assert (result.status, result.side, result.offset) == ("parse_failure", "actual", s.encode().index(b")"))
+        assert v.verify("Final answer: 1", "Final answer: 1").side == "expected"
+    assert verify("3", "Final answer: 3").equivalent is None
+    with pytest.raises(ValueError, match="extraction"):
+        Verifier(extraction="unrecognized")
+    with pytest.raises(ValueError, match="either"):
+        Verifier(completion=False, extraction="final_line")
+    v = Verifier(extraction="final_line", input_bytes=32)
+    assert v.verify("3", "x"*33 + "\nFinal answer: 3").status == "resource_limit_exceeded"
+    assert v.verify("3", "Final answer: 3").equivalent is True
+
+
+def test_cli_and_mixed_jsonl_extraction(tmp_path):
+    cmd = [sys.executable, "-I", "-m", "verimath"]
+    text = "I considered " + r"\boxed{4}." + "\nFinal answer: 3"
+    single = subprocess.run([*cmd, "--final-line", "3", text], cwd=tmp_path, capture_output=True, check=True)
+    assert json.loads(single.stdout)["status"] == "equivalent"
+    rows = [{"id": 1, "expected": "3", "actual": "3"},  # default flag requires marker
+            {"id": 2, "expected": "3", "actual": "3", "extraction": "strict"},
+            {"id": 3, "expected": "3", "actual": text, "extraction": "final_line"},
+            {"id": 4, "expected": "3", "actual": "Final answer: 3", "completion": False, "extraction": "strict"},
+            {"id": 5, "expected": "3", "actual": "3", "extraction": "unknown"},
+            {"id": 6, "expected": "3", "actual": "Answer: 4", "completion": True}]
+    p = subprocess.run([*cmd, "batch", "--final-line"], input="\n".join(map(json.dumps, rows)).encode(),
+                       capture_output=True, cwd=tmp_path, timeout=15)
+    out = list(map(json.loads, p.stdout.splitlines()))
+    assert [r["id"] for r in out] == [r["id"] for r in rows]
+    assert [r["result"]["status"] for r in out if "result" in r] == [
+        "inconclusive", "equivalent", "equivalent", "not_equivalent"]
+    assert [r["error"]["code"] for r in out if "error" in r] == ["invalid_record"]*2
+    assert json.loads(p.stderr)["invalid_records"] == 2 and p.returncode == 2

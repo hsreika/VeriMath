@@ -1,0 +1,341 @@
+use crate::{Domain, Extraction, Fault, Status};
+
+const ANSWER_LEADS: &[&str] = &[
+    "final answer:",
+    "answer:",
+    "final:",
+    "the final answer is",
+    "the correct answer is",
+    "the answer is",
+    "my final answer is",
+    "my answer is",
+];
+
+fn declaration(line: &str) -> Option<&str> {
+    let line = line.trim();
+    let line = match line.split_once(',') {
+        Some((word, rest))
+            if ["therefore", "thus", "hence", "so"]
+                .iter()
+                .any(|prefix| word.eq_ignore_ascii_case(prefix)) =>
+        {
+            rest.trim_start()
+        }
+        _ => line,
+    };
+    ANSWER_LEADS.iter().find_map(|lead| {
+        let (head, rest) = line.split_at_checked(lead.len())?;
+        if !head.eq_ignore_ascii_case(lead) {
+            return None;
+        }
+        if lead.ends_with(':') {
+            return Some(rest.trim());
+        }
+        if rest.is_empty() || rest.starts_with(':') || rest.starts_with(char::is_whitespace) {
+            let rest = rest.trim_start();
+            return Some(rest.strip_prefix(':').unwrap_or(rest).trim());
+        }
+        None
+    })
+}
+
+fn answer_heading(line: &str) -> bool {
+    let Some(title) = line
+        .trim_end_matches(':')
+        .strip_prefix("**")
+        .and_then(|s| s.strip_suffix("**"))
+    else {
+        return false;
+    };
+    ["answer", "final answer", "correct answer"]
+        .iter()
+        .any(|s| title.trim_end_matches(':').eq_ignore_ascii_case(s))
+}
+
+// A declaration with an answer, including one split across two lines, must
+// not be overwritten by a later answer. Ignore a heading still awaiting its value.
+fn already_answered(context: &str) -> bool {
+    let mut awaiting_value = false;
+    for line in context
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty())
+    {
+        if awaiting_value {
+            return true;
+        }
+        match declaration(line) {
+            Some("") => awaiting_value = true,
+            Some(_) => return true,
+            None => awaiting_value = answer_heading(line),
+        }
+    }
+    false
+}
+
+fn qualified_intro(context: &str) -> bool {
+    // Walk backwards over the words that can introduce the boxed value.
+    // A qualifier inside the question's subject (e.g. "numbers that are
+    // not divisible by four") does not thereby qualify the submitted answer.
+    let lead = context.trim_end();
+    if lead.ends_with('?') {
+        return true;
+    }
+    let sentence = lead
+        .trim_end_matches(['.', ';'])
+        .rsplit(['.', '!', '?', ';'])
+        .next()
+        .unwrap_or("");
+    let mut words = sentence
+        .rsplit(|c: char| !(c.is_alphanumeric() || matches!(c, '\'' | '’')))
+        .filter(|word| !word.is_empty());
+    while let Some(word) = words.next() {
+        let lower;
+        let word = if word.bytes().any(|c| c.is_ascii_uppercase()) {
+            lower = word.to_ascii_lowercase();
+            lower.as_str()
+        } else {
+            word
+        };
+        match word {
+            "not" | "never" | "cannot" | "except" | "reject" | "rejected" | "exclude"
+            | "excluded" | "incorrect" | "wrong" | "false" | "approximately" | "approx"
+            | "roughly" | "about" | "estimate" | "estimated" | "approximation" | "rounded"
+            | "possibly" | "maybe" | "perhaps" | "might" | "could" | "guess" | "example"
+            | "candidate" | "alternative" | "either" | "or" => return true,
+            "bound" | "bounds" | "than" | "most" | "least" | "from" => {
+                let patterns: &[&str] = match word {
+                    "bound" | "bounds" => &["upper", "lower"],
+                    "than" => &["less", "greater", "rather", "more"],
+                    "most" | "least" => &["at"],
+                    _ => &["different"],
+                };
+                return words
+                    .next()
+                    .is_some_and(|prior| patterns.iter().any(|p| prior.eq_ignore_ascii_case(p)));
+            }
+            "close" | "instead" => return true,
+            w if w.ends_with("n't") || w.ends_with("n’t") => return true,
+            "is" | "are" | "was" | "be" | "as" | "of" | "to" | "a" | "an" | "the" | "this"
+            | "following" | "answer" | "option" | "number" | "value" | "result" | "choice"
+            | "equal" | "equals" | "choose" | "submit" | "use" | "select" | "write" | "give"
+            | "take" | "report" | "pick" | "include" | "return" | "accept" | "exactly"
+            | "actually" | "necessarily" | "sure" | "certain" => {}
+            _ => return false,
+        }
+    }
+    false
+}
+
+fn ambiguous(message: &'static str) -> Fault {
+    Fault::new(Status::Inconclusive, message)
+}
+
+fn unbox(s: &str) -> Result<(&str, &str), Fault> {
+    let rest = s
+        .strip_prefix(r"\boxed{")
+        .ok_or(Fault::parse("expected boxed answer"))?;
+    let mut depth = 1;
+    for (i, byte) in rest.bytes().enumerate() {
+        match byte {
+            b'{' => depth += 1,
+            b'}' => {
+                depth -= 1;
+                if depth == 0 {
+                    return Ok((&rest[..i], rest[i + 1..].trim()));
+                }
+            }
+            _ => {}
+        }
+    }
+    Err(Fault::parse("unclosed boxed answer"))
+}
+
+fn ends_in_single_letter(s: &str) -> bool {
+    let mut chars = s.chars().rev();
+    chars.next().is_some_and(|c| c.is_ascii_alphabetic())
+        && !chars.next().is_some_and(char::is_alphabetic)
+}
+
+fn without_reasoning(input: &str) -> Result<&str, Fault> {
+    let mut s = input.trim();
+    if let Some(thinking) = s.strip_prefix("<think>") {
+        let (body, final_text) = thinking
+            .split_once("</think>")
+            .ok_or(ambiguous("reasoning block has no final answer"))?;
+        if body.contains("<think>") {
+            return Err(ambiguous("nested reasoning block"));
+        }
+        s = final_text.trim();
+    }
+    if s.contains("<think>") || s.contains("</think>") {
+        return Err(ambiguous("unexpected reasoning marker in final text"));
+    }
+    Ok(s)
+}
+
+fn boxed_completion(s: &str, i: usize, domain: Domain) -> Result<&str, Fault> {
+    let (answer, tail) = unbox(&s[i..])?;
+    if s[..i].contains(r"\boxed{") {
+        return Err(Fault::new(
+            Status::Inconclusive,
+            "multiple boxed answers in the final text",
+        ));
+    }
+    let leading = &s[..i];
+    let prefix = leading.trim_end();
+    let tail = tail.strip_suffix('.').unwrap_or(tail).trim_end();
+    let operand = || {
+        Fault::new(
+            Status::Inconclusive,
+            "box is an operand of a larger expression",
+        )
+    };
+    let open = match tail {
+        "" => "",
+        "$" => "$",
+        "$$" => "$$",
+        r"\]" => r"\[",
+        r"\)" => r"\(",
+        _ => return Err(Fault::parse("unexpected text following the final box")),
+    };
+    if open.is_empty() {
+        if prefix.ends_with('$') {
+            return Err(Fault::parse(
+                "expected closing dollar delimiter after final box",
+            ));
+        }
+        // An unwrapped box appended to a number, a group, or an identifier
+        // can be a factor in a larger product rather than a final answer.
+        let attached = leading.len() == prefix.len() && prefix.ends_with(char::is_alphanumeric);
+        if attached
+            || ends_in_single_letter(prefix)
+            || prefix.ends_with(|c: char| c.is_ascii_digit() || matches!(c, ')' | ']' | '}'))
+        {
+            return Err(operand());
+        }
+    }
+    // With an explicit closing delimiter, the box must fill the math span.
+    let before = prefix.strip_suffix(open).ok_or_else(operand)?;
+    if open.starts_with('$') && before.ends_with('$') {
+        return Err(Fault::parse("mismatched dollar delimiter around final box"));
+    }
+    let context = if open.is_empty() { leading } else { before };
+    if qualified_intro(context) {
+        return Err(ambiguous(
+            "boxed value is introduced as a qualified or rejected answer",
+        ));
+    }
+    if already_answered(context) {
+        return Err(ambiguous("multiple final answer declarations"));
+    }
+    let (previous, line) = context.rsplit_once('\n').unwrap_or(("", context));
+    if matches!(domain, Domain::Choices(_))
+        && !(line.trim().is_empty() || declaration(line) == Some(""))
+    {
+        return Err(ambiguous(
+            "expected a single final choice on its own answer line",
+        ));
+    }
+    // Markdown delimiters in a heading designate the answer on the following line.
+    if line.trim().is_empty()
+        && answer_heading(previous.trim_end().lines().next_back().unwrap_or("").trim())
+    {
+        return Ok(answer);
+    }
+    let before = before.trim_end();
+    // A terminal TeX control word or a mathematical operator can apply
+    // to the box even if the evaluator does not implement that operation.
+    if before.ends_with([
+        '+', '-', '−', '*', '×', '/', '^', '<', '>', '=', '≤', '≥', '≠', '(', '{', '|', '∈', '∪',
+        '[',
+    ]) || before.ends_with("sqrt")
+        || before.ends_with(['~', '±', '÷'])
+        || before.ends_with(|c| ('\u{2200}'..='\u{22ff}').contains(&c))
+        || before
+            .trim_end_matches(|c: char| c.is_ascii_alphabetic())
+            .ends_with('\\')
+        || before.strip_suffix("in").is_some_and(|s| {
+            s.ends_with(char::is_whitespace) && ends_in_single_letter(s.trim_end())
+        })
+    {
+        return Err(operand());
+    }
+    Ok(answer)
+}
+
+fn marked_line(line: &str) -> Option<&str> {
+    let (prefix, answer) = line.trim().split_at_checked("Final answer:".len())?;
+    prefix
+        .eq_ignore_ascii_case("Final answer:")
+        .then(|| answer.trim())
+}
+
+fn declared_value(answer: &str, domain: Domain) -> &str {
+    // A bare choice already handles its own optional period.
+    answer
+        .strip_suffix('.')
+        .filter(|inner| {
+            matches!(domain, Domain::Math(_)) || inner.trim_end().ends_with(['$', ')', ']'])
+        })
+        .unwrap_or(answer)
+        .trim_end()
+}
+
+pub(crate) fn extract(input: &str, mode: Extraction, domain: Domain) -> Result<&str, Fault> {
+    if mode == Extraction::Strict {
+        return strict(input.trim());
+    }
+    let s = without_reasoning(input)?;
+    let (previous, last) = s.rsplit_once('\n').unwrap_or(("", s));
+    if mode == Extraction::FinalLine {
+        let answer = marked_line(last)
+            .filter(|a| !a.is_empty())
+            .ok_or(ambiguous(
+                "expected a final line starting with 'Final answer:'",
+            ))?;
+        if previous.lines().any(|line| marked_line(line).is_some()) {
+            return Err(ambiguous("multiple final answer declarations"));
+        }
+        return strict(declared_value(answer, domain));
+    }
+    if let Some(i) = s.rfind(r"\boxed{") {
+        return boxed_completion(s, i, domain);
+    }
+    let heading = previous.trim_end().lines().next_back().unwrap_or("").trim();
+    let declared = declaration(last).or_else(|| {
+        (answer_heading(heading) || declaration(heading) == Some("")).then(|| last.trim())
+    });
+    if let Some(answer) = declared {
+        if already_answered(previous) {
+            return Err(ambiguous("multiple final answer declarations"));
+        }
+        return strict(declared_value(answer, domain));
+    }
+    strict(s)
+}
+
+fn strict(mut s: &str) -> Result<&str, Fault> {
+    for (left, right) in [("$$", "$$"), ("$", "$"), (r"\[", r"\]"), (r"\(", r"\)")] {
+        if let Some(rest) = s.strip_prefix(left) {
+            s = rest
+                .strip_suffix(right)
+                .ok_or(Fault::parse("unclosed math delimiter"))?
+                .trim();
+            if let Some(prefix) = s.strip_suffix('.')
+                && prefix.ends_with(['}', ')'])
+            {
+                s = prefix;
+            }
+            break;
+        }
+    }
+    if s.starts_with(r"\boxed{") {
+        let (answer, tail) = unbox(s)?;
+        if !tail.is_empty() {
+            return Err(Fault::parse("unexpected text following the box"));
+        }
+        s = answer;
+    }
+    Ok(s)
+}

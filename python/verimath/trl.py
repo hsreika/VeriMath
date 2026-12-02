@@ -1,6 +1,6 @@
 """A reward function for TRL trainers that supply a ground_truth column."""
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from typing import Protocol
+from typing import Literal, Protocol
 
 from . import Result, VerificationError, Verifier
 from ._native import _MAX_BATCH, _MAX_BATCH_BYTES
@@ -41,13 +41,14 @@ def _byte_bound(text: str) -> int:
 
 
 def make_reward(on_ungraded: Callable[[Result], Score] = default_ungraded, *,
-                variable: str | None = None, choices: str | None = None) -> RewardFunction:
+                variable: str | None = None, choices: str | None = None,
+                extraction: Literal["strict", "completion", "final_line"] = "completion") -> RewardFunction:
     """Create a GRPO-compatible reward callback for text or assistant messages.
 
     Correct and incorrect answers earn 1.0 and 0.0 respectively. on_ungraded
     receives the original structured diagnostic for every other outcome.
     """
-    verifier = Verifier(completion=True, variable=variable, choices=choices)
+    verifier = Verifier(extraction=extraction, variable=variable, choices=choices)
 
     def score(result: Result) -> Score:
         decision = result.equivalent

@@ -1,12 +1,11 @@
 use crate::algebra::{Poly, Q, decimal};
 use crate::choice;
+use crate::extraction::extract;
 use crate::radical::Radical;
 use crate::relation::{Conjunction, IntervalUnion, Op};
 use crate::term::{Arithmetic, Term};
-use crate::{Budget, Domain, Extraction, Fault, Status, Value};
+use crate::{Budget, Domain, Extraction, Fault, Value};
 
-// A final box can designate a whole answer, but boxing an operand does not
-// remove the operation around it. Share the named operators with the lexer.
 const TEX_INFIX: &[(&str, Kind<'static>)] = &[
     (r"\cdot", Kind::Mul),
     (r"\times", Kind::Mul),
@@ -19,172 +18,6 @@ const TEX_INFIX: &[(&str, Kind<'static>)] = &[
     (r"\cup", Kind::Union),
     (r"\in", Kind::In),
 ];
-
-fn unbox(s: &str) -> Result<(&str, &str), Fault> {
-    let rest = s
-        .strip_prefix(r"\boxed{")
-        .ok_or(Fault::parse("expected boxed answer"))?;
-    let mut depth = 1;
-    for (i, byte) in rest.bytes().enumerate() {
-        match byte {
-            b'{' => depth += 1,
-            b'}' => {
-                depth -= 1;
-                if depth == 0 {
-                    return Ok((&rest[..i], rest[i + 1..].trim()));
-                }
-            }
-            _ => {}
-        }
-    }
-    Err(Fault::parse("unclosed boxed answer"))
-}
-
-fn ends_in_single_letter(s: &str) -> bool {
-    let mut chars = s.chars().rev();
-    chars.next().is_some_and(|c| c.is_ascii_alphabetic())
-        && !chars.next().is_some_and(char::is_alphabetic)
-}
-
-fn extract(input: &str, mode: Extraction, domain: Domain) -> Result<&str, Fault> {
-    let mut s = input.trim();
-    if mode == Extraction::Completion
-        && let Some(thinking) = s.strip_prefix("<think>")
-    {
-        let (_, final_text) = thinking.split_once("</think>").ok_or(Fault::new(
-            Status::Inconclusive,
-            "reasoning block has no final answer",
-        ))?;
-        s = final_text.trim();
-    }
-    if mode == Extraction::Completion
-        && let Some(i) = s.rfind(r"\boxed{")
-    {
-        let (answer, tail) = unbox(&s[i..])?;
-        if s[..i].contains(r"\boxed{") {
-            return Err(Fault::new(
-                Status::Inconclusive,
-                "multiple boxed answers in the final text",
-            ));
-        }
-        let leading = &s[..i];
-        let prefix = leading.trim_end();
-        let tail = tail.strip_suffix('.').unwrap_or(tail).trim_end();
-        let operand = || {
-            Fault::new(
-                Status::Inconclusive,
-                "box is an operand of a larger expression",
-            )
-        };
-        let open = match tail {
-            "" => "",
-            "$" => "$",
-            "$$" => "$$",
-            r"\]" => r"\[",
-            r"\)" => r"\(",
-            _ => return Err(Fault::parse("unexpected text following the final box")),
-        };
-        if open.is_empty() {
-            if prefix.ends_with('$') {
-                return Err(Fault::parse(
-                    "expected closing dollar delimiter after final box",
-                ));
-            }
-            // An unwrapped box appended to a number, a group, or an identifier
-            // can be a factor in a larger product rather than a final answer.
-            let attached = leading.len() == prefix.len() && prefix.ends_with(char::is_alphanumeric);
-            if attached
-                || ends_in_single_letter(prefix)
-                || prefix.ends_with(|c: char| c.is_ascii_digit() || matches!(c, ')' | ']' | '}'))
-            {
-                return Err(operand());
-            }
-        }
-        // With an explicit closing delimiter, the box must fill the math span.
-        let before = prefix.strip_suffix(open).ok_or_else(operand)?;
-        if open.starts_with('$') && before.ends_with('$') {
-            return Err(Fault::parse("mismatched dollar delimiter around final box"));
-        }
-        if matches!(domain, Domain::Choices(_)) {
-            // Require a distinct final-answer line. Inline prose can discuss
-            // or reject an option even when its letter is boxed.
-            let context = if open.is_empty() { leading } else { before };
-            let (previous, line) = context.rsplit_once('\n').unwrap_or(("", context));
-            if choice::earlier_declaration(previous)
-                || !(line.trim().is_empty() || choice::declaration(line) == Some(""))
-            {
-                return Err(Fault::new(
-                    Status::Inconclusive,
-                    "expected a single final choice on its own answer line",
-                ));
-            }
-            // A Markdown heading ending in ** on the previous line is a label
-            // for the box, even though * is an arithmetic operator in math mode.
-            let heading = previous.trim_end().rsplit('\n').next().unwrap_or("").trim();
-            if line.trim().is_empty()
-                && let Some(title) = heading
-                    .strip_prefix("**")
-                    .and_then(|s| s.strip_suffix("**"))
-                && ["answer", "final answer", "correct answer"]
-                    .iter()
-                    .any(|s| title.trim_end_matches(':').eq_ignore_ascii_case(s))
-            {
-                return Ok(answer);
-            }
-        }
-        let before = before.trim_end();
-        if before.ends_with([
-            '+', '-', '−', '*', '×', '/', '^', '<', '>', '=', '≤', '≥', '≠', '(', '{', '|', '∈',
-            '∪', '[',
-        ]) || before.ends_with("sqrt")
-            || before.ends_with('√')
-            || TEX_INFIX.iter().any(|(op, _)| before.ends_with(op))
-            || before.strip_suffix("in").is_some_and(|s| {
-                s.ends_with(char::is_whitespace) && ends_in_single_letter(s.trim_end())
-            })
-        {
-            return Err(operand());
-        }
-        return Ok(answer);
-    }
-    if mode == Extraction::Completion && matches!(domain, Domain::Choices(_)) {
-        let (previous, final_line) = s.rsplit_once('\n').unwrap_or(("", s));
-        if let Some(label) = choice::declaration(final_line) {
-            if choice::earlier_declaration(previous) {
-                return Err(Fault::new(
-                    Status::Inconclusive,
-                    "multiple final choice declarations",
-                ));
-            }
-            s = label
-                .strip_suffix('.')
-                .filter(|inner| inner.trim_end().ends_with(['$', ')', ']']))
-                .map_or(label, str::trim_end);
-        }
-    }
-    for (left, right) in [("$$", "$$"), ("$", "$"), (r"\[", r"\]"), (r"\(", r"\)")] {
-        if let Some(rest) = s.strip_prefix(left) {
-            s = rest
-                .strip_suffix(right)
-                .ok_or(Fault::parse("unclosed math delimiter"))?
-                .trim();
-            if let Some(prefix) = s.strip_suffix('.')
-                && prefix.ends_with(['}', ')'])
-            {
-                s = prefix;
-            }
-            break;
-        }
-    }
-    if s.starts_with(r"\boxed{") {
-        let (answer, tail) = unbox(s)?;
-        if !tail.is_empty() {
-            return Err(Fault::parse("unexpected text following the box"));
-        }
-        s = answer;
-    }
-    Ok(s)
-}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Kind<'a> {

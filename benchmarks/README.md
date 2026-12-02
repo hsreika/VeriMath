@@ -1,5 +1,7 @@
 # Benchmark record · RC2 · 2 December 2026
 
+The [completion extraction report](extraction.md) measures final-answer handling on two OpenR1 shards and on labelled submissions, rejections and conflicting declarations.
+
 The [square-root report](radicals.md) tracks new decisions against an independent SymPy oracle, incorrect submissions and scalar timing controls on RC11.
 
 The [JSON Lines report](jsonl.md) compares whole-file throughput across the native CLI, the wheel CLI and a Python grading loop on 1,024 complete model answers.

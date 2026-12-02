@@ -1,48 +1,5 @@
 use crate::{Budget, Fault, Value};
 
-const CHOICE_LEADS: &[&str] = &[
-    "final answer:",
-    "answer:",
-    "final:",
-    "the final answer is",
-    "the correct answer is",
-    "the answer is",
-];
-
-pub(super) fn declaration(line: &str) -> Option<&str> {
-    let line = line.trim();
-    let line = match line.split_once(',') {
-        Some((word, rest))
-            if ["therefore", "thus", "hence", "so"]
-                .iter()
-                .any(|prefix| word.eq_ignore_ascii_case(prefix)) =>
-        {
-            rest.trim_start()
-        }
-        _ => line,
-    };
-    CHOICE_LEADS.iter().find_map(|lead| {
-        let (head, rest) = line.split_at_checked(lead.len())?;
-        if !head.eq_ignore_ascii_case(lead) {
-            return None;
-        }
-        if lead.ends_with(':') {
-            return Some(rest.trim());
-        }
-        if rest.is_empty() || rest.starts_with(':') || rest.starts_with(char::is_whitespace) {
-            let rest = rest.trim_start();
-            return Some(rest.strip_prefix(':').unwrap_or(rest).trim());
-        }
-        None
-    })
-}
-
-pub(super) fn earlier_declaration(context: &str) -> bool {
-    context
-        .lines()
-        .any(|line| declaration(line).is_some_and(|tail| !tail.is_empty()))
-}
-
 pub(super) fn parse(
     input: &str,
     answer: &str,

@@ -1,10 +1,12 @@
 # Development state · 2 December 2026
 
-## Current development
-
-RC11 adds exact square-root constants in source builds. On two OpenR1 samples totalling 2,048 rows, it decided 74 more answers than RC10. An independent symbolic oracle confirmed each new decision. [Field controls, timing comparisons and recording](../benchmarks/radicals.md)
-
 ## Public release candidate
+
+RC12 adds final-line grading and corrects full credit for a rejected boxed answer in RC10. Flexible extraction retained all 909 RC11 decisions across two OpenR1 samples and graded one more declared answer. On Windows, 69 Python tests, 12 Rust tests and 44 executable documentation examples passed. AddressSanitizer fuzzing completed 50,000 inputs with seed 83. A one-step CPU GRPO run gave the declared match, declared mismatch and unmarked rejection advantages of +0.5, −0.5 and 0 respectively and changed model weights. The public wheels also include the RC11 arithmetic below. [Release downloads](https://github.com/hsreika/VeriMath/releases/tag/v0.1.0-rc.12) · [Extraction measurements](../benchmarks/extraction.md)
+
+RC11 added exact square-root constants. On two OpenR1 samples totalling 2,048 rows, it decided 74 more answers than RC10. An independent symbolic oracle confirmed each new decision. [Field controls, timing comparisons and recording](../benchmarks/radicals.md)
+
+## Earlier versions
 
 RC10 adds streaming JSON Lines grading. The standalone CLI, installed Python command and Python grading loop agreed on all 1,024 model answers after correcting the handling of a bad reference paired with an oversized candidate. [Throughput measurements and reproduction](../benchmarks/jsonl.md) · [Dataset quick start](cli.md) · [Release downloads](https://github.com/hsreika/VeriMath/releases/tag/v0.1.0-rc.10)
 

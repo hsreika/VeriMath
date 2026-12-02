@@ -16,3 +16,5 @@ python -m examples.trl_cpu_smoke
 ~~~
 
 With RC9 or later, run `python -m examples.trl_cpu_smoke --choices` in the same environment for a single-choice rollout. The key is `B`. The fixed completions select `B`, select `C`, or give the ambiguous response `B/C`.
+
+Run `python -m examples.trl_cpu_smoke --final-line` to check the declared-answer protocol. The trainer receives a declared match, a declared mismatch and an unmarked rejection. The test checks their respective advantages of +0.5, −0.5 and 0.

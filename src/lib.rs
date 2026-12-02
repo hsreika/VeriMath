@@ -4,6 +4,7 @@ mod algebra;
 mod budget;
 mod choice;
 mod cli;
+mod extraction;
 mod parser;
 mod radical;
 mod relation;
@@ -124,6 +125,21 @@ pub enum Extraction {
     #[default]
     Strict,
     Completion,
+    /// Require one final line starting with "Final answer:" and a complete answer.
+    FinalLine,
+}
+
+impl std::str::FromStr for Extraction {
+    type Err = &'static str;
+
+    fn from_str(name: &str) -> Result<Self, Self::Err> {
+        match name {
+            "strict" => Ok(Self::Strict),
+            "completion" => Ok(Self::Completion),
+            "final_line" => Ok(Self::FinalLine),
+            _ => Err("extraction must be strict, completion or final_line"),
+        }
+    }
 }
 
 #[derive(Clone, Debug)]

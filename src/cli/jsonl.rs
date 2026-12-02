@@ -28,6 +28,7 @@ struct Record<'a> {
     variable: Option<char>,
     choices: Option<String>,
     completion: Option<bool>,
+    extraction: Option<String>,
 }
 
 impl Record<'_> {
@@ -38,10 +39,12 @@ impl Record<'_> {
             (None, Some(labels)) => Domain::choices(labels)?,
             (None, None) => default.domain,
         };
-        let extraction = match self.completion {
-            Some(true) => Extraction::Completion,
-            Some(false) => Extraction::Strict,
-            None => default.extraction,
+        let extraction = match (self.completion, self.extraction.as_deref()) {
+            (Some(_), Some(_)) => return Err("choose either completion or extraction"),
+            (_, Some(name)) => name.parse()?,
+            (Some(true), None) => Extraction::Completion,
+            (Some(false), None) => Extraction::Strict,
+            (None, None) => default.extraction,
         };
         Ok(Settings { domain, extraction })
     }

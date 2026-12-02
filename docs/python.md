@@ -81,7 +81,28 @@ expected inconclusive
 
 ~~~
 
-The verifier admits up to 4,096 pairs and 8 MiB total input per batch. One verifier admits one batch at a time. Scalar and prepared calls can run concurrently. Constructor keywords include `completion`, `workers`, `cache_size`, `input_bytes`, `depth`, `tokens`, `bits`, `degree`, `work` and `timeout_ms`. An invalid worker count such as zero raises `ValueError`. A negative value for an unsigned limit raises `OverflowError`. [Defaults, ceilings and concurrency behavior](architecture.md)
+The verifier admits up to 4,096 pairs and 8 MiB total input per batch. One verifier admits one batch at a time. Scalar and prepared calls can run concurrently. Constructor keywords include `extraction`, `completion`, `workers`, `cache_size`, `input_bytes`, `depth`, `tokens`, `bits`, `degree`, `work` and `timeout_ms`. An invalid worker count such as zero raises `ValueError`. A negative value for an unsigned limit raises `OverflowError`. [Defaults, ceilings and concurrency behavior](architecture.md)
+
+## Grading a final answer line
+
+If you write the model prompt, ask it to end with exactly one line of the form `Final answer: <expression>`. Select `final_line` to enforce that format. Missing or repeated final markers abstain. This works with scalar results, prepared references, batches and TRL.
+
+~~~pycon
+>>> from verimath import Verifier
+>>> from verimath.trl import make_reward
+>>> key = Verifier(extraction="final_line").prepare("3")
+>>> key.verify("Trying \\boxed{9}.\nFinal answer: 3").equivalent
+True
+>>> key.verify(r"Do not submit \boxed{3}.").status
+'inconclusive'
+>>> key.verify("Final answer: 2\nFinal answer: 3").equivalent is None
+True
+>>> make_reward(extraction="final_line")(["Final answer: 3", "Final answer: 2", "3"], ["3"] * 3)
+[1.0, 0.0, None]
+
+~~~
+
+`Verifier()` uses `strict`. `Verifier(completion=True)` and `Verifier(extraction="completion")` select the same flexible policy. Specify one of these keywords. `make_reward()` defaults to completion mode. [Extraction grammar](semantics.md#extraction)
 
 ## Declaring the problem's variable
 
@@ -137,7 +158,7 @@ Use `python -m verimath --completion --choices ABCD B "Final answer: C"` in a te
 
 ## Exact square roots
 
-With the RC11 source build, use the usual verifier with a nonnegative rational under each square root. Cache a reference when several students or model generations answer the same question.
+Use the usual verifier with a nonnegative rational under each square root. Cache a reference when several students or model generations answer the same question.
 
 ~~~pycon
 >>> from verimath import Verifier

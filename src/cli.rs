@@ -6,11 +6,12 @@ use crate::{Config, Domain, Extraction, Verifier};
 mod jsonl;
 
 const USAGE: &str =
-    "Usage: verimath [--completion] [--variable LETTER | --choices LABELS] EXPECTED ACTUAL
-       verimath batch [--completion] [--variable LETTER | --choices LABELS] [FILE|-]";
+    "Usage: verimath [--completion | --final-line] [--variable LETTER | --choices LABELS] EXPECTED ACTUAL
+       verimath batch [--completion | --final-line] [--variable LETTER | --choices LABELS] [FILE|-]";
 const HELP: &str = "Compare mathematical answers and print JSON verdicts.
 
-  --completion  Read a final boxed answer from the candidate.
+  --completion  Read a final boxed or declared answer from the candidate.
+  --final-line  Require a final line starting with 'Final answer:'.
   --variable    Declare the single real variable (a-z, default x).
   --choices     Grade one option from the given uppercase labels, e.g. ABCD.
   --version     Print the version.
@@ -19,11 +20,12 @@ Example: verimath \"|2*x-1| <= 3\" \"-1 <= x <= 2\"
 Exit 0 for equivalent, 1 for different, or 2 for an ungraded answer or invalid invocation.
 Run 'verimath batch --help' to grade a JSON Lines file or pipe.";
 const BATCH_HELP: &str =
-    "Usage: verimath batch [--completion] [--variable LETTER | --choices LABELS] [FILE|-]
+    "Usage: verimath batch [--completion | --final-line] [--variable LETTER | --choices LABELS] [FILE|-]
 
 Read one JSON object per line from FILE or standard input. Each object must have
 string fields expected and actual. Optional fields are id (string or integer),
-completion (boolean), and either variable or choices. Row settings override flags.
+completion (boolean) or extraction (strict, completion, final_line), and either
+variable or choices. Row settings override flags.
 
 Write one ordered JSON object per input line to stdout, with line, optional id,
 and either result or error. A final JSON summary goes to stderr.
@@ -60,6 +62,10 @@ fn options(mut args: &[String]) -> Result<(Settings, &[String]), &'static str> {
             }
             "--completion" if extraction == Extraction::Strict => {
                 extraction = Extraction::Completion;
+                args = rest;
+            }
+            "--final-line" if extraction == Extraction::Strict => {
+                extraction = Extraction::FinalLine;
                 args = rest;
             }
             "--variable" | "--choices" if domain.is_none() => {

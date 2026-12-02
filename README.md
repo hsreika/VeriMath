@@ -1,6 +1,6 @@
 # VeriMath
 
-VeriMath grades exact mathematical answers in Rust. It compares fractions, polynomials in `x`, and real solution sets of affine inequalities, including absolute values. Every result carries a reason. A grader can distinguish a wrong answer from one it couldn't evaluate.
+VeriMath grades exact mathematical answers in Rust. It compares fractions, square-root constants, polynomials in one variable, and real solution sets of affine inequalities, including absolute values. Every result carries a reason. A grader can distinguish a wrong answer from one it couldn't evaluate.
 
 ~~~python
 from verimath import verify
@@ -14,10 +14,10 @@ verify("x/x", "1").status                                          # 'unsupporte
 
 Try the editable [quick start in Colab](https://colab.research.google.com/github/hsreika/VeriMath/blob/main/examples/quickstart.ipynb), or [read its examples on GitHub](examples/quickstart.ipynb).
 
-With GIL-enabled CPython 3.10 or later, run these commands in your Python environment. Pip selects a tested wheel for Windows x64, Apple Silicon macOS 11+, or x86-64 Linux with glibc 2.34+. [Release files](https://github.com/hsreika/VeriMath/releases/tag/v0.1.0-rc.10)
+With GIL-enabled CPython 3.10 or later, run these commands in your Python environment. Pip selects a tested wheel for Windows x64, Apple Silicon macOS 11+, or x86-64 Linux with glibc 2.34+. [Release files](https://github.com/hsreika/VeriMath/releases/tag/v0.1.0-rc.12)
 
 ~~~sh
-python -m pip install --no-index -f https://github.com/hsreika/VeriMath/releases/expanded_assets/v0.1.0-rc.10 verimath==0.1.0rc10
+python -m pip install --no-index -f https://github.com/hsreika/VeriMath/releases/expanded_assets/v0.1.0-rc.12 verimath==0.1.0rc12
 python -m verimath "1/2" "0.5"
 ~~~
 
@@ -40,13 +40,13 @@ For a multiple-choice exam, declare the question's option labels. For example, `
 
 ## Grade a dataset
 
-Download the four-question example into your working directory. Each question carries its own answer key and can declare a variable or a set of option labels. [Download answers.jsonl](https://github.com/hsreika/VeriMath/releases/download/v0.1.0-rc.10/answers.jsonl)
+Download the four-question example into your working directory. Each question carries its own answer key and can declare a variable or a set of option labels. [Download answers.jsonl](https://github.com/hsreika/VeriMath/releases/download/v0.1.0-rc.12/answers.jsonl)
 
 ~~~sh
 python -m verimath batch --completion answers.jsonl > verdicts.jsonl
 ~~~
 
-The four-row example produces two matches, one mismatch and one ambiguous response. Output rows preserve input order and IDs. A summary on stderr counts each outcome. Omit the filename to stream questions from another program. [File format and review workflow](docs/cli.md) · [Throughput measurements](benchmarks/jsonl.md) · [Watch the CLI, tests and benchmark](https://github.com/hsreika/VeriMath/releases/download/v0.1.0-rc.10/verimath-rc10-verification.mp4)
+The four-row example produces two matches, one mismatch and one ambiguous response. Output rows preserve input order and IDs. A summary on stderr counts each outcome. Omit the filename to stream questions from another program. [File format and review workflow](docs/cli.md) · [Throughput measurements](benchmarks/jsonl.md) · [Watch the CLI, tests and benchmark](https://github.com/hsreika/VeriMath/releases/download/v0.1.0-rc.12/verimath-rc12-verification.mp4)
 
 ## Repeated grading
 
@@ -64,7 +64,13 @@ assert [r.equivalent for r in results] == [True, None]
 assert v.prepare("x!=2").compare(v.prepare("2!=x")).equivalent
 ~~~
 
-Strict mode reads the whole answer. Completion mode also accepts one terminal box, optionally following a closed leading reasoning block. Several boxes in the final text or a box around one factor of a product produce an inconclusive result when the surrounding operation is explicit. Expected answers always use strict mode.
+Strict mode reads the whole answer. Completion mode also accepts a declared final answer or a terminal box. It abstains on recognized rejections such as `Do not submit \boxed{3}.` and on competing final declarations. It relies on the writer using the box to submit an answer. Expected answers always use strict mode.
+
+When you control the prompt, ask the model to end its response with exactly one line of the form `Final answer: <expression>`. Then use `Verifier(extraction="final_line")` or `make_reward(extraction="final_line")`. Work above that line can contain intermediate boxes. [Extraction rules and examples](docs/python.md#grading-a-final-answer-line) · [Field and controlled results](benchmarks/extraction.md)
+
+~~~sh
+python -m verimath --final-line "sqrt(8)" "Final answer: 2sqrt(2)"
+~~~
 
 Use the status to distinguish mathematical decisions, ambiguity and operational failures. Python's result object disallows implicit truth testing. A failed explicit preparation or rejected batch raises VerificationError with a structured result on its result attribute. Within an admitted batch, ordinary operand failures occupy their own positions.
 
@@ -76,7 +82,7 @@ Use the status to distinguish mathematical decisions, ambiguity and operational 
 | Comparisons involving absolute values of affine expressions | Exact intervals, disconnected regions and isolated points |
 | Division by zero or a scalar paired with a predicate | Inconclusive |
 | Variable divisors, other variables, general functions, arbitrary sets and tuples | Outside the fragment |
-| Square roots | RC11 source builds grade finite sums and products of square roots of nonnegative rational constants |
+| Square roots | Finite sums and products of square roots of nonnegative rational constants |
 | Malformed syntax, work/size exhaustion, deadline, cancellation and engine failure | Distinct diagnostic statuses |
 
 The Rust API exposes the same verifier and prepared references. It additionally accepts a cooperative cancellation flag.
@@ -90,7 +96,7 @@ let result = verify("0 <= x != 0", "x > 0");
 assert_eq!(result.status, Status::Equivalent);
 ~~~
 
-With the RC11 source build, `verify("1/(sqrt(3)-sqrt(2))", "sqrt(3)+sqrt(2)").equivalent` returns `True`. A finite decimal approximation to `sqrt(2)` returns `False`. Build from the checkout with `python -m pip install .`. [Mathematical scope](docs/semantics.md#exact-square-root-constants) · [Field results and benchmarks](benchmarks/radicals.md)
+With the released wheel, `verify("1/(sqrt(3)-sqrt(2))", "sqrt(3)+sqrt(2)").equivalent` returns `True`. A finite decimal approximation to `sqrt(2)` returns `False`. [Mathematical scope](docs/semantics.md#exact-square-root-constants) · [Field results and benchmarks](benchmarks/radicals.md)
 
 ## Use in evaluation
 

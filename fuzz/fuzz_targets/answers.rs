@@ -7,13 +7,18 @@ fuzz_target!(|data: &[u8]| {
     let Ok(s) = std::str::from_utf8(data) else {
         return;
     };
-    static ENGINES: OnceLock<(Verifier, Verifier, Verifier)> = OnceLock::new();
-    let (strict, completion, choices) = ENGINES.get_or_init(|| {
+    static ENGINES: OnceLock<(Verifier, Verifier, Verifier, Verifier)> = OnceLock::new();
+    let (strict, completion, choices, final_line) = ENGINES.get_or_init(|| {
         let config = Config {
             cache_size: 0,
             ..Config::default()
         };
         let strict = Verifier::new(config.clone()).unwrap();
+        let final_line = Verifier::new(Config {
+            extraction: Extraction::FinalLine,
+            ..config.clone()
+        })
+        .unwrap();
         let completion = Config {
             extraction: Extraction::Completion,
             ..config
@@ -22,9 +27,15 @@ fuzz_target!(|data: &[u8]| {
             strict,
             Verifier::new(completion.clone()).unwrap(),
             Verifier::with_choices(completion, "AB").unwrap(),
+            final_line,
         )
     });
     let _ = completion.verify("1", s);
+    let _ = final_line.verify("1", s);
+    if s.starts_with('F') && s.len() <= 2048 {
+        let duplicate = format!("{s}\nFinal answer: 2\nFinal answer: 1");
+        assert!(final_line.verify("1", &duplicate).equivalent().is_none());
+    }
     if let (Some(a), Some(b)) = (
         choices.verify("A", s).equivalent(),
         choices.verify("B", s).equivalent(),

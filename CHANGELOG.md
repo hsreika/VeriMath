@@ -1,6 +1,12 @@
 # Changelog
 
-## 0.1.0-rc.11 · in development
+## 0.1.0-rc.12
+
+- Fix full credit for rejected boxed candidates and abstain on recognized qualifications and competing declarations. Completion mode also reads a complete declared answer without a box.
+- Require a single final answer line when the producer controls the format. Select `--final-line` in the CLI or `extraction="final_line"` in Python, JSON Lines and TRL. [Examples](docs/python.md#grading-a-final-answer-line) · [Evaluation and recording](benchmarks/extraction.md)
+- Include RC11's exact square-root arithmetic in the downloadable wheels.
+
+## 0.1.0-rc.11
 
 - Grade exact real square-root constants, including rationalized denominators and sums containing different roots. Inputs outside the scalar grammar get a diagnostic. [Semantics](docs/semantics.md#exact-square-root-constants) · [Measurements](benchmarks/radicals.md)
 

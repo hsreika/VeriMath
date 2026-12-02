@@ -11,11 +11,17 @@ from trl import GRPOConfig, GRPOTrainer
 from verimath.trl import make_reward
 
 
-def main(*, choices=False):
+def main(*, choices=False, final_line=False):
     torch.manual_seed(43)
     torch.set_num_threads(1)
-    answers = ["B", "C", "B/C"] if choices else ["1", "2", "1/0"]
-    reward = make_reward(choices="ABCD") if choices else make_reward()
+    if final_line:
+        truth = "1"
+        answers = ["Trying 2.\nFinal answer: 1", "Final answer: 2", r"Do not submit \boxed{1}."]
+        reward = make_reward(extraction="final_line")
+    else:
+        answers = ["B", "C", "B/C"] if choices else ["1", "2", "1/0"]
+        truth = answers[0]
+        reward = make_reward(choices="ABCD") if choices else make_reward()
     tokens = ["<pad>", "<eos>", "<unk>", "answer", *answers]
     tokenizer = PreTrainedTokenizerFast(
         tokenizer_object=Tokenizer(WordLevel(dict(zip(tokens, range(len(tokens)))), unk_token="<unk>")),
@@ -46,7 +52,7 @@ def main(*, choices=False):
     with TemporaryDirectory() as output_dir:
         trainer = ObservedGRPOTrainer(
             model=model, processing_class=tokenizer, reward_funcs=reward,
-            train_dataset=Dataset.from_dict({"prompt": ["answer"], "ground_truth": [answers[0]]}),
+            train_dataset=Dataset.from_dict({"prompt": ["answer"], "ground_truth": [truth]}),
             rollout_func=rollout,
             args=GRPOConfig(
                 output_dir=output_dir, use_cpu=True, bf16=False, fp16=False, beta=0,
@@ -66,5 +72,7 @@ def main(*, choices=False):
 if __name__ == "__main__":
     import argparse
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--choices", action="store_true", help="test a single-choice rollout")
-    main(choices=parser.parse_args().choices)
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--choices", action="store_true", help="test a single-choice rollout")
+    modes.add_argument("--final-line", action="store_true", help="require a declared final answer")
+    main(**vars(parser.parse_args()))

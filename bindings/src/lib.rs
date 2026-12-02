@@ -151,6 +151,7 @@ impl PyPrepared {
 
 /// Reuse limits, a bounded reference cache and workers across grading calls.
 /// Set completion=True to accept a terminal boxed answer in candidate text.
+/// Use extraction="final_line" to require a final line beginning "Final answer:".
 /// Set variable to the problem's single real variable (default 'x').
 /// For a single-choice question, pass choices="ABCD" with its allowed labels.
 #[pyclass(name = "Verifier", module = "verimath", frozen)]
@@ -159,11 +160,11 @@ struct PyVerifier(Verifier);
 #[pymethods]
 impl PyVerifier {
     #[new]
-    #[pyo3(signature = (*, completion=false, cache_size=32, workers=None, input_bytes=65536,
-        depth=24, tokens=2048, bits=1024, degree=32, work=100000, timeout_ms=250, variable=None, choices=None))]
+    #[pyo3(signature = (*, completion=None, cache_size=32, workers=None, input_bytes=65536,
+        depth=24, tokens=2048, bits=1024, degree=32, work=100000, timeout_ms=250, variable=None, choices=None, extraction=None))]
     #[allow(clippy::too_many_arguments)]
     fn new(
-        completion: bool,
+        completion: Option<bool>,
         cache_size: usize,
         workers: Option<usize>,
         input_bytes: usize,
@@ -175,7 +176,18 @@ impl PyVerifier {
         timeout_ms: u64,
         variable: Option<char>,
         choices: Option<&str>,
+        extraction: Option<&str>,
     ) -> PyResult<Self> {
+        let extraction = match (completion, extraction) {
+            (Some(_), Some(_)) => {
+                return Err(PyValueError::new_err(
+                    "choose either completion or extraction",
+                ));
+            }
+            (_, Some(name)) => name.parse().map_err(PyValueError::new_err)?,
+            (Some(true), _) => Extraction::Completion,
+            _ => Extraction::Strict,
+        };
         let config = Config {
             limits: Limits {
                 input_bytes,
@@ -186,11 +198,7 @@ impl PyVerifier {
                 work,
                 timeout: Duration::from_millis(timeout_ms),
             },
-            extraction: if completion {
-                Extraction::Completion
-            } else {
-                Extraction::Strict
-            },
+            extraction,
             cache_size,
             workers: workers.unwrap_or_else(|| Config::default().workers),
         };
