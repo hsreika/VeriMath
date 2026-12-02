@@ -134,25 +134,61 @@ def test_batch_recovers_from_invalid_rows_and_bounds_the_line(command, tmp_path)
     assert json.loads(p.stderr) == {"rows": len(lines), "invalid_records": 10, "statuses": {"equivalent": 2}}
 
 
-def test_batch_streams_before_eof_and_preserves_mismatches(command, tmp_path):
-    proc = subprocess.Popen([*command, "batch", "--choices", "AB"], cwd=tmp_path,
+@pytest.mark.parametrize("workers", [[], ["--workers", "4"]])
+def test_batch_streams_before_eof_and_preserves_mismatches(command, tmp_path, workers):
+    proc = subprocess.Popen([*command, "batch", *workers, "--choices", "AB"], cwd=tmp_path,
                             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     try:
-        proc.stdin.write(b'{"expected":"A","actual":"B"}\n')
-        proc.stdin.flush()
-        first = Queue()
-        reader = Thread(target=lambda: first.put(proc.stdout.readline()), daemon=True)
+        verdicts = Queue()
+
+        def receive():
+            for _ in range(3):
+                verdicts.put(proc.stdout.readline())
+
+        reader = Thread(target=receive, daemon=True)
         reader.start()
-        assert json.loads(first.get(timeout=15))["result"]["status"] == "not_equivalent"
+        mismatch = b'{"expected":"A","actual":"B"}\n'
+        proc.stdin.write(mismatch)
+        proc.stdin.flush()
+        assert json.loads(verdicts.get(timeout=15))["result"]["status"] == "not_equivalent"
+        proc.stdin.write(mismatch * 2 + b'{"expected":"A",')
+        proc.stdin.flush()
+        assert [json.loads(verdicts.get(timeout=15))["line"] for _ in range(2)] == [2, 3]
         reader.join(timeout=1)
-        stdout, stderr = proc.communicate(b'{"expected":"A","actual":"A or B"}\n', timeout=15)
-        assert json.loads(stdout)["line"] == 2
-        assert json.loads(stderr)["statuses"] == {"not_equivalent": 1, "unsupported_expression": 1}
+        stdout, stderr = proc.communicate(b'"actual":"A or B"}\n', timeout=15)
+        assert json.loads(stdout)["line"] == 4
+        assert json.loads(stderr)["statuses"] == {"not_equivalent": 3, "unsupported_expression": 1}
         assert proc.returncode == 0
     finally:
         if proc.poll() is None:
             proc.kill()
             proc.communicate()
+
+
+def test_parallel_batch_preserves_physical_rows_and_review(command, tmp_path):
+    plain = b'{"id":7,"expected":"1/2","actual":".5"}'
+    choice = b'{"id":7,"choices":"AB","expected":"A","actual":"B"}'
+    # Boundaries split an encoded row, a UTF-8 code point, and the oversized record.
+    block = 512 * 1024
+    prefix = b'\xef\xbb\xbf' + choice + b'\r\n' + plain + b'\n'
+    start = b'{"id":"'
+    wide = start + b'x' * (block - len(prefix) - len(start) - 1) + "π".encode() + b'","expected":"2","actual":"2"}'
+    rows = [wide, plain[:-1] + b',"meta":"\xff"}', b'', b'X' * (1024 * 1024 + 1),
+            plain.ljust(1024 * 1024), *([choice, plain] * 300), plain]
+    path = tmp_path / "split.jsonl"
+    path.write_bytes(prefix + b'\n'.join(rows))
+    args = [*command, "batch", "--review"]
+    serial = subprocess.run([*args, str(path)], capture_output=True, timeout=30, cwd=tmp_path)
+    parallel = subprocess.run([*args, "--workers", "4", str(path)], capture_output=True, timeout=30, cwd=tmp_path)
+    assert (serial.returncode, parallel.returncode) == (2, 2)
+    assert (parallel.stdout, parallel.stderr) == (serial.stdout, serial.stderr)
+    results = list(map(json.loads, parallel.stdout.splitlines()))
+    assert [r["line"] for r in results] == list(range(1, len(rows) + 3))
+    assert [r["error"]["code"] for r in results if "error" in r] == [
+        "invalid_record", "invalid_record", "record_too_large"]
+    summary = json.loads(parallel.stderr)
+    mismatch = next(g for g in summary["review"] if g.get("status") == "not_equivalent")
+    assert mismatch["count"] == 301 and mismatch["lines"] == [1, 8, 10]
 
 
 def test_batch_usage_and_missing_input(command, tmp_path):
@@ -162,7 +198,8 @@ def test_batch_usage_and_missing_input(command, tmp_path):
     assert help_out.returncode == 0 and b"expected and actual" in help_out.stdout
     empty = run()
     assert (empty.returncode, empty.stdout, json.loads(empty.stderr)["rows"]) == (0, b"", 0)
-    for args in [("missing.jsonl",), ("--choices", "AA"), ("--unknown",), ("one", "two")]:
+    for args in [("--workers",), ("--workers", "0"), ("--workers", "17"), ("--workers", "x"),
+                 ("--workers", "2", "--workers", "3"), ("missing.jsonl",), ("--choices", "AA"), ("--unknown",), ("one", "two")]:
         p = run(*args)
         assert p.returncode == 2 and not p.stdout and p.stderr
 

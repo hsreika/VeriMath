@@ -489,6 +489,7 @@ pub struct Prepared {
 /// Maximum number of pairs submitted to a single batch.
 pub const MAX_BATCH: usize = 4096;
 pub const MAX_BATCH_BYTES: usize = 8 * 1024 * 1024;
+const MAX_WORKERS: usize = 16;
 
 impl Default for Verifier {
     fn default() -> Self {
@@ -580,7 +581,7 @@ impl Verifier {
         {
             return Err("abs_tol exceeds the configured coefficient bit limit");
         }
-        if config.cache_size > 64 || !(1..=16).contains(&config.workers) {
+        if config.cache_size > 64 || !(1..=MAX_WORKERS).contains(&config.workers) {
             return Err("cache_size must be at most 64 and workers must be in 1..=16");
         }
         Ok(Self(Arc::new(Engine {

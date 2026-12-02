@@ -1,6 +1,8 @@
 use std::borrow::Cow;
 use std::collections::{BTreeMap, VecDeque};
-use std::io::{self, BufRead, Read, Write};
+use std::io::{self, BufRead, BufReader, Read, Write};
+
+use rayon::prelude::*;
 
 use serde::{Deserialize, Serialize};
 
@@ -172,7 +174,12 @@ impl Summary {
     }
 }
 
-fn parse_record(bytes: &[u8]) -> Result<Record<'_>, RecordError> {
+fn parse_record(bytes: &[u8], first: bool) -> Result<Record<'_>, RecordError> {
+    let bytes = if first {
+        bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(bytes)
+    } else {
+        bytes
+    };
     let text =
         std::str::from_utf8(bytes).map_err(|_| RecordError::invalid("record must be UTF-8"))?;
     // Serde also accepts a struct represented as a positional array. Require
@@ -231,12 +238,7 @@ fn read_record<'a>(
             message: "record exceeds 1 MiB of encoded input".into(),
         })));
     }
-    let bytes = if first {
-        input.strip_prefix(b"\xef\xbb\xbf").unwrap_or(input)
-    } else {
-        input
-    };
-    Ok(Some(parse_record(bytes)))
+    Ok(Some(parse_record(input, first)))
 }
 
 pub(super) fn explain_line(
@@ -280,52 +282,159 @@ pub(super) fn explain_line(
     }
 }
 
-pub(super) fn grade(
-    mut reader: impl BufRead,
+fn evaluate(
+    parsed: Result<Record<'_>, RecordError>,
+    line: u64,
+    graders: &mut Graders,
+    default: &Settings,
+) -> Output {
+    let (id, outcome) = match parsed {
+        Ok(row) => {
+            let outcome = graders.verify(&row, default);
+            (row.id, outcome)
+        }
+        Err(error) => (None, Outcome::Error(error)),
+    };
+    Output { line, id, outcome }
+}
+
+// A window fits inside a single bounded read. Complete lines can run concurrently
+// without waiting for a live producer to send another row.
+const WINDOW_BYTES: usize = 512 * 1024;
+const WINDOW_ROWS: usize = 256;
+
+#[derive(Default)]
+struct Lane {
+    graders: Graders,
+    ready: Vec<Output>,
+}
+
+impl Lane {
+    fn grade(&mut self, rows: &[&[u8]], first: u64, default: &Settings) {
+        for (i, bytes) in rows.iter().enumerate() {
+            let line = first + i as u64;
+            self.ready.push(evaluate(
+                parse_record(bytes, line == 1),
+                line,
+                &mut self.graders,
+                default,
+            ));
+        }
+    }
+}
+
+struct ParallelRows {
+    pool: rayon::ThreadPool,
+    lanes: Vec<Lane>,
+}
+
+impl ParallelRows {
+    fn new(workers: usize) -> io::Result<Self> {
+        let pool = rayon::ThreadPoolBuilder::new()
+            .num_threads(workers)
+            .build()
+            .map_err(io::Error::other)?;
+        Ok(Self {
+            pool,
+            lanes: (0..workers).map(|_| Lane::default()).collect(),
+        })
+    }
+
+    fn evaluate_window(
+        &mut self,
+        bytes: &[u8],
+        first: u64,
+        default: &Settings,
+        output: &mut Vec<Output>,
+    ) -> usize {
+        let mut start = 0;
+        let mut rows = Vec::new();
+        for end in memchr::memchr_iter(b'\n', bytes).take(WINDOW_ROWS) {
+            rows.push(&bytes[start..end]);
+            start = end + 1;
+        }
+        if rows.len() < 2 {
+            return 0;
+        }
+        let width = rows.len().div_ceil(self.lanes.len());
+        self.pool.install(|| {
+            self.lanes
+                .par_iter_mut()
+                .zip(rows.par_chunks(width))
+                .enumerate()
+                .for_each(|(i, (lane, chunk))| {
+                    lane.grade(chunk, first + (i * width) as u64, default)
+                });
+        });
+        for lane in &mut self.lanes {
+            output.append(&mut lane.ready);
+        }
+        start
+    }
+}
+
+pub(super) fn grade_input(
+    input: impl Read,
     writer: &mut impl Write,
     default: Settings,
     review: bool,
+    workers: usize,
 ) -> io::Result<Summary> {
+    let mut parallel = if workers > 1 {
+        Some(ParallelRows::new(workers)?)
+    } else {
+        None
+    };
+    let mut reader = if parallel.is_some() {
+        BufReader::with_capacity(WINDOW_BYTES, input)
+    } else {
+        BufReader::new(input)
+    };
     let mut summary = Summary::default();
     // Only native static reasons become keys. Per-row error text can contain arbitrary input.
     let mut reasons = review.then(BTreeMap::<Reason, Occurrences>::new);
     let mut graders = Graders::default();
     let mut input = Vec::new();
     let mut encoded = Vec::new();
-    while let Some(parsed) = read_record(&mut reader, &mut input, summary.rows == 0)? {
-        summary.rows += 1;
-        let (id, outcome) = match parsed {
-            Err(error) => (None, Outcome::Error(error)),
-            Ok(row) => {
-                let outcome = graders.verify(&row, &default);
-                (row.id, outcome)
-            }
-        };
-        match &outcome {
-            Outcome::Result(v) => *summary.statuses.entry(v.status.as_str()).or_default() += 1,
-            Outcome::Error(_) => summary.invalid_records += 1,
+    let mut ready = Vec::new();
+    loop {
+        if let Some(parallel) = &mut parallel {
+            let consumed = parallel.evaluate_window(
+                reader.fill_buf()?,
+                summary.rows + 1,
+                &default,
+                &mut ready,
+            );
+            reader.consume(consumed);
         }
-        if let Some(groups) = &mut reasons
-            && let Some(reason) = outcome.review_reason()
-        {
-            let group = groups.entry(reason).or_default();
-            group.count += 1;
-            if group.lines.len() < 3 {
-                group.lines.push(summary.rows);
-            }
+        if ready.is_empty() {
+            let Some(parsed) = read_record(&mut reader, &mut input, summary.rows == 0)? else {
+                break;
+            };
+            ready.push(evaluate(parsed, summary.rows + 1, &mut graders, &default));
         }
-        encoded.clear();
-        serde_json::to_writer(
-            &mut encoded,
-            &Output {
-                line: summary.rows,
-                id,
-                outcome,
-            },
-        )?;
-        encoded.push(b'\n');
-        writer.write_all(&encoded)?;
-        writer.flush()?;
+        for row in ready.drain(..) {
+            summary.rows += 1;
+            let outcome = &row.outcome;
+            match outcome {
+                Outcome::Result(v) => *summary.statuses.entry(v.status.as_str()).or_default() += 1,
+                Outcome::Error(_) => summary.invalid_records += 1,
+            }
+            if let Some(groups) = &mut reasons
+                && let Some(reason) = outcome.review_reason()
+            {
+                let group = groups.entry(reason).or_default();
+                group.count += 1;
+                if group.lines.len() < 3 {
+                    group.lines.push(summary.rows);
+                }
+            }
+            encoded.clear();
+            serde_json::to_writer(&mut encoded, &row)?;
+            encoded.push(b'\n');
+            writer.write_all(&encoded)?;
+            writer.flush()?;
+        }
     }
     summary.review = reasons.map(|groups| {
         let mut ranked: Vec<_> = groups

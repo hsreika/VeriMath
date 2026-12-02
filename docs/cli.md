@@ -59,6 +59,18 @@ jq -c 'select(.error or (.result.status != "equivalent" and .result.status != "n
 
 After consuming the input, the CLI writes the row count, invalid-record count and status counts to stderr. Exit **0** means the run completed with ordinary decisions or abstentions. Exit **2** flags malformed records, resource exhaustion, cancellation, timeout, engine failure or an I/O error. Inspect the row results even after an exit of 2. On a file or pipe failure, an error message can replace the final summary. Single-pair mode still returns **1** for a mathematical mismatch.
 
+## Grading with multiple workers
+
+On the RC29 source or CI build, use several CPU cores for a large file. The worker setting applies to the entire command. Each row still uses its own declared grading options.
+
+~~~sh
+python -m verimath batch --workers 4 --review answers.jsonl > verdicts.jsonl 2> review.json
+~~~
+
+The default is one worker. Values from 1 through 16 are supported. With multiple workers, the reader groups up to 256 complete records already available in a 512 KiB buffer. Workers decode the JSON and grade contiguous groups. The writer emits the verdicts in physical line order and flushes each one. A lone complete record on stdin can produce a verdict while the producer keeps stdin open. A record spanning buffer boundaries uses the ordinary bounded line reader.
+
+Higher counts use more memory for worker threads and grading caches. Short inputs may finish faster at the default. The benchmark includes a four-row example and a full shard at several worker counts. [Timing, memory and reproduction](../benchmarks/parallel-jsonl.md)
+
 ## Review a batch
 
 On RC26 or newer, add `--review` to produce a ranked report while writing the ordinary verdict file. Use the same grading options you would use for the full dataset.

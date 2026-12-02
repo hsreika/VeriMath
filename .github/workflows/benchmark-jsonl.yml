@@ -1,0 +1,56 @@
+name: Benchmark JSONL grading
+on: workflow_dispatch
+permissions:
+  contents: read
+
+jobs:
+  replay:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install both wheels into clean environments
+        shell: bash
+        run: |
+          python -m pip install "maturin>=1.9,<2" pyarrow==26.0.1 psutil==7.2.2
+          maturin build --release --locked --out dist
+          python -m venv "$RUNNER_TEMP/baseline"
+          python -m venv "$RUNNER_TEMP/candidate"
+          "$RUNNER_TEMP/baseline/bin/python" -m pip install --no-index -f https://github.com/hsreika/VeriMath/releases/expanded_assets/v0.1.0-rc.28 verimath==0.1.0rc28
+          "$RUNNER_TEMP/candidate/bin/python" -m pip install --no-index dist/*.whl
+          python -m pip install --no-index dist/*.whl
+      - name: Export the pinned first generations
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP"
+          revision=e4e141ec9dea9f8326f4d347be56105859b2bd68
+          for shard in 0 1 19; do
+            file=$(printf 'train-%05d-of-00020.parquet' "$shard")
+            curl --fail --silent --show-error --location --retry 3 "https://huggingface.co/datasets/open-r1/OpenR1-Math-220k/resolve/$revision/all/$file" --output "$file"
+            python -Im verimath.openr1 "$file" -o "shard$shard.jsonl"
+          done
+      - name: Compare ordered verdicts, elapsed time and memory
+        shell: bash
+        run: |
+          mkdir -p results
+          if [[ "$RUNNER_OS" == "Linux" ]]; then lscpu; else sysctl -n machdep.cpu.brand_string hw.ncpu hw.memsize; fi > results/host.txt
+          uname -a >> results/host.txt
+          rustc -Vv >> results/host.txt
+          python -VV >> results/host.txt
+          git rev-parse HEAD >> results/host.txt
+          cat results/host.txt
+          python benchmarks/parallel_jsonl.py "$RUNNER_TEMP/shard0.jsonl" "$RUNNER_TEMP/shard1.jsonl" "$RUNNER_TEMP/shard19.jsonl" \
+            --baseline-python "$RUNNER_TEMP/baseline/bin/python" --candidate-python "$RUNNER_TEMP/candidate/bin/python" --output results/replay.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: jsonl-benchmark-${{ matrix.os }}
+          path: results/
+          if-no-files-found: error

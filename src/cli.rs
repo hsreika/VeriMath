@@ -1,13 +1,15 @@
 use std::fs::File;
 use std::io::{self, BufReader, Write};
 
+use crate::MAX_WORKERS;
+
 use crate::{Config, Domain, Extraction, Verifier};
 
 mod jsonl;
 
 const USAGE: &str =
     "Usage: verimath [--completion | --final-line] [[--variable LETTER] [--answer-type TYPE] | --choices LABELS | --unit UNIT [--require-unit] [--abs-tol DECIMAL] | --abs-tol DECIMAL] EXPECTED ACTUAL
-       verimath explain [OPTIONS] EXPECTED ACTUAL\n       verimath explain --line N [OPTIONS] [FILE|-]\n       verimath batch [--review] [--completion | --final-line] [[--variable LETTER] [--answer-type TYPE] | --choices LABELS | --unit UNIT [--require-unit] [--abs-tol DECIMAL] | --abs-tol DECIMAL] [FILE|-]";
+       verimath explain [OPTIONS] EXPECTED ACTUAL\n       verimath explain --line N [OPTIONS] [FILE|-]\n       verimath batch [--workers N] [--review] [--completion | --final-line] [[--variable LETTER] [--answer-type TYPE] | --choices LABELS | --unit UNIT [--require-unit] [--abs-tol DECIMAL] | --abs-tol DECIMAL] [FILE|-]";
 const HELP: &str = "Compare mathematical answers and print JSON verdicts.
 
   --completion  Read a final boxed or declared answer from the candidate.
@@ -21,7 +23,7 @@ Example: verimath \"|2*x-1| <= 3\" \"-1 <= x <= 2\"
 Exit 0 for equivalent, 1 for different, or 2 for an ungraded answer or invalid invocation.
 Run 'verimath explain --help' to inspect a verdict or 'verimath batch --help' to grade a dataset.";
 const BATCH_HELP: &str =
-    "Usage: verimath batch [--review] [--completion | --final-line] [[--variable LETTER] [--answer-type TYPE] | --choices LABELS | --unit UNIT [--require-unit] [--abs-tol DECIMAL] | --abs-tol DECIMAL] [FILE|-]
+    "Usage: verimath batch [--workers N] [--review] [--completion | --final-line] [[--variable LETTER] [--answer-type TYPE] | --choices LABELS | --unit UNIT [--require-unit] [--abs-tol DECIMAL] | --abs-tol DECIMAL] [FILE|-]
 
 Read one JSON object per line from FILE or standard input. Each object must have
 string fields expected and actual. Optional fields are id (string or integer),
@@ -30,6 +32,7 @@ math fields (variable, answer_type), choices, or numeric fields (unit and abs_to
 
 Write one ordered JSON object per input line to stdout, with line, optional id,
 and either result or error. A final JSON summary goes to stderr.
+Use --workers N (1-16, default 1) to decode and grade buffered rows in parallel.
 Use --review to list reasons for differences, abstentions and row errors, with up to three line numbers each.
 Exit 0 when processing completes, including mathematical mismatches and abstentions.
 Exit 2 for a malformed record, resource or execution failure, or I/O error.";
@@ -53,15 +56,15 @@ impl Settings {
     }
 }
 
-#[derive(PartialEq, Eq)]
-enum Detail {
-    Standard,
-    Review,
-    Line(u64),
+#[derive(Default, PartialEq, Eq)]
+struct Detail {
+    review: bool,
+    workers: Option<usize>,
+    line: Option<u64>,
 }
 
 fn options(mut args: &[String]) -> Result<(Settings, Detail, &[String]), &'static str> {
-    let mut detail = Detail::Standard;
+    let mut detail = Detail::default();
     let mut require_unit = None;
     let mut extraction = Extraction::Strict;
     let (mut variable, mut choices, mut answer_type, mut abs_tol, mut unit) =
@@ -84,15 +87,28 @@ fn options(mut args: &[String]) -> Result<(Settings, Detail, &[String]), &'stati
                 require_unit = Some(true);
                 args = rest;
             }
-            "--review" if detail == Detail::Standard => {
-                detail = Detail::Review;
+            "--review" if !detail.review => {
+                detail.review = true;
                 args = rest;
             }
-            "--line" if detail == Detail::Standard => {
+            "--workers" if detail.workers.is_none() => {
+                let (value, tail) = rest
+                    .split_first()
+                    .ok_or("--workers requires 1 to 16 workers")?;
+                detail.workers = Some(
+                    value
+                        .parse::<usize>()
+                        .ok()
+                        .filter(|n| (1..=MAX_WORKERS).contains(n))
+                        .ok_or("--workers requires 1 to 16 workers")?,
+                );
+                args = tail;
+            }
+            "--line" if detail.line.is_none() => {
                 let (value, tail) = rest
                     .split_first()
                     .ok_or("--line requires a positive line number")?;
-                detail = Detail::Line(
+                detail.line = Some(
                     value
                         .parse::<u64>()
                         .ok()
@@ -150,24 +166,29 @@ fn batch(args: &[String]) -> io::Result<u8> {
         writeln!(io::stdout().lock(), "{BATCH_HELP}")?;
         return Ok(0);
     }
-    let (settings, review, paths) = match options(args) {
-        Ok((settings, Detail::Review, paths)) => (settings, true, paths),
-        Ok((settings, Detail::Standard, paths)) => (settings, false, paths),
-        Ok(_) => return invalid("--line is available with verimath explain"),
+    let (settings, detail, paths) = match options(args) {
+        Ok((_, Detail { line: Some(_), .. }, _)) => {
+            return invalid("--line is available with verimath explain");
+        }
+        Ok(options) => options,
         Err(message) => return invalid(message),
     };
+    let workers = detail.workers.unwrap_or(1);
+    let review = detail.review;
     let mut out = io::stdout().lock();
-    let summary = match paths {
-        [] => jsonl::grade(io::stdin().lock(), &mut out, settings, review)?,
-        [path] if path == "-" => jsonl::grade(io::stdin().lock(), &mut out, settings, review)?,
-        [path] => {
-            let file = match File::open(path) {
-                Ok(f) => f,
-                Err(e) => return invalid(&format!("could not open {path:?}: {e}")),
-            };
-            jsonl::grade(BufReader::new(file), &mut out, settings, review)?
-        }
+    let path = match paths {
+        [] => "-",
+        [path] => path.as_str(),
         _ => return invalid(USAGE),
+    };
+    let summary = if path == "-" {
+        jsonl::grade_input(io::stdin().lock(), &mut out, settings, review, workers)?
+    } else {
+        let file = match File::open(path) {
+            Ok(file) => file,
+            Err(e) => return invalid(&format!("could not open {path:?}: {e}")),
+        };
+        jsonl::grade_input(file, &mut out, settings, review, workers)?
     };
     let mut err = io::stderr().lock();
     if review {
@@ -216,12 +237,15 @@ fn explain(args: &[String]) -> io::Result<u8> {
         return Ok(0);
     }
     let (settings, detail, rest) = match options(args) {
-        Ok((_, Detail::Review, _)) => return invalid("--review is available with verimath batch"),
+        Ok((_, d, _)) if d.review => return invalid("--review is available with verimath batch"),
+        Ok((_, d, _)) if d.workers.is_some() => {
+            return invalid("--workers is available with verimath batch");
+        }
         Ok(options) => options,
         Err(message) => return invalid(message),
     };
     let mut out = io::stdout().lock();
-    if let Detail::Line(n) = detail {
+    if let Some(n) = detail.line {
         return match rest {
             [] => jsonl::explain_line(io::stdin().lock(), &mut out, n, settings),
             [path] if path == "-" => jsonl::explain_line(io::stdin().lock(), &mut out, n, settings),
@@ -267,7 +291,7 @@ pub fn run_cli(args: &[String]) -> io::Result<u8> {
         return invalid(USAGE);
     };
     let settings = match options(flags) {
-        Ok((settings, Detail::Standard, [])) => settings,
+        Ok((settings, detail, [])) if detail == Detail::default() => settings,
         Ok(_) => return invalid(USAGE),
         Err(message) => return invalid(message),
     };

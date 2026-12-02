@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-rc.29
+
+- Use `batch --workers N` to decode and grade JSONL records concurrently. Output order, per-row limits, review groups and live-pipe output follow the serial interface. [CLI guide](docs/cli.md#grading-with-multiple-workers) · [Scaling benchmark](benchmarks/parallel-jsonl.md)
+
 ## 0.1.0-rc.28
 
 - Recognize bold Markdown answer headings in completion mode. Conflicting Markdown and plain answer declarations now abstain. This corrects full-credit rewards for some ambiguous submissions. [Grading rules](docs/semantics.md#extraction) · [Field evaluation](benchmarks/markdown-answers.md)

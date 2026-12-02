@@ -6,6 +6,8 @@ The OpenR1 importer evaluation compares every verdict on two complete Parquet sh
 
 The Markdown extraction evaluation measures 33,770 responses and checks a reproduced full-credit error across conflicting declarations. [Field results and recording](markdown-answers.md)
 
+The parallel JSONL benchmark compares one to sixteen workers on original model responses, with a separate four-row startup comparison and sampled resident memory. [Batch scaling results](parallel-jsonl.md)
+
 ## Time to first verdict
 
 In the original Windows 11 x64 run with CPython 3.12.16, three fresh environments reached the first correct verdict in **14.43 s median** (13.47–14.90 s). The median environment creation took 10.45 s, the anonymous RC14 wheel installation 2.76 s, and the first Python CLI process 1.14 s. The last measurement includes process startup. These are elapsed times on one machine and network connection. Pip's download cache was disabled. OS and network caches could persist.
