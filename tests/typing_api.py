@@ -1,6 +1,6 @@
 """Type-check a consumer of the installed wheel with mypy --strict."""
 from verimath import Prepared, Result, Verifier, verify
-from verimath.trl import RewardFunction, make_reward
+from verimath.trl import RewardFunction, make_reward, make_reward_from_columns
 
 
 def train_score(result: Result) -> float | None:
@@ -29,3 +29,6 @@ diagnostic: str = verdict.explain(expected="x", actual="−1+")
 
 duration: Prepared = Verifier(unit="min", require_unit=True).prepare("45")
 unit_reward: RewardFunction = make_reward(unit="min", require_unit=True)
+
+mixed_reward: RewardFunction = make_reward_from_columns()
+mixed_scores = mixed_reward(["3/4 h", "B"], ["45", "A"], unit=["min", None], choices=[None, "AB"])

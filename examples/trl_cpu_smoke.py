@@ -1,4 +1,4 @@
-"""Run one offline GRPO optimizer step with three fixed mathematical answers."""
+"""Run one offline GRPO optimizer step with controlled mathematical answers."""
 from tempfile import TemporaryDirectory
 
 import torch
@@ -8,10 +8,10 @@ from tokenizers.models import WordLevel
 from transformers import GPT2Config, GPT2LMHeadModel, PreTrainedTokenizerFast
 from trl import GRPOConfig, GRPOTrainer
 
-from verimath.trl import make_reward
+from verimath.trl import make_reward, make_reward_from_columns
 
 
-def main(*, choices=False, final_line=False, answer_type=None, tolerance=False, unit=False):
+def main(*, choices=False, final_line=False, answer_type=None, tolerance=False, unit=False, mixed=False):
     torch.manual_seed(43)
     torch.set_num_threads(1)
     if answer_type:
@@ -21,9 +21,9 @@ def main(*, choices=False, final_line=False, answer_type=None, tolerance=False, 
             "interval": ("(0,1)", ["0<x<1", "[0,1)", "1"]),
         }[answer_type]
         reward = make_reward(answer_type=answer_type)
-    elif unit:
+    elif unit or mixed:
         truth, answers = "45", ["3/4 h", "45 kg", "45"]
-        reward = make_reward(unit="min", require_unit=True)
+        reward = make_reward_from_columns() if mixed else make_reward(unit="min", require_unit=True)
     elif tolerance:
         truth, answers = "0.6956", ["0.70", "0.71", "x"]
         reward = make_reward(abs_tol="0.01")
@@ -35,7 +35,14 @@ def main(*, choices=False, final_line=False, answer_type=None, tolerance=False, 
         answers = ["B", "C", "B/C"] if choices else ["1", "2", "1/0"]
         truth = answers[0]
         reward = make_reward(choices="ABCD") if choices else make_reward()
-    tokens = ["<pad>", "<eos>", "<unk>", "answer", *answers]
+    columns = {"prompt": ["answer"], "ground_truth": [truth]}
+    by_prompt = {"answer": answers}
+    if mixed:
+        columns = {"prompt": ["duration", "choice"], "ground_truth": ["45", "B"],
+                   "unit": ["min", None], "require_unit": [True, None], "choices": [None, "ABC"]}
+        by_prompt = {"duration": answers, "choice": ["B", "C", "B/C"]}
+    answers = [answer for group in by_prompt.values() for answer in group]
+    tokens = ["<pad>", "<eos>", "<unk>", *by_prompt, *answers]
     tokenizer = PreTrainedTokenizerFast(
         tokenizer_object=Tokenizer(WordLevel(dict(zip(tokens, range(len(tokens)))), unk_token="<unk>")),
         pad_token="<pad>", eos_token="<eos>", unk_token="<unk>",
@@ -46,10 +53,12 @@ def main(*, choices=False, final_line=False, answer_type=None, tolerance=False, 
     ))
 
     def rollout(prompts, trainer):
-        assert prompts == ["answer"] * 3
+        remaining = {prompt: iter(group) for prompt, group in by_prompt.items()}
+        batch = [next(remaining[prompt]) for prompt in prompts]
+        assert len(batch) == len(answers)
         return {
             "prompt_ids": [tokenizer.encode(prompt) for prompt in prompts],
-            "completion_ids": [tokenizer.encode(answer) + [tokenizer.eos_token_id] for answer in answers],
+            "completion_ids": [tokenizer.encode(answer) + [tokenizer.eos_token_id] for answer in batch],
             "logprobs": None,
         }
 
@@ -65,18 +74,18 @@ def main(*, choices=False, final_line=False, answer_type=None, tolerance=False, 
     with TemporaryDirectory() as output_dir:
         trainer = ObservedGRPOTrainer(
             model=model, processing_class=tokenizer, reward_funcs=reward,
-            train_dataset=Dataset.from_dict({"prompt": ["answer"], "ground_truth": [truth]}),
+            train_dataset=Dataset.from_dict(columns),
             rollout_func=rollout,
             args=GRPOConfig(
                 output_dir=output_dir, use_cpu=True, bf16=False, fp16=False, beta=0,
-                num_generations=3, per_device_train_batch_size=3, max_steps=1,
+                num_generations=3, per_device_train_batch_size=len(answers), max_steps=1,
                 max_completion_length=2, scale_rewards="none", report_to="none",
                 save_strategy="no", disable_tqdm=True, seed=43,
             ),
         )
         result = trainer.train()
     assert result.global_step == 1
-    assert observed == dict(zip(answers, [0.5, -0.5, 0.0], strict=True)), observed
+    assert observed == dict(zip(answers, [0.5, -0.5, 0.0] * len(by_prompt), strict=True)), observed
     weights = model.get_input_embeddings().weight.detach()
     assert torch.isfinite(weights).all() and not torch.equal(before, weights)
     print(f"Verified optimizer step {result.global_step} with advantages {observed}")
@@ -86,6 +95,7 @@ if __name__ == "__main__":
     import argparse
     parser = argparse.ArgumentParser(description=__doc__)
     modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--mixed", action="store_true", help="grade two question types in one trainer step")
     modes.add_argument("--unit", action="store_true", help="require a labelled duration")
     modes.add_argument("--tolerance", action="store_true", help="test rational answers with an absolute error bound")
     modes.add_argument("--choices", action="store_true", help="test a single-choice rollout")

@@ -38,6 +38,8 @@ For a problem in `t`, use `Verifier(variable="t")` in Python or `verimath --vari
 
 For a multiple-choice exam, declare the question's option labels. For example, `Verifier(choices="ABCD").verify("B", "(C)").equivalent` returns `False`. A response of `B or C` stays ungraded. [Python and CLI examples](docs/python.md#grading-multiple-choice-questions) · [Results on real model answers](benchmarks/choices.md)
 
+For a TRL training batch that mixes question types, the RC17 source build provides `make_reward_from_columns()`. A duration question and a choice question can share a rollout and keep their own grading rules. [Three-row example](docs/python.md#training-on-mixed-question-types) · [CPU trainer and benchmark](benchmarks/mixed-rewards.md)
+
 ## Grade a dataset
 
 Download the four-question example into your working directory. Each question carries its own answer key and can declare a variable or a set of option labels. [Download answers.jsonl](https://github.com/hsreika/VeriMath/releases/download/v0.1.0-rc.14/answers.jsonl)

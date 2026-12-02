@@ -20,3 +20,5 @@ With RC9 or later, run `python -m examples.trl_cpu_smoke --choices` in the same 
 Run `python -m examples.trl_cpu_smoke --final-line` to check the declared-answer protocol. The trainer receives a declared match, a declared mismatch and an unmarked rejection. The test checks their respective advantages of +0.5, −0.5 and 0.
 
 In the RC13 source build, run `python -m examples.trl_cpu_smoke --answer-type tuple` to exercise coordinate order in a real training step. The same option accepts `set` and `interval`.
+
+Run `python -m examples.trl_cpu_smoke --mixed` from an RC17 checkout to grade duration and choice questions in the same optimizer step. The dataset provides different rubrics for the two prompts.

@@ -2,6 +2,8 @@
 
 ## Current source build
 
+RC17 reads per-question grading settings in a TRL rollout. On 169 model responses the callback matched the JSONL CLI on all 133 matches, two differences and 34 abstentions. One CPU optimizer step used both duration and choice questions, checked six advantages and updated the weights. [Evaluation, timings and recording](../benchmarks/mixed-rewards.md)
+
 RC16 grades physical quantities with an explicit question-level unit. It accepted 27 of 28 original submissions, accepted 27 of 28 equivalent conversions, and rejected 54 of 56 wrong scales or dimensions. One final-box layout accounted for all four abstentions. The earlier default and absolute-error workloads produced byte-identical CLI output on 3,048 rows. The new policy passed 50,000 AddressSanitizer fuzz inputs and a CPU GRPO step that changed model weights. [Field evaluation and recording](../benchmarks/units.md) · [Python examples](python.md#grading-physical-quantities)
 
 RC15 adds an opt-in absolute tolerance for rational numerical answers. On 500 distinct OpenR1 questions, all 495 decisions agreed with an independent rational calculation under both exact and fixed-tolerance grading. Six selected natural key disagreements have independent recalculations. In a CPU GRPO optimizer step, an accepted approximation, outside value and unsupported answer received advantages of +0.5, −0.5 and 0, and the model weights changed. AddressSanitizer exercised 50,000 inputs with seed 109. [Benchmark and recording](../benchmarks/absolute-tolerance.md) · [User guide](python.md#grading-with-an-absolute-tolerance)

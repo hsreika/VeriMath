@@ -229,6 +229,26 @@ Pass `make_reward()` to a trainer as `reward_funcs` and include a `ground_truth`
 
 The default policy raises on reference and operational failures. Pass a callable as `on_ungraded` to inspect `Result` and select your own reward policy. [CPU trainer example](../examples/trl_cpu_smoke.py) · [Supported mathematical grammar](semantics.md)
 
+## Training on mixed question types
+
+In the RC17 source build, use `make_reward_from_columns()` when questions in a training dataset have different rubrics. Pass the callback as `GRPOTrainer(..., reward_funcs=reward)`. Keep `ground_truth` and the rubric fields in the dataset. GRPO passes those columns alongside each group of completions. [TRL reward-function interface](https://huggingface.co/docs/trl/grpo_trainer#using-a-custom-reward-function)
+
+~~~pycon
+>>> from verimath.trl import make_reward_from_columns
+>>> reward = make_reward_from_columns()
+>>> reward(completions=["3/4 h", "C", "45"], ground_truth=["45", "B", "45"],
+...        unit=["min", None, "min"], require_unit=[True, None, True],
+...        choices=[None, "ABC", None])
+[1.0, 0.0, None]
+
+~~~
+
+The first row accepts the converted duration. The second rejects the wrong choice. The third skips a duration missing its required unit. In Hugging Face Datasets, use null entries for settings that do not apply to a row. Column lengths must match the number of completions. The supported names are `unit`, `require_unit`, `abs_tol`, `choices`, `variable`, `answer_type` and `extraction`. Each row starts from exact math with completion extraction. Use the string `"strict"` or `"final_line"` in the extraction column to change how a submitted answer is read.
+
+For one shared rubric, `make_reward(unit="min")` keeps that policy for every row and ignores dataset metadata. Both callbacks accept the same `on_ungraded` function. Invalid settings raise an error. Results and calls to `on_ungraded` follow rollout order even when different rubrics are interleaved.
+
+The mixed callback keeps up to 16 recent rubric configurations and checks each group within the native limits of 4,096 pairs and 8 MiB per batch. The default uses one worker on the calling thread. `make_reward_from_columns(workers=4)` allows up to four native worker threads per cached configuration. [Measured tradeoff](../benchmarks/mixed-rewards.md) · [Offline CPU optimizer example](../examples/trl_cpu_smoke.py)
+
 ## Grading multiple-choice questions
 
 Choice graders accept 2–26 distinct uppercase ASCII letters as the question's labels. A verifier takes either `choices` or `variable`. A choice reference is one label, optionally parenthesized, wrapped in a supported text command or boxed. A candidate must select exactly one declared option. Matching labels are equivalent and distinct allowed labels are different. Case matters. Option values, multi-select questions, and guesses about what a letter means require a separate policy.

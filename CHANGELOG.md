@@ -1,6 +1,10 @@
 # Changelog
 
-## 0.1.0-rc.16 (in development)
+## 0.1.0-rc.17 (in development)
+
+- Grade mixed TRL rollouts with `make_reward_from_columns()`. Each question can declare its own mathematical domain, unit, precision and extraction policy. [Examples](docs/python.md#training-on-mixed-question-types) · [CPU training and benchmark](benchmarks/mixed-rewards.md)
+
+## 0.1.0-rc.16
 
 - Grade time, length, mass and volume using exact conversion into the question’s unit. Rubrics can require a label on a submitted answer and set an absolute tolerance. Rust, Python, TRL and JSON Lines share these rules. [User guide](docs/python.md#grading-physical-quantities) · [Evaluation](benchmarks/units.md)
 
