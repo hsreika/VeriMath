@@ -2,6 +2,8 @@
 
 ## Current source build
 
+The README now identifies which capabilities ship in the public wheel and gives an isolated one-command CLI trial. On Windows, the median first verdict with an empty uv cache was 1.55 s, and the repeat took 0.51 s. [Method, measurements and recording](../benchmarks/README.md#one-command-cli-trial)
+
 The veRL 0.9.1 reward example runs with the public RC14 wheel. It checks terminal token scores and diagnostics through the configured CPU reward manager. [Setup](verl.md) · [OpenR1 results](../benchmarks/verl-rewards.md)
 
 RC22 CI produces Linux wheels for x86-64 and ARM64 with a glibc 2.17 minimum. The native runners installed each wheel offline on CPython 3.10 through 3.15 and checked all 92 labelled corpus rows on every interpreter. [Measured installation times and recording](../benchmarks/README.md#offline-installation-on-linux)

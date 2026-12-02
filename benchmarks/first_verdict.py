@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import platform
+import re
 from statistics import median
 import subprocess
 import sys
@@ -26,9 +27,9 @@ def download(name):
         return response.read()
 
 
-def run(args, cwd, expected=0):
+def run(args, cwd, expected=0, *, env=None):
     start = perf_counter()
-    process = subprocess.run(args, cwd=cwd, capture_output=True, timeout=180)
+    process = subprocess.run(args, cwd=cwd, env=env, capture_output=True, timeout=180)
     if process.returncode != expected:
         raise RuntimeError(process.stderr.decode(errors="replace") or process.stdout.decode(errors="replace"))
     return process, perf_counter() - start
@@ -62,6 +63,12 @@ def trial(work, sums, sample, links, version, cases):
     elif legacy := archive.get("hash"):
         assert legacy == f"sha256={sums[wheel]}"
 
+    readme = (Path(__file__).resolve().parents[1] / "README.md").read_text(encoding="utf-8")
+    examples = re.findall(r"^~~~python\n(.*?)^~~~$", readme, re.MULTILINE | re.DOTALL)
+    assert examples, "Expected a Python quick start in README.md"
+    for example in examples:
+        run([python, "-I", "-c", example], work)
+    print(f"Verified {len(examples)} independent README Python examples", flush=True)
     (work / SAMPLE).write_bytes(sample)
     batch, _ = run([*cli, "batch", "--completion", SAMPLE], work)
     rows = [json.loads(line) for line in batch.stdout.splitlines()]

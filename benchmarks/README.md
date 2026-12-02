@@ -4,9 +4,24 @@ The veRL CPU benchmark measures the configured reward manager on 24 reviewed mod
 
 ## Time to first verdict
 
-On Windows 11 x64 with CPython 3.12.16, three fresh environments reached the first correct verdict in **14.43 s median** (13.47–14.90 s). The median environment creation took 10.45 s, the anonymous RC14 wheel installation 2.76 s, and the first Python CLI process 1.14 s. The last measurement includes process startup. These are elapsed times on one machine and network connection. Pip's download cache was disabled. OS and network caches could persist.
+In the original Windows 11 x64 run with CPython 3.12.16, three fresh environments reached the first correct verdict in **14.43 s median** (13.47–14.90 s). The median environment creation took 10.45 s, the anonymous RC14 wheel installation 2.76 s, and the first Python CLI process 1.14 s. The last measurement includes process startup. These are elapsed times on one machine and network connection. Pip's download cache was disabled. OS and network caches could persist.
 
 Run `python benchmarks/first_verdict.py --trials 3 --output first-verdict.json` on a supported wheel platform with Python, venv and bundled pip 22.2+. Each trial checks the wheel digest against the published manifest, grades the four-row release example, and inspects its ambiguous answer. The total covers environment creation through the first fraction verdict. The dataset checks run afterwards. [Raw times and hashes](first-verdict-windows.json) · [Terminal recording](../examples/first-verdict.cast)
+
+### One-command CLI trial
+
+With uv 0.13.10 and CPython 3.12.16 already installed, the exact README command reached its first fraction verdict in **1.55 s** on Windows 11 x64. Repeating it with the same uv cache took **0.51 s**. Creating a fresh virtual environment, installing the RC14 wheel with pip and invoking its CLI took **11.17 s**. [Raw times](quickstart-commands-windows.json) · [Recorded terminal session](../examples/uvx-first-verdict.cast)
+
+| Path on the same Ryzen 7 7840HS host | Median | Range over three trials |
+| --- | ---: | ---: |
+| uvx with an empty tool directory and cache | 1.553 s | 1.530–2.687 s |
+| Repeat the same uvx command | 0.514 s | 0.511–0.519 s |
+| Create a venv, install with pip and run the CLI | 11.175 s | 11.112–11.257 s |
+| First CLI process after pip installation | 0.235 s | 0.231–0.235 s |
+
+Each uvx trial starts in a new directory, runs the command twice, then checks the version and both nonzero grading exit codes offline. Python downloads are disabled. The pip trials follow the uvx trials and use fresh environments with the download cache disabled. These timings include process startup and, for an empty environment, a network install. OS and network caches may persist between trials. Installing uv or Python falls outside the timers.
+
+Run `python benchmarks/uvx_first_verdict.py --trials 3 --output uvx.json` and `python benchmarks/first_verdict.py --trials 3 --output pip.json` on a public-wheel platform. The pip runner also executes each Python example from the README against the installed wheel. [uv tool environments](https://docs.astral.sh/uv/guides/tools/)
 
 ### Offline installation on Linux
 

@@ -2,7 +2,7 @@
 
 Use `verimath/math_answer` to add mathematical grades to a saved `.eval` file. It compares the existing completion to the sample's target. You can keep every original score and write the result to a new file.
 
-From an RC21 checkout with Python 3.11 or later and a Rust toolchain, install the integration with `python -m pip install ".[inspect]"`. If you have a downloaded RC21 CI wheel, use `python -m pip install "./WHEEL_FILENAME.whl[inspect]"` with its actual filename. The ordinary VeriMath install also supports Python 3.10.
+From a checkout of RC21 or later with Python 3.11 or later and a Rust toolchain, install the integration with `python -m pip install ".[inspect]"`. If you have a downloaded CI wheel from RC21 or later, use `python -m pip install "./WHEEL_FILENAME.whl[inspect]"` with its actual filename. The ordinary VeriMath install also supports Python 3.10.
 
 ~~~sh
 inspect score original.eval --scorer verimath/math_answer --model mockllm/model --action append --output-file graded.eval
