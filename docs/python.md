@@ -180,6 +180,12 @@ True
 
 Use `make_reward(abs_tol="0.01")` for a TRL rollout that shares a bound. For a dataset with different policies per question, supply `abs_tol` in the relevant JSONL rows. [CLI examples](cli.md#absolute-error-for-a-numerical-question) · [Supported operands and boundaries](semantics.md#absolute-error)
 
+### When the reference is approximate
+
+An error allowance is measured from the mathematical answer. Centering it on an approximate key can change a grade. For example, the cube root of 30 lies between 3.10723 and 3.10724, as cubing the endpoints confirms. The submission `3.108` is within `0.001` of every value in that interval. Applying the same tolerance directly to the published key `755/243` rejects it.
+
+The runnable `BoundedReference` example takes two trusted rational bounds and an absolute tolerance. It returns `True` when every possible reference accepts the submission, `False` when every possible reference rejects it, and `None` when the bounds or the submission leave the grade undecided. Supply bounds no farther apart than twice the tolerance so the endpoints’ acceptance intervals overlap. [Example](../examples/bounded_reference.py) · [Independent evaluation and recording](../benchmarks/mu-math.md)
+
 ## Reusing references
 
 Use `Verifier(completion=True)` when the candidate is model output containing a terminal box. The expected answer always uses strict mode. A prepared reference holds the configuration with which it was created.

@@ -1,5 +1,7 @@
 # VeriMath benchmarks
 
+The μ-MATH evaluation checks full model responses against the accuracy requested in each question. It measures incorrect credit, incorrect penalties and abstentions using independently bounded mathematical answers. [Results and recording](mu-math.md)
+
 The mixed-number quantity benchmark compares grading original submissions with rewriting reference keys into improper fractions. [Field review and timings](mixed-quantities.md)
 
 The mixed-number benchmark grades 118 original submissions and 106 exact-arithmetic controls. It reports warm timings for the full field sample and the subset with independently readable numeric answers. [Results and recording](mixed-numbers.md)

@@ -2,6 +2,8 @@
 
 ## Current source build
 
+The public RC33 wheel can grade against certified rational bounds using two prepared references. On 32 original μ-MATH responses, it decided nine and abstained on 23. The independent numeric review identified four differences from the published solution labels. [Example and benchmark](../benchmarks/mu-math.md)
+
 RC35 combines mixed-number notation with numeric rubrics. The pump key grades directly against minutes, and the percentage rubric handles an original mixed-number percentage inside a final box. [Coverage, controls and recording](../benchmarks/mixed-quantities.md)
 
 RC34 adds opt-in mixed-number grading. On 118 complete OpenR1 submissions, the grader agreed with the independent fraction reader on 41 matches and one difference and abstained on the remaining 76. [Benchmark and terminal recording](../benchmarks/mixed-numbers.md)
