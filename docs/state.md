@@ -2,6 +2,8 @@
 
 ## Current source build
 
+Contributors can rebuild the checkout and run its Python tests with one command. The contributor guide includes a recording of a native diagnostic edit reaching both Python CLI entry points. [Run the tests](../CONTRIBUTING.md#run-the-tests-from-a-checkout)
+
 RC36 grades explicit approximate submissions under a positive absolute tolerance. On the 32 μ-MATH responses it accepts nine, rejects five and abstains on eighteen using certified reference bounds. [Field comparison and recording](../benchmarks/mu-math.md#recognizing-approximate-submissions)
 
 The public RC33 wheel can grade against certified rational bounds using two prepared references. On 32 original μ-MATH responses, it decided nine and abstained on 23. The independent numeric review identified four differences from the published solution labels. [Example and benchmark](../benchmarks/mu-math.md)

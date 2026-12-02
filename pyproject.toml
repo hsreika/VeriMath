@@ -15,6 +15,9 @@ readme = "README.md"
 openr1 = ["pyarrow>=20"]
 inspect = ["inspect-ai>=0.3.294"]
 
+[dependency-groups]
+test = ["hypothesis", "pytest", "sympy"]
+
 [project.entry-points.inspect_ai]
 verimath = "verimath.inspect_ai"
 
@@ -31,3 +34,18 @@ python-source = "python"
 module-name = "verimath._native"
 exclude = ["python/verimath/*.pdb", "python/verimath/__pycache__/**"]
 include = [{ path = "tests/*.py", format = "sdist" }]
+
+[tool.tox]
+requires = ["tox>=4.32,<5"]
+env_list = ["py"]
+
+[tool.tox.env_run_base]
+package = "editable"
+dependency_groups = ["test"]
+commands = [
+    ["python", "-m", "pytest", "-q", { replace = "posargs", default = ["tests"], extend = true }],
+]
+
+[tool.tox.env_pkg_base]
+pass_env = ["CARGO_HOME", "RUSTUP_HOME", "LIB", "LIBPATH", "INCLUDE"]
+set_env = { MATURIN_PEP517_ARGS = "--locked" }

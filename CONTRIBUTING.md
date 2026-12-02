@@ -2,7 +2,33 @@
 
 State the mathematical domain of a proposed change and add a case that distinguishes it from a plausible near miss. A grammar extension needs an explicit interpretation for ambiguous inputs and a bound on its work.
 
-Run `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings`, and `cargo test --workspace --locked`. In an active Python environment install maturin, pytest, hypothesis and sympy. Run `maturin develop --release --locked` followed by `python -m pytest -q tests`. Run `cargo deny check` for changes to dependencies.
+## Run the tests from a checkout
+
+Install stable Rust and a native linker. On Windows, use the x64 Visual Studio Build Tools with the C++ workload and Windows SDK. From the repository root, run the following command with uv installed.
+
+~~~sh
+uvx --python 3.12 tox
+~~~
+
+This creates an isolated Python environment, builds the Rust extension with the checked-in Cargo.lock, and runs the core Python suite. Use the same command after editing Rust. To run a single test file, use `uvx --python 3.12 tox -- tests/test_choices.py`. If tox 4.32 or later in the 4.x series is already installed, `tox` uses its own Python version by default. [Install uv](https://docs.astral.sh/uv/getting-started/installation/) · [Install Rust](https://www.rust-lang.org/tools/install)
+
+The default suite skips the OpenR1 and Inspect AI integration modules. CI exercises those with their dependencies installed. For Rust changes, also run the following checks.
+
+~~~sh
+cargo fmt --all -- --check
+cargo clippy --workspace --all-targets --locked -- -D warnings
+cargo test --workspace --locked
+~~~
+
+For a manually managed Python environment with pip 25.1 or later, run `python -m pip install "maturin>=1.15,<2" --group test`, then `maturin develop --release --locked` and `python -m pytest -q tests`. Repeat the maturin command after changing Rust. Run `cargo deny check` for changes to dependencies.
+
+### Timing the edit and test cycle
+
+On a Ryzen 7 7840HS running Windows 11, the first command took 73.52 seconds for 153 passes and two optional module skips. The checkout started without a Python environment or compiled artifacts. Rust 1.100.1, Python 3.12.16, uv 0.13.10 and tox 4.67.19 were available on the host, with package download caches retained.
+
+To reproduce the edit in a disposable checkout, change `different option labels` to `distinct option labels` in both `src/lib.rs` and `tests/test_cli.py` after the first run. Running pytest directly against the old binary failed both CLI checks. Running `uvx --python 3.12 tox -- tests/test_cli.py::test_cli_choice_mode` rebuilt the extension and passed both in 7.91 seconds. Five unchanged runs of that command had a median of 4.23 seconds. [Terminal recording](examples/contributor-tests.cast)
+
+## Additional checks
 
 For coverage-guided testing install cargo-fuzz and a nightly Rust toolchain. Run `cargo +nightly fuzz run answers -- -max_total_time=60 -max_len=2048`. On Windows the x64 MSVC toolchain, SDK and matching x64 AddressSanitizer runtime must be discoverable in the developer shell. The target exercises completion extraction and exact reflexivity for successful strict parses.
 
