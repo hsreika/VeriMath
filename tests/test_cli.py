@@ -46,3 +46,13 @@ def test_cli_help_and_usage(command, tmp_path):
     assert "Example:" in help_text.stdout
     bad = subprocess.run([*command, "1"], cwd=tmp_path, capture_output=True, text=True, timeout=30)
     assert bad.returncode == 2 and bad.stdout == "" and "EXPECTED ACTUAL" in bad.stderr
+
+
+def test_cli_named_variable(command, tmp_path):
+    opts = ["--variable", "t", "--completion"]
+    result = subprocess.run([*command, *opts, "t<=1", r"Final: \boxed{(0,1]}."],
+                            capture_output=True, text=True, timeout=30, cwd=tmp_path)
+    assert result.returncode == 1 and json.loads(result.stdout)["status"] == "not_equivalent"
+    invalid = subprocess.run([*command, "--variable", "tt", "1", "1"], cwd=tmp_path,
+                             capture_output=True, text=True, timeout=30)
+    assert invalid.returncode == 2 and "variable" in invalid.stderr and not invalid.stdout

@@ -1,6 +1,8 @@
 # Mathematical contract
 
-One free variable, lower-case x, ranges over all real numbers. An expression denotes a total polynomial in Q[x]. Decimal literals are base-ten rationals. Coefficients use reduced arbitrary-precision fractions subject to a bit budget. There is no floating point, tolerance, rounding, sampling, variable renaming, or implicit assumption about positivity. Applications requiring approximate answers must select another policy outside this verifier.
+One free variable ranges over all real numbers. Its name defaults to lower-case x. Starting with RC8, callers can declare a single lower-case ASCII letter for the entire verifier. Both operands use that declaration. For example, with variable t, the expression t+1 denotes a polynomial in Q[t] and x+1 is unsupported. Choosing i or e explicitly makes it the real indeterminate. A variable declaration carries through preparations, batches and witnesses. Comparing prepared answers with different declarations returns inconclusive.
+
+Decimal literals are base-ten rationals. Coefficients use reduced arbitrary-precision fractions subject to a bit budget. There is no floating point, tolerance, rounding, sampling, variable renaming, or implicit assumption about positivity. Applications requiring approximate answers must select another policy outside this verifier. In the grammar below, x stands for the declared variable.
 
 ~~~ebnf
 answer    = sum, { rel, sum } | [ "x", membership ], interval, { union, interval } ;

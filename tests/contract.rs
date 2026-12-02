@@ -89,6 +89,36 @@ fn labelled_corpus() {
 }
 
 #[test]
+fn configured_variable_is_shared_by_both_operands() {
+    for variable in 'a'..='z' {
+        let v = Verifier::with_variable(Config::default(), variable).unwrap();
+        let name = variable.to_string();
+        let reference = v.prepare(&format!("|{name}|<=2")).unwrap();
+        assert_eq!(
+            reference.verify(&format!("{name} in [-2,2]")).equivalent(),
+            Some(true)
+        );
+        assert_eq!(reference.verify("[-2,2)").equivalent(), Some(false));
+        assert_eq!(
+            v.verify(&name, &format!("{name}+1")).witness,
+            Some(format!("{name} = 0").as_str())
+        );
+        let other = if variable == 'x' { 'a' } else { 'x' };
+        let other_ref = Verifier::with_variable(Config::default(), other)
+            .unwrap()
+            .prepare(&format!("{other} in [-2,2]"))
+            .unwrap();
+        assert_eq!(reference.compare(&other_ref).status, Status::Inconclusive);
+        let r = v.verify(&name, &format!("−{name}+{other}"));
+        assert_eq!(
+            (r.status, r.side, r.offset),
+            (Status::UnsupportedExpression, Some("actual"), Some(5))
+        );
+    }
+    assert!(Verifier::with_variable(Config::default(), 'π').is_err());
+}
+
+#[test]
 fn local_limits_stop_one_candidate_and_allow_the_next() {
     for (limits, actual) in [
         (

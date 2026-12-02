@@ -137,6 +137,7 @@ impl PyPrepared {
 
 /// Reuse limits, a bounded reference cache and workers across grading calls.
 /// Set completion=True to accept a terminal boxed answer in candidate text.
+/// Set variable to the problem's single real variable (default 'x').
 #[pyclass(name = "Verifier", module = "verimath", frozen)]
 struct PyVerifier(Verifier);
 
@@ -144,7 +145,7 @@ struct PyVerifier(Verifier);
 impl PyVerifier {
     #[new]
     #[pyo3(signature = (*, completion=false, cache_size=32, workers=None, input_bytes=65536,
-        depth=24, tokens=2048, bits=1024, degree=32, work=100000, timeout_ms=250))]
+        depth=24, tokens=2048, bits=1024, degree=32, work=100000, timeout_ms=250, variable='x'))]
     #[allow(clippy::too_many_arguments)]
     fn new(
         completion: bool,
@@ -157,6 +158,7 @@ impl PyVerifier {
         degree: usize,
         work: u64,
         timeout_ms: u64,
+        variable: char,
     ) -> PyResult<Self> {
         let config = Config {
             limits: Limits {
@@ -176,7 +178,7 @@ impl PyVerifier {
             cache_size,
             workers: workers.unwrap_or_else(|| Config::default().workers),
         };
-        Verifier::new(config)
+        Verifier::with_variable(config, variable)
             .map(Self)
             .map_err(PyValueError::new_err)
     }

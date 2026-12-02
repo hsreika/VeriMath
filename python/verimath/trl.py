@@ -40,13 +40,14 @@ def _byte_bound(text: str) -> int:
     return len(text) if text.isascii() else 4 * len(text)
 
 
-def make_reward(on_ungraded: Callable[[Result], Score] = default_ungraded) -> RewardFunction:
+def make_reward(on_ungraded: Callable[[Result], Score] = default_ungraded, *,
+                variable: str = "x") -> RewardFunction:
     """Create a GRPO-compatible reward callback for text or assistant messages.
 
     Correct and incorrect answers earn 1.0 and 0.0 respectively. on_ungraded
     receives the original structured diagnostic for every other outcome.
     """
-    verifier = Verifier(completion=True)
+    verifier = Verifier(completion=True, variable=variable)
 
     def score(result: Result) -> Score:
         decision = result.equivalent

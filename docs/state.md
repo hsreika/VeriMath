@@ -2,6 +2,8 @@
 
 ## Public release candidate
 
+RC7 is the public release. The RC8 development build adds explicit variable selection for polynomials, predicates and interval membership. The two-shard evaluation records 102 decisions and 102 one-point controls. [Field measurements](../benchmarks/named-variables.md) · [RC7 recording](https://github.com/hsreika/VeriMath/releases/download/v0.1.0-rc.7/verimath-rc7-verification.mp4)
+
 RC7 compares explicit interval unions with affine real solution sets. The field evaluation records 49 decisions on 52 qualifying OpenR1 pairs and 52 rejected one-point differences. The sole naturally different pair was outside the single-variable grammar. [RC7 evidence and reproduction](../benchmarks/rc7.md)
 
 RC6 ships the TRL reward function inside the wheel, splits full training rollouts within native limits and checks ordered correctness during batch benchmarks. The CPU GRPO smoke passed using the installed callback. [Test evidence, limitations and release benchmarks](../benchmarks/rc6.md)

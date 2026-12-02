@@ -82,11 +82,25 @@ def final_set(completion):
     return interval_set(tail[:-1]) if tail.endswith("}") else None
 
 
-def grade(pairs):
+def grade(pairs, reference_variables=False):
     from verimath import Verifier
-    verifier = Verifier(completion=True)
+    default = Verifier(completion=True)
+    if reference_variables:
+        # The problem's variable comes only from the reference. Never infer it
+        # from a candidate or its label. An unnamed interval uses the default.
+        graders = {"x": default}
+        routes = []
+        for expected, _ in pairs:
+            member = re.match(r"\s*([a-z])\s*(?:\\in(?![A-Za-z])|∈|in\b)", expected)
+            name = member[1] if member else "x"
+            if name not in graders:
+                graders[name] = Verifier(completion=True, variable=name)
+            routes.append(graders[name])
+    else:
+        routes = [default] * len(pairs)
+
     def run():
-        return [verifier.verify(*pair).status for pair in pairs]
+        return [grader.verify(*pair).status for grader, pair in zip(routes, pairs, strict=True)]
     expected = run()
     durations = []
     for _ in range(21):
@@ -127,14 +141,19 @@ def main():
     from openr1_integers import DATASET, REVISION, SHARD_SHA256, shard_rows
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("shard", type=Path)
+    parser.add_argument("--shard-index", type=int, choices=(0, 1), default=0,
+                        help="zero-based shard within the pinned all/train split")
     parser.add_argument("--baseline-python", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--reference-variables", action="store_true",
+                        help="configure the candidate verifier with each reference's declared variable")
     args = parser.parse_args()
     with args.shard.open("rb") as f:
         sha = hashlib.sha256()
         for block in iter(lambda: f.read(1024*1024), b""):
             sha.update(block)
-    if sha.hexdigest() != SHARD_SHA256:
+    digests = (SHARD_SHA256, "9c3aa4f99ccc3c3a9a3ca7e9da5d88335fc4a062e1f2972d9099b7cacf56b7ea")
+    if sha.hexdigest() != digests[args.shard_index]:
         raise ValueError("the shard differs from the pinned dataset revision")
     pairs, controls, records = [], [], []
     scanned = 0
@@ -160,7 +179,7 @@ def main():
     inputs = pairs + controls
     baseline = json.loads(subprocess.check_output([str(args.baseline_python), __file__, "--grade"],
                           input=json.dumps(inputs).encode(), timeout=120))
-    candidate = grade(inputs)
+    candidate = grade(inputs, args.reference_variables)
     for name, engine in [("baseline", baseline), ("candidate", candidate)]:
         counts = Counter()
         statuses = engine.pop("statuses")
@@ -176,9 +195,12 @@ def main():
         for record, status in zip(records, control_outcomes, strict=True):
             record[name + "_control"] = status
         engine["control_statuses"] = Counter(control_outcomes)
-    report = dict(dataset=DATASET, revision=REVISION, split="all/train", shard_sha256=sha.hexdigest(),
+    report = dict(dataset=DATASET, revision=REVISION, split="all/train", shard_index=args.shard_index,
+                  shard_sha256=sha.hexdigest(),
                   rows_scanned=scanned, generation=0, platform=platform.platform(), sympy=version("sympy"),
                   baseline=baseline, candidate=candidate, pairs=records)
+    if args.reference_variables:
+        report["variable_policy"] = "candidate configured from reference membership before timing; baseline uses x"
     args.output.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     print(scanned, len(pairs), Counter(r["equivalent"] for r in records), baseline["counts"], candidate["counts"])
 

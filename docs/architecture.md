@@ -5,7 +5,7 @@ The root crate contains the public Rust API and the JSON CLI. The binding crate 
 1. Check the operand byte length and charge the scan. Select the expression slice and tokenize it with byte offsets into the original input.
 2. A bounded recursive-descent parser evaluates directly into a dense vector of reduced rational coefficients. Immediate evaluation avoids constructing and traversing a second syntax tree. Powers use squaring and multiplication uses bounded convolution.
 3. Each comparison contributes changes in the number of failed conditions at rational roots. An affine difference contributes at most one root. An absolute-value comparison needs at most three. The parser holds two adjacent operands and a sorted map of changes. A final pass retains just the boundaries where membership changes or an isolated point differs from both neighbors. This covers bounded intervals, rays, isolated points and their unions.
-4. Compare canonical values. Different constant coefficients give an inexpensive certificate at x = 0. Other inequalities are justified by the canonical form without requiring a witness in the result.
+4. Compare canonical values. Different constant coefficients give an inexpensive certificate at zero in the declared variable. Other inequalities are justified by the canonical form without requiring a witness in the result.
 
 RC7 also builds the same real solution-set representation from explicit intervals. A union of n intervals contributes at most 2n finite endpoints to the sorted map. For unions the sweep tracks positive coverage. For chains it tracks the number of failed comparisons and includes locations where that count is zero. Token, input, work and coefficient limits apply along both paths.
 

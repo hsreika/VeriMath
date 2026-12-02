@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.0-rc.8 · in development
+
+- Declare one real variable in Rust, Python, the CLI or a TRL callback. References and candidates share the declaration, and diagnostics use the problem's symbol.
+- Check named variables on two OpenR1 shards against exact SymPy sets. [Results and reproduction](benchmarks/named-variables.md)
+
 ## 0.1.0-rc.7
 
 - Grade real intervals, unions and affine inequalities against one another using exact rational endpoints. Support includes half-open boundaries, singletons, unbounded intervals and paired TeX sizing delimiters.

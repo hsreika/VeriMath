@@ -37,6 +37,12 @@ fn unbox(s: &str) -> Result<(&str, &str), Fault> {
     Err(Fault::parse("unclosed boxed answer"))
 }
 
+fn ends_in_single_letter(s: &str) -> bool {
+    let mut chars = s.chars().rev();
+    chars.next().is_some_and(|c| c.is_ascii_alphabetic())
+        && !chars.next().is_some_and(char::is_alphabetic)
+}
+
 fn extract(input: &str, mode: Extraction) -> Result<&str, Fault> {
     let mut s = input.trim();
     if mode == Extraction::Completion
@@ -84,11 +90,8 @@ fn extract(input: &str, mode: Extraction) -> Result<&str, Fault> {
             // An unwrapped box appended to a number, a group, or an identifier
             // can be a factor in a larger product rather than a final answer.
             let attached = leading.len() == prefix.len() && prefix.ends_with(char::is_alphanumeric);
-            let variable_factor = prefix
-                .strip_suffix('x')
-                .is_some_and(|s| !s.ends_with(char::is_alphabetic));
             if attached
-                || variable_factor
+                || ends_in_single_letter(prefix)
                 || prefix.ends_with(|c: char| c.is_ascii_digit() || matches!(c, ')' | ']' | '}'))
             {
                 return Err(operand());
@@ -104,9 +107,9 @@ fn extract(input: &str, mode: Extraction) -> Result<&str, Fault> {
             '+', '-', '−', '*', '×', '/', '^', '<', '>', '=', '≤', '≥', '≠', '(', '{', '|', '∈',
             '∪', '[',
         ]) || TEX_INFIX.iter().any(|(op, _)| before.ends_with(op))
-            || before
-                .strip_suffix("in")
-                .is_some_and(|s| s.ends_with(char::is_whitespace) && s.trim_end().ends_with('x'))
+            || before.strip_suffix("in").is_some_and(|s| {
+                s.ends_with(char::is_whitespace) && ends_in_single_letter(s.trim_end())
+            })
         {
             return Err(operand());
         }
@@ -139,7 +142,7 @@ fn extract(input: &str, mode: Extraction) -> Result<&str, Fault> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Kind<'a> {
     Number(&'a str),
-    X,
+    Variable,
     Plus,
     Minus,
     Mul,
@@ -174,7 +177,12 @@ struct Token<'a> {
     offset: usize,
 }
 
-fn lex<'a>(mut s: &'a str, mut offset: usize, b: &mut Budget) -> Result<Vec<Token<'a>>, Fault> {
+fn lex<'a>(
+    mut s: &'a str,
+    mut offset: usize,
+    variable: char,
+    b: &mut Budget,
+) -> Result<Vec<Token<'a>>, Fault> {
     use Kind::*;
     let mut tokens = Vec::new();
     while !s.is_empty() {
@@ -216,7 +224,7 @@ fn lex<'a>(mut s: &'a str, mut offset: usize, b: &mut Budget) -> Result<Vec<Toke
                         .count();
                 (
                     match &s[..len] {
-                        "x" => X,
+                        _ if len == 1 && bytes[0] == variable as u8 => Variable,
                         "in" => In,
                         "inf" | r"\infty" => Infinity,
                         "abs" => Abs,
@@ -327,7 +335,7 @@ impl<'a> Parser<'a, '_, '_> {
     }
 
     fn answer(&mut self) -> Result<Value, Fault> {
-        if self.peek() == Kind::X && self.tokens[1].kind == Kind::In {
+        if self.peek() == Kind::Variable && self.tokens[1].kind == Kind::In {
             self.cursor += 2;
             return self.interval_union();
         }
@@ -343,10 +351,10 @@ impl<'a> Parser<'a, '_, '_> {
             if half_open || self.tokens.iter().any(|t| t.kind == Kind::Union) {
                 return self.interval_union();
             }
-            return Err(
-                Fault::unsupported("ambiguous pair or list; use x in for an interval")
-                    .at(self.offset()),
-            );
+            return Err(Fault::unsupported(
+                "ambiguous pair or list; use explicit interval membership",
+            )
+            .at(self.offset()));
         }
         let mut lhs = self.sum(0)?;
         if !matches!(self.peek(), Kind::Relation(_)) {
@@ -424,10 +432,9 @@ impl<'a> Parser<'a, '_, '_> {
             Kind::Separator => {
                 Err(Fault::unsupported("a sequence of answers is ambiguous").at(self.offset()))
             }
-            Kind::X | Kind::Number(_) | Kind::LParen | Kind::Frac => Err(Fault::unsupported(
-                "adjacent terms require an explicit operator",
-            )
-            .at(self.offset())),
+            Kind::Variable | Kind::Number(_) | Kind::LParen | Kind::Frac => Err(
+                Fault::unsupported("adjacent terms require an explicit operator").at(self.offset()),
+            ),
             _ => Err(Fault::parse("unexpected trailing token").at(self.offset())),
         }
     }
@@ -478,7 +485,7 @@ impl<'a> Parser<'a, '_, '_> {
                 self.cursor += 1;
                 Term::Polynomial(Poly::constant(decimal(s, self.budget)?))
             }
-            Kind::X => {
+            Kind::Variable => {
                 self.cursor += 1;
                 Term::Polynomial(Poly::variable(self.budget)?)
             }
@@ -549,14 +556,19 @@ impl<'a> Parser<'a, '_, '_> {
     }
 }
 
-pub(crate) fn parse(input: &str, mode: Extraction, budget: &mut Budget) -> Result<Value, Fault> {
+pub(crate) fn parse(
+    input: &str,
+    mode: Extraction,
+    variable: char,
+    budget: &mut Budget,
+) -> Result<Value, Fault> {
     if input.len() > budget.limits.input_bytes {
         return Err(Fault::limit("input byte limit exceeded"));
     }
     budget.charge(1 + input.len() as u64)?;
     let s = extract(input, mode)?;
     let offset = s.as_ptr() as usize - input.as_ptr() as usize;
-    let tokens = lex(s, offset, budget)?;
+    let tokens = lex(s, offset, variable, budget)?;
     let value = Parser {
         tokens,
         cursor: 0,

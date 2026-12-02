@@ -151,13 +151,20 @@ enum Value {
     Predicate(Solution),
 }
 
-fn compare(a: &Value, b: &Value) -> Verdict {
+fn compare(a: &Value, b: &Value, variable: char) -> Verdict {
     match (a, b) {
         (Value::Scalar(p), Value::Scalar(q)) if p != q => {
             let mut result = Verdict::new(Status::NotEquivalent, "polynomial coefficients differ");
             use num_traits::Zero;
             if p.0.first().filter(|v| !v.is_zero()) != q.0.first().filter(|v| !v.is_zero()) {
-                result.witness = Some("x = 0");
+                // Keep the public witness borrowed, including for configured variables.
+                const AT_ZERO: [&str; 26] = [
+                    "a = 0", "b = 0", "c = 0", "d = 0", "e = 0", "f = 0", "g = 0", "h = 0",
+                    "i = 0", "j = 0", "k = 0", "l = 0", "m = 0", "n = 0", "o = 0", "p = 0",
+                    "q = 0", "r = 0", "s = 0", "t = 0", "u = 0", "v = 0", "w = 0", "x = 0",
+                    "y = 0", "z = 0",
+                ];
+                result.witness = Some(AT_ZERO[(variable as u8 - b'a') as usize]);
             }
             result
         }
@@ -179,6 +186,7 @@ fn compare(a: &Value, b: &Value) -> Verdict {
 
 struct Engine {
     config: Config,
+    variable: char,
     references: Mutex<VecDeque<(String, Arc<Value>)>>,
     pool: OnceLock<Result<ThreadPool, rayon::ThreadPoolBuildError>>,
     batch_slot: Mutex<()>,
@@ -205,12 +213,21 @@ impl Default for Verifier {
 
 impl Verifier {
     pub fn new(config: Config) -> Result<Self, &'static str> {
+        Self::with_variable(config, 'x')
+    }
+
+    /// Declare the single real variable shared by references and candidates.
+    pub fn with_variable(config: Config, variable: char) -> Result<Self, &'static str> {
+        if !variable.is_ascii_lowercase() {
+            return Err("variable must be one lowercase ASCII letter");
+        }
         config.limits.validate()?;
         if config.cache_size > 64 || !(1..=16).contains(&config.workers) {
             return Err("cache_size must be at most 64 and workers must be in 1..=16");
         }
         Ok(Self(Arc::new(Engine {
             config,
+            variable,
             references: Mutex::default(),
             pool: OnceLock::new(),
             batch_slot: Mutex::new(()),
@@ -248,7 +265,7 @@ impl Verifier {
             Some(v) => v,
             None => {
                 let value = Arc::new(
-                    parser::parse(expected, Extraction::Strict, &mut b)
+                    parser::parse(expected, Extraction::Strict, self.0.variable, &mut b)
                         .map_err(|e| e.on("expected"))?,
                 );
                 if config.cache_size != 0 {
@@ -331,6 +348,13 @@ impl Prepared {
 
     /// Compare independently prepared answers under the same exact semantics.
     pub fn compare(&self, actual: &Prepared) -> Verdict {
+        let variable = self.verifier.0.variable;
+        if variable != actual.verifier.0.variable {
+            return Verdict::new(
+                Status::Inconclusive,
+                "prepared answers declare different variables",
+            );
+        }
         let mut b = Budget::new(self.limits(), None);
         let cost = |value: &Value| match value {
             Value::Scalar(p) => p.0.len(),
@@ -339,7 +363,7 @@ impl Prepared {
         let result = b
             .charge(1 + cost(&self.reference).min(cost(&actual.reference)) as u64)
             .and_then(|()| {
-                let verdict = compare(&self.reference, &actual.reference);
+                let verdict = compare(&self.reference, &actual.reference, variable);
                 b.charge(0)?;
                 Ok(verdict)
             });
@@ -351,8 +375,9 @@ impl Prepared {
     fn verify_inner(&self, actual: &str, cancel: Option<&AtomicBool>) -> Verdict {
         let config = &self.verifier.0.config;
         let mut b = Budget::new(&config.limits, cancel);
-        let result = parser::parse(actual, config.extraction, &mut b).and_then(|value| {
-            let verdict = compare(&self.reference, &value);
+        let variable = self.verifier.0.variable;
+        let result = parser::parse(actual, config.extraction, variable, &mut b).and_then(|value| {
+            let verdict = compare(&self.reference, &value, variable);
             b.charge(0)?;
             Ok(verdict)
         });

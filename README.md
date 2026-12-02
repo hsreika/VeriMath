@@ -34,6 +34,8 @@ From a checkout with a Rust toolchain and a native linker, run `python -m pip in
 
 </details>
 
+Source builds for RC8 also accept a declared variable. For a problem in `t`, use `Verifier(variable="t")` in Python or `verimath --variable t "t <= 1" "t in (0,1]"` in the terminal. This example returns `not_equivalent` because zero satisfies only the first answer. [Variable semantics and examples](docs/python.md#declaring-the-problems-variable)
+
 ## Repeated grading
 
 ~~~python

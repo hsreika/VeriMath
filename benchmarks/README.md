@@ -1,6 +1,6 @@
 # Benchmark record · RC2 · 2 December 2026
 
-The [RC7 report](rc7.md) measures interval coverage, endpoint errors and the common scalar batch. The [RC6 report](rc6.md) measures long training rollouts and a balanced OpenR1 integer sample.
+The [named-variable report](named-variables.md) compares RC8 source builds with RC7 on two interval shards. The [RC7 report](rc7.md) measures interval coverage, endpoint errors and the common scalar batch. The [RC6 report](rc6.md) measures long training rollouts and a balanced OpenR1 integer sample.
 
 On one Windows 11 machine (AMD Ryzen 7 7840HS, 8 cores / 16 logical CPUs), VeriMath processed the 128-pair serial batch in **0.318 ms**. Math-Verify 0.9.0 took **75.595 ms**. Both returned the expected verdict on every distinct scalar pair. The batch consists of eight repetitions of 16 small, manually labelled pairs.
 

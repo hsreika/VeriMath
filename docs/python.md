@@ -83,6 +83,21 @@ expected inconclusive
 
 The verifier admits up to 4,096 pairs and 8 MiB total input per batch. One verifier admits one batch at a time. Scalar and prepared calls can run concurrently. Constructor keywords include `completion`, `workers`, `cache_size`, `input_bytes`, `depth`, `tokens`, `bits`, `degree`, `work` and `timeout_ms`. An invalid worker count such as zero raises `ValueError`. A negative value for an unsigned limit raises `OverflowError`. [Defaults, ceilings and concurrency behavior](architecture.md)
 
+## Declaring the problem's variable
+
+In RC8 source builds, pass a single lowercase letter with `Verifier(variable="t")`. Both inputs and all cached references share that declaration. The public RC7 wheel uses `x`. The command-line equivalent in RC8 is `verimath --variable t "t <= 1" "t in (0,1]"`. A TRL callback for the same problem uses `make_reward(variable="t")`.
+
+~~~pycon
+>>> elapsed = Verifier(variable="t")
+>>> elapsed.verify("t <= 1", "t in (0,1]").equivalent
+False
+>>> elapsed.verify("t^2", "x^2").status
+'unsupported_expression'
+>>> elapsed.verify("t", "t+1").witness
+'t = 0'
+
+~~~
+
 ## Using TRL
 
 Pass `make_reward()` to a trainer as `reward_funcs` and include a `ground_truth` string per completion. Conversational inputs must end in an assistant message whose content is text. The installed adapter splits a rollout across native batches as needed.

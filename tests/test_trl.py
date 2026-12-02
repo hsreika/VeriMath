@@ -32,3 +32,9 @@ def test_invalid_message_and_reference_are_actionable():
         reward([[{"role": "assistant", "content": None}]], ["1"])
     with pytest.raises(TypeError, match="ground_truth"):
         reward(["1"], [None])
+
+
+def test_problem_variable_is_shared_across_rollouts():
+    grade = make_reward(variable="a")
+    assert grade(["[3,inf)", "a in (3,inf)", "x>=3", r"a \boxed{3}"],
+                 ["a>=3"] * 3 + ["3"]) == [1., 0., None, None]

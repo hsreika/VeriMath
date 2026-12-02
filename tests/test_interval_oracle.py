@@ -88,3 +88,16 @@ def test_tex_sized_interval_delimiters():
                   r"[-0.5,0) ∪ (0,1]").equivalent is True
     grader = Verifier()
     assert grader.prepare("x!=0").compare(grader.prepare("(-inf,0) ∪ (0,+inf)")).equivalent is True
+
+
+def test_named_variable_keeps_identifiers_and_commands_distinct():
+    v = Verifier(variable="t", completion=True)
+    result = v.verify_batch([("abs(t)<=1", r"t \in [-1,1]"), ("t+1", r"t+\tfrac{2}{2}"),
+                             ("t", "tt"), ("t", "x"), ("t", r"\t")])
+    assert [r.equivalent for r in result] == [True, True, None, None, None]
+    assert v.prepare("t<1").compare(Verifier(variable="t").prepare("t in (-inf,1)")).equivalent
+    assert v.prepare("t").compare(Verifier().prepare("x")).status == "inconclusive"
+    assert v.verify("3", r"t in \boxed{3}").equivalent is None
+    assert Verifier(completion=True).verify("3", r"y \boxed{3}").equivalent is None
+    with pytest.raises(ValueError, match="lowercase"):
+        Verifier(variable="T")
