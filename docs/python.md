@@ -85,7 +85,7 @@ The verifier admits up to 4,096 pairs and 8 MiB total input per batch. One verif
 
 ## Declaring the problem's variable
 
-In RC8 source builds, pass a single lowercase letter with `Verifier(variable="t")`. Both inputs and all cached references share that declaration. The public RC7 wheel uses `x`. The command-line equivalent in RC8 is `verimath --variable t "t <= 1" "t in (0,1]"`. A TRL callback for the same problem uses `make_reward(variable="t")`.
+Pass a single lowercase letter with `Verifier(variable="t")`. Both inputs and all cached references share that declaration. The command-line equivalent is `verimath --variable t "t <= 1" "t in (0,1]"`. A TRL callback for the same problem uses `make_reward(variable="t")`.
 
 ~~~pycon
 >>> elapsed = Verifier(variable="t")
@@ -118,7 +118,7 @@ The default policy raises on reference and operational failures. Pass a callable
 
 ## Grading multiple-choice questions
 
-RC9 source builds accept 2–26 distinct uppercase ASCII letters as the question's labels. A verifier takes either `choices` or `variable`. A choice reference is one label, optionally parenthesized, wrapped in a supported text command or boxed. A candidate must select exactly one declared option. Matching labels are equivalent and distinct allowed labels are different. Case matters. Option values, multi-select questions, and guesses about what a letter means require a separate policy.
+Choice graders accept 2–26 distinct uppercase ASCII letters as the question's labels. A verifier takes either `choices` or `variable`. A choice reference is one label, optionally parenthesized, wrapped in a supported text command or boxed. A candidate must select exactly one declared option. Matching labels are equivalent and distinct allowed labels are different. Case matters. Option values, multi-select questions, and guesses about what a letter means require a separate policy.
 
 ~~~pycon
 >>> from verimath import Verifier

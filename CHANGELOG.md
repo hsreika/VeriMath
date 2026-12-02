@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0-rc.10 · in development
+## 0.1.0-rc.10
 
 - Grade JSON Lines files or pipes with `verimath batch`. Stream ordered verdicts with row IDs, per-question options and a final summary. [CLI guide](docs/cli.md)
 - Report a bad reference consistently across Rust and Python when the candidate also exceeds its conversion limit. [Regression and throughput results](benchmarks/jsonl.md)

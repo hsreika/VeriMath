@@ -1,9 +1,9 @@
 # Grading a JSON Lines file
 
-From an RC10 checkout, run `python -m pip install .`, then try the four-question example. The standalone Rust executable accepts the same arguments.
+Install the RC10 wheel and download the example file into your working directory. From a repository checkout, the same file is at `examples/answers.jsonl`. The standalone Rust executable accepts the same arguments. [Installation](../README.md#get-your-first-verdict) · [Download the example](https://github.com/hsreika/VeriMath/releases/download/v0.1.0-rc.10/answers.jsonl)
 
 ~~~sh
-python -m verimath batch --completion examples/answers.jsonl > verdicts.jsonl
+python -m verimath batch --completion answers.jsonl > verdicts.jsonl
 ~~~
 
 The example grades a fraction, catches a missing endpoint, accepts a selected option and leaves an ambiguous selection for review. Results go to `verdicts.jsonl`. The terminal shows the run summary.

@@ -14,10 +14,10 @@ verify("x/x", "1").status                                          # 'unsupporte
 
 Try the editable [quick start in Colab](https://colab.research.google.com/github/hsreika/VeriMath/blob/main/examples/quickstart.ipynb), or [read its examples on GitHub](examples/quickstart.ipynb).
 
-With GIL-enabled CPython 3.10 or later, run these commands in your Python environment. Pip selects a tested wheel for Windows x64, Apple Silicon macOS 11+, or x86-64 Linux with glibc 2.34+. [Release files](https://github.com/hsreika/VeriMath/releases/tag/v0.1.0-rc.7)
+With GIL-enabled CPython 3.10 or later, run these commands in your Python environment. Pip selects a tested wheel for Windows x64, Apple Silicon macOS 11+, or x86-64 Linux with glibc 2.34+. [Release files](https://github.com/hsreika/VeriMath/releases/tag/v0.1.0-rc.10)
 
 ~~~sh
-python -m pip install --no-index -f https://github.com/hsreika/VeriMath/releases/expanded_assets/v0.1.0-rc.7 verimath==0.1.0rc7
+python -m pip install --no-index -f https://github.com/hsreika/VeriMath/releases/expanded_assets/v0.1.0-rc.10 verimath==0.1.0rc10
 python -m verimath "1/2" "0.5"
 ~~~
 
@@ -25,7 +25,7 @@ python -m verimath "1/2" "0.5"
 {"status":"equivalent","message":"identical polynomial coefficients","side":null,"offset":null,"witness":null}
 ~~~
 
-The same install provides `from verimath import verify` and the `verimath` terminal command. Try `verimath --help` for command usage or `help(verify)` in Python. Exit code **0** means equivalent, **1** means different, and **2** means ungraded or invalid invocation.
+The same install provides `from verimath import verify` and the `verimath` terminal command. Try `verimath --help` for command usage or `help(verify)` in Python. For a single pair, exit code **0** means equivalent, **1** means different, and **2** means ungraded or invalid invocation.
 
 <details>
 <summary>Build from source</summary>
@@ -34,19 +34,19 @@ From a checkout with a Rust toolchain and a native linker, run `python -m pip in
 
 </details>
 
-Source builds for RC8 also accept a declared variable. For a problem in `t`, use `Verifier(variable="t")` in Python or `verimath --variable t "t <= 1" "t in (0,1]"` in the terminal. This example returns `not_equivalent` because zero satisfies only the first answer. [Variable semantics and examples](docs/python.md#declaring-the-problems-variable)
+For a problem in `t`, use `Verifier(variable="t")` in Python or `verimath --variable t "t <= 1" "t in (0,1]"` in the terminal. This example returns `not_equivalent` because zero satisfies only the first answer. [Variable semantics and examples](docs/python.md#declaring-the-problems-variable)
 
-For a multiple-choice exam, the RC9 source build can grade the question's option labels. For example, `Verifier(choices="ABCD").verify("B", "(C)").equivalent` returns `False`. A response of `B or C` stays ungraded. [Python and CLI examples](docs/python.md#grading-multiple-choice-questions) · [Results on real model answers](benchmarks/choices.md)
+For a multiple-choice exam, declare the question's option labels. For example, `Verifier(choices="ABCD").verify("B", "(C)").equivalent` returns `False`. A response of `B or C` stays ungraded. [Python and CLI examples](docs/python.md#grading-multiple-choice-questions) · [Results on real model answers](benchmarks/choices.md)
 
 ## Grade a dataset
 
-With the RC10 source build installed, grade a JSON Lines file in one command. Each question carries its own answer key and can declare a variable or a set of option labels.
+Download the four-question example into your working directory. Each question carries its own answer key and can declare a variable or a set of option labels. [Download answers.jsonl](https://github.com/hsreika/VeriMath/releases/download/v0.1.0-rc.10/answers.jsonl)
 
 ~~~sh
-python -m verimath batch --completion examples/answers.jsonl > verdicts.jsonl
+python -m verimath batch --completion answers.jsonl > verdicts.jsonl
 ~~~
 
-The four-row example produces two matches, one mismatch and one ambiguous response. Output rows preserve input order and IDs. A summary on stderr counts each outcome. Omit the filename to stream questions from another program. [Example input](examples/answers.jsonl) · [File format and review workflow](docs/cli.md) · [Throughput measurements](benchmarks/jsonl.md)
+The four-row example produces two matches, one mismatch and one ambiguous response. Output rows preserve input order and IDs. A summary on stderr counts each outcome. Omit the filename to stream questions from another program. [File format and review workflow](docs/cli.md) · [Throughput measurements](benchmarks/jsonl.md) · [Watch the CLI, tests and benchmark](https://github.com/hsreika/VeriMath/releases/download/v0.1.0-rc.10/verimath-rc10-verification.mp4)
 
 ## Repeated grading
 
@@ -80,7 +80,7 @@ Use the status to distinguish mathematical decisions, ambiguity and operational 
 
 The Rust API exposes the same verifier and prepared references. It additionally accepts a cooperative cancellation flag.
 
-RC7 grades interval notation. For example, `verify("|x| <= 1", "x in [-1,1]").equivalent` returns `True`. It can compare disconnected unions, and keeps a bare `(1,2)` ungraded because it could be an ordered pair. [Interval semantics](docs/semantics.md#interval-answers) · [RC7 field evaluation](benchmarks/rc7.md)
+For interval notation, `verify("|x| <= 1", "x in [-1,1]").equivalent` returns `True`. It can compare disconnected unions, and keeps a bare `(1,2)` ungraded because it could be an ordered pair. [Interval semantics](docs/semantics.md#interval-answers) · [RC7 field evaluation](benchmarks/rc7.md)
 
 ~~~rust
 use verimath::{Status, verify};

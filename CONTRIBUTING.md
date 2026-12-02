@@ -15,4 +15,4 @@ python -m pip install "trl==1.19.0" "transformers==5.25.0" "torch==2.15.0" "acce
 python -m examples.trl_cpu_smoke
 ~~~
 
-With an RC9 source build, run `python -m examples.trl_cpu_smoke --choices` in the same environment for a single-choice rollout. The key is `B`. The fixed completions select `B`, select `C`, or give the ambiguous response `B/C`.
+With RC9 or later, run `python -m examples.trl_cpu_smoke --choices` in the same environment for a single-choice rollout. The key is `B`. The fixed completions select `B`, select `C`, or give the ambiguous response `B/C`.
