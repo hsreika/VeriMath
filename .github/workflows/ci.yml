@@ -99,6 +99,11 @@ jobs:
         run: |
           python -m pip install "inspect-ai==0.3.294"
           python -m pytest -q tests/test_inspect_ai.py
+      - name: Grade a Hugging Face Dataset and reuse its Arrow cache
+        if: (matrix.os == 'ubuntu-latest' && matrix.python == '3.10') || (matrix.os == 'windows-latest' && matrix.python == '3.13')
+        run: |
+          python -m pip install "datasets==5.2.0"
+          python -m pytest -q tests/test_hf_datasets.py
       - name: Follow the public quick start with pip and uvx
         if: matrix.python == '3.10' || endsWith(matrix.python, 't')
         run: |

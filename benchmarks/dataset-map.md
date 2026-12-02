@@ -1,0 +1,36 @@
+# Grading a disk-backed Hugging Face Dataset
+
+The RC41 adapter graded 5,276 archived GSM8K model responses in a median of 62.25 ms with one worker. Mapping the same VeriMath grader one row at a time took 179.81 ms. All four paths preserved every row ID, verdict and diagnostic. [Integration guide](../docs/huggingface-datasets.md) · [Raw measurements](dataset-map-results.json) · [Recorded run](../examples/hf-datasets.cast)
+
+| Method | Median per split, ms | p95 per split, ms |
+| --- | ---: | ---: |
+| Row-by-row map with a reusable verifier | 179.81 | 225.13 |
+| Batched map, one native worker | 62.25 | 71.65 |
+| Batched map, four native workers | 68.72 | 79.29 |
+| Reopen the one-worker result from disk cache | 4.69 | 9.64 |
+
+On an AMD Ryzen 7 7840HS under Windows 11, one worker finished the fresh map 2.89× faster than the row-by-row baseline. Four workers added overhead on these short answers. Both fresh paths used the same six-field Arrow schema. The cached output occupied 3,524,472 bytes. A cache hit measures the cost to reopen that file.
+
+We used CPython 3.12.16, Datasets 5.2.0, PyArrow 26.0.1 and a Rust 1.100.1 release build. After one warm-up per configuration, we rotated method order through eleven timed trials. p95 is the nearest-rank estimate, the largest of the eleven samples. Timings include the Python/native calls, Datasets fingerprinting, writing fresh results and opening the returned dataset. Input construction, Python startup and reading the output to check its contents ran outside the timer. Each fresh batched run used a distinct cache revision. The scalar baseline explicitly requested fresh computation.
+
+## What the grader decided
+
+An independent Python decimal comparison found 2,001 matches and 3,260 differences on GSM8K. Eleven responses had no unambiguous marked answer and four could not be parsed. Each method reproduced all 5,276 decisions or abstentions, and its diagnostics matched the recorded scalar output. [Dataset provenance and grading policy](gsm8k.md) · [Scalar reference results](stream-results.json)
+
+We also graded the 254 original annotated rationales in the AQuA-RAT raw test split and reloaded the saved dataset. The grader matched 105 final choices. A separate terminal-letter reader agreed with all 105. Rotating each answer key to the next letter turned every match into a difference. The remaining 149 retained exactly the same diagnostic under both sets of keys. These were 147 unsupported expressions and two parse failures. Endings such as a bare option letter or “The correct option is C” can still go ungraded. This check measures final-choice extraction from the dataset authors' rationales. [Dataset and license](https://huggingface.co/datasets/deepmind/aqua_rat) · [Pinned test split](https://huggingface.co/datasets/deepmind/aqua_rat/resolve/33301c6a050c96af81f63cad5562cb5363e88971/raw/test-00000-of-00001.parquet)
+
+## Which result gets reused
+
+Three fresh Python processes graded `x^2-1` against `(x-1)(x+1)` from the same saved dataset with the same adapter file. RC33 reported `unsupported_expression`. RC41 wrote a different file with `equivalent`. The third process ran RC41 again and reused that file with its modification time intact.
+
+Two independent jobs also tried to grade 20,000 rows into the same empty cache. On Windows a reader previously saw an incomplete Arrow schema. Both jobs now read all 20,000 grades from the same file while holding it open. A separate check writes successful grades followed by a parse failure, which exercises nullable Arrow fields when the first batch has no diagnostics to store. [Regression tests](https://github.com/hsreika/VeriMath/blob/main/tests/test_hf_datasets.py)
+
+## Reproduce
+
+Install the checkout with `python -m pip install ".[datasets]"`. Install public RC33 and `datasets==5.2.0` into another environment. Place the two pinned GSM8K JSONL files in one directory and download the pinned AQuA test split. The driver verifies all three input hashes. [GSM8K input downloads](gsm8k.md#reproduce) · [AQuA input](https://huggingface.co/datasets/deepmind/aqua_rat/resolve/33301c6a050c96af81f63cad5562cb5363e88971/raw/test-00000-of-00001.parquet) · [Public wheel installation](../README.md#get-your-first-verdict)
+
+~~~sh
+python benchmarks/dataset_map.py path/to/gsm8k path/to/aqua-test.parquet --public-python path/to/rc33/python --output local-results.json
+~~~
+
+The JSON includes every timing sample, both sets of AQuA counts, the GSM8K diagnostic digest and the files opened in the version comparison. [Benchmark driver](dataset_map.py)

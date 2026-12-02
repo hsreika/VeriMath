@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-rc.41
+
+- Add `grade_dataset` for Hugging Face Datasets. It keeps typed verdicts alongside source rows and coordinates concurrent writes to the same local cache. Changing the engine version or rubric computes a fresh result. [Usage](docs/huggingface-datasets.md) · [Field results and timings](benchmarks/dataset-map.md)
+
 ## 0.1.0-rc.40
 
 - Add `verimath check-labels` to compare JSONL grading results with independent correctness labels. It streams disagreements and abstentions and exits with a distinct code for invalid keys, inputs or execution failures. [Usage](docs/cli.md#check-a-grader-against-reviewed-answers) · [Field checks](benchmarks/check-labels.md)

@@ -1,5 +1,7 @@
 # VeriMath benchmarks
 
+Mapping a disk-backed Hugging Face Dataset took 62.25 ms for 5,276 GSM8K responses in one-worker batches and 179.81 ms row by row. The same adapter was checked on all 254 annotated AQuA test rationales. [Timings, coverage and cache checks](dataset-map.md)
+
 Checking supplied correctness labels found 85 false rewards when a one-unit tolerance was applied across the archived GSM8K responses. The same command located two incorrect penalties under previously reviewed OpenR1 keys. [Comparison and recording](check-labels.md)
 
 The TeX-sized parentheses replay checks nine newly graded submissions across 33,770 original responses. It compares the native parser with two TeXForm normalization paths and traces both exact mismatches back to the questions. [Field results and timings](sized-parentheses.md)

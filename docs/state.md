@@ -2,6 +2,8 @@
 
 ## Current source build
 
+RC41 adds a Hugging Face Datasets adapter. It preserved all 5,276 GSM8K grades and diagnostics and matched 105 of 254 annotated AQuA final choices, with 149 abstentions. A saved grade is recomputed after an engine upgrade. [Integration](huggingface-datasets.md) · [Timing, controls and recording](../benchmarks/dataset-map.md)
+
 RC40 checks a grading policy against independently labelled responses before training. On 5,276 archived GSM8K responses it identified 85 false rewards introduced by a one-unit tolerance. A four-row OpenR1 check passes after repairing two reference keys. [Results, timings and recording](../benchmarks/check-labels.md)
 
 RC39 recognizes TeX-sized parentheses in arithmetic and one-variable algebra. Replaying 33,770 OpenR1 responses produced seven new reference matches and two exact differences. Both differences exposed a problem with using the supplied key for an exact reward. [Field review, parser comparison and recording](../benchmarks/sized-parentheses.md)

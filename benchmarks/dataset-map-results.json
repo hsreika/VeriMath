@@ -1,0 +1,132 @@
+{
+  "python": "3.12.16",
+  "os": "Windows-11-10.0.26200-SP0",
+  "packages": {
+    "datasets": "5.2.0",
+    "pyarrow": "26.0.1",
+    "verimath": "0.1.0rc41"
+  },
+  "gsm8k": {
+    "rows": 5276,
+    "statuses": {
+      "not_equivalent": 3260,
+      "equivalent": 2001,
+      "inconclusive": 11,
+      "parse_failure": 4
+    },
+    "verdict_sha256": "db3c1a1dd24fabb02e1f56352df001084185c4c6c79d044d7233000fb7bb1bca",
+    "input_files": {
+      "test.jsonl": "3730d312f6e3440559ace48831e51066acaca737f6eabec99bccb9e4b3c39d14",
+      "example_model_solutions.jsonl": "4bc62db838f8418365d51c627bd66294cbdca9fb7f01519cb13f0dce8c51580b"
+    },
+    "output_arrow_bytes": 3524472,
+    "timings": {
+      "scalar_map": {
+        "median_ms": 179.8128,
+        "p95_ms": 225.1307,
+        "samples_ms": [
+          204.3406,
+          176.2102,
+          201.5108,
+          171.9786,
+          177.1493,
+          206.0397,
+          171.4861,
+          203.4885,
+          161.8462,
+          225.1307,
+          179.8128
+        ]
+      },
+      "batched_1": {
+        "median_ms": 62.2492,
+        "p95_ms": 71.6519,
+        "samples_ms": [
+          64.4741,
+          66.17,
+          65.7565,
+          62.2492,
+          71.6519,
+          61.2012,
+          59.7442,
+          61.0465,
+          59.946,
+          64.4798,
+          61.4856
+        ]
+      },
+      "batched_4": {
+        "median_ms": 68.7192,
+        "p95_ms": 79.2905,
+        "samples_ms": [
+          67.764,
+          69.8435,
+          62.9519,
+          69.7663,
+          65.6163,
+          71.4918,
+          67.6152,
+          68.7192,
+          67.6647,
+          79.2905,
+          73.7387
+        ]
+      },
+      "cached_1": {
+        "median_ms": 4.6889,
+        "p95_ms": 9.6433,
+        "samples_ms": [
+          6.2525,
+          9.6433,
+          7.0266,
+          4.96,
+          4.4667,
+          4.4706,
+          4.4771,
+          4.6889,
+          4.8758,
+          4.6134,
+          4.5977
+        ]
+      }
+    }
+  },
+  "aqua": {
+    "dataset": "deepmind/aqua_rat",
+    "config": "raw",
+    "split": "test",
+    "revision": "33301c6a050c96af81f63cad5562cb5363e88971",
+    "sha256": "3bb85756cac23fe0b0aba0b9fd0567a73f075d5aa5511b8bd7499d1cd8dbb4d1",
+    "rows": 254,
+    "statuses": {
+      "unsupported_expression": 147,
+      "equivalent": 105,
+      "parse_failure": 2
+    },
+    "controls": {
+      "unsupported_expression": 147,
+      "not_equivalent": 105,
+      "parse_failure": 2
+    }
+  },
+  "cache_probes": [
+    {
+      "engine": "0.1.0rc33",
+      "file": "cache-52d59c67133ce715.arrow",
+      "mtime_ns": 1796240952700421700,
+      "status": "unsupported_expression"
+    },
+    {
+      "engine": "0.1.0rc41",
+      "file": "cache-4ff36679e932c361.arrow",
+      "mtime_ns": 1796240954026114400,
+      "status": "equivalent"
+    },
+    {
+      "engine": "0.1.0rc41",
+      "file": "cache-4ff36679e932c361.arrow",
+      "mtime_ns": 1796240954026114400,
+      "status": "equivalent"
+    }
+  ]
+}
