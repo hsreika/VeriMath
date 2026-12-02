@@ -1,10 +1,11 @@
 {
   "name": "verimath-node",
-  "version": "0.1.0-rc.43",
+  "version": "0.1.0-rc.44",
   "private": true,
   "description": "Exact mathematical answer grading in Node.js",
   "type": "commonjs",
   "main": "./verimath.js",
   "types": "./verimath.d.ts",
+  "engines": { "node": ">=22" },
   "license": "Apache-2.0"
 }

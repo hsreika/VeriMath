@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import test from "node:test";
-import { verify } from "../dist/node/verimath.js";
+import { createVerifier, verify } from "../dist/node/verimath.js";
 
 const require = createRequire(import.meta.url);
 const fixture = name => JSON.parse(readFileSync(new URL(`../fixtures/${name}.json`, import.meta.url)));
@@ -28,12 +28,60 @@ test("every shared math contract matches the expected decision", () => {
     }
 });
 
-test("mathematical completion and heading fixtures keep abstentions", () => {
+test("every completion and heading fixture uses the declared question rules", () => {
+    const graders = new Map();
     for (const row of [...fixture("completions"), ...fixture("answer-headings")]) {
-        if (row.choices) continue; // The Node entry point grades mathematical expressions.
         for (const policy of ["completion", "final_line"]) {
-            assert.equal(verify(row.expected, row.actual, policy).equivalent, row[policy], row.id);
+            const options = { extraction: policy, choices: row.choices };
+            const key = JSON.stringify(options);
+            if (!graders.has(key)) graders.set(key, createVerifier(options));
+            assert.equal(graders.get(key)(row.expected, row.actual).equivalent, row[policy], row.id);
         }
+    }
+});
+
+test("a reusable rubric keeps units, tolerance and answer types local to the question", () => {
+    const angle = createVerifier({ unit: "deg", requireUnit: true });
+    assert.equal(angle("60°", "(pi/3) rad").equivalent, true);
+    assert.equal(angle("60°", "pi/3").equivalent, null);
+    assert.equal(createVerifier({ unit: "m", absTol: ".01" })("1", "101 cm").equivalent, true);
+    assert.equal(createVerifier({ absTol: ".01" })("1", "1.01001").equivalent, false);
+    assert.equal(createVerifier({ answerType: "mixed_number", unit: "h" })("1 3/4", "105 min").equivalent, true);
+    assert.equal(createVerifier({ answerType: "interval", variable: "t" })("(0,1)", "0<t<1").equivalent, true);
+    assert.equal(createVerifier({ answerType: "ratio" })("4:6", "2:3").equivalent, true);
+    assert.equal(createVerifier({ answerType: "set" })("{1,2}", "{2,1}").equivalent, true);
+    assert.equal(createVerifier({ answerType: "tuple" })("(1,2)", "(2,1)").equivalent, false);
+    assert.deepEqual(createVerifier()("1", "!"), verify("1", "!"));
+    assert.equal(angle("60°", "pi/3").equivalent, null);
+});
+
+test("invalid or misspelled options fail while constructing the grader", () => {
+    for (const options of [null, [], new Map(), 4, { unit: "deg", requireUnti: true },
+        { unit: "deg", requireUnit: 1 }, { choices: "ABCDE", variable: "x" },
+        { choices: "ABB" }, { absTol: 0.1 }, { variable: "ab" }, { extraction: null },
+        { unit: "days", answerType: "tuple" }, { requireUnit: true }]) {
+        assert.throws(() => createVerifier(options), TypeError);
+    }
+    const options = Object.assign(Object.create(null), { choices: "ABC" });
+    assert.equal(createVerifier(options)("A", "B").equivalent, false);
+});
+
+test("unpaired surrogates abstain before extraction and preserve reference-first diagnostics", () => {
+    const graders = [createVerifier({ extraction: "completion" }), (a, b) => verify(a, b, "completion")];
+    for (const grade of graders) {
+        for (const broken of ["\uD800", "\uDC00", "\uDC00\uD800"]) {
+            const text = broken + "\nFinal answer: 3";
+            assert.deepEqual(grade("3", text), {
+                status: "parse_failure", equivalent: null, message: "string contains an unpaired Unicode surrogate",
+                side: "actual", offset: null, witness: null,
+            });
+            assert.equal(grade("?", text).side, "expected");
+            assert.equal(grade(broken, text).side, "expected");
+        }
+        assert.equal(grade("3", "😀\nFinal answer: 3").equivalent, true);
+        assert.equal(grade("3", "\uFFFD\nFinal answer: 3").equivalent, true);
+        assert.equal(grade("3", "😀".repeat(32_768) + "\uD800").status, "parse_failure");
+        assert.equal(grade("3", "x".repeat(65_536) + "\uD800").status, "resource_limit_exceeded");
     }
 });
 

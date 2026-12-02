@@ -1,0 +1,52 @@
+{
+  "dataset_revision": "33301c6a050c96af81f63cad5562cb5363e88971",
+  "source_sha256": {
+    "test": "3bb85756cac23fe0b0aba0b9fd0567a73f075d5aa5511b8bd7499d1cd8dbb4d1",
+    "validation": "99605f7d8e5b322445e6585cf6f1d0144f7e8e6f1e2f99672d40dc53fd3e61f5",
+    "train": "b9e0ee4d72661e3d00002553fb210938f50528b42cc72809fde18b8119c96778"
+  },
+  "rows": {
+    "test": 254,
+    "validation": 254,
+    "train": 97467
+  },
+  "statuses": {
+    "equivalent": 66960,
+    "unsupported_expression": 29785,
+    "inconclusive": 672,
+    "parse_failure": 549,
+    "not_equivalent": 9
+  },
+  "verdict_sha256": "7e31b7d555acadb1162001bd29a124e702ba0164cbed43ccf553e93ab88e55af",
+  "unicode_controls": 44,
+  "system": "Windows-11-10.0.26200-SP0",
+  "cpu": "AMD64 Family 25 Model 116 Stepping 1, AuthenticAMD",
+  "python": "3.12.16",
+  "python_package": "0.1.0rc43",
+  "node": "v24.22.3",
+  "node_package": "0.1.0-rc.44",
+  "seconds": {
+    "node": [
+      0.38245060000000003,
+      0.3821849000000001,
+      0.37612080000000014,
+      0.37735990000000014,
+      0.37627819999999973,
+      0.3768388,
+      0.3773863000000001
+    ],
+    "python": [
+      0.15547609999703127,
+      0.15516500000012456,
+      0.15809580000131973,
+      0.1510502000019187,
+      0.1507022000005236,
+      0.1507805000001099,
+      0.15097599999717204
+    ]
+  },
+  "median_seconds": {
+    "node": 0.37735990000000014,
+    "python": 0.1510502000019187
+  }
+}

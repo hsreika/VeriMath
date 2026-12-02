@@ -1,11 +1,15 @@
 # Grade an answer in Node.js
 
-Download the `verimath-node` artifact from a successful main build while signed in to GitHub. Extract its contents into a folder called `verimath-node` next to your script. The bundle includes the Rust engine, a CommonJS entry point and TypeScript declarations. Node.js is the only runtime dependency. [Node.js builds](https://github.com/hsreika/VeriMath/actions/workflows/node.yml?query=branch%3Amain)
+Download `verimath-node-0.1.0-rc.44.tgz` from a successful main build while signed in to GitHub. In a project using Node.js 22 or later, run the command below from the directory containing the download. The package includes the Rust engine and TypeScript declarations and has zero runtime package dependencies. [Node.js builds](https://github.com/hsreika/VeriMath/actions/workflows/node.yml?query=branch%3Amain)
+
+~~~sh
+npm install ./verimath-node-0.1.0-rc.44.tgz
+~~~
 
 Save this as `grade.mjs` and run `node grade.mjs`.
 
 ~~~js
-import { verify } from "./verimath-node/verimath.js";
+import { verify } from "verimath-node";
 
 for (const candidate of [".5", "2", "I am unsure"]) {
     const { equivalent, status } = verify("1/2", candidate);
@@ -13,7 +17,24 @@ for (const candidate of [".5", "2", "I am unsure"]) {
 }
 ~~~
 
-`equivalent` is `true` for a match, `false` for a mathematical mismatch and `null` when the engine abstains. Keep the last case separate when calculating accuracy. Pass strings to preserve exact decimal and integer values. CommonJS callers can use `const { verify } = require("./verimath-node")`.
+`equivalent` is `true` for a match, `false` for a mathematical mismatch and `null` when the engine abstains. Keep the last case separate when calculating accuracy. Pass strings to preserve exact decimal and integer values. CommonJS callers can use `const { verify } = require("verimath-node")`.
+
+### Give a question its own grading rule
+
+`createVerifier` validates a rubric and returns a function you can reuse for many submissions. Here the question asks for an angle and requires an explicit unit.
+
+~~~ts
+import { createVerifier } from "verimath-node";
+
+const gradeAngle = createVerifier({ unit: "deg", requireUnit: true });
+gradeAngle("60°", "(pi/3) rad").equivalent; // true
+gradeAngle("60°", "pi/3").equivalent;       // null
+
+const gradeChoice = createVerifier({ choices: "ABCDE", extraction: "completion" });
+gradeChoice("B", "The correct answer is C").equivalent; // false
+~~~
+
+Use `absTol: ".01"` for an exact decimal tolerance, `variable: "t"` for a named variable, or `answerType` for an interval, tuple, set, ratio or mixed number. TypeScript checks the option combinations and narrows `equivalent` when you inspect `status`. Invalid options throw a `TypeError` when you create the function. Invalid mathematical input produces a verdict. [Supported mathematics](semantics.md) · [Tested TypeScript consumer](https://github.com/hsreika/VeriMath/blob/main/tests/node-types.mts)
 
 ### Model completions
 
@@ -24,7 +45,7 @@ const result = verify("#### 1200", "I added the costs.\nA: 1,200.00", "gsm8k");
 console.log(result.equivalent); // true
 ~~~
 
-Each result includes `status`, `message`, `side`, `offset` and `witness`. An offset counts UTF-8 bytes in the indicated operand. Calls run synchronously and reuse bounded reference caches within the Node worker. For a dataset, reuse the imported function in a loop. For a latency-sensitive server, run the grading loop in a worker thread. This entry point uses the default mathematical domain and resource limits. Declared units, choice labels, custom limits and prepared keys are available in the Python and Rust APIs. [JSON Lines example](../examples/node-gsm8k.mjs) · [Python guide](python.md) · [Rust guide](rust.md)
+Each result includes `status`, `message`, `side`, `offset` and `witness`. An offset counts UTF-8 bytes in the indicated operand. A string containing an isolated UTF-16 surrogate yields a diagnostic even when it occurs before a valid final answer. Calls run synchronously and reuse bounded reference caches within the Node worker. For a latency-sensitive server, run the grading loop in a worker thread. Custom resource limits and prepared keys are available in the Python and Rust APIs. [JSON Lines example](../examples/node-gsm8k.mjs) · [Python guide](python.md) · [Rust guide](rust.md)
 
 ### Build from source
 
@@ -37,4 +58,4 @@ node bindings-node/build.mjs
 node --test tests/node.test.mjs
 ~~~
 
-The resulting `dist/node` directory is the portable bundle. Copy the whole directory or run `npm install /path/to/dist/node` inside a consuming project and import `verify` from `"verimath-node"`. [Full-dataset comparison and recording](../benchmarks/node-gsm8k.md)
+The resulting `dist/node` directory is the portable bundle. Run `npm pack ./dist/node --pack-destination dist` to create the same installable package format as CI. [AQuA benchmark and recording](../benchmarks/node-rubrics.md) · [GSM8K benchmark](../benchmarks/node-gsm8k.md)

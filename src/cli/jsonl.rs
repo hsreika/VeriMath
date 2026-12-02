@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 
 use super::Settings;
 use crate::diagnostic::visible;
-use crate::{Extraction, Status, Verdict, Verifier};
+use crate::{Extraction, Rubric, Status, Verdict, Verifier};
 
 mod labels;
 pub(super) use labels::check_labels;
@@ -57,14 +57,14 @@ struct Record<'a> {
 
 impl Record<'_> {
     fn settings(&self, default: &Settings) -> Result<Settings, &'static str> {
-        let domain = default.domain.with_options(
-            self.variable,
-            self.choices.as_deref(),
-            self.answer_type.as_deref(),
-            self.abs_tol.as_deref(),
-            self.unit.as_deref(),
-            self.require_unit,
-        )?;
+        let domain = default.domain.with_options(Rubric {
+            variable: self.variable,
+            choices: self.choices.as_deref(),
+            answer_type: self.answer_type.as_deref(),
+            abs_tol: self.abs_tol.as_deref(),
+            unit: self.unit.as_deref(),
+            require_unit: self.require_unit,
+        })?;
         let extraction = match (self.completion, self.extraction.as_deref()) {
             (Some(_), Some(_)) => return Err("choose either completion or extraction"),
             (_, Some(name)) => name.parse()?,

@@ -2,6 +2,8 @@
 
 ## Current source build
 
+Node RC44 ships typed question rubrics and an installable package. Its choice verdicts matched the native Python binding on 97,975 AQuA rationales. A malformed-Unicode completion that previously earned credit now returns a parse failure. [Results and recording](../benchmarks/node-rubrics.md)
+
 Node.js and TypeScript callers can use the Rust grader in-process through a portable WebAssembly bundle. It supports four extraction policies. Its ordered decisions and diagnostics matched the native CLI on all 5,276 published GSM8K responses. [Node quick start](node.md) · [Benchmark and recording](../benchmarks/node-gsm8k.md)
 
 The Python guide tests 23 standalone console examples against the public RC33 wheel and 27 against the RC43 source build. The quick-start notebook lets readers change the unit on a percentage question and rerun the grader. [Choose a rule](python.md#choose-a-grading-rule) · [Installation benchmark](../benchmarks/README.md#time-to-first-verdict)

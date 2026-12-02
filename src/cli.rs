@@ -3,7 +3,7 @@ use std::io::{self, BufReader, Write};
 
 use crate::MAX_WORKERS;
 
-use crate::{Config, Domain, Extraction, Verifier};
+use crate::{Config, Domain, Extraction, Rubric, Verifier};
 
 mod jsonl;
 
@@ -147,14 +147,14 @@ fn options(mut args: &[String]) -> Result<(Settings, Detail, &[String]), &'stati
     Ok((
         Settings {
             extraction,
-            domain: Domain::DEFAULT.with_options(
+            domain: Domain::DEFAULT.with_options(Rubric {
                 variable,
                 choices,
                 answer_type,
                 abs_tol,
                 unit,
                 require_unit,
-            )?,
+            })?,
         },
         detail,
         args,

@@ -227,6 +227,18 @@ impl std::str::FromStr for AnswerType {
     }
 }
 
+/// Question metadata using the same declarations as a JSON Lines record.
+/// Omitted fields select the default mathematical domain.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Rubric<'a> {
+    pub variable: Option<char>,
+    pub choices: Option<&'a str>,
+    pub answer_type: Option<&'a str>,
+    pub abs_tol: Option<&'a str>,
+    pub unit: Option<&'a str>,
+    pub require_unit: Option<bool>,
+}
+
 #[derive(Clone, PartialEq, Eq)]
 enum Domain {
     Math(char, AnswerType),
@@ -250,16 +262,15 @@ impl Domain {
         }
     }
 
-    #[cfg(feature = "cli")]
-    fn with_options(
-        &self,
-        variable: Option<char>,
-        choices: Option<&str>,
-        answer_type: Option<&str>,
-        abs_tol: Option<&str>,
-        unit: Option<&str>,
-        require_unit: Option<bool>,
-    ) -> Result<Self, &'static str> {
+    fn with_options(&self, rubric: Rubric<'_>) -> Result<Self, &'static str> {
+        let Rubric {
+            variable,
+            choices,
+            answer_type,
+            abs_tol,
+            unit,
+            require_unit,
+        } = rubric;
         let override_requirement = require_unit.is_some()
             && matches!(self, Self::Numeric { unit: Some(_), .. })
             && variable.is_none()
@@ -537,6 +548,11 @@ impl Default for Verifier {
 }
 
 impl Verifier {
+    /// Construct a reusable grader from the declarations supplied by a question.
+    pub fn with_rubric(config: Config, rubric: Rubric<'_>) -> Result<Self, &'static str> {
+        Self::build(config, Domain::DEFAULT.with_options(rubric)?)
+    }
+
     pub fn new(config: Config) -> Result<Self, &'static str> {
         Self::with_variable(config, 'x')
     }

@@ -18,10 +18,17 @@ jobs:
           tar -xzf "$RUNNER_TEMP/bindgen.tar.gz" -C "$RUNNER_TEMP" "$name/wasm-bindgen"
           echo "$RUNNER_TEMP/$name" >> "$GITHUB_PATH"
       - run: node bindings-node/build.mjs
+      - name: Pack the installable Node module
+        run: npm pack ./dist/node --pack-destination dist
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: verimath-node
           path: dist/node/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: dist/*.tgz
+          archive: false
           if-no-files-found: error
   test:
     needs: build
@@ -43,4 +50,20 @@ jobs:
           name: verimath-node
           path: dist/node/
       - run: node --test tests/node.test.mjs
-      - run: npx --yes --package typescript@5.9.3 tsc --strict --noEmit --module nodenext tests/node-types.mts
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: '*.tgz'
+          path: dist
+          merge-multiple: true
+          skip-decompress: true
+      - name: Install offline and run a TypeScript consumer
+        shell: bash
+        run: |
+          repo="$(pwd)"
+          consumer="$(mktemp -d)"
+          cp tests/node-types.mts "$consumer/"
+          cd "$consumer"
+          echo '{"name":"verimath-demo","private":true,"type":"module"}' > package.json
+          npm install --offline --ignore-scripts --no-fund --no-audit "$repo"/dist/*.tgz
+          npx --yes --package typescript@5.9.3 tsc --strict --module nodenext --target es2022 node-types.mts
+          node node-types.mjs
