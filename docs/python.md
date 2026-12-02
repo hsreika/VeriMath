@@ -1,6 +1,6 @@
 # Python API
 
-Install the wheel with the [quick start](../README.md#get-your-first-verdict). The [interactive walkthrough](https://colab.research.google.com/github/hsreika/VeriMath/blob/main/examples/quickstart.ipynb) runs the released binary and lets you edit the inputs. For APIs introduced after RC14, check the [build comparison](../README.md#choose-a-build).
+Install the wheel with the [quick start](../README.md#get-your-first-verdict). The [interactive walkthrough](https://colab.research.google.com/github/hsreika/VeriMath/blob/main/examples/quickstart.ipynb) runs the released binary and lets you edit the inputs. The examples below work with RC28.
 
 ## Grading one answer
 
@@ -75,7 +75,7 @@ For a reference failure, pass `expected=reference`. When both original strings a
 
 ## Finding a counterexample
 
-With the RC18 source build, call `inspect` to get the verdict and, for differing real solution sets, an exact point that belongs to one side. The two booleans tell you which answer contains the point. Pass the rational string to Python’s `Fraction` for further calculation.
+Call `inspect` to get the verdict and, for differing real solution sets, an exact point that belongs to one side. The two booleans tell you which answer contains the point. Pass the rational string to Python’s `Fraction` for further calculation.
 
 ~~~pycon
 >>> from fractions import Fraction
@@ -125,7 +125,7 @@ For the CLI, use `verimath --unit ratio "0.2" "20%"`. For JSONL or TRL, set `uni
 
 ## Grading physical quantities
 
-From an RC16 source checkout, run `python -m pip install .` with a Rust toolchain and native linker. If the question asks “How many minutes?”, declare `unit="min"`. A bare number then denotes minutes. A student can still submit an equivalent duration in another supported unit.
+If the question asks “How many minutes?”, declare `unit="min"`. A bare number then denotes minutes. A student can still submit an equivalent duration in another supported unit.
 
 ~~~pycon
 >>> from verimath import Verifier
@@ -147,7 +147,7 @@ When the question allows any unit, keep the unit of the reference in the rubric 
 
 ## Grading with an absolute tolerance
 
-To use the source build from a checkout, install the Rust toolchain and run `python -m pip install .` from the repository root. Set `abs_tol` when the question specifies a maximum absolute error. Pass the bound as a decimal string, and supply the reference and submission in the same units. The default verifier uses exact equality.
+Set `abs_tol` when the question specifies a maximum absolute error. Pass the bound as a decimal string, and supply the reference and submission in the same units. The default verifier uses exact equality.
 
 ~~~pycon
 >>> from verimath import Verifier
@@ -261,7 +261,7 @@ False
 
 ~~~
 
-Starting with RC23, an integer or decimal coefficient can sit directly before the declared variable. Powers apply to the variable first. A slash earlier in the same product requires explicit multiplication. Use an explicit `*` with a variable named e. The public RC14 wheel uses explicit multiplication for all variable coefficients.
+Starting with RC23, an integer or decimal coefficient can sit directly before the declared variable. Powers apply to the variable first. A slash earlier in the same product requires explicit multiplication. Use an explicit `*` with a variable named e.
 
 ~~~pycon
 >>> grader = Verifier(variable="n")
@@ -341,7 +341,7 @@ The default policy raises on reference and operational failures. Pass a callable
 
 ## Training on mixed question types
 
-In the RC17 source build, use `make_reward_from_columns()` when questions in a training dataset have different rubrics. Pass the callback as `GRPOTrainer(..., reward_funcs=reward)`. Keep `ground_truth` and the rubric fields in the dataset. GRPO passes those columns alongside each group of completions. [TRL reward-function interface](https://huggingface.co/docs/trl/grpo_trainer#using-a-custom-reward-function)
+Use `make_reward_from_columns()` when questions in a training dataset have different rubrics. Pass the callback as `GRPOTrainer(..., reward_funcs=reward)`. Keep `ground_truth` and the rubric fields in the dataset. GRPO passes those columns alongside each group of completions. [TRL reward-function interface](https://huggingface.co/docs/trl/grpo_trainer#using-a-custom-reward-function)
 
 ~~~pycon
 >>> from verimath.trl import make_reward_from_columns
@@ -380,7 +380,7 @@ Use `python -m verimath --completion --choices ABCD B "Final answer: C"` in a te
 
 ## Grading answers with π
 
-The RC19 source build accepts exact powers and multiples of π. The same expressions work with prepared references, batches and the CLI.
+The verifier accepts exact powers and multiples of π. The same expressions work with prepared references, batches and the CLI.
 
 ~~~pycon
 >>> from verimath import verify

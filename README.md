@@ -14,17 +14,17 @@ When `equivalent` is `None`, read `status` to distinguish unsupported math, a ma
 
 ## Get your first verdict
 
-**Install the Python library and CLI** in your Python environment. The public RC14 wheels support GIL-enabled CPython 3.10+ on Windows x64, Apple Silicon macOS 11+, and Linux x86-64 with glibc 2.34+. [Release files](https://github.com/hsreika/VeriMath/releases/tag/v0.1.0-rc.14) · [Linux ARM64, older glibc and source builds](#choose-a-build)
+**Install the Python library and CLI** in your Python environment. The public RC28 wheels support GIL-enabled CPython 3.10+ on Windows x64, Apple Silicon macOS 11+, and Linux x86-64 or ARM64 with glibc 2.17+. [Release files](https://github.com/hsreika/VeriMath/releases/tag/v0.1.0-rc.28) · [Build options and supported features](#choose-a-build)
 
 ~~~sh
-python -m pip install --no-index -f https://github.com/hsreika/VeriMath/releases/expanded_assets/v0.1.0-rc.14 verimath==0.1.0rc14
+python -m pip install --no-index -f https://github.com/hsreika/VeriMath/releases/expanded_assets/v0.1.0-rc.28 verimath==0.1.0rc28
 python -m verimath "1/2" "0.5"
 ~~~
 
 **Try the CLI with uv.** If you already use uv on a supported platform, this one command runs the same public release in a cached environment.
 
 ~~~sh
-uvx --no-index -f https://github.com/hsreika/VeriMath/releases/expanded_assets/v0.1.0-rc.14 verimath@0.1.0rc14 "1/2" "0.5"
+uvx --no-index -f https://github.com/hsreika/VeriMath/releases/expanded_assets/v0.1.0-rc.28 verimath@0.1.0rc28 "1/2" "0.5"
 ~~~
 
 Both CLI invocations print the same verdict. For a single pair the exit code is **0** for a match, **1** for a difference and **2** for an ungraded answer or invalid invocation.
@@ -55,22 +55,22 @@ assert results[1].status == "inconclusive"
 
 ## Grade a dataset
 
-Download the [four-question example](https://github.com/hsreika/VeriMath/releases/download/v0.1.0-rc.14/answers.jsonl) into your working directory. Grade every row, then inspect the ambiguous choice on line four.
+Download the [four-question example](https://github.com/hsreika/VeriMath/releases/download/v0.1.0-rc.28/answers.jsonl) into your working directory. Grade every row, then inspect the ambiguous choice on line four.
 
 ~~~sh
 python -m verimath batch --completion answers.jsonl > verdicts.jsonl
 python -m verimath explain --completion --line 4 answers.jsonl
 ~~~
 
-The first command writes two matches, one mismatch and one ungraded answer, preserving each row’s ID and order. The second marks the ambiguous text (`A or C`) in the original submission and exits with code 2. [JSONL format and diagnostics](docs/cli.md) · [Watch the worked example](https://github.com/hsreika/VeriMath/releases/download/v0.1.0-rc.14/verimath-rc14-verification.mp4)
+The first command writes two matches, one mismatch and one ungraded answer, preserving each row’s ID and order. The second marks the ambiguous text (`A or C`) in the original submission and exits with code 2. [JSONL format and diagnostics](docs/cli.md) · [Watch RC28 grade Markdown answers](https://github.com/hsreika/VeriMath/releases/download/v0.1.0-rc.28/verimath-rc28-markdown-answers.mp4)
 
-On current `main`, add `--review` to the batch command to rank mismatches, ungraded answers and row errors by reason. The report includes example line numbers you can open with `explain`. [Review a batch](docs/cli.md#review-a-batch)
+Add `--review` to the batch command to rank mismatches, ungraded answers and row errors by reason. The report includes example line numbers you can open with `explain`. [Review a batch](docs/cli.md#review-a-batch)
 
-Have an OpenR1 Parquet shard? The optional importer on current main preserves the original responses and uses the question’s declared options to grade letter keys. [Import, grade and inspect a shard](docs/openr1.md)
+Have an OpenR1 Parquet shard? The optional OpenR1 importer preserves the original responses and uses the question’s declared options to grade letter keys. [Import, grade and inspect a shard](docs/openr1.md)
 
 ## Choose a build
 
-| Capability | Public RC14 | Current main (RC28) |
+| Capability | Earlier RC14 | Public RC28 |
 | --- | --- | --- |
 | Fractions, exact square-root constants, single-variable polynomials and affine solution sets | Yes | Yes |
 | Question-declared tuples, sets, intervals, variables and multiple-choice labels | Yes | Yes |
@@ -80,17 +80,19 @@ Have an OpenR1 Parquet shard? The optional importer on current main preserves th
 | Exact π expressions, absolute tolerances, units, percentages and solution-set counterexamples | — | Yes |
 | Linux wheels | x86-64, glibc 2.34+ | x86-64 and ARM64, glibc 2.17+ |
 
-For features on `main`, install from a checkout with Rust and a native linker using `python -m pip install .`. For the standalone Rust CLI, use `cargo install --path . --locked`. To use a built wheel, open a successful main CI run, download the artifact for your platform and install the downloaded `.whl` file with pip. GitHub requires sign-in for CI downloads. [Main builds](https://github.com/hsreika/VeriMath/actions/workflows/ci.yml?query=branch%3Amain) · [Math semantics and limits](docs/semantics.md) · [Python API](docs/python.md)
+To build from source, install from a checkout with Rust and a native linker using `python -m pip install .`. For the standalone Rust CLI, use `cargo install --path . --locked`. To use a built wheel, open a successful main CI run, download the artifact for your platform and install the downloaded `.whl` file with pip. GitHub requires sign-in for CI downloads. [Main builds](https://github.com/hsreika/VeriMath/actions/workflows/ci.yml?query=branch%3Amain) · [Math semantics and limits](docs/semantics.md) · [Python API](docs/python.md)
 
 ## Use in evaluation and training
 
 | Tool | How to use it | Build |
 | --- | --- | --- |
-| TRL | Pass `make_reward()` to `GRPOTrainer`. Matches earn 1, differences earn 0, and ungraded submissions return `None` by default. [Reward policies](docs/python.md#using-trl) | RC14 or main. Per-question rubric columns need main. |
-| veRL | Load the example callback in the naive reward manager. Choose how to handle ungraded submissions. [Configuration and CPU test](docs/verl.md) | RC14 or main, plus the callback file |
-| Inspect AI | Add the `verimath/math_answer` scorer to a saved evaluation log. [Install and rescore](docs/inspect.md) | Main with the `inspect` extra |
+| TRL | Pass `make_reward()` to `GRPOTrainer`. Matches earn 1, differences earn 0, and ungraded submissions return `None` by default. [Reward policies](docs/python.md#using-trl) | RC28, including per-question rubric columns |
+| veRL | Load the example callback in the naive reward manager. Choose how to handle ungraded submissions. [Configuration and CPU test](docs/verl.md) | RC28 and the callback file |
+| Inspect AI | Add the `verimath/math_answer` scorer to a saved evaluation log. [Install and rescore](docs/inspect.md) | RC28 with the `inspect` extra |
 
 ## Field results
+
+Across 33,770 original OpenR1 responses, RC28 graded 130 more answers with bold Markdown headings and withdrew 14 earlier matches. The fix also prevents full credit on conflicting Markdown and plain declarations. [RC28 field results and recording](benchmarks/markdown-answers.md)
 
 On a stratified sample of 64 OpenR1 responses, RC14 decided 25. All 25 agreed with the prior review, including one mismatch. The 39 abstentions included 11 reviewed matches and 28 pairs without a correctness label. The benchmark reports both coverage and agreement. [Field review](benchmarks/README.md#stratified-openr1-review) · [Performance comparisons](benchmarks/README.md)
 

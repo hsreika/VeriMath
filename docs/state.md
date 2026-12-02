@@ -2,6 +2,8 @@
 
 ## Current source build
 
+RC28 is the public GitHub prerelease. All ten release CI jobs passed on its tagged commit. Anonymous downloads of all four platform wheels matched the CI checksums. A clean install of the published Windows wheel reproduced all 33,770 benchmark verdicts byte for byte and returned the expected TRL rewards on the conflicting-answer regression. [Release files and recording](https://github.com/hsreika/VeriMath/releases/tag/v0.1.0-rc.28) · [CI](https://github.com/hsreika/VeriMath/actions/runs/46882049803)
+
 RC28 fixes full-credit rewards for conflicting Markdown and plain answer declarations. On 33,770 original responses it added 130 decisions and withdrew 14 previous matches. [Field results, controls and recording](../benchmarks/markdown-answers.md)
 
 RC27 imports OpenR1 Parquet into completion-mode JSONL. Across two complete shards, it recovered 842 matching and 14 differing choice decisions. The 21,302 rows with unchanged grading mode retained their original verdicts. A third, held-out shard added 390 decisions and withdrew one previous match on a question with two A–D lists. [Usage](openr1.md) · [Evaluation, timing and recording](../benchmarks/openr1-import.md)

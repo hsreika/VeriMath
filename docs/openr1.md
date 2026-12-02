@@ -1,9 +1,9 @@
 # Grade an OpenR1 Parquet shard
 
-Use the optional OpenR1 importer on a local `OpenR1-Math-220k` Parquet shard. It exports one JSONL record per source row. The Python API and CLI use the same conversion. Install from an RC27 source checkout with Rust and a native linker, or install a built RC27 wheel and add `pyarrow>=20` to its Python environment. [Build options](../README.md#choose-a-build) · [OpenR1 dataset and schema](https://huggingface.co/datasets/open-r1/OpenR1-Math-220k/blob/e4e141ec9dea9f8326f4d347be56105859b2bd68/README.md)
+Use the optional OpenR1 importer on a local `OpenR1-Math-220k` Parquet shard. It exports one JSONL record per source row. The Python API and CLI use the same conversion. Install the RC28 wheel using the quick start, then add PyArrow to the same environment. [Public wheel installation](../README.md#get-your-first-verdict) · [OpenR1 dataset and schema](https://huggingface.co/datasets/open-r1/OpenR1-Math-220k/blob/e4e141ec9dea9f8326f4d347be56105859b2bd68/README.md)
 
 ~~~sh
-python -m pip install ".[openr1]"
+python -m pip install "pyarrow>=20"
 python -m verimath.openr1 shard0.parquet --limit 1024 -o answers.jsonl
 python -m verimath batch --review answers.jsonl > verdicts.jsonl 2> review.json
 python -m verimath explain --line 22 answers.jsonl

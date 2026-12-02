@@ -1,6 +1,6 @@
 # Grade a veRL rollout
 
-Use VeriMath as a file-based reward function for veRL 0.9.1’s `naive` reward manager. Each model response goes through completion extraction. The answer key uses strict parsing. The example works with the public RC14 wheel. [Reward callback](../examples/verl_reward.py) · [veRL reward function configuration](https://verl.readthedocs.io/en/latest/preparation/reward_function.html)
+Use VeriMath as a file-based reward function for veRL 0.9.1’s `naive` reward manager. Each model response goes through completion extraction. The answer key uses strict parsing. The example works with the public RC28 wheel. [Reward callback](../examples/verl_reward.py) · [veRL reward function configuration](https://verl.readthedocs.io/en/latest/preparation/reward_function.html)
 
 ## Connect an existing run
 
@@ -37,7 +37,7 @@ The fallback accepts a finite number from 0 through 1. That value participates i
 From a checkout, use a fresh Python 3.12 environment. Install the public wheel and the pinned CPU dependencies, then run the manager without downloading a model.
 
 ~~~sh
-python -m pip install --no-index -f https://github.com/hsreika/VeriMath/releases/expanded_assets/v0.1.0-rc.14 verimath==0.1.0rc14
+python -m pip install --no-index -f https://github.com/hsreika/VeriMath/releases/expanded_assets/v0.1.0-rc.28 verimath==0.1.0rc28
 python -m pip install torch==2.11.0 --index-url https://download.pytorch.org/whl/cpu
 python -m pip install verl==0.9.1 transformers==5.9.0
 python examples/verl_cpu_smoke.py

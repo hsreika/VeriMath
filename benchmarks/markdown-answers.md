@@ -1,6 +1,6 @@
 # Markdown answer declarations
 
-RC14 and RC27 awarded full credit to a response that said `**Answer:** B` and then `Final answer: A` when the key was A. The same error affected numeric answers and the TRL reward callback. RC28 recognizes the first declaration and abstains. A single heading such as `**Answer:** $\boxed{A}$` can now be graded directly. All 57 labelled completion-policy controls passed. RC27 disagreed on five, including the conflicting choice. [Fixtures](../fixtures/completions.json) · [Raw results](markdown-answers-results.json) · [Recorded run](../examples/markdown-answers.cast)
+RC14 and RC27 awarded full credit to a response that said `**Answer:** B` and then `Final answer: A` when the key was A. The same error affected numeric answers and the TRL reward callback. RC28 recognizes the first declaration and abstains. A single heading such as `**Answer:** $\boxed{A}$` can now be graded directly. All 57 labelled completion-policy controls passed. RC27 disagreed on five, including the conflicting choice. [Fixtures](../fixtures/completions.json) · [Raw results](markdown-answers-results.json) · [Terminal transcript](../examples/markdown-answers.cast) · [Watch the recording](https://github.com/hsreika/VeriMath/releases/download/v0.1.0-rc.28/verimath-rc28-markdown-answers.mp4)
 
 ## Complete model responses
 

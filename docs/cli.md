@@ -1,6 +1,6 @@
 # Grading a JSON Lines file
 
-Install the RC14 wheel and download the example file into your working directory. From a repository checkout, the same file is at `examples/answers.jsonl`. The standalone Rust executable accepts the same arguments. [Installation](../README.md#get-your-first-verdict) · [Download the example](https://github.com/hsreika/VeriMath/releases/download/v0.1.0-rc.14/answers.jsonl)
+Install the RC28 wheel and download the example file into your working directory. From a repository checkout, the same file is at `examples/answers.jsonl`. The standalone Rust executable accepts the same arguments. [Installation](../README.md#get-your-first-verdict) · [Download the example](https://github.com/hsreika/VeriMath/releases/download/v0.1.0-rc.28/answers.jsonl)
 
 ~~~sh
 python -m verimath batch --completion answers.jsonl > verdicts.jsonl
@@ -26,15 +26,15 @@ Supply one UTF-8 JSON object per line. The file is optional. With no file, or wi
 | `variable` | One lowercase ASCII letter for a real variable. The default math domain uses `x`. |
 | `answer_type` | Selects `auto`, `interval`, `ratio`, `tuple` or `set` for a mathematical question. |
 | `abs_tol` | Maximum absolute error as a decimal string. RC20 supports exact submissions containing π and square roots. |
-| `unit` | RC16 source build. Unit of the key and bare numbers, such as `min` or `cm`. RC22 also accepts `percent` and `ratio` for dimensionless answers. |
-| `require_unit` | RC16 source build. Set to `true` to require a unit on the submitted value. |
+| `unit` | Unit of the key and bare numbers, such as `min` or `cm`. RC22 also accepts `percent` and `ratio` for dimensionless answers. |
+| `require_unit` | Set to `true` to require a unit on the submitted value. |
 | `choices` | Two or more distinct uppercase ASCII letters from the question's allowed labels, such as `"ABCD"`. |
 
 A row can set either `variable` or `choices` to override the domain selected on the command line. For example, within a math dataset, set `"choices":"ABCD"` only on questions with those four options. Additional metadata fields are ignored. The reader accepts LF or CRLF, an initial UTF-8 BOM and a final line without a newline.
 
 For runs prompted to end with exactly one `Final answer: <expression>` line, use `python -m verimath batch --final-line answers.jsonl`. A missing or duplicate marker produces an inconclusive verdict. [Prompt and Python examples](python.md#grading-a-final-answer-line)
 
-For a mixed worksheet, declare the question's type in each input record. With `python -m verimath batch` the RC26 source build reports a ratio match, a coordinate mismatch, a set match and an interval match, in that order.
+For a mixed worksheet, declare the question's type in each input record. With `python -m verimath batch` the verifier reports a ratio match, a coordinate mismatch, a set match and an interval match, in that order.
 
 ~~~jsonl
 {"id":"mix","answer_type":"ratio","expected":"1:2:3","actual":"2:4:6"}
@@ -79,7 +79,7 @@ Follow the example with `python -m verimath explain --completion --line 4 answer
 
 ## Absolute error for a numerical question
 
-With the RC15 source build, pass `--abs-tol` for a common absolute-error bound or supply a decimal string in a row's `abs_tol` field. This example compares a reported trapezoidal approximation with a reference at the precision specified by the exercise.
+Pass `--abs-tol` for a common absolute-error bound or supply a decimal string in a row's `abs_tol` field. This example compares a reported trapezoidal approximation with a reference at the precision specified by the exercise.
 
 ~~~sh
 python -m verimath explain --abs-tol 0.01 0.6956 0.70
@@ -98,7 +98,7 @@ In a mixed file, each line inherits the command's default unless it supplies a g
 
 ## Physical quantities
 
-With the RC16 source build, declare the reference unit using `--unit`. The first command accepts the duration. The second points to the missing unit and exits with code 2.
+Declare the reference unit using `--unit`. The first command accepts the duration. The second points to the missing unit and exits with code 2.
 
 ~~~sh
 python -m verimath explain --unit min --require-unit 45 "3/4 h"
@@ -124,7 +124,7 @@ python -m verimath explain --answer-type interval "(0,1)" "0 < x < 1"
 python -m verimath explain --final-line "3" "Final answer: 1/0"
 ~~~
 
-The RC18 source build shows a concrete value for differing solution sets when one fits the remaining budget. For example, `python -m verimath explain --variable t "t < 2" "t <= 2"` exits with code 1 and prints `t = 2 belongs only to the submitted solution set`. Inspecting a dataset row uses that row’s variable and extraction policy. [Programmatic inspection](python.md#finding-a-counterexample)
+The CLI shows a concrete value for differing solution sets when one fits the remaining budget. For example, `python -m verimath explain --variable t "t < 2" "t <= 2"` exits with code 1 and prints `t = 2 belongs only to the submitted solution set`. Inspecting a dataset row uses that row’s variable and extraction policy. [Programmatic inspection](python.md#finding-a-counterexample)
 
 When batch output identifies a row to review, supply its physical line number and the **original input file**. For example, to inspect the fourth question in the downloadable sample, run the command below.
 
