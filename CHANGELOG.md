@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-rc.13 · in development
+
+- Grade ordered numeric tuples, finite numeric sets and bare real intervals when the question declares its answer type. The same policy works with Rust, Python, prepared answers, batches, TRL and JSON Lines. [Usage](docs/python.md#declaring-the-answer-type) · [Field and near-miss evaluation](benchmarks/answer-types.md)
+
 ## 0.1.0-rc.12
 
 - Fix full credit for rejected boxed candidates and abstain on recognized qualifications and competing declarations. Completion mode also reads a complete declared answer without a box.

@@ -1,8 +1,9 @@
 [package]
 name = "verimath-python"
-version = "0.1.0-rc.12"
+version = "0.1.0-rc.13"
 edition = "2024"
 publish = false
+repository = "https://github.com/hsreika/VeriMath"
 license = "Apache-2.0"
 description = "Python extension for the VeriMath exact verifier"
 

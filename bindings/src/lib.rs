@@ -3,7 +3,8 @@ use pyo3::prelude::*;
 use pyo3::types::{PyList, PyString};
 use std::time::Duration;
 use verimath::{
-    Config, Extraction, Limits, MAX_BATCH, MAX_BATCH_BYTES, Prepared, Status, Verdict, Verifier,
+    AnswerType, Config, Extraction, Limits, MAX_BATCH, MAX_BATCH_BYTES, Prepared, Status, Verdict,
+    Verifier,
 };
 
 pyo3::create_exception!(_native, VerificationError, PyException);
@@ -153,6 +154,7 @@ impl PyPrepared {
 /// Set completion=True to accept a terminal boxed answer in candidate text.
 /// Use extraction="final_line" to require a final line beginning "Final answer:".
 /// Set variable to the problem's single real variable (default 'x').
+/// Set answer_type to interval, tuple or set when the question specifies its answer format.
 /// For a single-choice question, pass choices="ABCD" with its allowed labels.
 #[pyclass(name = "Verifier", module = "verimath", frozen)]
 struct PyVerifier(Verifier);
@@ -161,7 +163,7 @@ struct PyVerifier(Verifier);
 impl PyVerifier {
     #[new]
     #[pyo3(signature = (*, completion=None, cache_size=32, workers=None, input_bytes=65536,
-        depth=24, tokens=2048, bits=1024, degree=32, work=100000, timeout_ms=250, variable=None, choices=None, extraction=None))]
+        depth=24, tokens=2048, bits=1024, degree=32, work=100000, timeout_ms=250, variable=None, choices=None, extraction=None, answer_type=None))]
     #[allow(clippy::too_many_arguments)]
     fn new(
         completion: Option<bool>,
@@ -177,6 +179,7 @@ impl PyVerifier {
         variable: Option<char>,
         choices: Option<&str>,
         extraction: Option<&str>,
+        answer_type: Option<&str>,
     ) -> PyResult<Self> {
         let extraction = match (completion, extraction) {
             (Some(_), Some(_)) => {
@@ -202,10 +205,19 @@ impl PyVerifier {
             cache_size,
             workers: workers.unwrap_or_else(|| Config::default().workers),
         };
-        match (variable, choices) {
-            (Some(_), Some(_)) => Err("choose either variable or choices"),
-            (_, Some(labels)) => Verifier::with_choices(config, labels),
-            (letter, None) => Verifier::with_variable(config, letter.unwrap_or('x')),
+        match (choices, variable, answer_type) {
+            (Some(_), Some(_), _) | (Some(_), _, Some(_)) => {
+                Err("choose either choices or a mathematical answer type and variable")
+            }
+            (Some(labels), None, None) => Verifier::with_choices(config, labels),
+            (None, letter, name) => {
+                let kind = name
+                    .map(str::parse)
+                    .transpose()
+                    .map_err(PyValueError::new_err)?
+                    .unwrap_or(AnswerType::Auto);
+                Verifier::with_answer_type(config, letter.unwrap_or('x'), kind)
+            }
         }
         .map(Self)
         .map_err(PyValueError::new_err)

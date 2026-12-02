@@ -1,5 +1,9 @@
 # Development state · 2 December 2026
 
+## Current development
+
+RC13 allows the question to declare a tuple, a finite set or an interval. It agreed with the supplied keys on 70 of 76 reviewed model answers and abstained on six. All 2,048 verdicts in the previous default-mode workload were identical to the public RC12 wheel. On Windows, the installed wheel passed 73 Python tests and 55 executable Python API examples. AddressSanitizer completed 50,000 fuzz inputs. Each of the three new types also passed a one-step CPU GRPO run that checked the optimizer updated weights and that match, mismatch and ungraded answers received advantages of +0.5, −0.5 and 0. [Type-specific evaluation, limitations and recording](../benchmarks/answer-types.md)
+
 ## Public release candidate
 
 RC12 adds final-line grading and corrects full credit for a rejected boxed answer in RC10. Flexible extraction retained all 909 RC11 decisions across two OpenR1 samples and graded one more declared answer. On Windows, 69 Python tests, 12 Rust tests and 44 executable documentation examples passed. AddressSanitizer fuzzing completed 50,000 inputs with seed 83. A one-step CPU GRPO run gave the declared match, declared mismatch and unmarked rejection advantages of +0.5, −0.5 and 0 respectively and changed model weights. The public wheels also include the RC11 arithmetic below. [Release downloads](https://github.com/hsreika/VeriMath/releases/tag/v0.1.0-rc.12) · [Extraction measurements](../benchmarks/extraction.md)

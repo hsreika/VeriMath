@@ -81,7 +81,7 @@ Use the status to distinguish mathematical decisions, ambiguity and operational 
 | Equations, order comparisons, disequalities and chains with affine differences | Equality of real solution sets |
 | Comparisons involving absolute values of affine expressions | Exact intervals, disconnected regions and isolated points |
 | Division by zero or a scalar paired with a predicate | Inconclusive |
-| Variable divisors, other variables, general functions, arbitrary sets and tuples | Outside the fragment |
+| Variable divisors, undeclared variables, general functions and nested collections | Outside the fragment |
 | Square roots | Finite sums and products of square roots of nonnegative rational constants |
 | Malformed syntax, work/size exhaustion, deadline, cancellation and engine failure | Distinct diagnostic statuses |
 
@@ -97,6 +97,8 @@ assert_eq!(result.status, Status::Equivalent);
 ~~~
 
 With the released wheel, `verify("1/(sqrt(3)-sqrt(2))", "sqrt(3)+sqrt(2)").equivalent` returns `True`. A finite decimal approximation to `sqrt(2)` returns `False`. [Mathematical scope](docs/semantics.md#exact-square-root-constants) · [Field results and benchmarks](benchmarks/radicals.md)
+
+The RC13 source build also accepts the answer type supplied by a question. `Verifier(answer_type="tuple")` distinguishes `(1,2)` from `(2,1)`. Under `answer_type="set"`, `{1,2}` and `{2,1}` agree. Under `answer_type="interval"`, `(0,1)` agrees with `0<x<1`. Install the checkout with `python -m pip install .` to use these options. [Python examples](docs/python.md#declaring-the-answer-type) · [Benchmark and reviewed examples](benchmarks/answer-types.md)
 
 ## Use in evaluation
 

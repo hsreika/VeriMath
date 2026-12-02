@@ -24,7 +24,7 @@ rel       = "=" | "!=" | "<" | "<=" | ">" | ">=" ;
 
 Whitespace separates tokens. Multiplication uses an explicit operator, with the literal-coefficient shortcut for square roots described below. Exponents fit an unsigned 32-bit integer. Nested powers need parentheses. Unary minus binds outside powers. For rational polynomials, division requires a normalized nonzero constant denominator. A zero denominator yields inconclusive. A variable denominator yields unsupported, even if factors could cancel. Powers use polynomial-ring semantics, including the empty product p^0 = 1. Every operand must be defined before an operation can simplify it. The display and text fraction commands \dfrac and \tfrac have the same meaning as \frac. Accepted TeX operator aliases are \cdot, \times, \le, \leq, \ge, \geq, \ne and \neq. Unicode ≤, ≥, ≠, × and − are aliases.
 
-Two rational polynomials are equivalent exactly when their reduced coefficient vectors are equal. This is sufficient by evaluation and necessary because a nonzero polynomial over the reals has finitely many roots. Comparing a scalar with a predicate is inconclusive. Other variables, general functions, scientific notation, arbitrary sets and tuples are outside the grammar. Interval support starts with RC7.
+Two rational polynomials are equivalent exactly when their reduced coefficient vectors are equal. This is sufficient by evaluation and necessary because a nonzero polynomial over the reals has finitely many roots. Comparing a scalar with a predicate is inconclusive. Other variables, general functions, scientific notation, general set expressions and nested collections are outside the grammar. Interval support starts with RC7.
 
 A relation chain is the conjunction of adjacent comparisons. For an ordinary link the difference of the two polynomials must normalize to degree at most one. A link may also compare an absolute value of an affine expression against another absolute value or a signed affine expression, in either order. The TeX pairs \lvert … \rvert and \left| … \right| are accepted. Constant absolute values reduce to rational scalars. An absolute value that depends on x is supported as a whole relation operand. Arithmetic on such a value and standalone grading of absolute-value functions are outside the fragment.
 
@@ -46,11 +46,25 @@ Each reference preparation and each candidate evaluation has an independent work
 
 ## Interval answers
 
-An explicit membership statement, such as \(x \in (0,1]\), denotes the real numbers satisfying it. Use `x in`, `x ∈` or `x \in` with an interval or a union of intervals. The union operators are `∪` and `\cup`. A union and a half-open interval are also recognizable without a membership statement. A bare `(a,b)` or `[a,b]` could be an ordered pair or a list. Such an answer is unsupported unless its interval meaning is explicit in the same input.
+An explicit membership statement, such as \(x \in (0,1]\), denotes the real numbers satisfying it. Use `x in`, `x ∈` or `x \in` with an interval or a union of intervals. The union operators are `∪` and `\cup`. A union and a half-open interval are also recognizable without a membership statement. A bare `(a,b)` or `[a,b]` could be an ordered pair or a list. In auto mode, such an answer needs explicit interval meaning in the same input. A caller can also declare that the question asks for an interval.
 
 Each endpoint is a rational constant expression under the usual arithmetic limits, or an open infinity on the appropriate side. Separate endpoints with a comma or semicolon. Parentheses exclude an endpoint and square brackets include it. TeX's paired `\left` and `\right` may size either interval delimiter. Equal finite endpoints give a singleton if both ends are closed and the empty set otherwise. Reversed finite endpoints are rejected as inconclusive. Open negative and positive infinity may be written with `∞`, `inf` or `\infty`. A scalar and an interval have different answer types.
 
 For each finite endpoint, the verifier records how many intervals cover the point and how many cover the open segment immediately to its right, relative to the segment on its left. Membership means that at least one interval covers the location. The same boundary representation used for inequalities makes overlaps, duplicates, isolated points and open holes comparable exactly.
+
+## Declaring the answer type
+
+By default, `(0,1)` can mean an open interval or an ordered pair. Set `answer_type` from the question or trusted dataset metadata. It governs both reference and candidate, including prepared references. The supported settings are `auto` (the default), `interval`, `tuple` and `set`. A choice alphabet selects a separate domain.
+
+| Type | Accepted answers | Equality |
+| --- | --- | --- |
+| `interval` | Bare intervals, unions, supported real predicates, `∅`, `\emptyset` or `\varnothing` | Identical membership on the real line, including each endpoint |
+| `tuple` | Parenthesized comma-separated constants, including `()` and the singleton `(v,)` | Equal length and equal values at every index |
+| `set` | Finite constants in `{…}` or `\{…\}`, or an empty-set symbol | Each value in either set occurs in the other |
+
+Intervals use the existing rational-endpoint grammar and may use a declared variable in predicates. In tuples and finite sets each entry is a real constant in the rational and square-root grammar. Each value has a unique square-free coefficient representation. Tuple comparison uses that representation component by component. A finite set stores each distinct representation once. Its internal sort order has no mathematical significance.
+
+Collection entries use commas. A tuple permits a trailing comma. Braces distinguish singleton sets from scalars. Parenthesized tuples and escaped set braces accept matched TeX sizing delimiters. Nested collections, variables within entries, bare comma lists and set-builder expressions are outside this fragment. Each input may contain at most 64 entries before duplicate removal. The entire operand shares its token, work, depth and byte budgets. An undefined entry leaves the entire answer ungraded. [Usage examples](python.md#declaring-the-answer-type)
 
 ## Exact square-root constants
 

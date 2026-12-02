@@ -1,5 +1,7 @@
 # Benchmark record · RC2 · 2 December 2026
 
+The [answer-type report](answer-types.md) compares tuple, set and interval grading on independently reviewed submissions, reassigned model answers and one-change controls.
+
 The [completion extraction report](extraction.md) measures final-answer handling on two OpenR1 shards and on labelled submissions, rejections and conflicting declarations.
 
 The [square-root report](radicals.md) tracks new decisions against an independent SymPy oracle, incorrect submissions and scalar timing controls on RC11.

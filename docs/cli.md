@@ -24,11 +24,22 @@ Supply one UTF-8 JSON object per line. The file is optional. With no file, or wi
 | `extraction` | Optional string. Selects `strict`, `completion` or `final_line` for this row. The command defaults to strict. |
 | `completion` | Optional boolean. Selects completion or strict mode. Supply only one extraction option per row. |
 | `variable` | One lowercase ASCII letter for a real variable. The default math domain uses `x`. |
+| `answer_type` | RC13 source build. Selects `auto`, `interval`, `tuple` or `set` for a mathematical question. |
 | `choices` | Two or more distinct uppercase ASCII letters from the question's allowed labels, such as `"ABCD"`. |
 
 A row can set either `variable` or `choices` to override the domain selected on the command line. For example, within a math dataset, set `"choices":"ABCD"` only on questions with those four options. Additional metadata fields are ignored. The reader accepts LF or CRLF, an initial UTF-8 BOM and a final line without a newline.
 
 For runs prompted to end with exactly one `Final answer: <expression>` line, use `python -m verimath batch --final-line answers.jsonl`. A missing or duplicate marker produces an inconclusive verdict. [Prompt and Python examples](python.md#grading-a-final-answer-line)
+
+For a mixed worksheet in RC13, declare the question's type in each input record. With `python -m verimath batch` these rows produce a coordinate mismatch, a set match and an interval match, in that order.
+
+~~~jsonl
+{"id":"point","answer_type":"tuple","expected":"(1,2)","actual":"(2,1)"}
+{"id":"roots","answer_type":"set","expected":"{1,2}","actual":"{2,1,2}"}
+{"id":"range","answer_type":"interval","variable":"t","expected":"(0,1)","actual":"0<t<1"}
+~~~
+
+`--answer-type` sets the file default. A row can override the variable, the mathematical type or both. Providing `choices` switches that row to single-choice grading. A row with both `choices` and a mathematical setting yields `invalid_record`.
 
 ## Results and review
 

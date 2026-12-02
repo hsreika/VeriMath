@@ -1,0 +1,444 @@
+[
+  {
+    "id": "efd42ca9-31e2-5ef8-80a5-bd634b356352",
+    "shard": 0,
+    "answer_type": "interval",
+    "key_matches_submission": [
+      true,
+      false
+    ],
+    "note": "Generation 1 includes the endpoint 0. This compares to the supplied key; the function is also strictly decreasing on the closed-left interval."
+  },
+  {
+    "id": "737eaf01-5866-59eb-a214-29deccf34a91",
+    "shard": 0,
+    "answer_type": "interval",
+    "key_matches_submission": [
+      true,
+      true
+    ]
+  },
+  {
+    "id": "648f6fa3-9385-5068-b132-560dedc97298",
+    "shard": 0,
+    "answer_type": "interval",
+    "key_matches_submission": [
+      true,
+      true
+    ]
+  },
+  {
+    "id": "9c9d7b47-c274-53a3-81a8-cb222e5a8eb5",
+    "shard": 0,
+    "answer_type": "set",
+    "key_matches_submission": [
+      true,
+      true
+    ]
+  },
+  {
+    "id": "d1374f81-bd17-5b9e-b544-614371f42725",
+    "shard": 0,
+    "answer_type": "interval",
+    "key_matches_submission": [
+      true,
+      true
+    ]
+  },
+  {
+    "id": "23584591-907a-5b08-8d79-6aa7754e6c38",
+    "shard": 0,
+    "answer_type": "interval",
+    "exclude": "multipart question"
+  },
+  {
+    "id": "6c8227df-454a-5a14-855b-58722dbba01a",
+    "shard": 0,
+    "answer_type": "interval",
+    "exclude": "multipart question"
+  },
+  {
+    "id": "feb04d77-44d7-5c80-be9a-7028e592fb91",
+    "shard": 0,
+    "answer_type": "tuple",
+    "exclude": "multipart question"
+  },
+  {
+    "id": "c9e2593f-f4d3-59fc-bc38-c159293eca9c",
+    "shard": 0,
+    "answer_type": "interval",
+    "key_matches_submission": [
+      true,
+      true
+    ]
+  },
+  {
+    "id": "0ea4bdf0-7762-5269-99db-7ba5f6ca9b66",
+    "shard": 0,
+    "answer_type": "set",
+    "key_matches_submission": [
+      true,
+      true
+    ],
+    "note": "The explanation identifies the singleton but a boxed scalar omits the braces in generation 0."
+  },
+  {
+    "id": "74b8a6d4-527b-572d-a95b-5ee0b20a9ea8",
+    "shard": 0,
+    "answer_type": "tuple",
+    "key_matches_submission": [
+      true,
+      true
+    ]
+  },
+  {
+    "id": "d8361fcd-2943-574f-9abc-8516df2f1395",
+    "shard": 0,
+    "answer_type": "interval",
+    "key_matches_submission": [
+      true,
+      true
+    ]
+  },
+  {
+    "id": "857c8314-3e5a-544a-aab3-bb4f867bdc99",
+    "shard": 0,
+    "answer_type": "set",
+    "exclude": "multipart question"
+  },
+  {
+    "id": "07f4a42d-520e-5bb4-8421-4062223690b1",
+    "shard": 0,
+    "answer_type": "interval",
+    "key_matches_submission": [
+      true,
+      true
+    ]
+  },
+  {
+    "id": "6b752d1a-3b5e-5fde-b0e0-296e88e29952",
+    "shard": 0,
+    "answer_type": "tuple",
+    "key_matches_submission": [
+      true,
+      true
+    ]
+  },
+  {
+    "id": "e6b45d38-b58f-59a5-8989-942cb33e714a",
+    "shard": 0,
+    "answer_type": "tuple",
+    "key_matches_submission": [
+      true,
+      true
+    ]
+  },
+  {
+    "id": "a276d548-36c4-5cd1-a640-9da7f18de33a",
+    "shard": 0,
+    "answer_type": "tuple",
+    "exclude": "multipart question"
+  },
+  {
+    "id": "eb2c3cc2-c990-54cd-9bfa-7c17a4164fd1",
+    "shard": 0,
+    "answer_type": "tuple",
+    "key_matches_submission": [
+      true,
+      true
+    ]
+  },
+  {
+    "id": "ceea3cfb-b3b4-5875-9b7b-767c5cefd380",
+    "shard": 0,
+    "answer_type": "tuple",
+    "exclude": "multipart question"
+  },
+  {
+    "id": "51a59986-96ee-5f37-9773-259e97f35592",
+    "shard": 0,
+    "answer_type": "set",
+    "key_matches_submission": [
+      true,
+      true
+    ]
+  },
+  {
+    "id": "ac52dc5d-ddc0-57ed-b32a-24a9ba2d7cbf",
+    "shard": 0,
+    "answer_type": "tuple",
+    "exclude": "multipart question"
+  },
+  {
+    "id": "97f71d90-695d-508d-9ccb-4457c7e16508",
+    "shard": 0,
+    "answer_type": "tuple",
+    "key_matches_submission": [
+      true,
+      true
+    ]
+  },
+  {
+    "id": "e4290238-27c3-53b4-9d73-43938f608caf",
+    "shard": 0,
+    "answer_type": "set",
+    "key_matches_submission": [
+      true,
+      true
+    ],
+    "note": "Generation 0 boxes the result as the right side of an equality."
+  },
+  {
+    "id": "f3d4ad4e-d416-5ad6-ac3b-c5002c370f96",
+    "shard": 0,
+    "answer_type": "set",
+    "key_matches_submission": [
+      true,
+      true
+    ]
+  },
+  {
+    "id": "77eed949-3dcd-50b6-8f3d-2141742ecff7",
+    "shard": 0,
+    "answer_type": "set",
+    "key_matches_submission": [
+      true,
+      true
+    ]
+  },
+  {
+    "id": "ad0fa471-e751-594e-bc52-00a7ecd2eee3",
+    "shard": 0,
+    "answer_type": "set",
+    "key_matches_submission": [
+      true,
+      true
+    ]
+  },
+  {
+    "id": "8f2b9c5b-d5bc-56d5-8c40-618e0fc187b9",
+    "shard": 0,
+    "answer_type": "set",
+    "exclude": "asks for a family of sets"
+  },
+  {
+    "id": "15b8800b-cbd0-5147-abb0-25e27f2b78c3",
+    "shard": 1,
+    "answer_type": "interval",
+    "key_matches_submission": [
+      true,
+      true
+    ]
+  },
+  {
+    "id": "321c6c78-34d7-57c4-9982-4d53a7c7d6ef",
+    "shard": 1,
+    "answer_type": "interval",
+    "exclude": "multipart question"
+  },
+  {
+    "id": "23355dc1-1dc2-5d50-b3ff-0f7d119cb36a",
+    "shard": 1,
+    "answer_type": "interval",
+    "key_matches_submission": [
+      true,
+      true
+    ]
+  },
+  {
+    "id": "ee56c7f3-70b8-5a3b-882c-1c2112affff8",
+    "shard": 1,
+    "answer_type": "interval",
+    "key_matches_submission": [
+      true,
+      true
+    ]
+  },
+  {
+    "id": "da3ba602-767f-5adb-b5da-55eaea97d9be",
+    "shard": 1,
+    "answer_type": "tuple",
+    "key_matches_submission": [
+      true,
+      true
+    ]
+  },
+  {
+    "id": "2f588c41-77d9-5f61-ad4b-f56e5c65e47f",
+    "shard": 1,
+    "answer_type": "interval",
+    "exclude": "multipart question"
+  },
+  {
+    "id": "f928a423-6a56-5069-96de-df5c0ab16167",
+    "shard": 1,
+    "answer_type": "interval",
+    "exclude": "multipart question"
+  },
+  {
+    "id": "beec792b-aa4b-52c4-9795-68f0ef35e92a",
+    "shard": 1,
+    "answer_type": "interval",
+    "key_matches_submission": [
+      true,
+      true
+    ]
+  },
+  {
+    "id": "9f302230-a1f3-59a9-8599-10678f163404",
+    "shard": 1,
+    "answer_type": "interval",
+    "key_matches_submission": [
+      true,
+      true
+    ]
+  },
+  {
+    "id": "1e216a8e-7788-54b9-a511-fe51ce25ba71",
+    "shard": 1,
+    "answer_type": "interval",
+    "exclude": "multipart question"
+  },
+  {
+    "id": "d341df23-8682-586e-9958-a42dafa1da24",
+    "shard": 1,
+    "answer_type": "tuple",
+    "key_matches_submission": [
+      true,
+      true
+    ]
+  },
+  {
+    "id": "0d6dc4eb-2017-5e54-a034-06f8b409c324",
+    "shard": 1,
+    "answer_type": "set",
+    "key_matches_submission": [
+      true,
+      true
+    ]
+  },
+  {
+    "id": "5ca8665a-378e-5656-8a5e-21b993199db5",
+    "shard": 1,
+    "answer_type": "set",
+    "key_matches_submission": [
+      true,
+      true
+    ]
+  },
+  {
+    "id": "8f62e471-b930-5fe7-8cc9-404d90b6487c",
+    "shard": 1,
+    "answer_type": "tuple",
+    "key_matches_submission": [
+      true,
+      true
+    ]
+  },
+  {
+    "id": "502d3832-6c43-571a-9a7e-b7bb25292c1b",
+    "shard": 1,
+    "answer_type": "tuple",
+    "exclude": "multipart question"
+  },
+  {
+    "id": "8105659e-8d81-5ed8-a593-71eca6981506",
+    "shard": 1,
+    "answer_type": "tuple",
+    "key_matches_submission": [
+      true,
+      true
+    ]
+  },
+  {
+    "id": "befbc35b-8246-5878-b143-366cdda7bf69",
+    "shard": 1,
+    "answer_type": "tuple",
+    "key_matches_submission": [
+      true,
+      true
+    ]
+  },
+  {
+    "id": "1f5f4548-8ecf-54cc-a1ba-a9560cad1442",
+    "shard": 1,
+    "answer_type": "tuple",
+    "key_matches_submission": [
+      true,
+      true
+    ]
+  },
+  {
+    "id": "c6cfaf69-2ad2-587e-bc7f-5cc0820795dd",
+    "shard": 1,
+    "answer_type": "tuple",
+    "exclude": "multipart question"
+  },
+  {
+    "id": "51a6be08-cd55-5d66-bb0e-b52778ba3c1c",
+    "shard": 1,
+    "answer_type": "set",
+    "key_matches_submission": [
+      true,
+      true
+    ],
+    "note": "The explanation identifies the singleton but a boxed scalar omits the braces in both generations."
+  },
+  {
+    "id": "c21199f7-8d33-559f-9aa1-5a6ae9574d19",
+    "shard": 1,
+    "answer_type": "tuple",
+    "exclude": "multipart question"
+  },
+  {
+    "id": "3887759a-2a90-5233-954b-ada2a78db006",
+    "shard": 1,
+    "answer_type": "set",
+    "key_matches_submission": [
+      true,
+      true
+    ]
+  },
+  {
+    "id": "08d2385f-823a-5ce3-83dc-a3ed71f0ce5d",
+    "shard": 1,
+    "answer_type": "set",
+    "key_matches_submission": [
+      true,
+      true
+    ]
+  },
+  {
+    "id": "79a5ba25-af40-52ca-be47-fdd9f325bb2a",
+    "shard": 1,
+    "answer_type": "set",
+    "key_matches_submission": [
+      true,
+      true
+    ]
+  },
+  {
+    "id": "15dac931-61ea-5ef8-a694-fce33aca718f",
+    "shard": 1,
+    "answer_type": "set",
+    "key_matches_submission": [
+      true,
+      true
+    ]
+  },
+  {
+    "id": "8aa050fa-428d-54f9-af7e-2419e22afaf7",
+    "shard": 1,
+    "answer_type": "set",
+    "exclude": "three named primes; multiplicities may matter"
+  },
+  {
+    "id": "2595be7e-d0e7-55a8-8a2f-2e041608c4e1",
+    "shard": 1,
+    "answer_type": "set",
+    "key_matches_submission": [
+      true,
+      true
+    ]
+  }
+]

@@ -1,0 +1,242 @@
+{
+  "median_us": {
+    "baseline": {
+      "serial": 408.6,
+      "native_batch": 163.35000000000002
+    },
+    "candidate": {
+      "serial": 412.65,
+      "native_batch": 162.05
+    }
+  },
+  "runs": {
+    "baseline": [
+      {
+        "version": "0.1.0rc12",
+        "pairs": 128,
+        "serial": {
+          "n": 201,
+          "median_us": 425.6,
+          "p95_us": 653.5
+        },
+        "native_batch": {
+          "n": 201,
+          "median_us": 167.4,
+          "p95_us": 340.2
+        }
+      },
+      {
+        "version": "0.1.0rc12",
+        "pairs": 128,
+        "serial": {
+          "n": 201,
+          "median_us": 415.9,
+          "p95_us": 808.9
+        },
+        "native_batch": {
+          "n": 201,
+          "median_us": 158.6,
+          "p95_us": 267.3
+        }
+      },
+      {
+        "version": "0.1.0rc12",
+        "pairs": 128,
+        "serial": {
+          "n": 201,
+          "median_us": 387.3,
+          "p95_us": 603.4
+        },
+        "native_batch": {
+          "n": 201,
+          "median_us": 157.5,
+          "p95_us": 260.6
+        }
+      },
+      {
+        "version": "0.1.0rc12",
+        "pairs": 128,
+        "serial": {
+          "n": 201,
+          "median_us": 401.6,
+          "p95_us": 637.1
+        },
+        "native_batch": {
+          "n": 201,
+          "median_us": 177.2,
+          "p95_us": 280.5
+        }
+      },
+      {
+        "version": "0.1.0rc12",
+        "pairs": 128,
+        "serial": {
+          "n": 201,
+          "median_us": 403.5,
+          "p95_us": 613.1
+        },
+        "native_batch": {
+          "n": 201,
+          "median_us": 159.9,
+          "p95_us": 268.9
+        }
+      },
+      {
+        "version": "0.1.0rc12",
+        "pairs": 128,
+        "serial": {
+          "n": 201,
+          "median_us": 413.7,
+          "p95_us": 809.8
+        },
+        "native_batch": {
+          "n": 201,
+          "median_us": 155.3,
+          "p95_us": 296.4
+        }
+      },
+      {
+        "version": "0.1.0rc12",
+        "pairs": 128,
+        "serial": {
+          "n": 201,
+          "median_us": 443.9,
+          "p95_us": 689.9
+        },
+        "native_batch": {
+          "n": 201,
+          "median_us": 171.9,
+          "p95_us": 320.2
+        }
+      },
+      {
+        "version": "0.1.0rc12",
+        "pairs": 128,
+        "serial": {
+          "n": 201,
+          "median_us": 390.6,
+          "p95_us": 623.7
+        },
+        "native_batch": {
+          "n": 201,
+          "median_us": 166.8,
+          "p95_us": 406.4
+        }
+      }
+    ],
+    "candidate": [
+      {
+        "version": "0.1.0rc13",
+        "pairs": 128,
+        "serial": {
+          "n": 201,
+          "median_us": 424.1,
+          "p95_us": 771.6
+        },
+        "native_batch": {
+          "n": 201,
+          "median_us": 161.7,
+          "p95_us": 242.9
+        }
+      },
+      {
+        "version": "0.1.0rc13",
+        "pairs": 128,
+        "serial": {
+          "n": 201,
+          "median_us": 535.4,
+          "p95_us": 1722.8
+        },
+        "native_batch": {
+          "n": 201,
+          "median_us": 203.7,
+          "p95_us": 1125.8
+        }
+      },
+      {
+        "version": "0.1.0rc13",
+        "pairs": 128,
+        "serial": {
+          "n": 201,
+          "median_us": 425.7,
+          "p95_us": 735.7
+        },
+        "native_batch": {
+          "n": 201,
+          "median_us": 160.1,
+          "p95_us": 298.5
+        }
+      },
+      {
+        "version": "0.1.0rc13",
+        "pairs": 128,
+        "serial": {
+          "n": 201,
+          "median_us": 412.6,
+          "p95_us": 661.7
+        },
+        "native_batch": {
+          "n": 201,
+          "median_us": 167.5,
+          "p95_us": 290.3
+        }
+      },
+      {
+        "version": "0.1.0rc13",
+        "pairs": 128,
+        "serial": {
+          "n": 201,
+          "median_us": 397.5,
+          "p95_us": 652.3
+        },
+        "native_batch": {
+          "n": 201,
+          "median_us": 167.6,
+          "p95_us": 311.9
+        }
+      },
+      {
+        "version": "0.1.0rc13",
+        "pairs": 128,
+        "serial": {
+          "n": 201,
+          "median_us": 402.8,
+          "p95_us": 603.0
+        },
+        "native_batch": {
+          "n": 201,
+          "median_us": 162.4,
+          "p95_us": 272.6
+        }
+      },
+      {
+        "version": "0.1.0rc13",
+        "pairs": 128,
+        "serial": {
+          "n": 201,
+          "median_us": 412.7,
+          "p95_us": 701.7
+        },
+        "native_batch": {
+          "n": 201,
+          "median_us": 160.9,
+          "p95_us": 252.4
+        }
+      },
+      {
+        "version": "0.1.0rc13",
+        "pairs": 128,
+        "serial": {
+          "n": 201,
+          "median_us": 396.3,
+          "p95_us": 645.0
+        },
+        "native_batch": {
+          "n": 201,
+          "median_us": 158.7,
+          "p95_us": 412.5
+        }
+      }
+    ]
+  }
+}

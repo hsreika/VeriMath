@@ -276,7 +276,7 @@ fn declared_value(answer: &str, domain: Domain) -> &str {
     answer
         .strip_suffix('.')
         .filter(|inner| {
-            matches!(domain, Domain::Math(_)) || inner.trim_end().ends_with(['$', ')', ']'])
+            matches!(domain, Domain::Math(..)) || inner.trim_end().ends_with(['$', ')', ']'])
         })
         .unwrap_or(answer)
         .trim_end()

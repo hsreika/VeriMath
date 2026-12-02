@@ -8,7 +8,7 @@ use crate::{Budget, Fault, Status};
 
 // A key d represents sqrt(d); d is positive and square-free. Zero terms are
 // absent. The rational part, if present, has key 1.
-#[derive(Debug, Default, PartialEq, Eq)]
+#[derive(Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct Radical(pub BTreeMap<u64, Q>);
 
 fn square_parts(mut n: u32, b: &mut Budget) -> Result<(u64, u64), Fault> {

@@ -11,10 +11,17 @@ from trl import GRPOConfig, GRPOTrainer
 from verimath.trl import make_reward
 
 
-def main(*, choices=False, final_line=False):
+def main(*, choices=False, final_line=False, answer_type=None):
     torch.manual_seed(43)
     torch.set_num_threads(1)
-    if final_line:
+    if answer_type:
+        truth, answers = {
+            "tuple": ("(1,2)", ["(1,2)", "(2,1)", "2"]),
+            "set": ("{1,2}", ["{2,1,2}", "{2}", "(1,2)"]),
+            "interval": ("(0,1)", ["0<x<1", "[0,1)", "1"]),
+        }[answer_type]
+        reward = make_reward(answer_type=answer_type)
+    elif final_line:
         truth = "1"
         answers = ["Trying 2.\nFinal answer: 1", "Final answer: 2", r"Do not submit \boxed{1}."]
         reward = make_reward(extraction="final_line")
@@ -75,4 +82,5 @@ if __name__ == "__main__":
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--choices", action="store_true", help="test a single-choice rollout")
     modes.add_argument("--final-line", action="store_true", help="require a declared final answer")
+    modes.add_argument("--answer-type", choices=("tuple", "set", "interval"), help="test typed mathematical answers")
     main(**vars(parser.parse_args()))

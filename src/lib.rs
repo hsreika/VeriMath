@@ -1,4 +1,4 @@
-//! Bounded, exact comparison of univariate polynomials, affine predicates and interval unions.
+//! Bounded, exact mathematical answer verification for scalar, predicate and collection answers.
 #![forbid(unsafe_code)]
 mod algebra;
 mod budget;
@@ -10,7 +10,7 @@ mod radical;
 mod relation;
 mod term;
 
-use std::collections::VecDeque;
+use std::collections::{BTreeSet, VecDeque};
 use std::sync::{Arc, Mutex, OnceLock, atomic::AtomicBool};
 
 use rayon::{ThreadPool, ThreadPoolBuilder, prelude::*};
@@ -170,21 +170,72 @@ enum Value {
     Radical(radical::Radical),
     Predicate(Solution),
     Choice(u8),
+    Tuple(Vec<radical::Radical>),
+    Set(BTreeSet<radical::Radical>),
+}
+
+/// Interpretation supplied by the question. Auto leaves ambiguous pairs ungraded.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum AnswerType {
+    #[default]
+    Auto,
+    Interval,
+    Tuple,
+    Set,
+}
+
+impl std::str::FromStr for AnswerType {
+    type Err = &'static str;
+
+    fn from_str(value: &str) -> Result<Self, Self::Err> {
+        match value {
+            "auto" => Ok(Self::Auto),
+            "interval" => Ok(Self::Interval),
+            "tuple" => Ok(Self::Tuple),
+            "set" => Ok(Self::Set),
+            _ => Err("answer_type must be auto, interval, tuple or set"),
+        }
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Domain {
-    Math(char),
+    Math(char, AnswerType),
     Choices(u32),
 }
 
 impl Domain {
-    fn math(letter: char) -> Result<Self, &'static str> {
+    fn math(letter: char, answer_type: AnswerType) -> Result<Self, &'static str> {
         if letter.is_ascii_lowercase() {
-            Ok(Self::Math(letter))
+            Ok(Self::Math(letter, answer_type))
         } else {
             Err("variable must be one lowercase ASCII letter")
         }
+    }
+
+    fn with_options(
+        self,
+        variable: Option<char>,
+        choices: Option<&str>,
+        answer_type: Option<&str>,
+    ) -> Result<Self, &'static str> {
+        if let Some(labels) = choices {
+            if variable.is_some() || answer_type.is_some() {
+                return Err("choose either choices or a mathematical answer type and variable");
+            }
+            return Self::choices(labels);
+        }
+        if variable.is_none() && answer_type.is_none() {
+            return Ok(self);
+        }
+        let (letter, format) = match self {
+            Self::Math(letter, format) => (letter, format),
+            Self::Choices(_) => ('x', AnswerType::Auto),
+        };
+        Self::math(
+            variable.unwrap_or(letter),
+            answer_type.map(str::parse).transpose()?.unwrap_or(format),
+        )
     }
 
     fn choices(labels: &str) -> Result<Self, &'static str> {
@@ -219,7 +270,7 @@ fn compare(a: &Value, b: &Value, domain: Domain) -> Verdict {
         (Value::Scalar(p), Value::Scalar(q)) if p != q => {
             let mut result = Verdict::new(Status::NotEquivalent, "polynomial coefficients differ");
             use num_traits::Zero;
-            if let Domain::Math(variable) = domain
+            if let Domain::Math(variable, _) = domain
                 && p.0.first().filter(|v| !v.is_zero()) != q.0.first().filter(|v| !v.is_zero())
             {
                 // Keep the public witness borrowed, including for configured variables.
@@ -241,6 +292,20 @@ fn compare(a: &Value, b: &Value, domain: Domain) -> Verdict {
         }
         (Value::Predicate(_), Value::Predicate(_)) => {
             Verdict::new(Status::Equivalent, "identical real solution sets")
+        }
+        (Value::Tuple(p), Value::Tuple(q)) => {
+            if p == q {
+                Verdict::new(Status::Equivalent, "same ordered tuple")
+            } else {
+                Verdict::new(Status::NotEquivalent, "tuple lengths or entries differ")
+            }
+        }
+        (Value::Set(p), Value::Set(q)) => {
+            if p == q {
+                Verdict::new(Status::Equivalent, "same finite set")
+            } else {
+                Verdict::new(Status::NotEquivalent, "finite sets have different members")
+            }
         }
         (Value::Choice(a), Value::Choice(b)) if a == b => {
             Verdict::new(Status::Equivalent, "same option label")
@@ -289,7 +354,29 @@ impl Verifier {
 
     /// Declare the single real variable shared by references and candidates.
     pub fn with_variable(config: Config, variable: char) -> Result<Self, &'static str> {
-        Self::build(config, Domain::math(variable)?)
+        Self::with_answer_type(config, variable, AnswerType::Auto)
+    }
+
+    /// Grade both operands under the declared mathematical type.
+    ///
+    /// `variable` names the real indeterminate used in interval predicates.
+    /// Finite-set members and tuple entries must be constants.
+    ///
+    /// ```
+    /// use verimath::{AnswerType, Config, Verifier};
+    ///
+    /// let point = Verifier::with_answer_type(Config::default(), 'x', AnswerType::Tuple)?;
+    /// assert_eq!(point.verify("(1,2)", "(2,1)").equivalent(), Some(false));
+    /// let range = Verifier::with_answer_type(Config::default(), 't', AnswerType::Interval)?;
+    /// assert_eq!(range.verify("(1,2)", "1<t<2").equivalent(), Some(true));
+    /// # Ok::<(), &'static str>(())
+    /// ```
+    pub fn with_answer_type(
+        config: Config,
+        variable: char,
+        answer_type: AnswerType,
+    ) -> Result<Self, &'static str> {
+        Self::build(config, Domain::math(variable, answer_type)?)
     }
 
     /// Grade one selection from the question's distinct uppercase ASCII labels.
@@ -438,6 +525,8 @@ impl Prepared {
             Value::Choice(_) => 1,
             Value::Scalar(p) => p.0.len(),
             Value::Predicate(s) => s.size(),
+            Value::Tuple(v) => v.iter().map(|r| 1 + r.0.len()).sum(),
+            Value::Set(v) => v.iter().map(|r| 1 + r.0.len()).sum(),
         };
         let result = b
             .charge(1 + cost(&self.reference).min(cost(&actual.reference)) as u64)

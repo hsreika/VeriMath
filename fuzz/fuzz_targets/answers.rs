@@ -1,7 +1,7 @@
 #![no_main]
 use libfuzzer_sys::fuzz_target;
 use std::sync::OnceLock;
-use verimath::{Config, Extraction, Status, Verifier};
+use verimath::{AnswerType, Config, Extraction, Status, Verifier};
 
 fuzz_target!(|data: &[u8]| {
     let Ok(s) = std::str::from_utf8(data) else {
@@ -51,6 +51,33 @@ fuzz_target!(|data: &[u8]| {
             result.status,
             Status::Equivalent | Status::Timeout
         ));
+    }
+    static TYPED: OnceLock<[Verifier; 3]> = OnceLock::new();
+    let [point, set, interval] = TYPED.get_or_init(|| {
+        [AnswerType::Tuple, AnswerType::Set, AnswerType::Interval].map(|kind| {
+            Verifier::with_answer_type(
+                Config {
+                    cache_size: 0,
+                    ..Config::default()
+                },
+                'x',
+                kind,
+            )
+            .unwrap()
+        })
+    });
+    for (grader, reference) in [(point, "(0,1)"), (set, "{0,1}"), (interval, "(0,1)")] {
+        let _ = grader.verify(reference, s);
+    }
+    if let [b'C', a, b, ..] = data {
+        let pair = point.verify(&format!("({a},{b})"), &format!("({b},{a})"));
+        let permuted = set.verify(&format!("{{{a},{b}}}"), &format!("{{{b},{a},{a}}}"));
+        if pair.status != Status::Timeout {
+            assert_eq!(pair.equivalent(), Some(a == b));
+        }
+        if permuted.status != Status::Timeout {
+            assert_eq!(permuted.equivalent(), Some(true));
+        }
     }
     // Positive real roots obey sqrt(n*k²) = k*sqrt(n), including zero.
     if let [b'R', n, k, ..] = data {

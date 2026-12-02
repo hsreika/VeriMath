@@ -5,7 +5,7 @@ use std::io::{self, BufRead, Read, Write};
 use serde::{Deserialize, Serialize};
 
 use super::Settings;
-use crate::{Domain, Extraction, Status, Verdict, Verifier};
+use crate::{Extraction, Status, Verdict, Verifier};
 
 const MAX_RECORD_BYTES: usize = 1024 * 1024;
 const MAX_GRADERS: usize = 8;
@@ -27,18 +27,18 @@ struct Record<'a> {
     actual: Cow<'a, str>,
     variable: Option<char>,
     choices: Option<String>,
+    answer_type: Option<String>,
     completion: Option<bool>,
     extraction: Option<String>,
 }
 
 impl Record<'_> {
     fn settings(&self, default: Settings) -> Result<Settings, &'static str> {
-        let domain = match (self.variable, self.choices.as_deref()) {
-            (Some(_), Some(_)) => return Err("choose either variable or choices"),
-            (Some(letter), None) => Domain::math(letter)?,
-            (None, Some(labels)) => Domain::choices(labels)?,
-            (None, None) => default.domain,
-        };
+        let domain = default.domain.with_options(
+            self.variable,
+            self.choices.as_deref(),
+            self.answer_type.as_deref(),
+        )?;
         let extraction = match (self.completion, self.extraction.as_deref()) {
             (Some(_), Some(_)) => return Err("choose either completion or extraction"),
             (_, Some(name)) => name.parse()?,

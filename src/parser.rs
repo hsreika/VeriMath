@@ -4,7 +4,7 @@ use crate::extraction::extract;
 use crate::radical::Radical;
 use crate::relation::{Conjunction, IntervalUnion, Op};
 use crate::term::{Arithmetic, Term};
-use crate::{Budget, Domain, Extraction, Fault, Value};
+use crate::{AnswerType, Budget, Domain, Extraction, Fault, Value};
 
 const TEX_INFIX: &[(&str, Kind<'static>)] = &[
     (r"\cdot", Kind::Mul),
@@ -32,7 +32,11 @@ enum Kind<'a> {
     RParen,
     LBracket,
     RBracket,
-    Separator,
+    Comma,
+    Semicolon,
+    EscapedLeftBrace,
+    EscapedRightBrace,
+    EmptySet,
     LeftSize,
     RightSize,
     In,
@@ -63,6 +67,7 @@ fn lex<'a>(
     mut s: &'a str,
     mut offset: usize,
     variable: char,
+    answer_type: AnswerType,
     b: &mut Budget,
 ) -> Result<Vec<Token<'a>>, Fault> {
     use Kind::*;
@@ -97,6 +102,12 @@ fn lex<'a>(
                 }
                 (Number(&s[..len]), len)
             }
+            b'\\' if answer_type == AnswerType::Set && s.starts_with(r"\{") => {
+                (EscapedLeftBrace, 2)
+            }
+            b'\\' if answer_type == AnswerType::Set && s.starts_with(r"\}") => {
+                (EscapedRightBrace, 2)
+            }
             b'a'..=b'z' | b'A'..=b'Z' | b'\\' => {
                 let start = usize::from(bytes[0] == b'\\');
                 let mut len = start
@@ -106,7 +117,17 @@ fn lex<'a>(
                         .count();
                 (
                     match &s[..len] {
-                        _ if len == 1 && bytes[0] == variable as u8 => Variable,
+                        _ if len == 1
+                            && bytes[0] == variable as u8
+                            && !matches!(answer_type, AnswerType::Set | AnswerType::Tuple) =>
+                        {
+                            Variable
+                        }
+                        r"\emptyset" | r"\varnothing"
+                            if matches!(answer_type, AnswerType::Set | AnswerType::Interval) =>
+                        {
+                            EmptySet
+                        }
                         "in" => In,
                         "inf" | r"\infty" => Infinity,
                         "abs" => Abs,
@@ -158,7 +179,15 @@ fn lex<'a>(
                             ')' => RParen,
                             '[' => LBracket,
                             ']' => RBracket,
-                            ',' | ';' => Separator,
+                            ',' => Comma,
+                            ';' => Semicolon,
+                            '∅' if matches!(
+                                answer_type,
+                                AnswerType::Set | AnswerType::Interval
+                            ) =>
+                            {
+                                EmptySet
+                            }
                             '∈' => In,
                             '∪' => Union,
                             '∞' => Infinity,
@@ -218,21 +247,36 @@ impl<'a> Parser<'a, '_, '_> {
         }
     }
 
-    fn answer(&mut self) -> Result<Value, Fault> {
+    fn answer(&mut self, answer_type: AnswerType) -> Result<Value, Fault> {
+        if matches!(answer_type, AnswerType::Tuple | AnswerType::Set) {
+            return self.collection(answer_type);
+        }
+        if answer_type == AnswerType::Interval && self.take(Kind::EmptySet) {
+            self.end()?;
+            return Ok(Value::Predicate(
+                IntervalUnion::default().finish(self.budget)?,
+            ));
+        }
         if self.peek() == Kind::Variable && self.tokens[1].kind == Kind::In {
             self.cursor += 2;
             return self.interval_union();
         }
         let first = self.tokens[usize::from(self.peek() == Kind::LeftSize)].kind;
         if matches!(first, Kind::LParen | Kind::LBracket)
-            && self.tokens.iter().any(|t| t.kind == Kind::Separator)
+            && self
+                .tokens
+                .iter()
+                .any(|t| matches!(t.kind, Kind::Comma | Kind::Semicolon))
         {
             let last = self.tokens[self.tokens.len() - 2].kind;
             let half_open = matches!(
                 (first, last),
                 (Kind::LParen, Kind::RBracket) | (Kind::LBracket, Kind::RParen)
             );
-            if half_open || self.tokens.iter().any(|t| t.kind == Kind::Union) {
+            if answer_type == AnswerType::Interval
+                || half_open
+                || self.tokens.iter().any(|t| t.kind == Kind::Union)
+            {
                 return self.interval_union();
             }
             return Err(Fault::unsupported(
@@ -243,6 +287,11 @@ impl<'a> Parser<'a, '_, '_> {
         let mut lhs = self.sum(0)?;
         if !matches!(self.peek(), Kind::Relation(_)) {
             self.end()?;
+            if answer_type == AnswerType::Interval {
+                return Err(Fault::unsupported(
+                    "expected an interval or a real predicate",
+                ));
+            }
             return lhs.scalar();
         }
         let mut solution = Conjunction::default();
@@ -256,6 +305,68 @@ impl<'a> Parser<'a, '_, '_> {
         Ok(Value::Predicate(solution.finish(self.budget)?))
     }
 
+    fn collection(&mut self, answer_type: AnswerType) -> Result<Value, Fault> {
+        let set = answer_type == AnswerType::Set;
+        if set && self.take(Kind::EmptySet) {
+            self.end()?;
+            return Ok(Value::Set(Default::default()));
+        }
+        let sized = self.take(Kind::LeftSize);
+        let close = match (answer_type, self.peek()) {
+            (AnswerType::Tuple, Kind::LParen) => Kind::RParen,
+            (AnswerType::Set, Kind::LBrace) if !sized => Kind::RBrace,
+            (AnswerType::Set, Kind::EscapedLeftBrace) => Kind::EscapedRightBrace,
+            _ => {
+                return Err(Fault::unsupported(
+                    "expected a parenthesized tuple or a braced finite set",
+                )
+                .at(self.offset()));
+            }
+        };
+        self.cursor += 1;
+        let end = if sized { Kind::RightSize } else { close };
+        let mut tuple = Vec::new();
+        let mut members = std::collections::BTreeSet::new();
+        let mut count = 0;
+        while self.peek() != end {
+            if count == 64 {
+                return Err(Fault::limit("collection exceeds 64 entries").at(self.offset()));
+            }
+            let pos = self.offset();
+            let entry = self.sum(1)?.into_radical().map_err(|e| e.at(pos))?;
+            count += 1;
+            if set {
+                // Structural ordering is used only for canonical storage. Bound the
+                // search cost by tree size and the entered value's basis length.
+                self.budget
+                    .charge(1 + (members.len() * entry.0.len()) as u64)?;
+                members.insert(entry);
+            } else {
+                tuple.push(entry);
+            }
+            if !self.take(Kind::Comma) {
+                if !set && count == 1 {
+                    return Err(Fault::unsupported("use (value,) for a one-element tuple")
+                        .at(self.offset()));
+                }
+                break;
+            }
+            if set && self.peek() == end {
+                return Err(Fault::parse("expected a set member after the comma").at(self.offset()));
+            }
+        }
+        if sized {
+            self.require(Kind::RightSize, "expected a matching TeX right delimiter")?;
+        }
+        self.require(close, "expected the collection's closing delimiter")?;
+        self.end()?;
+        if set {
+            Ok(Value::Set(members))
+        } else {
+            Ok(Value::Tuple(tuple))
+        }
+    }
+
     fn interval_union(&mut self) -> Result<Value, Fault> {
         let mut union = IntervalUnion::default();
         loop {
@@ -265,7 +376,9 @@ impl<'a> Parser<'a, '_, '_> {
                 self.require(Kind::LParen, "expected an interval opening delimiter")?;
             }
             let lower = self.endpoint(true)?;
-            self.require(Kind::Separator, "expected an interval endpoint separator")?;
+            if !self.take(Kind::Comma) {
+                self.require(Kind::Semicolon, "expected an interval endpoint separator")?;
+            }
             let upper = self.endpoint(false)?;
             if sized {
                 self.require(Kind::RightSize, "expected a matching TeX right delimiter")?;
@@ -313,7 +426,7 @@ impl<'a> Parser<'a, '_, '_> {
     fn end(&self) -> Result<(), Fault> {
         match self.peek() {
             Kind::End => Ok(()),
-            Kind::Separator => {
+            Kind::Comma | Kind::Semicolon => {
                 Err(Fault::unsupported("a sequence of answers is ambiguous").at(self.offset()))
             }
             Kind::Variable | Kind::Number(_) | Kind::LParen | Kind::Frac => Err(
@@ -482,18 +595,18 @@ pub(crate) fn parse(
     }
     budget.charge(1 + input.len() as u64)?;
     let s = extract(input, mode, domain)?;
-    let variable = match domain {
+    let (variable, answer_type) = match domain {
         Domain::Choices(labels) => return choice::parse(input, s, labels, budget),
-        Domain::Math(variable) => variable,
+        Domain::Math(variable, answer_type) => (variable, answer_type),
     };
     let offset = s.as_ptr() as usize - input.as_ptr() as usize;
-    let tokens = lex(s, offset, variable, budget)?;
+    let tokens = lex(s, offset, variable, answer_type, budget)?;
     let value = Parser {
         tokens,
         cursor: 0,
         budget,
     }
-    .answer()?;
+    .answer(answer_type)?;
     budget.charge(0)?;
     Ok(value)
 }

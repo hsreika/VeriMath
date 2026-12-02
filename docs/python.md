@@ -119,6 +119,33 @@ False
 
 ~~~
 
+## Declaring the answer type
+
+The RC13 source build accepts `answer_type`. Obtain the type from the question. Coordinates use ordered tuples, finite lists of distinct solutions use sets, and ranges of real values use intervals. A single response can be valid under more than one interpretation.
+
+~~~pycon
+>>> from verimath import Verifier
+>>> point = Verifier(answer_type="tuple").prepare("(1/2,2)")
+>>> point.verify("(.5,2)").equivalent
+True
+>>> point.verify("(2,.5)").equivalent
+False
+>>> solutions = Verifier(answer_type="set")
+>>> solutions.verify(r"\{1/2,\sqrt{8}\}", "{2sqrt(2),.5,.5}").equivalent
+True
+>>> interval = Verifier(answer_type="interval", variable="t")
+>>> interval.verify("(0,1)", "0 < t < 1").equivalent
+True
+>>> interval.verify("(0,1)", "0 <= t < 1").equivalent
+False
+>>> from verimath.trl import make_reward
+>>> make_reward(answer_type="tuple")(["(2,1)", "(1,2)", "2"], ["(2,1)"] * 3)
+[1.0, 0.0, None]
+
+~~~
+
+Use `python -m verimath --answer-type set "{1,2}" "{2,1}"` for a single pair. Use `"answer_type":"tuple"` in a JSON Lines record for a coordinate question. Each tuple or finite set accepts up to 64 numeric entries. [Full grammar](semantics.md#declaring-the-answer-type) · [Model-answer evaluation](../benchmarks/answer-types.md)
+
 ## Using TRL
 
 Pass `choices="ABCD"` to `make_reward` for a rollout of single-choice questions sharing those labels. For mixed datasets, select the grader using the question's declared answer format. A numeric answer and an option letter can be compared only when the dataset supplies a mapping between them.

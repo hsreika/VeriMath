@@ -43,7 +43,7 @@ impl Term {
         Ok(p.0.into_iter().next().unwrap_or_default())
     }
 
-    fn into_radical(self) -> Result<Radical, Fault> {
+    pub(crate) fn into_radical(self) -> Result<Radical, Fault> {
         match self {
             Self::Radical(r) => Ok(r),
             other => other.constant().map(Radical::rational),

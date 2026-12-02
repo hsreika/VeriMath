@@ -1,18 +1,19 @@
 use std::fs::File;
 use std::io::{self, BufReader, Write};
 
-use crate::{Config, Domain, Extraction, Verifier};
+use crate::{AnswerType, Config, Domain, Extraction, Verifier};
 
 mod jsonl;
 
 const USAGE: &str =
-    "Usage: verimath [--completion | --final-line] [--variable LETTER | --choices LABELS] EXPECTED ACTUAL
-       verimath batch [--completion | --final-line] [--variable LETTER | --choices LABELS] [FILE|-]";
+    "Usage: verimath [--completion | --final-line] [[--variable LETTER] [--answer-type TYPE] | --choices LABELS] EXPECTED ACTUAL
+       verimath batch [--completion | --final-line] [[--variable LETTER] [--answer-type TYPE] | --choices LABELS] [FILE|-]";
 const HELP: &str = "Compare mathematical answers and print JSON verdicts.
 
   --completion  Read a final boxed or declared answer from the candidate.
   --final-line  Require a final line starting with 'Final answer:'.
   --variable    Declare the single real variable (a-z, default x).
+  --answer-type  Interpret mathematical answers as auto, interval, tuple or set.
   --choices     Grade one option from the given uppercase labels, e.g. ABCD.
   --version     Print the version.
 
@@ -20,12 +21,12 @@ Example: verimath \"|2*x-1| <= 3\" \"-1 <= x <= 2\"
 Exit 0 for equivalent, 1 for different, or 2 for an ungraded answer or invalid invocation.
 Run 'verimath batch --help' to grade a JSON Lines file or pipe.";
 const BATCH_HELP: &str =
-    "Usage: verimath batch [--completion | --final-line] [--variable LETTER | --choices LABELS] [FILE|-]
+    "Usage: verimath batch [--completion | --final-line] [[--variable LETTER] [--answer-type TYPE] | --choices LABELS] [FILE|-]
 
 Read one JSON object per line from FILE or standard input. Each object must have
 string fields expected and actual. Optional fields are id (string or integer),
 completion (boolean) or extraction (strict, completion, final_line), and either
-variable or choices. Row settings override flags.
+math fields (variable, answer_type) or choices. Row settings override flags.
 
 Write one ordered JSON object per input line to stdout, with line, optional id,
 and either result or error. A final JSON summary goes to stderr.
@@ -53,7 +54,7 @@ impl Settings {
 
 fn options(mut args: &[String]) -> Result<(Settings, &[String]), &'static str> {
     let mut extraction = Extraction::Strict;
-    let mut domain = None;
+    let (mut variable, mut choices, mut answer_type) = (None, None, None);
     while let Some((flag, rest)) = args.split_first() {
         match flag.as_str() {
             "--" => {
@@ -68,17 +69,20 @@ fn options(mut args: &[String]) -> Result<(Settings, &[String]), &'static str> {
                 extraction = Extraction::FinalLine;
                 args = rest;
             }
-            "--variable" | "--choices" if domain.is_none() => {
+            "--variable" | "--choices" | "--answer-type" => {
                 let (value, tail) = rest.split_first().ok_or(USAGE)?;
-                domain = Some(if flag == "--choices" {
-                    Domain::choices(value)?
-                } else {
-                    Domain::math(
-                        value
-                            .parse()
-                            .map_err(|_| "variable must be one lowercase ASCII letter")?,
-                    )?
-                });
+                match flag.as_str() {
+                    "--variable" if variable.is_none() => {
+                        variable = Some(
+                            value
+                                .parse()
+                                .map_err(|_| "variable must be one lowercase ASCII letter")?,
+                        )
+                    }
+                    "--choices" if choices.is_none() => choices = Some(value.as_str()),
+                    "--answer-type" if answer_type.is_none() => answer_type = Some(value.as_str()),
+                    _ => return Err(USAGE),
+                }
                 args = tail;
             }
             _ if flag.starts_with("--") => return Err(USAGE),
@@ -88,7 +92,11 @@ fn options(mut args: &[String]) -> Result<(Settings, &[String]), &'static str> {
     Ok((
         Settings {
             extraction,
-            domain: domain.unwrap_or(Domain::Math('x')),
+            domain: Domain::Math('x', AnswerType::Auto).with_options(
+                variable,
+                choices,
+                answer_type,
+            )?,
         },
         args,
     ))

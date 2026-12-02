@@ -1,0 +1,94 @@
+"""Check the meaning supplied by the question across the installed interfaces."""
+from fractions import Fraction
+import json
+import subprocess
+import sys
+
+from hypothesis import given, settings, strategies as st
+import pytest
+
+from verimath import Verifier, verify
+from verimath.trl import make_reward
+
+
+def test_same_notation_different_answers():
+    assert verify("(0,1)", "(0,1)").equivalent is None
+    interval = Verifier(answer_type="interval", variable="t")
+    point = Verifier(answer_type="tuple")
+    assert interval.verify("(0,1)", "0 < t < 1").equivalent is True
+    assert interval.verify("(0,1)", "0 < t <= 1").equivalent is False
+    assert interval.verify("[1,1]", "t=1").equivalent is True
+    assert interval.verify("(1,1)", "∅").equivalent is True
+    assert interval.verify(r"\emptyset", "t<t").equivalent is True
+    assert interval.verify("(1,0)", "∅").equivalent is None
+    assert interval.verify("0", "0").side == "expected"
+    assert point.verify("(0,1)", "(1,0)").equivalent is False
+    assert point.verify("(0,1)", "0 < x < 1").equivalent is None
+    assert point.prepare("(0,1)").compare(interval.prepare("(0,1)")).equivalent is None
+    assert Verifier(answer_type="set").verify("(0,1)", "(1,0)").equivalent is None
+
+
+def test_finite_set_and_tuple_syntax():
+    point = Verifier(answer_type="tuple", extraction="final_line")
+    key = point.prepare("(sqrt(8),1/2)")
+    assert key.verify(r"Final answer: $\boxed{\left(2\sqrt{2},.5\right)}$.").equivalent is True
+    assert key.verify("Final answer: (1/2,sqrt(8))").equivalent is False
+    for body in ("(1,)", "()", "(1,2,3)"):
+        assert key.verify("Final answer: " + body).equivalent is False
+    for body in ("1,2", "[1,2]", "(1)", "(1;2)", "(1,,2)", "(1,2)+(3,4)", "(x,1)"):
+        assert key.verify("Final answer: " + body).equivalent is None, body
+    v = Verifier(answer_type="set", completion=True)
+    ref = v.prepare(r"\left\{\frac{1}{2},\sqrt{8},0\right\}")
+    assert ref.verify(r"Final: \boxed{\{2\sqrt{2},-0,.50,1/2\}}.").equivalent is True
+    assert ref.compare(v.prepare("{0,.5}")).equivalent is False
+    assert v.verify("{}", r"\varnothing").equivalent is True
+    assert v.verify("{}", "{0}").equivalent is False
+    assert v.verify("{2,2}", "{2}").equivalent is True
+    for body in ("", "2", "{1,}", r"\{1,2}", r"\left\{1,2\}", "{1;2}", "{{1},2}",
+                 "{1/0,2}", "{x-x,2}", "{1,2} or {3}", "{1,2} ∪ {3}"):
+        assert ref.verify(body).equivalent is None, body
+    assert v.verify("{}", "数学\nFinal answer: {1,?}").offset == len("数学\nFinal answer: {1,".encode())
+
+
+@settings(max_examples=100, deadline=None)
+@given(st.lists(st.fractions(min_value=-10, max_value=10, max_denominator=100),
+                min_size=2, max_size=10))
+def test_collections_match_fraction_and_python_container_equality(values):
+    reordered = list(reversed(values))
+    altered = [*values[1:], Fraction(25)]  # Outside the generation range.
+    for name, container, delimiters in [("tuple", tuple, "()"), ("set", set, "{}")]:
+        def render(xs):
+            return delimiters[0] + ",".join(map(str, xs)) + delimiters[1]
+        grader = Verifier(answer_type=name)
+        groups = [reordered, [values[0], *values], altered]
+        results = grader.verify_batch([(render(values), render(xs)) for xs in groups])
+        assert [r.equivalent for r in results] == [container(values) == container(xs) for xs in groups]
+
+
+def test_collection_limits_and_row_overrides():
+    v = Verifier(answer_type="set")
+    assert v.verify("{1}", "{" + ",".join(["1"]*64) + "}").equivalent is True
+    bad, good = v.verify_batch([("{1}", "{" + ",".join(["1"]*65) + "}"), ("{1}", "{2}")])
+    assert (bad.status, bad.side, good.equivalent) == ("resource_limit_exceeded", "actual", False)
+    for limits in (dict(tokens=3), dict(depth=0), dict(work=5)):
+        assert Verifier(answer_type="tuple", **limits).verify("(0,1)", "(0,1)").status == "resource_limit_exceeded"
+    with pytest.raises(ValueError, match="answer_type"):
+        Verifier(answer_type="guess")
+    with pytest.raises(ValueError, match="either"):
+        Verifier(answer_type="set", choices="AB")
+    reward = make_reward(answer_type="tuple", extraction="final_line")
+    assert reward(["Final answer: (1,2)", "Final answer: (2,1)", "(1,2)"], ["(1,2)"]*3) == [1.,0.,None]
+    cmd = [sys.executable, "-Im", "verimath"]
+    assert subprocess.run([*cmd, "--answer-type", "set", "{1,2}", "{2,1}"], capture_output=True).returncode == 0
+    rows = [dict(expected="(0,1)", actual="0<t<1"),
+            dict(expected="(0,1)", actual="(1,0)", answer_type="tuple"),
+            dict(expected=r"\{1,2\}", actual="{2,1}", answer_type="set"),
+            dict(expected="B", actual="B", choices="AB"),
+            dict(expected="(0,1)", actual="(0,1)", answer_type="auto"),
+            dict(expected="1", actual="1", answer_type="set", choices="AB")]
+    run = subprocess.run([*cmd, "batch", "--variable", "t", "--answer-type", "interval"],
+        input=b"\n".join(json.dumps(row).encode() for row in rows), capture_output=True)
+    output = [json.loads(line) for line in run.stdout.splitlines()]
+    assert run.returncode == 2 and output[-1]["error"]["code"] == "invalid_record"
+    assert [row["result"]["status"] for row in output[:-1]] == [
+        "equivalent", "not_equivalent", "equivalent", "equivalent", "unsupported_expression"]
