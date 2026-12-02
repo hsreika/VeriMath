@@ -2,6 +2,8 @@
 
 ## Main
 
+- Open a self-contained answer checker offline or import the same Rust engine from a browser ES module. [Download and integration guide](docs/browser.md)
+
 - Node RC44 adds reusable question rules and an installable npm tarball. It returns a parse failure for an unpaired Unicode surrogate in a completion. [TypeScript quick start](docs/node.md) · [Dataset and regression measurements](benchmarks/node-rubrics.md)
 
 - Call the Rust grader from JavaScript or TypeScript through a portable Node.js bundle with four extraction policies and structured verdicts. [Quick start](docs/node.md)

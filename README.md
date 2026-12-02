@@ -14,6 +14,8 @@ When `equivalent` is `None`, read `status` to distinguish unsupported math, a ma
 
 ## Get your first verdict
 
+**Open the offline answer checker.** Download the single HTML file from a successful browser build and open it locally. Try an answer or a worked solution and see the verdict, reason and source location. The file includes the Rust grader and works offline. [Download instructions and demo](docs/browser.md)
+
 **Install the Python library and CLI** in your Python environment. The public RC33 wheels support regular CPython 3.10+ and free-threaded CPython 3.14 and 3.15 on Windows x64, Apple Silicon macOS 11+, and Linux x86-64 or ARM64 with glibc 2.17+. [Release files](https://github.com/hsreika/VeriMath/releases/tag/v0.1.0-rc.33) · [Build options and supported features](#choose-a-build)
 
 ~~~sh

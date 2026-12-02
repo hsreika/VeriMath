@@ -1,0 +1,107 @@
+{
+  "dataset_revision": "3101c7d5072418e28b9008a6636bde82a006892c",
+  "source_sha256": {
+    "test.jsonl": "3730d312f6e3440559ace48831e51066acaca737f6eabec99bccb9e4b3c39d14",
+    "example_model_solutions.jsonl": "4bc62db838f8418365d51c627bd66294cbdca9fb7f01519cb13f0dce8c51580b"
+  },
+  "rows": 5276,
+  "input_sha256": "afc90edec4d6481117689b2c2d5dd9c888999129f4d617708a8311916ceb24b2",
+  "normalized_output_sha256": "a961b106246e098de164bfcac5997a72bb2720823d8f2067a093f59c32decaa1",
+  "statuses": {
+    "not_equivalent": 3260,
+    "equivalent": 2001,
+    "inconclusive": 11,
+    "parse_failure": 4
+  },
+  "system": "Windows-11-10.0.26200-SP0",
+  "processor": "AMD64 Family 25 Model 116 Stepping 1, AuthenticAMD",
+  "python": "3.12.16",
+  "playwright": "1.65.3",
+  "native_cli": "verimath 0.1.0-rc.43",
+  "python_binding": "0.1.0rc43",
+  "wasm_bytes": 537658,
+  "checker_bytes": 855105,
+  "engines": {
+    "chromium": {
+      "version": "159.0.8154.6",
+      "first_verdict_ms": [
+        28.399999998509884,
+        20,
+        20.299999997019768,
+        19.599999997764826,
+        21.699999999254942,
+        20.300000000745058,
+        20
+      ],
+      "median_first_verdict_ms": 20.299999997019768,
+      "warm_batch_ms": [
+        30.600000001490116,
+        32,
+        32.099999997764826,
+        28.5,
+        28,
+        31.699999999254942,
+        37.100000001490116
+      ],
+      "median_rows_per_second": 166435.3312341957
+    },
+    "firefox": {
+      "version": "159.0",
+      "first_verdict_ms": [
+        158,
+        109,
+        152,
+        106,
+        106,
+        114,
+        110
+      ],
+      "median_first_verdict_ms": 110,
+      "warm_batch_ms": [
+        41,
+        41,
+        41,
+        42,
+        38,
+        46,
+        36
+      ],
+      "median_rows_per_second": 128682.9268292683
+    },
+    "webkit": {
+      "version": "27.2",
+      "first_verdict_ms": [
+        45,
+        59,
+        40,
+        47,
+        42,
+        44,
+        47
+      ],
+      "median_first_verdict_ms": 45,
+      "warm_batch_ms": [
+        37,
+        33,
+        36,
+        34,
+        33,
+        35,
+        37
+      ],
+      "median_rows_per_second": 150742.85714285713
+    }
+  },
+  "python_native": {
+    "warm_batch_ms": [
+      13.16709999809973,
+      11.447699998825556,
+      11.930099997698562,
+      12.237000002642162,
+      10.807299997395603,
+      10.873600000195438,
+      10.78110000162269
+    ],
+    "median_rows_per_second": 460878.6044831081
+  }
+}

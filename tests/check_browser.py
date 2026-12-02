@@ -1,0 +1,123 @@
+"""Exercise both browser distributions in Chromium, Firefox and WebKit."""
+import argparse
+from contextlib import contextmanager
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+import json
+from pathlib import Path
+from threading import Thread
+
+from playwright.sync_api import expect, sync_playwright
+
+ROOT = Path(__file__).resolve().parents[1]
+ENGINES = ("chromium", "firefox", "webkit")
+
+
+@contextmanager
+def serve_module(directory):
+    class Handler(SimpleHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+
+        def do_GET(self):
+            if self.path == "/":
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html")
+                self.end_headers()
+                self.wfile.write(b"<!doctype html><title>Module test</title>")
+            else:
+                super().do_GET()
+
+    with ThreadingHTTPServer(("127.0.0.1", 0), partial(Handler, directory=directory)) as server:
+        thread = Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            yield f"http://127.0.0.1:{server.server_port}"
+        finally:
+            server.shutdown()
+            thread.join()
+
+
+def load_module(page, origin):
+    page.goto(origin)
+    page.evaluate("""async () => {
+        const module = await import("./verimath.js");
+        await module.default();
+        window.verimath = module;
+    }""")
+
+
+def check_file(browser, checker):
+    with browser.new_context(offline=True, viewport={"width": 360, "height": 800}) as context:
+        page = context.new_page()
+        errors, network = [], []
+        page.on("pageerror", lambda err: errors.append(str(err)))
+        page.on("request", lambda req: network.append(req.url) if req.url.startswith(("http:", "https:")) else None)
+        page.goto(checker.as_uri())
+        verdict = page.locator("#verdict")
+        expect(verdict).to_have_text("Equivalent")
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        for example, title in [("choice", "Different"), ("conflict", "Needs review"), ("angle", "Equivalent")]:
+            page.get_by_label("Load an example").select_option(example)
+            expect(verdict).to_have_text(title)
+        page.get_by_label("Submitted answer").fill("pi/3")
+        expect(verdict).to_have_text("Ready to check")
+        submit = page.get_by_role("button", name="Check answer")
+        submit.focus()
+        submit.press("Enter")
+        expect(verdict).to_have_text("Needs review")
+        abstention = json.loads(page.locator("#json").text_content())
+        assert abstention["equivalent"] is None and abstention["side"] == "actual"
+        page.get_by_label("Reference unit").fill("bogus")
+        submit.click()
+        expect(verdict).to_have_text("Invalid rule")
+        page.get_by_label("Load an example").select_option("fraction")
+        expect(verdict).to_have_text("Equivalent")
+        page.get_by_label("Submitted answer").fill("π + ☃")
+        submit.click()
+        expect(page.locator("#location")).to_have_text("Submitted answer · UTF-8 byte 5")
+        page.get_by_text("View result JSON").click()
+        expect(page.locator("#json")).to_be_visible()
+        assert json.loads(page.locator("#json").text_content())["offset"] == 5
+        assert not errors, errors
+        assert not network, network
+
+
+def check_module(browser, origin):
+    def fixture(name):
+        return json.loads((ROOT / "fixtures" / f"{name}.json").read_text(encoding="utf-8"))
+
+    with browser.new_page() as page:
+        load_module(page, origin)
+        contract = fixture("contract")
+        results = page.evaluate("""rows => rows.map(row => {
+            const r = verimath.verify(row.expected, row.actual, row.completion ? "completion" : "strict");
+            return [r.status, r.equivalent];
+        })""", contract)
+        for row, result in zip(contract, results, strict=True):
+            assert result == [row["status"], {"equivalent": True, "not_equivalent": False}.get(row["status"])], row
+        declarations = fixture("completions") + fixture("answer-headings")
+        results = page.evaluate("""rows => rows.map(row => ["completion", "final_line"].map(extraction =>
+            verimath.createVerifier({extraction, choices: row.choices})(row.expected, row.actual).equivalent
+        ))""", declarations)
+        for row, result in zip(declarations, results, strict=True):
+            assert result == [row["completion"], row["final_line"]], row["id"]
+        return len(contract) + 2 * len(declarations)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--dist", type=Path, default=ROOT / "dist")
+    parser.add_argument("--engine", choices=ENGINES, action="append")
+    args = parser.parse_args()
+    dist = args.dist.resolve()
+    with serve_module(dist / "browser") as origin, sync_playwright() as pw:
+        for name in args.engine or ENGINES:
+            with getattr(pw, name).launch() as browser:
+                check_file(browser, dist / "verimath-checker.html")
+                count = check_module(browser, origin)
+                print(f"{name} {browser.version}: offline UI and {count} module decisions passed", flush=True)
+
+
+if __name__ == "__main__":
+    main()

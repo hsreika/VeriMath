@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+  <title>Answer checker · VeriMath</title>
+  <style>
+    * { box-sizing: border-box; }
+    :root { color-scheme: light; font: 16px/1.55 "Inter", "Segoe UI", sans-serif; color: #1a302a; background: #f8f8f1; }
+    body { margin: 0; }
+    header, main, footer { width: min(1120px, calc(100% - 64px)); margin-inline: auto; }
+    header { padding: 23px 0 20px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #c5cdc0; }
+    .brand { display: inline-flex; align-items: center; gap: 10px; font-size: 23px; font-weight: 680; letter-spacing: -.065em; }
+    .mark { display: grid; place-items: center; width: 29px; height: 29px; background: #204f40; border-radius: 5px; color: white; font: italic 22px Georgia, serif; }
+    .local { color: #4b6557; font-size: 13px; }
+    .intro { display: flex; align-items: end; justify-content: space-between; gap: 24px; margin: 48px 0 28px; }
+    h1, h2 { margin: 0; font-family: "Instrument Serif", Georgia, serif; font-weight: 400; letter-spacing: -.045em; line-height: 1.05; }
+    h1 { font-size: clamp(44px, 6vw, 74px); }
+    .workspace { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+    form, .result { min-width: 0; border-radius: 12px; padding: clamp(20px, 3vw, 34px); }
+    form { background: #fffefa; border: 1px solid #cbd2c6; display: grid; gap: 17px; }
+    label, .legend { display: block; margin-bottom: 6px; font-size: 13px; font-weight: 650; }
+    select, input, textarea, button { font: inherit; }
+    select, input[type=text], textarea { display: block; width: 100%; min-width: 0; color: #20382e; background: #fff; border: 1px solid #9eac9e; border-radius: 5px; padding: 10px 12px; }
+    select { min-height: 45px; padding-right: 24px; }
+    textarea, input[type=text], pre, code { font-family: "IBM Plex Mono", Consolas, ui-monospace, monospace; }
+    textarea { resize: vertical; min-height: 61px; line-height: 1.5; font-size: 16px; }
+    .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .options { padding: 14px; border-left: 3px solid #94aa97; background: #f1f4ed; }
+    .checkbox { display: flex; align-items: center; gap: 8px; margin: 9px 0 0; font-weight: 450; }
+    input[type=checkbox] { accent-color: #225c45; width: 17px; height: 17px; }
+    button { justify-self: start; border: 0; border-radius: 5px; padding: 11px 23px; background: #205442; color: white; font-weight: 640; cursor: pointer; }
+    button:hover { background: #143b2e; }
+    button:disabled { opacity: .55; cursor: wait; }
+    :focus-visible { outline: 3px solid #39866b; outline-offset: 3px; }
+    .result { position: relative; background: #19372e; color: #edf3df; min-height: 310px; border-top: 6px solid #aad4a3; }
+    .result[data-state=different] { border-color: #ffbb91; }
+    .result[data-state=review], .result[data-state=error] { border-color: #f5db8c; }
+    .result[data-state=pending] { border-color: #97aaa0; }
+    .result h2 { margin: 21px 0 12px; font-size: clamp(40px, 5vw, 58px); overflow-wrap: anywhere; }
+    .result p { margin: 0 0 14px; overflow-wrap: anywhere; }
+    .location { color: #d0dfc9; font-size: 14px; }
+    .result details { margin-top: 28px; border-top: 1px solid #547167; padding-top: 14px; }
+    summary { cursor: pointer; width: fit-content; font-size: 14px; }
+    .result pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; }
+    footer { border-top: 1px solid #c5cdc0; margin-top: 36px; padding: 14px 0 26px; color: #53675b; }
+    footer pre { font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 20rem; overflow: auto; }
+    [hidden] { display: none !important; }
+    @media (max-width: 740px) {
+      header, main, footer { width: calc(100% - 32px); }
+      .intro { display: grid; margin: 30px 0 18px; gap: 16px; }
+      .workspace { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+      .result { min-height: auto; }
+      .pair { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header><span class="brand"><span class="mark" aria-hidden="true">v</span>VeriMath</span><span class="local">Runs on this device</span></header>
+  <main>
+    <div class="intro"><h1>Answer checker</h1>
+      <div><label for="example">Load an example</label>
+        <select id="example"><option value="fraction">Equivalent fractions</option><option value="angle">Angle conversion</option><option value="choice">A different choice</option><option value="conflict">Conflicting answers</option><option value="custom" hidden>Custom input</option></select>
+      </div>
+    </div>
+    <div class="workspace">
+      <form id="checker">
+        <div><label for="expected">Answer key</label><textarea rows="1" id="expected" spellcheck="false">1/2</textarea></div>
+        <div><label for="actual">Submitted answer</label><textarea rows="3" id="actual" spellcheck="false">0.5</textarea></div>
+        <div class="pair">
+          <div><label for="kind">Grading rule</label><select id="kind"><option value="auto">Exact math</option><option value="unit">Measurement</option><option value="choices">Multiple choice</option><option value="interval">Interval</option><option value="ratio">Ratio</option><option value="tuple">Ordered tuple</option><option value="set">Finite set</option><option value="mixed_number">Mixed number</option></select></div>
+          <div><label for="extraction">Answer format</label><select id="extraction"><option value="strict">Answer only</option><option value="completion">Worked solution</option><option value="final_line">Final answer line</option><option value="gsm8k">GSM8K</option></select></div>
+        </div>
+        <div class="options" id="unitOptions" hidden>
+          <div class="pair"><div><label for="unit">Reference unit</label><input id="unit" type="text" value="deg" spellcheck="false"></div>
+          <div><label for="tolerance">Absolute tolerance</label><input id="tolerance" type="text" placeholder="0" spellcheck="false"></div></div>
+          <label class="checkbox"><input type="checkbox" id="requiredUnit" checked>Require a unit on the submission</label>
+        </div>
+        <div class="options" id="choiceOptions" hidden><label for="choices">Allowed labels</label><input id="choices" type="text" value="ABCDE" spellcheck="false"></div>
+        <button id="check" type="submit" disabled>Check answer</button>
+      </form>
+      <section class="result" data-state="pending" aria-label="Grading result">
+        <span class="legend">Verdict</span>
+        <div role="status" aria-live="polite" aria-atomic="true"><h2 id="verdict">Loading…</h2><p id="message"></p><p id="location" class="location" hidden></p></div>
+        <details id="details" hidden><summary>View result JSON</summary><pre id="json"></pre></details>
+      </section>
+    </div>
+    <noscript><p>Enable JavaScript to run the local WebAssembly grader.</p></noscript>
+  </main>
+  <footer><details><summary>Licenses</summary><pre>__LICENSE_TEXT__</pre></details></footer>
+  <script type="module">
+/*__VERIMATH_MODULE__*/
+
+const element = id => document.getElementById(id);
+const form = element("checker");
+const examples = {
+    fraction: ["1/2", "0.5", "auto", "strict"],
+    angle: ["60°", "(pi/3) rad", "unit", "strict"],
+    choice: ["B", "The correct answer is C", "choices", "completion"],
+    conflict: ["3", "Final answer: 2\nFinal answer: 3", "auto", "completion"],
+};
+
+function show(state, title, message = "", result = null) {
+    document.querySelector(".result").dataset.state = state;
+    element("verdict").textContent = title;
+    element("message").textContent = message;
+    const location = element("location");
+    location.hidden = !result?.side;
+    location.textContent = result?.side ? (result.side === "actual" ? "Submitted answer" : "Answer key")
+        + (result.offset == null ? "" : " · UTF-8 byte " + result.offset) : "";
+    element("details").hidden = result === null;
+    element("json").textContent = result === null ? "" : JSON.stringify(result, null, 2);
+}
+
+function showOptions() {
+    element("unitOptions").hidden = element("kind").value !== "unit";
+    element("choiceOptions").hidden = element("kind").value !== "choices";
+}
+
+function check() {
+    const kind = element("kind").value;
+    const options = { extraction: element("extraction").value };
+    if (kind === "unit") {
+        options.unit = element("unit").value.trim();
+        options.requireUnit = element("requiredUnit").checked;
+        if (element("tolerance").value.trim()) options.absTol = element("tolerance").value.trim();
+    } else if (kind === "choices") {
+        options.choices = element("choices").value.trim();
+    } else {
+        options.answerType = kind;
+    }
+    try {
+        const result = createVerifier(options)(element("expected").value, element("actual").value);
+        if (result.equivalent === true) show("match", "Equivalent", result.message, result);
+        else if (result.equivalent === false) show("different", "Different", result.message, result);
+        else show("review", "Needs review", result.message, result);
+    } catch (error) {
+        show("error", error instanceof TypeError ? "Invalid rule" : "Grading failed", error.message);
+    }
+}
+
+try {
+    const binary = atob("__WASM_BASE64__");
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < bytes.length; i++) bytes[i] = binary.charCodeAt(i);
+    initSync({ module: bytes });
+    element("check").disabled = false;
+    form.addEventListener("submit", event => { event.preventDefault(); check(); });
+    form.addEventListener("input", () => {
+        element("example").value = "custom";
+        showOptions();
+        show("pending", "Ready to check");
+    });
+    element("example").addEventListener("change", event => {
+        const example = examples[event.target.value];
+        if (!example) return;
+        [element("expected").value, element("actual").value, element("kind").value, element("extraction").value] = example;
+        element("unit").value = "deg";
+        element("requiredUnit").checked = true;
+        element("tolerance").value = "";
+        element("choices").value = "ABCDE";
+        showOptions();
+        check();
+    });
+    check();
+    performance.mark("verimath-first-verdict");
+} catch (error) {
+    show("error", "Unable to start", error.message);
+}
+  </script>
+</body>
+</html>

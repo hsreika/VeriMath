@@ -18,6 +18,17 @@ jobs:
           tar -xzf "$RUNNER_TEMP/bindgen.tar.gz" -C "$RUNNER_TEMP" "$name/wasm-bindgen"
           echo "$RUNNER_TEMP/$name" >> "$GITHUB_PATH"
       - run: node bindings-node/build.mjs
+      - run: node bindings-node/build.mjs --browser
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: verimath-browser
+          path: dist/browser/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: dist/verimath-checker.html
+          archive: false
+          if-no-files-found: error
       - name: Pack the installable Node module
         run: npm pack ./dist/node --pack-destination dist
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -67,3 +78,23 @@ jobs:
           npm install --offline --ignore-scripts --no-fund --no-audit "$repo"/dist/*.tgz
           npx --yes --package typescript@5.9.3 tsc --strict --module nodenext --target es2022 node-types.mts
           node node-types.mjs
+  browser:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v5
+        with:
+          name: verimath-browser
+          path: dist/browser
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: verimath-checker.html
+          path: dist
+          skip-decompress: true
+      - run: python -m pip install playwright==1.65.3
+      - run: python -m playwright install --with-deps --only-shell chromium firefox webkit
+      - run: python tests/check_browser.py

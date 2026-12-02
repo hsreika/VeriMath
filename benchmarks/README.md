@@ -1,5 +1,7 @@
 # VeriMath benchmarks
 
+The offline browser checker returned its first verdict in 20–110 ms across three desktop engines. All three matched the native CLI on 5,276 GSM8K responses. [Browser measurements and recording](browser-grading.md)
+
 A question-by-question review found eight correct submissions among 26 numerical disagreements with OpenR1 keys. Three constructed answers received credit for repeating defective keys. [Calculations, benchmark and recording](rational-key-review.md)
 
 The Node.js WebAssembly bundle and native Rust CLI returned identical diagnostics on 5,276 GSM8K submissions. The benchmark measures complete single-worker runs from process startup through the last output row. [Timings and recording](node-gsm8k.md)

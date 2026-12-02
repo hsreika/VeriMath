@@ -2,6 +2,8 @@
 
 ## Current source build
 
+The standalone HTML checker and browser module run the Rust engine in Chromium, Firefox and WebKit. Each engine matched all verdicts and diagnostics from the native CLI on 5,276 archived responses. [Browser quick start](browser.md) · [Timings and recording](../benchmarks/browser-grading.md)
+
 A review of all 26 disagreements in the 500-question rational sample found eight correct final answers that exact agreement with the stored key would reject. Eleven questions remain outside binary scoring. [Calculations, reviewed cases and recording](../benchmarks/rational-key-review.md)
 
 Node RC44 ships typed question rubrics and an installable package. Its choice verdicts matched the native Python binding on 97,975 AQuA rationales. A malformed-Unicode completion that previously earned credit now returns a parse failure. [Results and recording](../benchmarks/node-rubrics.md)
