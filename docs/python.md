@@ -369,6 +369,27 @@ True
 
 Use `python -m verimath --answer-type mixed_number "2 1/4" "9/4"` from the CLI. A JSONL record can set `"answer_type":"mixed_number"` for an individual question. [Grammar](semantics.md#mixed-numbers) · [Field evaluation](../benchmarks/mixed-numbers.md)
 
+### Mixed numbers with units or a tolerance
+
+RC35 can use the mixed-number spelling with a question's declared unit. For the basement pump problem, the key is in hours. The two submissions below give the same duration.
+
+~~~pycon
+>>> from verimath import Verifier
+>>> pump = Verifier(answer_type="mixed_number", unit="h", require_unit=True, completion=True)
+>>> duration = pump.prepare(r"1\frac{3}{4}")
+>>> duration.verify(r"The pump time is \(\boxed{\dfrac{7}{4}}\) hours.").equivalent
+True
+>>> duration.verify("105 min").equivalent
+True
+>>> duration.verify("105 h").equivalent
+False
+>>> duration.verify("1 3/4").status
+'inconclusive'
+
+~~~
+
+Use `abs_tol="0.01"` if the question permits an absolute error of 0.01 hours. The verifier converts both values to hours before applying the bound. Without a declared unit, the tolerance applies directly to the rational values. A bare reference uses the declared unit even when the candidate must state a unit. [Exact grammar](semantics.md#mixed-numbers) · [Field benchmark](../benchmarks/mixed-quantities.md)
+
 ## Grading ordered ratios
 
 Use RC25 or newer when the question specifies relative amounts in a known order. For a recipe that lists flour, sugar and butter in that order, positive rescaling preserves the answer.

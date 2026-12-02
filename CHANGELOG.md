@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-rc.35
+
+- Combine mixed-number answer notation with declared units, required labels and absolute tolerances. [Usage](docs/python.md#mixed-numbers-with-units-or-a-tolerance) · [Field evaluation](benchmarks/mixed-quantities.md)
+
 ## 0.1.0-rc.34
 
 - Grade signed schoolbook mixed numbers against exact rational expressions with `answer_type="mixed_number"`. [Examples](docs/python.md#grading-mixed-numbers) · [OpenR1 benchmark](benchmarks/mixed-numbers.md)

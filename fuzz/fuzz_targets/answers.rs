@@ -120,6 +120,13 @@ fuzz_target!(|data: &[u8]| {
             }
         }
     }
+    static MIXED_DURATION: OnceLock<Verifier> = OnceLock::new();
+    let mixed_duration = MIXED_DURATION.get_or_init(|| {
+        Verifier::with_mixed_number(Config::default(), Some("h"), None, true).unwrap()
+    });
+    if let Some(offset) = mixed_duration.verify("1 1/2", s).offset {
+        assert!(s.is_char_boundary(offset));
+    }
     static NUMERIC: OnceLock<Verifier> = OnceLock::new();
     let numeric = NUMERIC
         .get_or_init(|| Verifier::with_absolute_tolerance(Config::default(), "0.01").unwrap());

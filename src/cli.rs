@@ -8,8 +8,8 @@ use crate::{Config, Domain, Extraction, Verifier};
 mod jsonl;
 
 const USAGE: &str =
-    "Usage: verimath [--completion | --final-line | --gsm8k] [[--variable LETTER] [--answer-type TYPE] | --choices LABELS | --unit UNIT [--require-unit] [--abs-tol DECIMAL] | --abs-tol DECIMAL] EXPECTED ACTUAL
-       verimath explain [OPTIONS] EXPECTED ACTUAL\n       verimath explain --line N [OPTIONS] [FILE|-]\n       verimath batch [--workers N] [--review] [--completion | --final-line | --gsm8k] [[--variable LETTER] [--answer-type TYPE] | --choices LABELS | --unit UNIT [--require-unit] [--abs-tol DECIMAL] | --abs-tol DECIMAL] [FILE|-]";
+    "Usage: verimath [--completion | --final-line | --gsm8k] [[--variable LETTER] [--answer-type TYPE] | --choices LABELS | --unit UNIT [--require-unit] [--abs-tol DECIMAL] [--answer-type mixed_number] | --abs-tol DECIMAL [--answer-type mixed_number]] EXPECTED ACTUAL
+       verimath explain [OPTIONS] EXPECTED ACTUAL\n       verimath explain --line N [OPTIONS] [FILE|-]\n       verimath batch [--workers N] [--review] [--completion | --final-line | --gsm8k] [[--variable LETTER] [--answer-type TYPE] | --choices LABELS | --unit UNIT [--require-unit] [--abs-tol DECIMAL] [--answer-type mixed_number] | --abs-tol DECIMAL [--answer-type mixed_number]] [FILE|-]";
 const HELP: &str = "Compare mathematical answers and print JSON verdicts.
 
   --completion  Read a final boxed or declared answer from the candidate.
@@ -23,12 +23,12 @@ Example: verimath \"|2*x-1| <= 3\" \"-1 <= x <= 2\"
 Exit 0 for equivalent, 1 for different, or 2 for an ungraded answer or invalid invocation.
 Run 'verimath explain --help' to inspect a verdict or 'verimath batch --help' to grade a dataset.";
 const BATCH_HELP: &str =
-    "Usage: verimath batch [--workers N] [--review] [--completion | --final-line | --gsm8k] [[--variable LETTER] [--answer-type TYPE] | --choices LABELS | --unit UNIT [--require-unit] [--abs-tol DECIMAL] | --abs-tol DECIMAL] [FILE|-]
+    "Usage: verimath batch [--workers N] [--review] [--completion | --final-line | --gsm8k] [[--variable LETTER] [--answer-type TYPE] | --choices LABELS | --unit UNIT [--require-unit] [--abs-tol DECIMAL] [--answer-type mixed_number] | --abs-tol DECIMAL [--answer-type mixed_number]] [FILE|-]
 
 Read one JSON object per line from FILE or standard input. Each object must have
 string fields expected and actual. Optional fields are id (string or integer),
 completion (boolean) or extraction (strict, completion, final_line, gsm8k), and either
-math fields (variable, answer_type), choices, or numeric fields (unit and abs_tol as strings,\nrequire_unit as a boolean). Row settings override flags.
+math fields (variable, answer_type), choices, or numeric fields (unit and abs_tol as strings,\nrequire_unit as a boolean). Numeric settings also accept answer_type mixed_number. Row settings override flags.
 
 Write one ordered JSON object per input line to stdout, with line, optional id,
 and either result or error. A final JSON summary goes to stderr.

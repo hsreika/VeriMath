@@ -234,6 +234,7 @@ enum Domain {
     Numeric {
         unit: Option<Unit>,
         require_unit: bool,
+        mixed_numbers: bool,
         tolerance: Option<Arc<algebra::Q>>,
     },
 }
@@ -264,14 +265,35 @@ impl Domain {
             && variable.is_none()
             && choices.is_none()
             && answer_type.is_none();
-        if abs_tol.is_some() || unit.is_some() || require_unit == Some(true) || override_requirement
+        let mixed = answer_type == Some("mixed_number");
+        if abs_tol.is_some()
+            || unit.is_some()
+            || require_unit == Some(true)
+            || override_requirement
+            || (mixed && matches!(self, Self::Numeric { .. }))
         {
-            if choices.is_some() || variable.is_some() || answer_type.is_some() {
+            if choices.is_some()
+                || variable.is_some()
+                || !matches!(answer_type, None | Some("auto" | "mixed_number"))
+            {
                 return Err(
-                    "choose numeric settings (abs_tol or unit) or a mathematical or choice domain",
+                    "numeric settings accept auto or mixed_number without variables or choices",
                 );
             }
-            return self.numeric(unit, abs_tol, require_unit);
+            let inherited = matches!(
+                self,
+                Self::Math(_, AnswerType::MixedNumber)
+                    | Self::Numeric {
+                        mixed_numbers: true,
+                        ..
+                    }
+            );
+            return self.numeric(
+                unit,
+                abs_tol,
+                require_unit,
+                mixed || (answer_type.is_none() && inherited),
+            );
         }
         if let Some(labels) = choices {
             if variable.is_some() || answer_type.is_some() {
@@ -297,6 +319,7 @@ impl Domain {
         unit: Option<&str>,
         tolerance: Option<&str>,
         require_unit: Option<bool>,
+        mixed_numbers: bool,
     ) -> Result<Self, &'static str> {
         let unit = unit
             .map(|s| Unit::parse(s).ok_or("unknown declared unit"))
@@ -307,6 +330,7 @@ impl Domain {
                 unit: old_unit,
                 tolerance: old_tolerance,
                 require_unit: old_required,
+                ..
             } => (
                 unit.or(*old_unit),
                 tolerance.or_else(|| old_tolerance.clone()),
@@ -321,6 +345,7 @@ impl Domain {
             unit,
             tolerance,
             require_unit: required,
+            mixed_numbers,
         })
     }
 
@@ -556,7 +581,10 @@ impl Verifier {
     /// # Ok::<(), &'static str>(())
     /// ```
     pub fn with_absolute_tolerance(config: Config, abs_tol: &str) -> Result<Self, &'static str> {
-        Self::build(config, Domain::DEFAULT.numeric(None, Some(abs_tol), None)?)
+        Self::build(
+            config,
+            Domain::DEFAULT.numeric(None, Some(abs_tol), None, false)?,
+        )
     }
 
     /// Grade quantities in the unit supplied by the question. Bare values and
@@ -577,7 +605,30 @@ impl Verifier {
     ) -> Result<Self, &'static str> {
         Self::build(
             config,
-            Domain::DEFAULT.numeric(Some(unit), abs_tol, Some(require_unit))?,
+            Domain::DEFAULT.numeric(Some(unit), abs_tol, Some(require_unit), false)?,
+        )
+    }
+
+    /// Accept exact mixed-number notation with an optional declared unit and absolute tolerance.
+    ///
+    /// ```
+    /// use verimath::{Config, Verifier};
+    /// let time = Verifier::with_mixed_number(Config::default(), Some("h"), None, true)?;
+    /// assert_eq!(time.verify("1 3/4", "105 min").equivalent(), Some(true));
+    /// # Ok::<(), &'static str>(())
+    /// ```
+    pub fn with_mixed_number(
+        config: Config,
+        unit: Option<&str>,
+        abs_tol: Option<&str>,
+        require_unit: bool,
+    ) -> Result<Self, &'static str> {
+        if unit.is_none() && abs_tol.is_none() && !require_unit {
+            return Self::with_answer_type(config, 'x', AnswerType::MixedNumber);
+        }
+        Self::build(
+            config,
+            Domain::DEFAULT.numeric(unit, abs_tol, Some(require_unit), true)?,
         )
     }
 

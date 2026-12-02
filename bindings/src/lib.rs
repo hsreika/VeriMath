@@ -271,9 +271,13 @@ impl PyVerifier {
             return Err(PyValueError::new_err("require_unit needs a declared unit"));
         }
         if abs_tol.is_some() || unit.is_some() {
-            if choices.is_some() || variable.is_some() || answer_type.is_some() {
+            let mixed = answer_type == Some("mixed_number");
+            if choices.is_some()
+                || variable.is_some()
+                || !matches!(answer_type, None | Some("auto" | "mixed_number"))
+            {
                 return Err(PyValueError::new_err(
-                    "choose numeric settings (abs_tol or unit) or a mathematical or choice domain",
+                    "numeric settings accept auto or mixed_number without variables or choices",
                 ));
             }
             let tolerance = abs_tol
@@ -284,11 +288,18 @@ impl PyVerifier {
                     s.to_str()
                 })
                 .transpose()?;
-            let verifier = if let Some(unit) = unit {
-                if unit.len()? > 16 {
-                    return Err(PyValueError::new_err("unknown declared unit"));
-                }
-                Verifier::with_unit(config, unit.to_str()?, tolerance, require_unit)
+            let unit = unit
+                .map(|s| {
+                    if s.len()? > 16 {
+                        return Err(PyValueError::new_err("unknown declared unit"));
+                    }
+                    s.to_str()
+                })
+                .transpose()?;
+            let verifier = if mixed {
+                Verifier::with_mixed_number(config, unit, tolerance, require_unit)
+            } else if let Some(unit) = unit {
+                Verifier::with_unit(config, unit, tolerance, require_unit)
             } else {
                 Verifier::with_absolute_tolerance(
                     config,

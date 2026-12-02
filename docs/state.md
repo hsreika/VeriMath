@@ -2,6 +2,8 @@
 
 ## Current source build
 
+RC35 combines mixed-number notation with numeric rubrics. The pump key grades directly against minutes, and the percentage rubric handles an original mixed-number percentage inside a final box. [Coverage, controls and recording](../benchmarks/mixed-quantities.md)
+
 RC34 adds opt-in mixed-number grading. On 118 complete OpenR1 submissions, the grader agreed with the independent fraction reader on 41 matches and one difference and abstained on the remaining 76. [Benchmark and terminal recording](../benchmarks/mixed-numbers.md)
 
 ## Current release

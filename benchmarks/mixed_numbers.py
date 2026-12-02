@@ -47,7 +47,7 @@ def submitted_box(text):
     return match[1] if not suffix else None
 
 
-def field(shards):
+def field(shards, *, include_problem=False):
     import pyarrow.parquet as pq
     from openr1_import import HOLDOUT
 
@@ -75,6 +75,8 @@ def field(shards):
                                          actual=text, actual_sha256=hashlib.sha256(text.encode()).hexdigest(),
                                          key=str(key), submitted=None if value is None else str(value),
                                          label=None if value is None else key == value))
+                        if include_problem:
+                            rows[-1]["problem"] = question
     return rows
 
 

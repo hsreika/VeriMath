@@ -61,6 +61,8 @@ jq -c 'select(.error or (.result.status != "equivalent" and .result.status != "n
 
 After consuming the input, the CLI writes the row count, invalid-record count and status counts to stderr. Exit **0** means the run completed with ordinary decisions or abstentions. Exit **2** flags malformed records, resource exhaustion, cancellation, timeout, engine failure or an I/O error. Inspect the row results even after an exit of 2. On a file or pipe failure, an error message can replace the final summary. Single-pair mode still returns **1** for a mathematical mismatch.
 
+For a quantity whose key uses a schoolbook mixed number, RC35 accepts `python -m verimath --answer-type mixed_number --unit h "1 3/4" "105 min"`. In a JSONL file, put `"answer_type":"mixed_number"` and `"unit":"h"` on the same row. Mixed-number notation can also supplement an inherited unit, or an inherited mixed-number rubric can take a row-specific unit. To select ordinary quantity notation on one row of a mixed-number run, give that row its unit and `"answer_type":"auto"`. [Python examples](python.md#mixed-numbers-with-units-or-a-tolerance)
+
 ## Grading with multiple workers
 
 Use several CPU cores for a large file. The worker setting applies to the entire command. Each row still uses its own declared grading options.
@@ -108,7 +110,7 @@ python -m verimath explain --abs-tol 0.01 0.6956 0.70
 {"id":"exact-fraction","expected":"1/3","actual":"0.33","answer_type":"auto"}
 ~~~
 
-In a mixed file, each line inherits the command's default unless it supplies a grading domain. A row may select numeric settings, `choices`, or the mathematical settings `answer_type` and `variable`. [Python API](python.md#grading-with-an-absolute-tolerance)
+In a mixed file, each line inherits the command's default unless it supplies a grading domain. A row may select numeric settings, `choices`, or the mathematical settings `answer_type` and `variable`. Numeric rows can include `answer_type="mixed_number"` for schoolbook fraction notation. [Python API](python.md#grading-with-an-absolute-tolerance)
 
 ## Physical quantities
 
@@ -127,7 +129,7 @@ A dataset can carry a different rubric per question. These rows accept a convert
 {"id":"label","expected":"1","actual":"1","unit":"L","require_unit":true}
 ~~~
 
-Rows inherit each numeric setting separately. For example, with `batch --unit min`, a row containing only `"abs_tol":"0.01"` uses a tolerance of 0.01 minute. A row may set `"require_unit":false` to accept bare values when the command requires labels. Selecting a different grading domain, such as `"answer_type":"auto"`, clears the numeric settings for that row. [Quantity grammar](semantics.md#physical-quantities)
+Rows inherit each numeric setting separately. For example, with `batch --unit min`, a row containing only `"abs_tol":"0.01"` uses a tolerance of 0.01 minute. A row may set `"require_unit":false` to accept bare values when the command requires labels. A row with only `"answer_type":"auto"` switches to ordinary math and clears the numeric settings. A row with both `"unit":"min"` and `"answer_type":"auto"` uses ordinary quantity notation. [Quantity grammar](semantics.md#physical-quantities)
 
 ## Inspect one row
 

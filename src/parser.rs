@@ -336,16 +336,18 @@ impl<'a> Parser<'a, '_, '_> {
         Err(Fault::unsupported("mixed-number components must be unsigned integers").at(offset))
     }
 
-    fn mixed_number(&mut self, text: &str) -> Result<Value, Fault> {
+    fn mixed_literal(
+        &mut self,
+        text: &str,
+        attached_unit: Option<usize>,
+    ) -> Result<Option<Q>, Fault> {
         let start = self.offset();
         let sign = self.peek();
         let signed = usize::from(matches!(sign, Kind::Plus | Kind::Minus));
         let begins_mixed = matches!(self.tokens[signed].kind, Kind::Number(_))
             && matches!(self.tokens[signed + 1].kind, Kind::Number(_) | Kind::Frac);
         if !begins_mixed {
-            let value = self.sum(0)?.constant().map_err(|e| e.at(start))?;
-            self.end()?;
-            return Ok(Value::Rational(value));
+            return Ok(None);
         }
         if let Some(pos) = text.find(|c: char| c.is_whitespace() && !matches!(c, ' ' | '\t')) {
             return Err(Fault::unsupported(
@@ -363,6 +365,9 @@ impl<'a> Parser<'a, '_, '_> {
         }
         if tex {
             self.require(Kind::LBrace, "TeX argument requires braces")?;
+        }
+        if !tex && let Some(pos) = attached_unit {
+            return Err(Fault::unsupported("separate a written fraction from its unit").at(pos));
         }
         let numerator_at = self.offset();
         let numerator = self.unsigned_integer()?;
@@ -391,11 +396,43 @@ impl<'a> Parser<'a, '_, '_> {
         }
         let value =
             checked(whole + numerator / denominator, self.budget).map_err(|e| e.at(start))?;
-        Ok(Value::Rational(if sign == Kind::Minus {
-            -value
-        } else {
-            value
-        }))
+        Ok(Some(if sign == Kind::Minus { -value } else { value }))
+    }
+
+    fn quantity_magnitude(
+        &mut self,
+        text: &str,
+        attached_unit: Option<usize>,
+        mixed: bool,
+    ) -> Result<Magnitude, Fault> {
+        let offset = self.offset();
+        if mixed && let Some(value) = self.mixed_literal(text, attached_unit)? {
+            return Ok(Magnitude::Rational(value));
+        }
+        let mut magnitude = self.signed(0)?;
+        let slash = self.offset();
+        if self.take(Kind::Div) {
+            if let Some(position) = attached_unit {
+                return Err(
+                    Fault::unsupported("separate a written fraction from its unit").at(position),
+                );
+            }
+            if !matches!(self.peek(), Kind::Number(_)) {
+                return Err(Fault::unsupported("group the magnitude before its unit").at(slash));
+            }
+            magnitude = magnitude
+                .calculate(Arithmetic::Divide, self.signed(0)?, self.budget)
+                .map_err(|e| e.at(slash))?;
+        }
+        if self.peek() != Kind::End {
+            return Err(Fault::unsupported("group the magnitude before its unit").at(self.offset()));
+        }
+        match magnitude {
+            Term::Constant(c) if !mixed => Ok(Magnitude::Irrational(c)),
+            other => Ok(Magnitude::Rational(
+                other.constant().map_err(|e| e.at(offset))?,
+            )),
+        }
     }
 
     fn ratio(&mut self) -> Result<Value, Fault> {
@@ -787,6 +824,10 @@ pub(crate) fn parse(
     let (variable, answer_type) = match domain {
         Domain::Choices(labels) => return choice::parse(input, s, *labels, budget),
         Domain::Math(variable, answer_type) => (Some(*variable), *answer_type),
+        Domain::Numeric {
+            mixed_numbers: true,
+            ..
+        } => (None, AnswerType::MixedNumber),
         Domain::Numeric { .. } => (None, AnswerType::Auto),
     };
     let offset = s.as_ptr() as usize - input.as_ptr() as usize;
@@ -812,30 +853,12 @@ pub(crate) fn parse(
         if parser.tokens.len() > parser.budget.limits.tokens {
             return Err(Fault::limit("syntax token limit exceeded").at(position));
         }
-        let mut magnitude = parser.signed(0)?;
-        let slash = parser.offset();
-        if parser.take(Kind::Div) {
-            if position == offset + s.len() {
-                return Err(
-                    Fault::unsupported("separate a written fraction from its unit").at(position),
-                );
-            }
-            if !matches!(parser.peek(), Kind::Number(_)) {
-                return Err(Fault::unsupported("group the magnitude before its unit").at(slash));
-            }
-            magnitude = magnitude
-                .calculate(Arithmetic::Divide, parser.signed(0)?, parser.budget)
-                .map_err(|e| e.at(slash))?;
-        }
-        if parser.peek() != Kind::End {
-            return Err(
-                Fault::unsupported("group the magnitude before its unit").at(parser.offset())
-            );
-        }
-        let number = match magnitude {
-            Term::Constant(c) => Magnitude::Irrational(c),
-            other => Magnitude::Rational(other.constant().map_err(|e| e.at(offset))?),
-        };
+        let attached_unit = (position == offset + s.len()).then_some(position);
+        let number = parser.quantity_magnitude(
+            text.trim(),
+            attached_unit,
+            answer_type == AnswerType::MixedNumber,
+        )?;
         let converted = source
             .convert(
                 number,
@@ -851,13 +874,22 @@ pub(crate) fn parse(
         });
     }
     let value = if answer_type == AnswerType::MixedNumber {
-        parser.mixed_number(text.trim())?
+        let q = if let Some(value) = parser.mixed_literal(text.trim(), None)? {
+            value
+        } else {
+            let start = parser.offset();
+            let value = parser.sum(0)?.constant().map_err(|e| e.at(start))?;
+            parser.end()?;
+            value
+        };
+        Value::Rational(q)
     } else {
         parser.answer(answer_type)?
     };
     parser.budget.charge(0)?;
     if let Domain::Numeric { unit, .. } = domain {
         let magnitude = match value {
+            Value::Rational(q) => Magnitude::Rational(q),
             Value::Scalar(mut p) if p.0.len() <= 1 => {
                 Magnitude::Rational(p.0.pop().unwrap_or_default())
             }

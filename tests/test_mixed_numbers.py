@@ -7,7 +7,7 @@ import sys
 from hypothesis import given, settings, strategies as st
 
 from verimath import Verifier, verify
-from verimath.trl import make_reward
+from verimath.trl import make_reward, make_reward_from_columns
 
 
 def test_field_key_and_signed_values():
@@ -40,6 +40,8 @@ def test_scope_diagnostics_and_limits():
         assert (bad.status, bad.side, bad.offset) == (status, "actual", len((prefix + before).encode()))
     boxed = "\\boxed{  2\n1/2 }"
     assert strict.verify("2", boxed).offset == boxed.index("\n")
+    irrational = r"\boxed{   sqrt(2)}"
+    assert strict.verify("2", irrational).offset == irrational.index("sqrt")
     for limits, expr in [({"bits": 4}, "7 1/3"), ({"bits": 4}, "1 1/23"),
                          ({"depth": 1}, r"-1\frac{1}{2}"), ({"tokens": 3}, "1 1/2"),
                          ({"work": 5}, "1 1/2")]:
@@ -57,6 +59,9 @@ def test_differential_with_fraction(whole, d, seed, negative):
     for literal in (f"{sign}{whole} {n}/{d}", rf"{sign}{whole}\dfrac{{{n}}}{{{d}}}"):
         assert key.verify(literal).equivalent is True
     assert key.verify(str(value + Fraction(1, d))).equivalent is False
+    hours = Verifier(answer_type="mixed_number", unit="min").prepare(str(value * 60))
+    assert hours.verify(f"{sign}{whole} {n}/{d} h").equivalent is True
+    assert hours.verify(f"{sign}{whole} {n}/{d} min").equivalent is False
 
 
 def test_mixed_rubric_from_jsonl_and_reward():
@@ -67,3 +72,49 @@ def test_mixed_rubric_from_jsonl_and_reward():
                          input="\n".join(map(json.dumps, rows)), capture_output=True, text=True, check=True)
     assert [json.loads(line)["result"]["status"] for line in run.stdout.splitlines()] == [
         "equivalent", "not_equivalent", "unsupported_expression"]
+
+
+def test_mixed_quantity_scope_conversion_and_limits():
+    key = r"1\frac{3}{4}"
+    v = Verifier(unit="h", answer_type="mixed_number", completion=True, require_unit=True)
+    p = v.prepare(key)
+    assert p.verify(r"Thus the total is \(\boxed{\dfrac{7}{4}}\) hours.").equivalent is True
+    assert p.compare(v.prepare("105 min")).equivalent is True
+    assert p.compare(Verifier(unit="h", require_unit=True).prepare("7/4")).equivalent is None
+    assert p.verify("105 h").equivalent is False
+    assert p.verify("1 3/4").status == "inconclusive"
+    wrong = p.verify("計算\nFinal answer: 1 3/4 kg")
+    assert (wrong.equivalent, wrong.side, wrong.offset) == (False, "actual", len("計算\nFinal answer: 1 3/4 ".encode()))
+    assert v.verify("1 3/4 kg", "105 min").side == "expected"
+    for bad in ("1 3/4h", "1 + 3/4 h", "1 3/4 h + 5 min", r"\boxed{1 3/4 kg} h", "sqrt(2) h"):
+        assert p.verify(bad).equivalent is None, bad
+    assert Verifier(unit="h").verify(key, "105 min").equivalent is None
+    tol = Verifier(unit="h", answer_type="mixed_number", abs_tol="0.01")
+    assert tol.verify("-1 3/4", "-105.6 min").equivalent is True
+    assert tol.verify("-1 3/4", "-105.6001 min").equivalent is False
+    assert Verifier(answer_type="mixed_number", abs_tol=".01").verify("1 3/4", "1.76").equivalent is True
+    assert Verifier(unit="ratio", answer_type="mixed_number").verify(
+        "1/3", r"33\frac{1}{3}\%").equivalent is True
+    for limits, answer in [({"tokens": 4}, "1 1/2 h"), ({"bits": 7}, "1 1/2 d"),
+                           ({"depth": 1}, r"-1\frac{1}{2} s")]:
+        assert Verifier(unit="s", answer_type="mixed_number", **limits).verify("1", answer).status == "resource_limit_exceeded"
+
+
+def test_mixed_unit_overrides_and_reward_columns():
+    def grade(flags, records):
+        run = subprocess.run([sys.executable, "-Im", "verimath", "batch", *flags],
+                             input="\n".join(map(json.dumps, records)), text=True, capture_output=True, check=True)
+        return [json.loads(line)["result"]["status"] for line in run.stdout.splitlines()]
+
+    row = dict(expected="1 3/4", actual="105 min")
+    assert grade(["--unit", "h"], [{**row, "answer_type": "mixed_number"}, row]) == [
+        "equivalent", "unsupported_expression"]
+    assert grade(["--answer-type", "mixed_number"], [{**row, "unit": "h"}, row]) == [
+        "equivalent", "unsupported_expression"]
+    records = [row, {**row, "unit": "min"}, {**row, "actual": "1 3/4", "require_unit": False},
+               {**row, "unit": "h", "answer_type": "auto"}]
+    assert grade(["--unit", "h", "--require-unit", "--answer-type", "mixed_number"], records) == [
+        "equivalent", "not_equivalent", "equivalent", "unsupported_expression"]
+    rewards = make_reward_from_columns()(["105 min", "1 3/4 kg", "1 3/4"], ["1 3/4"] * 3,
+        answer_type=["mixed_number"] * 3, unit=["h"] * 3, require_unit=[True] * 3)
+    assert rewards == [1.0, 0.0, None]

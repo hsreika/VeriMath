@@ -87,6 +87,8 @@ Use `mixed_number` for schoolbook answers that allow a whole number followed by 
 
 A scalar arithmetic expression that reduces to a rational is also a valid answer. Write an explicit sum or product inside a larger expression. For example, `(2+1/3)*3` evaluates to `7`. An embedded mixed numeral such as `2 1/3 * 3` abstains. The same token, integer-size, depth and work limits apply to both sides.
 
+With `mixed_number` and a numeric rubric, a mixed literal or a rational-valued expression supplies the magnitude. The unit grammar still requires a single suffix and parentheses around arithmetic before that suffix. Use `1 3/4 h` or `105 min`. A slash fraction needs separation before a plain unit, and `1 h 45 min` requires more than one suffix. Unit conversion precedes the tolerance check. A prepared key retains its notation, unit, label policy and tolerance. [Example](python.md#mixed-numbers-with-units-or-a-tolerance)
+
 ### Ordered ratios
 
 The declared `ratio` type accepts 2–64 parts separated by `:`, `∶` or `\colon`. Each part is a defined nonnegative rational expression. Parentheses and arithmetic may appear inside a part. A single rational value q denotes the two-part vector (q, 1). Thus 3/5 and 3:5 agree. A vector such as 1:0 is valid. The quotient 1/0 is undefined.
@@ -142,7 +144,7 @@ Use a declared unit to grade a single supported numerical magnitude. A bare key 
 
 Lowercase singular and plural English names work, including *metre* and *litre* spellings. Unit symbols are case sensitive. [NIST metric prefixes](https://www.nist.gov/pml/owm/metric-si-prefixes) · [NIST units accepted for use with SI](https://www.nist.gov/pml/special-publication-330/sp-330-section-4)
 
-Put one label after the magnitude, inside the final box or directly after it. A label may be plain text or enclosed in `\text{...}` or `\mathrm{...}`. Write a space in a slash fraction such as `3/4 h`, or use `\frac{3}{4}\,\mathrm{h}`. Group arithmetic before appending a unit, as in `(1 - 1/4) h`. Mixed quantities such as `1 h 30 min`, compound units, powers of units and unknown labels are outside this grammar. The parser reads units only in the explicitly selected quantity domain.
+Put one label after the magnitude, inside the final box or directly after it. A label may be plain text or enclosed in `\text{...}` or `\mathrm{...}`. Write a space in a slash fraction such as `3/4 h`, or use `\frac{3}{4}\,\mathrm{h}`. Group arithmetic before appending a unit, as in `(1 - 1/4) h`. Multiple-unit quantities such as `1 h 30 min`, compound units, powers of units and unknown labels are outside this grammar. The parser reads units only in the explicitly selected quantity domain.
 
 RC22 also supports two scales for dimensionless answers. With `unit="ratio"`, an unlabelled number is a ratio. With `unit="percent"` or `unit="%"`, an unlabelled number counts hundredths. The labels `%`, `\%`, `％` and `percent` all denote one hundredth, and `ratio` denotes one. The same scale applies to a bare key, a bare submission and the absolute tolerance. The quantity grammar accepts a single suffix on a magnitude and uses exact rational conversion before comparison. A bare number's size carries no information about its scale. A percent increase, a relative-error tolerance and an absolute difference in percentage points are distinct rubrics. [Examples](python.md#grading-percentages-and-ratios)
 
