@@ -2,6 +2,8 @@
 
 ## Current source build
 
+RC18 can explain a solution-set difference with an exact rational assignment. On 102 original OpenR1 responses and 102 controls it gave independently confirmed points on all 104 mismatches. [Field measurements and recording](../benchmarks/membership-witness.md) · [User guide](python.md#finding-a-counterexample)
+
 RC17 reads per-question grading settings in a TRL rollout. On 169 model responses the callback matched the JSONL CLI on all 133 matches, two differences and 34 abstentions. One CPU optimizer step used both duration and choice questions, checked six advantages and updated the weights. [Evaluation, timings and recording](../benchmarks/mixed-rewards.md)
 
 RC16 grades physical quantities with an explicit question-level unit. It accepted 27 of 28 original submissions, accepted 27 of 28 equivalent conversions, and rejected 54 of 56 wrong scales or dimensions. One final-box layout accounted for all four abstentions. The earlier default and absolute-error workloads produced byte-identical CLI output on 3,048 rows. The new policy passed 50,000 AddressSanitizer fuzz inputs and a CPU GRPO step that changed model weights. [Field evaluation and recording](../benchmarks/units.md) · [Python examples](python.md#grading-physical-quantities)

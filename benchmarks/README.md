@@ -1,5 +1,7 @@
 # Benchmark record · RC2 · 2 December 2026
 
+The [membership witness evaluation](membership-witness.md) checks exact counterexamples against independent set membership on 102 original interval answers and 102 endpoint controls.
+
 The [mixed training evaluation](mixed-rewards.md) compares per-question rewards across the Python callback, scalar verifier and dataset CLI on 169 model responses.
 
 The [physical quantities evaluation](units.md) covers 28 original OpenR1 responses, 84 controlled substitutions and a comparison with Pint.

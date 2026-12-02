@@ -224,14 +224,11 @@ pub(super) fn explain_line(
     writeln!(writer)?;
     let outcome = parsed.and_then(|row| {
         let settings = row.settings(&default).map_err(RecordError::invalid)?;
-        let result = settings.verifier().verify(&row.expected, &row.actual);
-        let text = result.explain(Some(&row.expected), Some(&row.actual));
-        Ok((text, super::exit_code(&result)))
+        Ok((settings, row))
     });
     match outcome {
-        Ok((text, code)) => {
-            writeln!(writer, "{text}")?;
-            Ok(code)
+        Ok((settings, row)) => {
+            super::write_inspection(writer, &settings.verifier(), &row.expected, &row.actual)
         }
         Err(e) => {
             writeln!(writer, "[{}] {}", e.code, visible(&e.message))?;

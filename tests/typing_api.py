@@ -1,5 +1,5 @@
 """Type-check a consumer of the installed wheel with mypy --strict."""
-from verimath import Prepared, Result, Verifier, verify
+from verimath import MembershipWitness, Prepared, Result, Verifier, verify
 from verimath.trl import RewardFunction, make_reward, make_reward_from_columns
 
 
@@ -32,3 +32,7 @@ unit_reward: RewardFunction = make_reward(unit="min", require_unit=True)
 
 mixed_reward: RewardFunction = make_reward_from_columns()
 mixed_scores = mixed_reward(["3/4 h", "B"], ["45", "A"], unit=["min", None], choices=[None, "AB"])
+
+comparison: tuple[Result, MembershipWitness | None] = Verifier().inspect("x<2", "x<=2")
+if comparison[1] is not None:
+    point: str = comparison[1].value

@@ -52,9 +52,115 @@ pub(crate) struct Solution {
     boundaries: Vec<Boundary>,
 }
 
+/// An exact point in the symmetric difference of two real solution sets.
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
+pub struct MembershipWitness {
+    pub variable: char,
+    /// Reduced rational, written as an integer or a numerator/denominator pair.
+    pub value: String,
+    pub in_expected: bool,
+    pub in_actual: bool,
+}
+
+impl MembershipWitness {
+    fn new(variable: char, point: &Q, in_expected: bool) -> Self {
+        Self {
+            variable,
+            value: point.to_string(),
+            in_expected,
+            in_actual: !in_expected,
+        }
+    }
+}
+
+impl std::fmt::Display for MembershipWitness {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let side = if self.in_expected {
+            "expected"
+        } else {
+            "submitted"
+        };
+        write!(
+            f,
+            "{} = {} belongs only to the {side} solution set",
+            self.variable, self.value
+        )
+    }
+}
+
+// On a boundary, read the point and right-hand cell before advancing this side.
+// A boundary supplied only by the other set leaves this side constant.
+fn membership_at(edges: &mut &[Boundary], point: Option<&Q>, left: bool) -> (bool, bool) {
+    if let Some((edge, rest)) = edges.split_first()
+        && Some(&edge.point) == point
+    {
+        *edges = rest;
+        (edge.included, edge.right_included)
+    } else {
+        (left, left)
+    }
+}
+
+fn interior_point(lower: Option<&Q>, upper: Option<&Q>) -> Q {
+    if lower.is_none_or(|v| v.is_negative()) && upper.is_none_or(|v| v.is_positive()) {
+        return Q::zero();
+    }
+    match (lower, upper) {
+        // The mediant is strictly inside for ordered fractions with positive denominators.
+        (Some(lo), Some(hi)) => Q::new(lo.numer() + hi.numer(), lo.denom() + hi.denom()),
+        (Some(lo), None) => Q::from_integer(lo.floor().to_integer() + 1),
+        (None, Some(hi)) => Q::from_integer(hi.ceil().to_integer() - 1),
+        (None, None) => Q::zero(),
+    }
+}
+
 impl Solution {
     pub fn size(&self) -> usize {
         1 + self.boundaries.len()
+    }
+
+    /// Find one rational where the two canonical membership functions disagree.
+    pub(crate) fn distinguish(
+        &self,
+        other: &Self,
+        variable: char,
+        budget: &mut Budget,
+    ) -> Result<Option<MembershipWitness>, Fault> {
+        let (mut expected_edges, mut actual_edges) =
+            (self.boundaries.as_slice(), other.boundaries.as_slice());
+        let (mut expected_left, mut actual_left) = (self.left_included, other.left_included);
+        let mut lower = None;
+        loop {
+            budget.charge(1)?;
+            let next = match (expected_edges.first(), actual_edges.first()) {
+                (Some(p), Some(q)) => Some((&p.point).min(&q.point)),
+                (Some(p), None) | (None, Some(p)) => Some(&p.point),
+                (None, None) => None,
+            };
+            let (expected_at, expected_right) =
+                membership_at(&mut expected_edges, next, expected_left);
+            let (actual_at, actual_right) = membership_at(&mut actual_edges, next, actual_left);
+            if let Some(point) = next
+                && expected_at != actual_at
+            {
+                return Ok(Some(MembershipWitness::new(variable, point, expected_at)));
+            }
+            if expected_left != actual_left {
+                let point = interior_point(lower, next);
+                if point.numer().bits().max(point.denom().bits()) <= budget.limits.bits {
+                    return Ok(Some(MembershipWitness::new(
+                        variable,
+                        &point,
+                        expected_left,
+                    )));
+                }
+            }
+            if next.is_none() {
+                return Ok(None);
+            }
+            lower = next;
+            (expected_left, actual_left) = (expected_right, actual_right);
+        }
     }
 
     fn from_counts(

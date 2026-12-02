@@ -105,6 +105,8 @@ python -m verimath explain --answer-type interval "(0,1)" "0 < x < 1"
 python -m verimath explain --final-line "3" "Final answer: 1/0"
 ~~~
 
+The RC18 source build shows a concrete value for differing solution sets when one fits the remaining budget. For example, `python -m verimath explain --variable t "t < 2" "t <= 2"` exits with code 1 and prints `t = 2 belongs only to the submitted solution set`. Inspecting a dataset row uses that row’s variable and extraction policy. [Programmatic inspection](python.md#finding-a-counterexample)
+
 When batch output identifies a row to review, supply its physical line number and the **original input file**. For example, to inspect the fourth question in the downloadable sample, run the command below.
 
 ~~~sh

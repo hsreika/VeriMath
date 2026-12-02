@@ -73,6 +73,29 @@ Use `Result.explain` to display a verdict. Pass the original strings when you wa
 
 For a reference failure, pass `expected=reference`. When both original strings are available, `result.explain(expected, actual)` selects the relevant one. Rendering uses up to 32 source characters on each side of the location and escapes control characters. An operand-size failure has no individual offending token. A scalar/predicate comparison can fail at the level of the whole pair. In those cases the explanation shows the information the engine has. [Inspect an original JSONL row in the CLI](cli.md#inspect-one-row)
 
+## Finding a counterexample
+
+With the RC18 source build, call `inspect` to get the verdict and, for differing real solution sets, an exact point that belongs to one side. The two booleans tell you which answer contains the point. Pass the rational string to Python’s `Fraction` for further calculation.
+
+~~~pycon
+>>> from fractions import Fraction
+>>> from verimath import Verifier
+>>> grader = Verifier(variable="t")
+>>> result, point = grader.inspect("t < 2", "t <= 2")
+>>> result.status, point.variable, Fraction(point.value), point.in_expected, point.in_actual
+('not_equivalent', 't', Fraction(2, 1), False, True)
+>>> key = grader.prepare("t in (1/2,2/3)")
+>>> result, point = key.inspect("t != t")
+>>> Fraction(1, 2) < Fraction(point.value) < Fraction(2, 3)
+True
+>>> result, point = grader.inspect("t < 2", "2 > t")
+>>> result.equivalent, point
+(True, None)
+
+~~~
+
+Inspection uses the configured extraction policy and handles invalid inputs with the same structured verdicts as `verify`. The second item is `None` for equal sets, ungraded pairs and other answer types. An established set mismatch can also return `None` if the remaining work, time or rational size limit prevents producing a point. `Result.witness` continues to expose the existing inexpensive polynomial assignment when available. [CLI example](cli.md#inspect-one-row) · [Independent membership checks and timings](../benchmarks/membership-witness.md)
+
 ## Grading physical quantities
 
 From an RC16 source checkout, run `python -m pip install .` with a Rust toolchain and native linker. If the question asks “How many minutes?”, declare `unit="min"`. A bare number then denotes minutes. A student can still submit an equivalent duration in another supported unit.

@@ -179,6 +179,20 @@ Omit FILE or use - to read from stdin. Row settings override command options.
 Options: --completion, --final-line, --answer-type TYPE, --variable LETTER, --choices LABELS, --abs-tol DECIMAL, --unit UNIT, --require-unit.
 Exit 0 for a match, 1 for a mismatch and 2 for an ungraded result or an error.";
 
+fn write_inspection(
+    out: &mut impl Write,
+    verifier: &Verifier,
+    expected: &str,
+    actual: &str,
+) -> io::Result<u8> {
+    let (verdict, witness) = verifier.inspect(expected, actual);
+    writeln!(out, "{}", verdict.explain(Some(expected), Some(actual)))?;
+    if let Some(point) = witness {
+        writeln!(out, "  {point}")?;
+    }
+    Ok(exit_code(&verdict))
+}
+
 fn explain(args: &[String]) -> io::Result<u8> {
     if matches!(args, [arg] if arg == "--help" || arg == "-h") {
         writeln!(io::stdout().lock(), "{EXPLAIN_HELP}")?;
@@ -203,9 +217,7 @@ fn explain(args: &[String]) -> io::Result<u8> {
     let [expected, actual] = rest else {
         return invalid(EXPLAIN_HELP);
     };
-    let verdict = settings.verifier().verify(expected, actual);
-    writeln!(out, "{}", verdict.explain(Some(expected), Some(actual)))?;
-    Ok(exit_code(&verdict))
+    write_inspection(&mut out, &settings.verifier(), expected, actual)
 }
 
 /// Run the native command for both the standalone executable and the Python entry point.

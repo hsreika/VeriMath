@@ -24,6 +24,7 @@ use budget::Budget;
 pub use budget::{Limits, MAX_INPUT_BYTES};
 #[doc(hidden)]
 pub use cli::run_cli;
+pub use relation::MembershipWitness;
 use relation::Solution;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -626,8 +627,25 @@ impl Verifier {
 
     fn verify_inner(&self, expected: &str, actual: &str, cancel: Option<&AtomicBool>) -> Verdict {
         match self.prepare_inner(expected, cancel) {
-            Ok(p) => p.verify_inner(actual, cancel),
+            Ok(p) => p.verify_inner(actual, cancel, None),
             Err(e) => e,
+        }
+    }
+
+    /// Grade a pair and look for an exact distinguishing point on a solution-set mismatch.
+    /// Optional evidence uses the remaining candidate budget after the decision.
+    ///
+    /// ```
+    /// let (result, point) = verimath::Verifier::default().inspect("x < 2", "x <= 2");
+    /// assert_eq!(result.equivalent(), Some(false));
+    /// let point = point.unwrap();
+    /// assert_eq!(point.value, "2");
+    /// assert!(!point.in_expected && point.in_actual);
+    /// ```
+    pub fn inspect(&self, expected: &str, actual: &str) -> (Verdict, Option<MembershipWitness>) {
+        match self.prepare(expected) {
+            Ok(prepared) => prepared.inspect(actual),
+            Err(verdict) => (verdict, None),
         }
     }
 
@@ -703,9 +721,20 @@ impl Prepared {
         result.unwrap_or_else(|e| e.on("comparison"))
     }
     pub fn verify(&self, actual: &str) -> Verdict {
-        self.verify_inner(actual, None)
+        self.verify_inner(actual, None, None)
     }
-    fn verify_inner(&self, actual: &str, cancel: Option<&AtomicBool>) -> Verdict {
+    /// Inspect a candidate with this prepared reference and extraction policy.
+    pub fn inspect(&self, actual: &str) -> (Verdict, Option<MembershipWitness>) {
+        let mut witness = None;
+        let verdict = self.verify_inner(actual, None, Some(&mut witness));
+        (verdict, witness)
+    }
+    fn verify_inner(
+        &self,
+        actual: &str,
+        cancel: Option<&AtomicBool>,
+        witness: Option<&mut Option<MembershipWitness>>,
+    ) -> Verdict {
         let config = &self.verifier.0.config;
         let mut b = Budget::new(&config.limits, cancel);
         let domain = &self.verifier.0.domain;
@@ -718,6 +747,18 @@ impl Prepared {
         .and_then(|value| {
             let verdict = compare(&self.reference, &value, domain);
             b.charge(0)?;
+            if verdict.status == Status::NotEquivalent
+                && let Some(slot) = witness
+                && let (
+                    Value::Predicate(reference),
+                    Value::Predicate(candidate),
+                    Domain::Math(variable, _),
+                ) = (self.reference.as_ref(), &value, domain)
+                && let Ok(point) = reference.distinguish(candidate, *variable, &mut b)
+                && b.charge(0).is_ok()
+            {
+                *slot = point;
+            }
             Ok(verdict)
         });
         result.unwrap_or_else(|e| e.on("actual"))

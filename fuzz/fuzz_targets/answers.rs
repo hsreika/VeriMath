@@ -58,6 +58,19 @@ fuzz_target!(|data: &[u8]| {
             Status::Equivalent | Status::Timeout
         ));
     }
+    if let [b'W', lo, hi, ..] = data {
+        let (lo, hi) = ((*lo).min(*hi), (*lo).max(*hi));
+        let expected = format!("x in [{lo},{hi}]");
+        let candidate = format!("x in ({lo},{hi}]");
+        let (verdict, witness) = strict.inspect(&expected, &candidate);
+        if verdict.status != Status::Timeout {
+            assert_eq!(verdict.equivalent(), Some(false));
+            if let Some(w) = witness {
+                assert_eq!(w.value, lo.to_string());
+                assert!(w.in_expected && !w.in_actual);
+            }
+        }
+    }
     static DURATION: OnceLock<Verifier> = OnceLock::new();
     let duration = DURATION.get_or_init(|| {
         Verifier::with_unit(

@@ -38,8 +38,6 @@ For a problem in `t`, use `Verifier(variable="t")` in Python or `verimath --vari
 
 For a multiple-choice exam, declare the question's option labels. For example, `Verifier(choices="ABCD").verify("B", "(C)").equivalent` returns `False`. A response of `B or C` stays ungraded. [Python and CLI examples](docs/python.md#grading-multiple-choice-questions) · [Results on real model answers](benchmarks/choices.md)
 
-For a TRL training batch that mixes question types, the RC17 source build provides `make_reward_from_columns()`. A duration question and a choice question can share a rollout and keep their own grading rules. [Three-row example](docs/python.md#training-on-mixed-question-types) · [CPU trainer and benchmark](benchmarks/mixed-rewards.md)
-
 ## Grade a dataset
 
 Download the four-question example into your working directory. Each question carries its own answer key and can declare a variable or a set of option labels. [Download answers.jsonl](https://github.com/hsreika/VeriMath/releases/download/v0.1.0-rc.14/answers.jsonl)
@@ -66,9 +64,16 @@ JSONL line 4 (id "exam-18")
 
 In Python, pass the original operand to `result.explain(actual=completion)`. [Inspecting a verdict](docs/cli.md#inspect-one-row) · [Diagnostic coverage and timings](benchmarks/diagnostics.md)
 
-The RC16 source build grades quantities in a unit supplied by the question. `Verifier(unit="min").verify("45", "3/4 h").equivalent` returns `True`. Set `require_unit=True` when a submission must label its answer. [Python and CLI examples](docs/python.md#grading-physical-quantities) · [Benchmark and recording](benchmarks/units.md)
+## Source build features
 
-For exercises that specify a maximum absolute error, the source build accepts `Verifier(abs_tol="0.01")` and `verimath explain --abs-tol 0.01 0.6956 0.70`. [API and installation from source](docs/python.md#grading-with-an-absolute-tolerance) · [Field evaluation](benchmarks/absolute-tolerance.md)
+Install from a checkout to use these features. The released-wheel quick start above uses RC14.
+
+| Task | Entry point |
+| --- | --- |
+| Show where two solution sets differ | `verimath explain --variable t "t < 2" "t <= 2"` displays the distinguishing value. [Use it from Python](docs/python.md#finding-a-counterexample) |
+| Mix question types in one training batch | `make_reward_from_columns()` reads each question’s rubric. [Trainer example and benchmark](benchmarks/mixed-rewards.md) |
+| Grade a duration, length, mass or volume | `Verifier(unit="min")` accepts `3/4 h` against a key of `45`. [Supported units](docs/python.md#grading-physical-quantities) |
+| Accept a stated numerical tolerance | `Verifier(abs_tol="0.01")` grades a rational answer within the specified error. [Boundary examples](docs/python.md#grading-with-an-absolute-tolerance) |
 
 ## Repeated grading
 

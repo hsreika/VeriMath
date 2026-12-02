@@ -1,0 +1,880 @@
+{
+  "dataset": "open-r1/OpenR1-Math-220k",
+  "revision": "e4e141ec9dea9f8326f4d347be56105859b2bd68",
+  "shard_sha256": [
+    "fc09ca74674fdb9b2586b562ec494b94a80b90a899e3550492b952a213e7e7aa",
+    "9c3aa4f99ccc3c3a9a3ca7e9da5d88335fc4a062e1f2972d9099b7cacf56b7ea"
+  ],
+  "rows": 204,
+  "counts": {
+    "original": {
+      "equal": 100,
+      "different_with_verified_point": 2
+    },
+    "one_point": {
+      "different_with_verified_point": 102
+    }
+  },
+  "witnesses": [
+    {
+      "id": "0/0/one_point",
+      "variable": "x",
+      "value": "4",
+      "in_expected": false,
+      "in_actual": true
+    },
+    {
+      "id": "0/74/one_point",
+      "variable": "x",
+      "value": "2",
+      "in_expected": false,
+      "in_actual": true
+    },
+    {
+      "id": "0/365/one_point",
+      "variable": "x",
+      "value": "3",
+      "in_expected": false,
+      "in_actual": true
+    },
+    {
+      "id": "0/585/one_point",
+      "variable": "x",
+      "value": "12",
+      "in_expected": false,
+      "in_actual": true
+    },
+    {
+      "id": "0/626/one_point",
+      "variable": "x",
+      "value": "2",
+      "in_expected": true,
+      "in_actual": false
+    },
+    {
+      "id": "0/1132/one_point",
+      "variable": "x",
+      "value": "0",
+      "in_expected": true,
+      "in_actual": false
+    },
+    {
+      "id": "0/1197/one_point",
+      "variable": "x",
+      "value": "-1",
+      "in_expected": true,
+      "in_actual": false
+    },
+    {
+      "id": "0/1520/one_point",
+      "variable": "x",
+      "value": "0",
+      "in_expected": false,
+      "in_actual": true
+    },
+    {
+      "id": "0/1537/one_point",
+      "variable": "x",
+      "value": "1/2",
+      "in_expected": false,
+      "in_actual": true
+    },
+    {
+      "id": "0/1673/one_point",
+      "variable": "x",
+      "value": "0",
+      "in_expected": true,
+      "in_actual": false
+    },
+    {
+      "id": "0/1814/one_point",
+      "variable": "x",
+      "value": "0",
+      "in_expected": true,
+      "in_actual": false
+    },
+    {
+      "id": "0/1912/one_point",
+      "variable": "x",
+      "value": "-1/2",
+      "in_expected": false,
+      "in_actual": true
+    },
+    {
+      "id": "0/2544/one_point",
+      "variable": "x",
+      "value": "0",
+      "in_expected": true,
+      "in_actual": false
+    },
+    {
+      "id": "0/2847/one_point",
+      "variable": "x",
+      "value": "-1",
+      "in_expected": false,
+      "in_actual": true
+    },
+    {
+      "id": "0/2861/one_point",
+      "variable": "x",
+      "value": "3",
+      "in_expected": false,
+      "in_actual": true
+    },
+    {
+      "id": "0/3349/one_point",
+      "variable": "x",
+      "value": "-1/2",
+      "in_expected": false,
+      "in_actual": true
+    },
+    {
+      "id": "0/3356/one_point",
+      "variable": "x",
+      "value": "9",
+      "in_expected": false,
+      "in_actual": true
+    },
+    {
+      "id": "0/3433/one_point",
+      "variable": "x",
+      "value": "-8",
+      "in_expected": true,
+      "in_actual": false
+    },
+    {
+      "id": "0/3437/one_point",
+      "variable": "x",
+      "value": "0",
+      "in_expected": false,
+      "in_actual": true
+    },
+    {
+      "id": "0/3534/one_point",
+      "variable": "x",
+      "value": "0",
+      "in_expected": true,
+      "in_actual": false
+    },
+    {
+      "id": "0/3626/one_point",
+      "variable": "x",
+      "value": "7",
+      "in_expected": false,
+      "in_actual": true
+    },
+    {
+      "id": "0/3679/one_point",
+      "variable": "x",
+      "value": "-2",
+      "in_expected": true,
+      "in_actual": false
+    },
+    {
+      "id": "0/4294/one_point",
+      "variable": "x",
+      "value": "-1",
+      "in_expected": true,
+      "in_actual": false
+    },
+    {
+      "id": "0/4387/one_point",
+      "variable": "x",
+      "value": "1/2",
+      "in_expected": false,
+      "in_actual": true
+    },
+    {
+      "id": "0/4586/one_point",
+      "variable": "x",
+      "value": "1/4",
+      "in_expected": false,
+      "in_actual": true
+    },
+    {
+      "id": "0/5160/one_point",
+      "variable": "x",
+      "value": "25/9",
+      "in_expected": false,
+      "in_actual": true
+    },
+    {
+      "id": "0/5677/one_point",
+      "variable": "x",
+      "value": "1/8",
+      "in_expected": true,
+      "in_actual": false
+    },
+    {
+      "id": "0/5870/one_point",
+      "variable": "x",
+      "value": "-12",
+      "in_expected": true,
+      "in_actual": false
+    },
+    {
+      "id": "0/6023/one_point",
+      "variable": "x",
+      "value": "0",
+      "in_expected": false,
+      "in_actual": true
+    },
+    {
+      "id": "0/6210/one_point",
+      "variable": "x",
+      "value": "1/2",
+      "in_expected": false,
+      "in_actual": true
+    },
+    {
+      "id": "0/6216/one_point",
+      "variable": "x",
+      "value": "4",
+      "in_expected": false,
+      "in_actual": true
+    },
+    {
+      "id": "0/6703/one_point",
+      "variable": "x",
+      "value": "-2",
+      "in_expected": true,
+      "in_actual": false
+    },
+    {
+      "id": "0/6846/original",
+      "variable": "a",
+      "value": "0",
+      "in_expected": true,
+      "in_actual": false
+    },
+    {
+      "id": "0/6846/one_point",
+      "variable": "x",
+      "value": "0",
+      "in_expected": true,
+      "in_actual": false
+    },
+    {
+      "id": "0/7131/one_point",
+      "variable": "x",
+      "value": "-3",
+      "in_expected": false,
+      "in_actual": true
+    },
+    {
+      "id": "0/7268/one_point",
+      "variable": "x",
+      "value": "1",
+      "in_expected": false,
+      "in_actual": true
+    },
+    {
+      "id": "0/7281/one_point",
+      "variable": "x",
+      "value": "0",
+      "in_expected": true,
+      "in_actual": false
+    },
+    {
+      "id": "0/7399/one_point",
+      "variable": "x",
+      "value": "1/2",
+      "in_expected": false,
+      "in_actual": true
+    },
+    {
+      "id": "0/7813/one_point",
+      "variable": "x",
+      "value": "3",
+      "in_expected": false,
+      "in_actual": true
+    },
+    {
+      "id": "0/7961/one_point",
+      "variable": "x",
+      "value": "0",
+      "in_expected": false,
+      "in_actual": true
+    },
+    {
+      "id": "0/8516/one_point",
+      "variable": "x",
+      "value": "-1",
+      "in_expected": false,
+      "in_actual": true
+    },
+    {
+      "id": "0/8542/one_point",
+      "variable": "x",
+      "value": "1",
+      "in_expected": true,
+      "in_actual": false
+    },
+    {
+      "id": "0/8778/one_point",
+      "variable": "x",
+      "value": "-1",
+      "in_expected": false,
+      "in_actual": true
+    },
+    {
+      "id": "0/8943/one_point",
+      "variable": "x",
+      "value": "-17/6",
+      "in_expected": false,
+      "in_actual": true
+    },
+    {
+      "id": "0/9207/one_point",
+      "variable": "x",
+      "value": "0",
+      "in_expected": true,
+      "in_actual": false
+    },
+    {
+      "id": "0/9326/one_point",
+      "variable": "x",
+      "value": "1/2",
+      "in_expected": false,
+      "in_actual": true
+    },
+    {
+      "id": "0/9723/one_point",
+      "variable": "x",
+      "value": "-2",
+      "in_expected": false,
+      "in_actual": true
+    },
+    {
+      "id": "0/9735/one_point",
+      "variable": "x",
+      "value": "0",
+      "in_expected": true,
+      "in_actual": false
+    },
+    {
+      "id": "0/9767/one_point",
+      "variable": "x",
+      "value": "5",
+      "in_expected": false,
+      "in_actual": true
+    },
+    {
+      "id": "0/9961/one_point",
+      "variable": "x",
+      "value": "3",
+      "in_expected": false,
+      "in_actual": true
+    },
+    {
+      "id": "0/10208/one_point",
+      "variable": "x",
+      "value": "3",
+      "in_expected": false,
+      "in_actual": true
+    },
+    {
+      "id": "0/10329/one_point",
+      "variable": "x",
+      "value": "0",
+      "in_expected": true,
+      "in_actual": false
+    },
+    {
+      "id": "0/10968/one_point",
+      "variable": "x",
+      "value": "-4",
+      "in_expected": false,
+      "in_actual": true
+    },
+    {
+      "id": "1/91/one_point",
+      "variable": "x",
+      "value": "4",
+      "in_expected": false,
+      "in_actual": true
+    },
+    {
+      "id": "1/117/one_point",
+      "variable": "x",
+      "value": "-9/17",
+      "in_expected": false,
+      "in_actual": true
+    },
+    {
+      "id": "1/1248/one_point",
+      "variable": "x",
+      "value": "9/4",
+      "in_expected": false,
+      "in_actual": true
+    },
+    {
+      "id": "1/1363/one_point",
+      "variable": "x",
+      "value": "-1",
+      "in_expected": true,
+      "in_actual": false
+    },
+    {
+      "id": "1/2206/one_point",
+      "variable": "x",
+      "value": "1000",
+      "in_expected": false,
+      "in_actual": true
+    },
+    {
+      "id": "1/2356/one_point",
+      "variable": "x",
+      "value": "2",
+      "in_expected": false,
+      "in_actual": true
+    },
+    {
+      "id": "1/2469/one_point",
+      "variable": "x",
+      "value": "1/2",
+      "in_expected": false,
+      "in_actual": true
+    },
+    {
+      "id": "1/2623/one_point",
+      "variable": "x",
+      "value": "1",
+      "in_expected": false,
+      "in_actual": true
+    },
+    {
+      "id": "1/2802/one_point",
+      "variable": "x",
+      "value": "-1/4",
+      "in_expected": true,
+      "in_actual": false
+    },
+    {
+      "id": "1/3160/one_point",
+      "variable": "x",
+      "value": "2",
+      "in_expected": false,
+      "in_actual": true
+    },
+    {
+      "id": "1/3215/one_point",
+      "variable": "x",
+      "value": "-18",
+      "in_expected": false,
+      "in_actual": true
+    },
+    {
+      "id": "1/3513/one_point",
+      "variable": "x",
+      "value": "6/5",
+      "in_expected": false,
+      "in_actual": true
+    },
+    {
+      "id": "1/3578/one_point",
+      "variable": "x",
+      "value": "0",
+      "in_expected": false,
+      "in_actual": true
+    },
+    {
+      "id": "1/3903/one_point",
+      "variable": "x",
+      "value": "-2/5",
+      "in_expected": true,
+      "in_actual": false
+    },
+    {
+      "id": "1/4068/one_point",
+      "variable": "x",
+      "value": "9",
+      "in_expected": false,
+      "in_actual": true
+    },
+    {
+      "id": "1/4614/one_point",
+      "variable": "x",
+      "value": "1",
+      "in_expected": false,
+      "in_actual": true
+    },
+    {
+      "id": "1/4996/one_point",
+      "variable": "x",
+      "value": "1",
+      "in_expected": true,
+      "in_actual": false
+    },
+    {
+      "id": "1/5191/one_point",
+      "variable": "x",
+      "value": "-2",
+      "in_expected": false,
+      "in_actual": true
+    },
+    {
+      "id": "1/5258/one_point",
+      "variable": "x",
+      "value": "0",
+      "in_expected": false,
+      "in_actual": true
+    },
+    {
+      "id": "1/5421/one_point",
+      "variable": "x",
+      "value": "2",
+      "in_expected": true,
+      "in_actual": false
+    },
+    {
+      "id": "1/5793/one_point",
+      "variable": "x",
+      "value": "0",
+      "in_expected": false,
+      "in_actual": true
+    },
+    {
+      "id": "1/5944/one_point",
+      "variable": "x",
+      "value": "-1/2",
+      "in_expected": false,
+      "in_actual": true
+    },
+    {
+      "id": "1/6003/one_point",
+      "variable": "x",
+      "value": "-2",
+      "in_expected": true,
+      "in_actual": false
+    },
+    {
+      "id": "1/6087/one_point",
+      "variable": "x",
+      "value": "-1",
+      "in_expected": false,
+      "in_actual": true
+    },
+    {
+      "id": "1/6322/one_point",
+      "variable": "x",
+      "value": "1",
+      "in_expected": false,
+      "in_actual": true
+    },
+    {
+      "id": "1/6479/one_point",
+      "variable": "x",
+      "value": "-2",
+      "in_expected": true,
+      "in_actual": false
+    },
+    {
+      "id": "1/6543/one_point",
+      "variable": "x",
+      "value": "1/2",
+      "in_expected": false,
+      "in_actual": true
+    },
+    {
+      "id": "1/6772/one_point",
+      "variable": "x",
+      "value": "-3",
+      "in_expected": true,
+      "in_actual": false
+    },
+    {
+      "id": "1/6829/one_point",
+      "variable": "x",
+      "value": "0",
+      "in_expected": false,
+      "in_actual": true
+    },
+    {
+      "id": "1/6994/one_point",
+      "variable": "x",
+      "value": "1",
+      "in_expected": false,
+      "in_actual": true
+    },
+    {
+      "id": "1/7111/one_point",
+      "variable": "x",
+      "value": "0",
+      "in_expected": false,
+      "in_actual": true
+    },
+    {
+      "id": "1/7297/one_point",
+      "variable": "x",
+      "value": "1",
+      "in_expected": false,
+      "in_actual": true
+    },
+    {
+      "id": "1/7352/one_point",
+      "variable": "x",
+      "value": "1",
+      "in_expected": false,
+      "in_actual": true
+    },
+    {
+      "id": "1/7365/one_point",
+      "variable": "x",
+      "value": "-1",
+      "in_expected": true,
+      "in_actual": false
+    },
+    {
+      "id": "1/7556/one_point",
+      "variable": "x",
+      "value": "-1",
+      "in_expected": false,
+      "in_actual": true
+    },
+    {
+      "id": "1/7583/one_point",
+      "variable": "x",
+      "value": "2/3",
+      "in_expected": false,
+      "in_actual": true
+    },
+    {
+      "id": "1/7686/one_point",
+      "variable": "x",
+      "value": "2",
+      "in_expected": true,
+      "in_actual": false
+    },
+    {
+      "id": "1/8798/one_point",
+      "variable": "x",
+      "value": "1",
+      "in_expected": false,
+      "in_actual": true
+    },
+    {
+      "id": "1/9131/one_point",
+      "variable": "x",
+      "value": "2",
+      "in_expected": false,
+      "in_actual": true
+    },
+    {
+      "id": "1/9248/one_point",
+      "variable": "x",
+      "value": "-1",
+      "in_expected": false,
+      "in_actual": true
+    },
+    {
+      "id": "1/9835/one_point",
+      "variable": "x",
+      "value": "3",
+      "in_expected": false,
+      "in_actual": true
+    },
+    {
+      "id": "1/9917/one_point",
+      "variable": "x",
+      "value": "1",
+      "in_expected": true,
+      "in_actual": false
+    },
+    {
+      "id": "1/10055/one_point",
+      "variable": "x",
+      "value": "2",
+      "in_expected": false,
+      "in_actual": true
+    },
+    {
+      "id": "1/10149/one_point",
+      "variable": "x",
+      "value": "3",
+      "in_expected": false,
+      "in_actual": true
+    },
+    {
+      "id": "1/10308/one_point",
+      "variable": "x",
+      "value": "1/4",
+      "in_expected": false,
+      "in_actual": true
+    },
+    {
+      "id": "1/10682/one_point",
+      "variable": "x",
+      "value": "1/2",
+      "in_expected": true,
+      "in_actual": false
+    },
+    {
+      "id": "1/10931/original",
+      "variable": "x",
+      "value": "-1/5",
+      "in_expected": true,
+      "in_actual": false
+    },
+    {
+      "id": "1/10931/one_point",
+      "variable": "x",
+      "value": "-1/2",
+      "in_expected": true,
+      "in_actual": false
+    },
+    {
+      "id": "1/10962/one_point",
+      "variable": "x",
+      "value": "2",
+      "in_expected": false,
+      "in_actual": true
+    },
+    {
+      "id": "1/11069/one_point",
+      "variable": "x",
+      "value": "3/4",
+      "in_expected": false,
+      "in_actual": true
+    },
+    {
+      "id": "1/11134/one_point",
+      "variable": "x",
+      "value": "1/64",
+      "in_expected": false,
+      "in_actual": true
+    }
+  ],
+  "original_checks": {
+    "subset_a": "0",
+    "logarithm_x": "-1/5",
+    "log_base": "29/25",
+    "second_argument": "21/25",
+    "outer_base": "609/625",
+    "left_hand_side": "1"
+  },
+  "timings": {
+    "verify": {
+      "samples_ns": [
+        3445500,
+        3659900,
+        3384600,
+        3126600,
+        2905800,
+        2915500,
+        3481000,
+        2997300,
+        3784500,
+        3076100,
+        3183300,
+        3663900,
+        3160800,
+        3371500,
+        2672600,
+        3440800,
+        3621300,
+        3354200,
+        3311200,
+        2888600,
+        3504800,
+        3023100,
+        3873900,
+        3872500,
+        3248100,
+        3837100,
+        5719000,
+        4187200,
+        3105900,
+        3492100,
+        3113400,
+        2837600,
+        2821000,
+        2990600,
+        2966500,
+        2850800,
+        3961400,
+        2859400,
+        3816400,
+        3183200,
+        3873300,
+        3646200,
+        3014600,
+        3780800,
+        3023600,
+        4384600,
+        4152200,
+        8168100,
+        4796200,
+        4185800,
+        3047400
+      ],
+      "median_ms": 3.3715,
+      "p95_ms": 4.7962
+    },
+    "inspect": {
+      "samples_ns": [
+        2686000,
+        3821800,
+        2855800,
+        3830200,
+        3406000,
+        3602300,
+        3705800,
+        3129300,
+        3057000,
+        3602800,
+        3347000,
+        3707100,
+        2823900,
+        3829300,
+        3565500,
+        3118900,
+        4112500,
+        4137300,
+        3431500,
+        3025600,
+        3815500,
+        3463500,
+        3153300,
+        3412700,
+        3164100,
+        6056200,
+        6206300,
+        3507400,
+        3138400,
+        3360900,
+        2614400,
+        3464700,
+        4144100,
+        3134400,
+        3418600,
+        3105100,
+        3400700,
+        3031300,
+        3373600,
+        3392900,
+        3331600,
+        3989800,
+        2952000,
+        3285000,
+        3729300,
+        4948900,
+        4191900,
+        6769700,
+        3821600,
+        2813300,
+        3026400
+      ],
+      "median_ms": 3.4127,
+      "p95_ms": 6.0562
+    }
+  },
+  "median_paired_delta_ms": 0.137,
+  "versions": {
+    "verimath": "0.1.0rc18",
+    "python": "3.12.16",
+    "sympy": "1.14.0",
+    "pyarrow": "26.0.1"
+  },
+  "platform": "Windows-11-10.0.26200-SP0"
+}

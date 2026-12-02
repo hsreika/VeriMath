@@ -150,6 +150,29 @@ fn verify_inputs(
     PyVerdict(result.unwrap_or_else(|e| e))
 }
 
+/// A rational assignment that belongs to exactly one of two real solution sets.
+#[pyclass(name = "MembershipWitness", module = "verimath", frozen, get_all)]
+struct PyMembershipWitness {
+    variable: char,
+    value: String,
+    in_expected: bool,
+    in_actual: bool,
+}
+
+fn inspection(
+    (verdict, witness): (Verdict, Option<verimath::MembershipWitness>),
+) -> (PyVerdict, Option<PyMembershipWitness>) {
+    (
+        PyVerdict(verdict),
+        witness.map(|p| PyMembershipWitness {
+            variable: p.variable,
+            value: p.value,
+            in_expected: p.in_expected,
+            in_actual: p.in_actual,
+        }),
+    )
+}
+
 /// An exact reference that can be reused across candidates and threads.
 #[pyclass(name = "Prepared", module = "verimath", frozen)]
 struct PyPrepared(Prepared);
@@ -162,6 +185,19 @@ impl PyPrepared {
             view(actual, self.0.limits(), "actual")
                 .map(|s| py.detach(|| self.0.verify(s)))
                 .unwrap_or_else(|e| e),
+        )
+    }
+
+    /// Return the grading result and an optional point distinguishing real solution sets.
+    fn inspect(
+        &self,
+        py: Python<'_>,
+        actual: &Bound<'_, PyString>,
+    ) -> (PyVerdict, Option<PyMembershipWitness>) {
+        inspection(
+            view(actual, self.0.limits(), "actual")
+                .map(|s| py.detach(|| self.0.inspect(s)))
+                .unwrap_or_else(|e| (e, None)),
         )
     }
 
@@ -288,6 +324,20 @@ impl PyVerifier {
         verify_inputs(py, &self.0, expected, actual)
     }
 
+    /// Grade a pair and return a rational membership witness when available.
+    fn inspect(
+        &self,
+        py: Python<'_>,
+        expected: &Bound<'_, PyString>,
+        actual: &Bound<'_, PyString>,
+    ) -> (PyVerdict, Option<PyMembershipWitness>) {
+        inspection(
+            pair_views(py, &self.0, expected, actual)
+                .map(|(a, b)| py.detach(|| self.0.inspect(a, b)))
+                .unwrap_or_else(|e| (e, None)),
+        )
+    }
+
     /// Parse a reference once. A rejected reference raises VerificationError with a result attribute.
     fn prepare(&self, py: Python<'_>, expected: &Bound<'_, PyString>) -> PyResult<PyPrepared> {
         let expected = view(expected, self.0.limits(), "expected").map_err(|v| error(py, v))?;
@@ -392,6 +442,7 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add("_MAX_BATCH", MAX_BATCH)?;
     m.add("_MAX_BATCH_BYTES", MAX_BATCH_BYTES)?;
     m.add_class::<PyVerdict>()?;
+    m.add_class::<PyMembershipWitness>()?;
     m.add_class::<PyVerifier>()?;
     m.add_class::<PyPrepared>()?;
     m.add("VerificationError", m.py().get_type::<VerificationError>())?;

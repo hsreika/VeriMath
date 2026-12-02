@@ -301,3 +301,22 @@ fn choice_domains_and_preparations_keep_label_identity() {
         Status::Cancelled
     );
 }
+
+#[test]
+fn inspection_preserves_a_decision_when_optional_work_runs_out() {
+    let mut saw_limited = false;
+    let mut saw_witness = false;
+    for work in 1..=64 {
+        let mut config = verimath::Config::default();
+        config.limits.work = work;
+        let verifier = verimath::Verifier::new(config).unwrap();
+        let plain = verifier.verify("x<2", "x<=2");
+        let (inspected, point) = verifier.inspect("x<2", "x<=2");
+        assert_eq!(inspected, plain);
+        if inspected.equivalent() == Some(false) {
+            saw_limited |= point.is_none();
+            saw_witness |= point.is_some();
+        }
+    }
+    assert!(saw_limited && saw_witness);
+}

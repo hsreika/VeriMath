@@ -1,6 +1,10 @@
 # Changelog
 
-## 0.1.0-rc.17 (in development)
+## 0.1.0-rc.18 (in development)
+
+- Show an exact distinguishing point for differing real solution sets in `verimath explain`. Rust and Python expose the point and membership of both sides through `inspect`. [API](docs/python.md#finding-a-counterexample) · [Counterexample verification](benchmarks/membership-witness.md)
+
+## 0.1.0-rc.17
 
 - Grade mixed TRL rollouts with `make_reward_from_columns()`. Each question can declare its own mathematical domain, unit, precision and extraction policy. [Examples](docs/python.md#training-on-mixed-question-types) · [CPU training and benchmark](benchmarks/mixed-rewards.md)
 
