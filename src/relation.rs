@@ -271,7 +271,7 @@ impl Conjunction {
     ) -> Result<(), Fault> {
         use Term::{Magnitude, Polynomial};
         match (lhs, rhs) {
-            (Term::Radical(_), _) | (_, Term::Radical(_)) => Err(Fault::unsupported(
+            (Term::Constant(_), _) | (_, Term::Constant(_)) => Err(Fault::unsupported(
                 "irrational relation operands are outside the solver",
             )),
             (Polynomial(p), Polynomial(q)) => {

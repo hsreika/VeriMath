@@ -4,10 +4,10 @@ mod algebra;
 mod budget;
 mod choice;
 mod cli;
+mod constant;
 mod diagnostic;
 mod extraction;
 mod parser;
-mod radical;
 mod relation;
 mod term;
 mod units;
@@ -175,11 +175,11 @@ enum Value {
         magnitude: algebra::Q,
         missing_unit_at: Option<usize>,
     },
-    Radical(radical::Radical),
+    Constant(constant::Constant),
     Predicate(Solution),
     Choice(u8),
-    Tuple(Vec<radical::Radical>),
-    Set(BTreeSet<radical::Radical>),
+    Tuple(Vec<constant::Constant>),
+    Set(BTreeSet<constant::Constant>),
 }
 
 /// Interpretation supplied by the question. Auto leaves ambiguous pairs ungraded.
@@ -383,11 +383,16 @@ fn compare(a: &Value, b: &Value, domain: &Domain) -> Verdict {
                 Verdict::new(Status::NotEquivalent, "outside absolute tolerance")
             }
         }
-        (Value::Radical(p), Value::Radical(q)) if p == q => {
-            Verdict::new(Status::Equivalent, "identical square-root coefficients")
-        }
-        (Value::Radical(_), Value::Radical(_) | Value::Scalar(_))
-        | (Value::Scalar(_), Value::Radical(_)) => {
+        (Value::Constant(p), Value::Constant(q)) if p == q => Verdict::new(
+            Status::Equivalent,
+            if p.has_pi() {
+                "identical coefficients of powers of pi"
+            } else {
+                "identical square-root coefficients"
+            },
+        ),
+        (Value::Constant(_), Value::Constant(_) | Value::Scalar(_))
+        | (Value::Scalar(_), Value::Constant(_)) => {
             Verdict::new(Status::NotEquivalent, "exact scalar values differ")
         }
         (Value::Scalar(p), Value::Scalar(q)) if p != q => {
@@ -704,7 +709,7 @@ impl Prepared {
         }
         let mut b = Budget::new(self.limits(), None);
         let cost = |value: &Value| match value {
-            Value::Radical(r) => r.0.len(),
+            Value::Constant(r) => r.0.len(),
             Value::Choice(_) | Value::Rational { .. } => 1,
             Value::Scalar(p) => p.0.len(),
             Value::Predicate(s) => s.size(),

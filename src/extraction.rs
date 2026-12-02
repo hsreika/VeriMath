@@ -279,6 +279,10 @@ fn boxed_completion<'a>(
         '+', '-', '−', '*', '×', '/', '^', '<', '>', '=', '≤', '≥', '≠', '(', '{', '|', '∈', '∪',
         '[',
     ]) || before.ends_with("sqrt")
+        || before.ends_with('π')
+        || before
+            .strip_suffix("pi")
+            .is_some_and(|lead| !lead.ends_with(char::is_alphabetic))
         || before.ends_with(['~', '±', '÷'])
         || before.ends_with(|c| ('\u{2200}'..='\u{22ff}').contains(&c))
         || before

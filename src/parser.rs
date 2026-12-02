@@ -1,7 +1,7 @@
 use crate::algebra::{Poly, Q, decimal};
 use crate::choice;
+use crate::constant::Constant;
 use crate::extraction::extract;
-use crate::radical::Radical;
 use crate::relation::{Conjunction, IntervalUnion, Op};
 use crate::term::{Arithmetic, Term};
 use crate::{AnswerType, Budget, Domain, Extraction, Fault, Value};
@@ -47,6 +47,7 @@ enum Kind<'a> {
     Frac,
     Root,
     TexRoot,
+    Pi,
     Abs,
     Bar,
     LVert,
@@ -131,6 +132,7 @@ fn lex<'a>(
                         "in" => In,
                         "inf" | r"\infty" => Infinity,
                         "abs" => Abs,
+                        "pi" | r"\pi" => Pi,
                         "sqrt" => Root,
                         r"\sqrt" => TexRoot,
                         r"\lvert" => LVert,
@@ -191,6 +193,7 @@ fn lex<'a>(
                             '∈' => In,
                             '∪' => Union,
                             '∞' => Infinity,
+                            'π' => Pi,
                             '{' => LBrace,
                             '}' => RBrace,
                             '=' => Relation(Op::Eq),
@@ -336,7 +339,7 @@ impl<'a> Parser<'a, '_, '_> {
                 return Err(Fault::limit("collection exceeds 64 entries").at(self.offset()));
             }
             let pos = self.offset();
-            let entry = self.sum(1)?.into_radical().map_err(|e| e.at(pos))?;
+            let entry = self.sum(1)?.into_constant().map_err(|e| e.at(pos))?;
             count += 1;
             if set {
                 // Structural ordering is used only for canonical storage. Bound the
@@ -467,16 +470,30 @@ impl<'a> Parser<'a, '_, '_> {
             } else if self.take(Kind::Div) {
                 saw_slash = true;
                 Arithmetic::Divide
-            } else if matches!(self.peek(), Kind::Root | Kind::TexRoot) {
+            } else if matches!(self.peek(), Kind::Root | Kind::TexRoot | Kind::Pi) {
                 let factor = &self.tokens[start..self.cursor];
-                if saw_slash
-                    || !matches!(factor.last().map(|t| t.kind), Some(Kind::Number(_)))
-                    || !factor[..factor.len() - 1]
-                        .iter()
-                        .all(|t| matches!(t.kind, Kind::Plus | Kind::Minus))
-                {
+                let mut primary = factor
+                    .iter()
+                    .map(|t| t.kind)
+                    .skip_while(|k| matches!(k, Kind::Plus | Kind::Minus));
+                let first = primary.next();
+                let literal_number =
+                    matches!(first, Some(Kind::Number(_))) && primary.next().is_none();
+                let pi_product = first == Some(Kind::Pi)
+                    || (self.peek() == Kind::Pi
+                        && matches!(
+                            first,
+                            Some(
+                                Kind::Number(_)
+                                    | Kind::Frac
+                                    | Kind::Root
+                                    | Kind::TexRoot
+                                    | Kind::LParen
+                            )
+                        ));
+                if saw_slash || !(literal_number || pi_product) {
                     return Err(Fault::unsupported(
-                        "use explicit multiplication or group the radical denominator",
+                        "use explicit multiplication or group the denominator",
                     )
                     .at(self.offset()));
                 }
@@ -511,6 +528,10 @@ impl<'a> Parser<'a, '_, '_> {
                     decimal(s, self.budget).map_err(|e| e.at(offset))?,
                 ))
             }
+            Kind::Pi => {
+                self.cursor += 1;
+                Term::Constant(Constant::pi(self.budget).map_err(|e| e.at(offset))?)
+            }
             Kind::Variable => {
                 self.cursor += 1;
                 Term::Polynomial(Poly::variable(self.budget).map_err(|e| e.at(offset))?)
@@ -540,7 +561,7 @@ impl<'a> Parser<'a, '_, '_> {
                     arg
                 };
                 let q = arg.constant().map_err(|e| e.at(offset))?;
-                Term::from_radical(Radical::root(q, self.budget).map_err(|e| e.at(offset))?)
+                Term::from_constant(Constant::root(q, self.budget).map_err(|e| e.at(offset))?)
             }
             open @ (Kind::Bar | Kind::Abs | Kind::LVert | Kind::LeftBar) => {
                 self.cursor += 1;

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-rc.19
+
+- Compare exact constants containing powers of π and square roots across Rust, Python, dataset grading and reward callbacks. [Examples](docs/python.md#grading-answers-with-π) · [Field evaluation](benchmarks/pi-constants.md)
+
 ## 0.1.0-rc.18 (in development)
 
 - Show an exact distinguishing point for differing real solution sets in `verimath explain`. Rust and Python expose the point and membership of both sides through `inspect`. [API](docs/python.md#finding-a-counterexample) · [Counterexample verification](benchmarks/membership-witness.md)

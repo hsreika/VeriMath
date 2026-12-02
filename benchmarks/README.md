@@ -8,6 +8,8 @@ Run `python benchmarks/first_verdict.py --trials 3 --output first-verdict.json` 
 
 ## Grading workloads
 
+The [π evaluation](pi-constants.md) checks ten additional exact decisions on two OpenR1 shards and reports the effect of a rounded answer key.
+
 The [membership witness evaluation](membership-witness.md) checks exact counterexamples against independent set membership on 102 original interval answers and 102 endpoint controls.
 
 The [mixed training evaluation](mixed-rewards.md) compares per-question rewards across the Python callback, scalar verifier and dataset CLI on 169 model responses.

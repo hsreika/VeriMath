@@ -46,11 +46,19 @@ def final_box(text):
 
 
 @lru_cache(maxsize=512)
-def exact_latex(text):
+def exact_latex(text, *, allow_pi=False):
     if text is None or len(text) > 240:
         return None
     text = text.strip().replace(r"\dfrac", r"\frac").replace(r"\tfrac", r"\frac")
-    if (not re.fullmatch(r"(?:[0-9\s+*/.^(){}-]|\\(?:sqrt|frac|cdot|times|left|right))+", text)
+    # The Lark grammar accepts a free letter here. Reserve it for the
+    # complete TeX control word and bind it to SymPy's exact constant below.
+    if "z" in text:
+        return None
+    if allow_pi:
+        if re.fullmatch(r"[+-]?(?:[0-9]{1,32})?\.[0-9]{1,32}", text):
+            return sp.Rational(text)
+        text = re.sub(r"\\pi(?![a-zA-Z])", " z ", text).replace("π", " z ")
+    if (not re.fullmatch(r"(?:[z0-9\s+*/.^(){}-]|\\(?:sqrt|frac|cdot|times|left|right))+", text)
             or re.search(r"\d{7}", text) or text.count("^") > 1
             or ("^" in text and not re.search(r"\^(?:[0-8](?!\d)|\{[0-8]\})", text))):
         return None
@@ -58,6 +66,8 @@ def exact_latex(text):
         expr = parse_latex(text, backend="lark")
     except (LarkError, ValueError, TypeError, SyntaxError):
         return None
+    if allow_pi and isinstance(expr, sp.Expr):
+        expr = expr.xreplace({sp.Symbol("z"): sp.pi})
     if not isinstance(expr, sp.Expr) or expr.free_symbols or expr.has(sp.Float) or expr.is_real is not True:
         return None
     return expr

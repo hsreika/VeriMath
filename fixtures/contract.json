@@ -1,5 +1,33 @@
 [
   {
+    "expected": "39\\pi-\\frac{13\\sqrt{3}}{2}",
+    "actual": "Therefore \\(\\boxed{13*(6π-sqrt(3))/2}\\).",
+    "status": "equivalent",
+    "reason": "factoring a common coefficient preserves the exact area",
+    "completion": true
+  },
+  {
+    "expected": "pi",
+    "actual": "3.141592653589793",
+    "status": "not_equivalent",
+    "reason": "a finite decimal is rational and pi is transcendental",
+    "completion": false
+  },
+  {
+    "expected": "1",
+    "actual": "1/(2pi-pi-pi)",
+    "status": "inconclusive",
+    "reason": "the denominator cancels to zero before division",
+    "completion": false
+  },
+  {
+    "expected": "3",
+    "actual": "Final: pi \\boxed{3}.",
+    "status": "inconclusive",
+    "reason": "the box contains only a factor of the complete product",
+    "completion": true
+  },
+  {
     "expected": "\\frac{13-2\\sqrt{30}}{7}",
     "actual": "Final: \\boxed{(13-sqrt(120))/7}.",
     "status": "equivalent",

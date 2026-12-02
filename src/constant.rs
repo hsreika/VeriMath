@@ -6,10 +6,23 @@ use num_traits::{One, Signed, ToPrimitive, Zero};
 use crate::algebra::{Q, checked};
 use crate::{Budget, Fault, Status};
 
-// A key d represents sqrt(d); d is positive and square-free. Zero terms are
-// absent. The rational part, if present, has key 1.
+// A monomial denotes pi^power * sqrt(radicand). The radicand is positive
+// and square-free. Zero coefficients are always absent.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) struct Basis {
+    power: i32,
+    radicand: u64,
+}
+
+impl Basis {
+    pub const ONE: Self = Self {
+        power: 0,
+        radicand: 1,
+    };
+}
+
 #[derive(Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
-pub(crate) struct Radical(pub BTreeMap<u64, Q>);
+pub(crate) struct Constant(pub BTreeMap<Basis, Q>);
 
 fn square_parts(mut n: u32, b: &mut Budget) -> Result<(u64, u64), Fault> {
     let (mut outside, mut inside) = (1, 1);
@@ -40,12 +53,27 @@ fn gcd(mut a: u64, mut b: u64) -> u64 {
     a
 }
 
-impl Radical {
+impl Constant {
+    pub fn pi(b: &mut Budget) -> Result<Self, Fault> {
+        if b.limits.degree == 0 {
+            return Err(Fault::limit("degree limit exceeded"));
+        }
+        let basis = Basis {
+            power: 1,
+            radicand: 1,
+        };
+        Ok(Self(BTreeMap::from([(basis, checked(Q::one(), b)?)])))
+    }
+
+    pub fn has_pi(&self) -> bool {
+        self.0.keys().any(|basis| basis.power != 0)
+    }
+
     pub fn rational(q: Q) -> Self {
         if q.is_zero() {
             Self::default()
         } else {
-            Self(BTreeMap::from([(1, q)]))
+            Self(BTreeMap::from([(Basis::ONE, q)]))
         }
     }
 
@@ -64,7 +92,11 @@ impl Radical {
         let (c, n) = square_parts(q.denom().to_u32().ok_or_else(bound)?, b)?;
         // m and n are coprime because the input fraction was reduced.
         let coeff = checked(Q::new(a.into(), (c * n).into()), b)?;
-        Ok(Self(BTreeMap::from([(m * n, coeff)])))
+        let basis = Basis {
+            power: 0,
+            radicand: m * n,
+        };
+        Ok(Self(BTreeMap::from([(basis, coeff)])))
     }
 
     pub fn neg(mut self) -> Self {
@@ -74,11 +106,11 @@ impl Radical {
         self
     }
 
-    fn accumulate(&mut self, key: u64, q: Q, b: &mut Budget) -> Result<(), Fault> {
+    fn accumulate(&mut self, key: Basis, q: Q, b: &mut Budget) -> Result<(), Fault> {
         let q = checked(q + self.0.remove(&key).unwrap_or_default(), b)?;
         if !q.is_zero() {
             if self.0.len() == 32 {
-                return Err(Fault::limit("radical exceeds 32 basis terms"));
+                return Err(Fault::limit("exact constant exceeds 32 basis terms"));
             }
             self.0.insert(key, q);
         }
@@ -96,12 +128,16 @@ impl Radical {
         let mut out = Self::default();
         for (&i, a) in &self.0 {
             for (&j, c) in &other.0 {
-                let common = gcd(i, j);
-                let key = (i / common)
-                    .checked_mul(j / common)
+                let power = i.power + j.power;
+                if power.unsigned_abs() as usize > b.limits.degree {
+                    return Err(Fault::limit("degree limit exceeded"));
+                }
+                let common = gcd(i.radicand, j.radicand);
+                let radicand = (i.radicand / common)
+                    .checked_mul(j.radicand / common)
                     .ok_or_else(|| Fault::limit("radical basis key exceeds 64 bits"))?;
                 let q = checked(a * c * BigInt::from(common), b)?;
-                out.accumulate(key, q, b)?;
+                out.accumulate(Basis { power, radicand }, q, b)?;
             }
         }
         Ok(out)
@@ -112,21 +148,31 @@ impl Radical {
         let Some((&d, a)) = terms.next() else {
             return Err(Fault::new(Status::Inconclusive, "division by zero"));
         };
-        let mut norm = checked(&*a * &*a * BigInt::from(d), b)?;
+        let mut norm = checked(&*a * &*a * BigInt::from(d.radicand), b)?;
         if let Some((&e, c)) = terms.next() {
             if terms.next().is_some() {
                 return Err(Fault::unsupported(
                     "radical denominator has more than two basis terms",
                 ));
             }
-            norm = checked(norm - checked(&*c * &*c * BigInt::from(e), b)?, b)?;
+            if d.power != e.power {
+                return Err(Fault::unsupported(
+                    "denominator contains unlike powers of pi",
+                ));
+            }
+            norm = checked(norm - checked(&*c * &*c * BigInt::from(e.radicand), b)?, b)?;
             *c = -std::mem::take(c);
         }
         // Distinct square-free keys cannot have a rational square ratio.
-        for coeff in self.0.values_mut() {
-            *coeff = checked(&*coeff / &norm, b)?;
+        let mut inverse = BTreeMap::new();
+        for (basis, coeff) in self.0 {
+            let key = Basis {
+                power: -basis.power,
+                ..basis
+            };
+            inverse.insert(key, checked(coeff / &norm, b)?);
         }
-        Ok(self)
+        Ok(Self(inverse))
     }
 
     pub fn pow(mut self, mut exponent: u32, b: &mut Budget) -> Result<Self, Fault> {

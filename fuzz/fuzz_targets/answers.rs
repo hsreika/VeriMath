@@ -136,6 +136,18 @@ fuzz_target!(|data: &[u8]| {
             assert_eq!(permuted.equivalent(), Some(true));
         }
     }
+    // The difference of squares holds exactly, even with a pi coefficient.
+    if let [b'P', a, b, ..] = data {
+        let (a, b) = (u32::from(*a), u32::from(*b));
+        let product = format!("({a}+{b}pi)*({a}-{b}pi)");
+        let expanded = format!("{}-{}*pi^2", a * a, b * b);
+        for (candidate, expected) in [(&expanded, true), (&format!("{expanded}+1"), false)] {
+            let verdict = strict.verify(&product, candidate);
+            if verdict.status != Status::Timeout {
+                assert_eq!(verdict.equivalent(), Some(expected));
+            }
+        }
+    }
     // Positive real roots obey sqrt(n*k²) = k*sqrt(n), including zero.
     if let [b'R', n, k, ..] = data {
         let (n, k) = (u32::from(*n), u32::from(*k));

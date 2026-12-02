@@ -1,7 +1,7 @@
 use num_traits::Signed;
 
 use crate::algebra::{Poly, Q};
-use crate::radical::Radical;
+use crate::constant::{Basis, Constant};
 use crate::{Budget, Fault, Value};
 
 pub(crate) enum Arithmetic {
@@ -14,7 +14,7 @@ pub(crate) enum Arithmetic {
 pub(crate) enum Term {
     Polynomial(Poly),
     Magnitude(Poly),
-    Radical(Radical),
+    Constant(Constant),
 }
 
 impl Term {
@@ -24,13 +24,13 @@ impl Term {
             Self::Magnitude(_) => Err(Fault::unsupported(
                 "variable absolute value requires a whole relation operand",
             )),
-            Self::Radical(_) => Err(Fault::unsupported("a rational polynomial is required here")),
+            Self::Constant(_) => Err(Fault::unsupported("a rational polynomial is required here")),
         }
     }
 
     pub fn scalar(self) -> Result<Value, Fault> {
         match self {
-            Self::Radical(r) => Ok(Value::Radical(r)),
+            Self::Constant(r) => Ok(Value::Constant(r)),
             other => other.polynomial().map(Value::Scalar),
         }
     }
@@ -43,18 +43,18 @@ impl Term {
         Ok(p.0.into_iter().next().unwrap_or_default())
     }
 
-    pub(crate) fn into_radical(self) -> Result<Radical, Fault> {
+    pub(crate) fn into_constant(self) -> Result<Constant, Fault> {
         match self {
-            Self::Radical(r) => Ok(r),
-            other => other.constant().map(Radical::rational),
+            Self::Constant(r) => Ok(r),
+            other => other.constant().map(Constant::rational),
         }
     }
 
-    pub fn from_radical(mut r: Radical) -> Self {
-        if r.0.last_key_value().is_none_or(|(&key, _)| key == 1) {
-            Self::Polynomial(Poly::constant(r.0.remove(&1).unwrap_or_default()))
+    pub fn from_constant(mut r: Constant) -> Self {
+        if r.0.keys().all(|key| *key == Basis::ONE) {
+            Self::Polynomial(Poly::constant(r.0.remove(&Basis::ONE).unwrap_or_default()))
         } else {
-            Self::Radical(r)
+            Self::Constant(r)
         }
     }
 
@@ -67,8 +67,8 @@ impl Term {
                 Divide => p.div(q, b)?,
             })),
             (left, right) => {
-                let (p, q) = (left.into_radical()?, right.into_radical()?);
-                Ok(Self::from_radical(match op {
+                let (p, q) = (left.into_constant()?, right.into_constant()?);
+                Ok(Self::from_constant(match op {
                     Add | Subtract => p.add(q, matches!(op, Subtract), b)?,
                     Multiply => p.mul(&q, b)?,
                     Divide => p.mul(&q.inverse(b)?, b)?,
@@ -79,14 +79,14 @@ impl Term {
 
     pub fn neg(self) -> Result<Self, Fault> {
         match self {
-            Self::Radical(r) => Ok(Self::Radical(r.neg())),
+            Self::Constant(r) => Ok(Self::Constant(r.neg())),
             other => Ok(Self::Polynomial(other.polynomial()?.neg())),
         }
     }
 
     pub fn pow(self, n: u32, b: &mut Budget) -> Result<Self, Fault> {
         match self {
-            Self::Radical(r) => Ok(Self::from_radical(r.pow(n, b)?)),
+            Self::Constant(r) => Ok(Self::from_constant(r.pow(n, b)?)),
             other => Ok(Self::Polynomial(other.polynomial()?.pow(n, b)?)),
         }
     }

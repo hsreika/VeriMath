@@ -291,6 +291,23 @@ True
 
 Use `python -m verimath --completion --choices ABCD B "Final answer: C"` in a terminal. The JSON verdict is `not_equivalent` and the exit code is 1. Rust exposes `Verifier::with_choices(Config::default(), "ABCD")`. Different alphabets on independently prepared references return `inconclusive`. [Full answer-line grammar](semantics.md#single-choice-answers)
 
+## Grading answers with π
+
+The RC19 source build accepts exact powers and multiples of π. The same expressions work with prepared references, batches and the CLI.
+
+~~~pycon
+>>> from verimath import verify
+>>> verify(r"39\pi-\frac{13\sqrt{3}}{2}", "13*(6π-sqrt(3))/2").equivalent
+True
+>>> verify("pi", "3.141592653589793").equivalent
+False
+>>> verify("1/(pi-pi)", "0").status
+'inconclusive'
+
+~~~
+
+See the [exact constant grammar and limits](semantics.md#exact-powers-of-π).
+
 ## Exact square roots
 
 Use the usual verifier with a nonnegative rational under each square root. Cache a reference when several students or model generations answer the same question.
