@@ -2,6 +2,8 @@
 
 ## Current source build
 
+The source distribution includes the editable quick start. CI installs the archive in a fresh environment and compares the notebook's displayed examples with their executed output. The public RC14 CLI reached a first verdict in 14.43 s median across three fresh Windows environments. [Reproduction and recording](../benchmarks/README.md#time-to-first-verdict)
+
 RC18 can explain a solution-set difference with an exact rational assignment. On 102 original OpenR1 responses and 102 controls it gave independently confirmed points on all 104 mismatches. [Field measurements and recording](../benchmarks/membership-witness.md) · [User guide](python.md#finding-a-counterexample)
 
 RC17 reads per-question grading settings in a TRL rollout. On 169 model responses the callback matched the JSONL CLI on all 133 matches, two differences and 34 abstentions. One CPU optimizer step used both duration and choice questions, checked six advantages and updated the weights. [Evaluation, timings and recording](../benchmarks/mixed-rewards.md)

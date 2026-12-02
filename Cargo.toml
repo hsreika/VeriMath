@@ -11,7 +11,7 @@ license = "Apache-2.0"
 description = "Bounded exact verification of polynomial answers and affine relation chains"
 readme = "README.md"
 repository = "https://github.com/hsreika/VeriMath"
-include = ["/src/**", "/Cargo.toml", "/Cargo.lock", "/README.md", "/LICENSE", "/THIRD-PARTY-NOTICES.txt", "/docs/**", "/tests/*.rs", "/fixtures/*.json", "/examples/*.py", "/examples/*.jsonl", "/examples/*.cast", "/research/*.py", "/research/*.md", "/research/*.json", "/benches/*.rs", "/benchmarks/*.md", "/benchmarks/*.json", "/benchmarks/*.py", "/benchmarks/*.txt", "/CONTRIBUTING.md", "/SECURITY.md", "/CHANGELOG.md"]
+include = ["/src/**", "/Cargo.toml", "/Cargo.lock", "/README.md", "/LICENSE", "/THIRD-PARTY-NOTICES.txt", "/docs/**", "/tests/*.rs", "/fixtures/*.json", "/examples/quickstart.ipynb", "/examples/*.py", "/examples/*.jsonl", "/examples/*.cast", "/research/*.py", "/research/*.md", "/research/*.json", "/benches/*.rs", "/benchmarks/*.md", "/benchmarks/*.json", "/benchmarks/*.py", "/benchmarks/*.txt", "/CONTRIBUTING.md", "/SECURITY.md", "/CHANGELOG.md"]
 
 [dependencies]
 num-bigint = "0.4"

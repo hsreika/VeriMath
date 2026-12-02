@@ -1,0 +1,72 @@
+{
+  "python": "3.12.16",
+  "system": "Windows-11-10.0.26200-SP0",
+  "machine": "AMD64",
+  "release": "v0.1.0-rc.14",
+  "sample_sha256": "1da3ab161b05cd5a4ef0068655465cd2f5b685adb1f912b10e0147b8596cdcf7",
+  "trials": [
+    {
+      "wheel": "verimath-0.1.0rc14-cp310-abi3-win_amd64.whl",
+      "sha256": "68eca62a4f3e0572389d975b56e0dd3aa2ac83a3cd4ffffc604cf56df880336f",
+      "summary": {
+        "rows": 4,
+        "invalid_records": 0,
+        "statuses": {
+          "equivalent": 2,
+          "not_equivalent": 1,
+          "unsupported_expression": 1
+        }
+      },
+      "seconds": {
+        "create_environment": 10.347748799991678,
+        "install_wheel": 2.9476417999976547,
+        "first_cli_process": 1.1354672000015853,
+        "total": 14.430857799990918
+      }
+    },
+    {
+      "wheel": "verimath-0.1.0rc14-cp310-abi3-win_amd64.whl",
+      "sha256": "68eca62a4f3e0572389d975b56e0dd3aa2ac83a3cd4ffffc604cf56df880336f",
+      "summary": {
+        "rows": 4,
+        "invalid_records": 0,
+        "statuses": {
+          "equivalent": 2,
+          "not_equivalent": 1,
+          "unsupported_expression": 1
+        }
+      },
+      "seconds": {
+        "create_environment": 10.45291370000632,
+        "install_wheel": 2.760232200002065,
+        "first_cli_process": 0.2587614000076428,
+        "total": 13.471907300016028
+      }
+    },
+    {
+      "wheel": "verimath-0.1.0rc14-cp310-abi3-win_amd64.whl",
+      "sha256": "68eca62a4f3e0572389d975b56e0dd3aa2ac83a3cd4ffffc604cf56df880336f",
+      "summary": {
+        "rows": 4,
+        "invalid_records": 0,
+        "statuses": {
+          "equivalent": 2,
+          "not_equivalent": 1,
+          "unsupported_expression": 1
+        }
+      },
+      "seconds": {
+        "create_environment": 10.892753499996616,
+        "install_wheel": 2.637307900004089,
+        "first_cli_process": 1.3720734999951674,
+        "total": 14.902134899995872
+      }
+    }
+  ],
+  "median_seconds": {
+    "create_environment": 10.45291370000632,
+    "install_wheel": 2.760232200002065,
+    "first_cli_process": 1.1354672000015853,
+    "total": 14.430857799990918
+  }
+}

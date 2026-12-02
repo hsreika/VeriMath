@@ -25,7 +25,7 @@ python -m verimath "1/2" "0.5"
 {"status":"equivalent","message":"identical polynomial coefficients","side":null,"offset":null,"witness":null}
 ~~~
 
-The same install provides `from verimath import verify` and the `verimath` terminal command. Try `verimath --help` for command usage or `help(verify)` in Python. For a single pair, exit code **0** means equivalent, **1** means different, and **2** means ungraded or invalid invocation.
+The same install provides `from verimath import verify` and the `verimath` terminal command. Try `verimath --help` for command usage or `help(verify)` in Python. For a single pair, exit code **0** means equivalent, **1** means different, and **2** means ungraded or invalid invocation. [Timed install and terminal recording](benchmarks/README.md#time-to-first-verdict)
 
 <details>
 <summary>Build from source</summary>
@@ -142,7 +142,7 @@ The callback accepts text and conversational completions, preserves rollout orde
 
 In a one-step CPU run with TRL 1.19.0, a single reward function and group centering, the correct and incorrect answers received advantages of +0.5 and −0.5. The undefined answer received zero advantage. The smoke test builds a tiny model locally and supplies fixed completions to exercise reward handling and the optimizer. [Runnable trainer example](examples/trl_cpu_smoke.py) · [Reproduction commands](CONTRIBUTING.md)
 
-RC7 decided 21 of 64 first-generation responses sampled across OpenR1's default training split. An independent answer-pair review agreed with all 21 decisions and identified 15 additional matching answers on which VeriMath abstained. Only one reviewed pair was a mismatch. [Field measurements and limitations](benchmarks/rc7.md)
+On 64 first-generation OpenR1 responses sampled across the default training split, both the released RC14 wheel and the RC18 build decided 25. All 25 decisions agreed with the prior review, including its one labelled mismatch. The other 39 comprised 11 known matches and 28 pairs without a correctness label. The verifier used option labels when the question supplied them. [Results and sampling limits](benchmarks/README.md#stratified-openr1-review)
 
 In a separate OpenR1 sample, RC6 accepted all 12 reviewed integer matches and rejected all 12 reviewed mismatches. Five further rows needed a multipart or multiple-choice interpretation. We kept those rows in the report and withheld their correctness labels. [RC6 measurements, labels and reproduction commands](benchmarks/rc6.md)
 

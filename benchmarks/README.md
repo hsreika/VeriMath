@@ -1,4 +1,12 @@
-# Benchmark record · RC2 · 2 December 2026
+# VeriMath benchmarks
+
+## Time to first verdict
+
+On Windows 11 x64 with CPython 3.12.16, three fresh environments reached the first correct verdict in **14.43 s median** (13.47–14.90 s). The median environment creation took 10.45 s, the anonymous RC14 wheel installation 2.76 s, and the first Python CLI process 1.14 s. The last measurement includes process startup. These are elapsed times on one machine and network connection. Pip's download cache was disabled. OS and network caches could persist.
+
+Run `python benchmarks/first_verdict.py --trials 3 --output first-verdict.json` on a supported wheel platform with Python, venv and bundled pip 22.2+. Each trial checks the wheel digest against the published manifest, grades the four-row release example, and inspects its ambiguous answer. The total covers environment creation through the first fraction verdict. The dataset checks run afterwards. [Raw times and hashes](first-verdict-windows.json) · [Terminal recording](../examples/first-verdict.cast)
+
+## Grading workloads
 
 The [membership witness evaluation](membership-witness.md) checks exact counterexamples against independent set membership on 102 original interval answers and 102 endpoint controls.
 
@@ -21,6 +29,8 @@ The [JSON Lines report](jsonl.md) compares whole-file throughput across the nati
 The [single-choice report](choices.md) compares VeriMath with Math-Verify's string extractor on two cohorts chosen from the questions and references before inspecting completions.
 
 The [named-variable report](named-variables.md) compares RC8 source builds with RC7 on two interval shards. The [RC7 report](rc7.md) measures interval coverage, endpoint errors and the common scalar batch. The [RC6 report](rc6.md) measures long training rollouts and a balanced OpenR1 integer sample.
+
+## RC2 scalar baseline
 
 On one Windows 11 machine (AMD Ryzen 7 7840HS, 8 cores / 16 logical CPUs), VeriMath processed the 128-pair serial batch in **0.318 ms**. Math-Verify 0.9.0 took **75.595 ms**. Both returned the expected verdict on every distinct scalar pair. The batch consists of eight repetitions of 16 small, manually labelled pairs.
 
@@ -52,7 +62,11 @@ On 24 consecutive OpenR1 default/train generations, input sizes ranged from 4,05
 
 ### Stratified OpenR1 review
 
+Replaying the same 64 first generations with the RC14 public wheel and the RC18 CI wheel produced identical verdict statuses on every row. With option labels derived from eligible questions, both agreed with the existing review on 24 matches and one mismatch, abstained on 11 additional labelled matches, and abstained on all 28 unlabelled pairs. A single labelled mismatch gives little information about false acceptance on incorrect answers. Reproduce with `python benchmarks/review_openr1.py --choices` in each wheel environment. The runner checks the identity and digest of every input. [Per-row outcomes](openr1-reviewed-rc14-rc18.json) · [Prior labels and sampling plan](openr1-review.json)
+
 We divided the pinned 93,733-row default training split into 64 contiguous row-index ranges. Python's random number generator with seed 43 chose one row per range. We used generation zero for every row. A single review compared final answers with the supplied references before running VeriMath on this sample. Each label records its basis. The review withheld labels when a reference was incomplete, a response was unfinished, or a comparison needed a question-specific convention such as mapping an option letter to a value. It did not consult the dataset's judge flags or re-solve the original problems. [Review labels and input hashes](openr1-review.json)
+
+The original RC2 run on the same sample produced the following results.
 
 | Review outcome | Equivalent verdict | Different verdict | Abstention or operational outcome |
 | --- | ---: | ---: | ---: |
