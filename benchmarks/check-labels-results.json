@@ -1,0 +1,115 @@
+{
+  "verimath": "0.1.0rc40",
+  "python": "3.12.16",
+  "os": "Windows-11-10.0.26200-SP0",
+  "gsm8k_revision": "3101c7d5072418e28b9008a6636bde82a006892c",
+  "gsm8k_files": {
+    "test.jsonl": "3730d312f6e3440559ace48831e51066acaca737f6eabec99bccb9e4b3c39d14",
+    "example_model_solutions.jsonl": "4bc62db838f8418365d51c627bd66294cbdca9fb7f01519cb13f0dce8c51580b"
+  },
+  "gsm8k": {
+    "rows": 5276,
+    "bytes": 3366880,
+    "sha256": "26d917741f1eeb0d6064d6e6b53e7c46942f74df4100bae82d3d4a1c1d84a1cf",
+    "rubric": {
+      "0": {
+        "rows": 5276,
+        "counts": {
+          "correct_accept": 2001,
+          "correct_reject": 3260,
+          "ungraded_incorrect": 15
+        }
+      },
+      "1": {
+        "rows": 5276,
+        "counts": {
+          "correct_accept": 2001,
+          "correct_reject": 3175,
+          "false_accept": 85,
+          "ungraded_incorrect": 15
+        }
+      }
+    },
+    "timings": {
+      "check_labels": {
+        "samples_ms": [
+          71.0625,
+          71.2087,
+          77.4227,
+          71.9652,
+          73.7154,
+          70.2235,
+          72.4644,
+          70.33,
+          67.4434,
+          73.6761,
+          73.8816
+        ],
+        "median_ms": 71.9652,
+        "p95_ms": 77.4227
+      },
+      "batch_and_python_join": {
+        "samples_ms": [
+          95.7472,
+          99.3143,
+          99.8419,
+          97.3499,
+          94.1793,
+          93.9927,
+          99.8336,
+          97.6784,
+          93.87,
+          93.7582,
+          91.7673
+        ],
+        "median_ms": 95.7472,
+        "p95_ms": 99.8419
+      }
+    }
+  },
+  "openr1": {
+    "revision": "e4e141ec9dea9f8326f4d347be56105859b2bd68",
+    "reviewed_ids": [
+      "3871194c-8e7b-58c8-be0a-62546ca7a299",
+      "0543b6b7-9eb9-52ea-b6d7-f863da7ebe01"
+    ],
+    "reports": {
+      "original": {
+        "summary": {
+          "rows": 4,
+          "counts": {
+            "correct_reject": 1,
+            "false_accept": 1,
+            "false_reject": 2
+          }
+        },
+        "exit_code": 1,
+        "issues": [
+          [
+            "3871194c-8e7b-58c8-be0a-62546ca7a299",
+            "false_reject"
+          ],
+          [
+            "0543b6b7-9eb9-52ea-b6d7-f863da7ebe01",
+            "false_reject"
+          ],
+          [
+            "0543b6b7-9eb9-52ea-b6d7-f863da7ebe01-control",
+            "false_accept"
+          ]
+        ]
+      },
+      "corrected": {
+        "summary": {
+          "rows": 4,
+          "counts": {
+            "correct_accept": 2,
+            "correct_reject": 2
+          }
+        },
+        "exit_code": 0,
+        "issues": []
+      }
+    }
+  }
+}

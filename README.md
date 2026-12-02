@@ -68,6 +68,8 @@ The first command writes two matches, one mismatch and one ungraded answer, pres
 
 Add `--review` to the batch command to rank mismatches, ungraded answers and row errors by reason. The report includes example line numbers you can open with `explain`. [Review a batch](docs/cli.md#review-a-batch)
 
+Before training, the RC40 source build can check the grader against independently labelled responses. Run `python -m verimath check-labels examples/reviewed-answers.jsonl` to see which correct answers would lose credit and which wrong answers would earn it. [Check a grading rubric](docs/cli.md#check-a-grader-against-reviewed-answers)
+
 Add `--workers 4` to grade buffered records on several CPU cores while preserving output order. [CLI options and scaling measurements](docs/cli.md#grading-with-multiple-workers)
 
 Have an OpenR1 Parquet shard? The optional OpenR1 importer preserves the original responses and uses the question’s declared options to grade letter keys. [Import, grade and inspect a shard](docs/openr1.md)
@@ -103,7 +105,7 @@ On 5,276 archived GSM8K responses, all 5,261 decisions agreed with the published
 
 The pip command above selects the wheel for your interpreter. [Free-threaded installation and benchmark](benchmarks/free-threaded.md) · [Watch the 29-second recording](https://github.com/hsreika/VeriMath/releases/download/v0.1.0-rc.33/verimath-rc33-free-threaded.mp4)
 
-The RC39 source build also grades factored polynomials and TeX-sized parentheses. It accepts mixed numbers with units and approximate answers under a tolerance you supply. [Polynomials and grouping](docs/semantics.md#factored-polynomials) · [Approximate answers](docs/python.md#reading-an-approximate-submission) · [Mixed quantities](docs/python.md#mixed-numbers-with-units-or-a-tolerance)
+The source build also grades factored polynomials and TeX-sized parentheses. It accepts mixed numbers with units and approximate answers under a tolerance you supply. [Polynomials and grouping](docs/semantics.md#factored-polynomials) · [Approximate answers](docs/python.md#reading-an-approximate-submission) · [Mixed quantities](docs/python.md#mixed-numbers-with-units-or-a-tolerance)
 
 To build from source, install from a checkout with Rust and a native linker using `python -m pip install .`. For the standalone Rust CLI, use `cargo install --path . --locked`. For changes made after a public release, signed-in GitHub users can download wheels from successful main CI runs. [Main builds](https://github.com/hsreika/VeriMath/actions/workflows/ci.yml?query=branch%3Amain) · [Math semantics and limits](docs/semantics.md) · [Python API](docs/python.md)
 

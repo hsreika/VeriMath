@@ -2,6 +2,8 @@
 
 ## Current source build
 
+RC40 checks a grading policy against independently labelled responses before training. On 5,276 archived GSM8K responses it identified 85 false rewards introduced by a one-unit tolerance. A four-row OpenR1 check passes after repairing two reference keys. [Results, timings and recording](../benchmarks/check-labels.md)
+
 RC39 recognizes TeX-sized parentheses in arithmetic and one-variable algebra. Replaying 33,770 OpenR1 responses produced seven new reference matches and two exact differences. Both differences exposed a problem with using the supplied key for an exact reward. [Field review, parser comparison and recording](../benchmarks/sized-parentheses.md)
 
 A public RC33 training example now samples SmolLM2's own answers through TRL. Its numeric-option callback decided 30 of 72 replies, and the check matched all 72 advantages entering three CPU optimizer steps. [Outcomes, timings and recording](../benchmarks/mixed-rewards.md#training-on-model-generated-replies)

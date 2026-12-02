@@ -10,6 +10,9 @@ use super::Settings;
 use crate::diagnostic::visible;
 use crate::{Extraction, Status, Verdict, Verifier};
 
+mod labels;
+pub(super) use labels::check_labels;
+
 const MAX_RECORD_BYTES: usize = 1024 * 1024;
 const MAX_GRADERS: usize = 8;
 
@@ -156,14 +159,8 @@ pub(super) struct Summary {
 
 impl Summary {
     pub(super) fn exit_code(&self) -> u8 {
-        let failures = [
-            Status::ResourceLimitExceeded,
-            Status::Timeout,
-            Status::Cancelled,
-            Status::InternalExecutionFailure,
-        ];
         if self.invalid_records > 0
-            || failures
+            || EXECUTION_FAILURES
                 .iter()
                 .any(|s| self.statuses.contains_key(s.as_str()))
         {
@@ -174,7 +171,14 @@ impl Summary {
     }
 }
 
-fn parse_record(bytes: &[u8], first: bool) -> Result<Record<'_>, RecordError> {
+const EXECUTION_FAILURES: [Status; 4] = [
+    Status::ResourceLimitExceeded,
+    Status::Timeout,
+    Status::Cancelled,
+    Status::InternalExecutionFailure,
+];
+
+fn record_text(bytes: &[u8], first: bool) -> Result<&str, RecordError> {
     let bytes = if first {
         bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(bytes)
     } else {
@@ -189,6 +193,10 @@ fn parse_record(bytes: &[u8], first: bool) -> Result<Record<'_>, RecordError> {
             "expected a JSON object with expected and actual strings",
         ));
     }
+    Ok(text)
+}
+
+fn decode<'a, T: Deserialize<'a>>(text: &'a str) -> Result<T, RecordError> {
     serde_json::from_str(text).map_err(|e| RecordError::invalid(&e.to_string()))
 }
 
@@ -215,11 +223,12 @@ impl Graders {
 }
 
 // A bounded physical-line read shared by grading and inspection.
-fn read_record<'a>(
+fn read_record<'a, T>(
     reader: &mut impl BufRead,
     input: &'a mut Vec<u8>,
     first: bool,
-) -> io::Result<Option<Result<Record<'a>, RecordError>>> {
+    parse: impl FnOnce(&'a str) -> Result<T, RecordError>,
+) -> io::Result<Option<Result<T, RecordError>>> {
     input.clear();
     let read = reader
         .by_ref()
@@ -238,7 +247,7 @@ fn read_record<'a>(
             message: "record exceeds 1 MiB of encoded input".into(),
         })));
     }
-    Ok(Some(parse_record(input, first)))
+    Ok(Some(record_text(input, first).and_then(parse)))
 }
 
 pub(super) fn explain_line(
@@ -254,7 +263,7 @@ pub(super) fn explain_line(
         }
     }
     let mut input = Vec::new();
-    let Some(parsed) = read_record(&mut reader, &mut input, line == 1)? else {
+    let Some(parsed) = read_record(&mut reader, &mut input, line == 1, decode::<Record>)? else {
         return super::invalid(&format!(
             "requested line {line}, input has {} lines",
             line - 1
@@ -314,7 +323,7 @@ impl Lane {
         for (i, bytes) in rows.iter().enumerate() {
             let line = first + i as u64;
             self.ready.push(evaluate(
-                parse_record(bytes, line == 1),
+                record_text(bytes, line == 1).and_then(decode),
                 line,
                 &mut self.graders,
                 default,
@@ -408,7 +417,8 @@ pub(super) fn grade_input(
             reader.consume(consumed);
         }
         if ready.is_empty() {
-            let Some(parsed) = read_record(&mut reader, &mut input, summary.rows == 0)? else {
+            let Some(parsed) = read_record(&mut reader, &mut input, summary.rows == 0, decode)?
+            else {
                 break;
             };
             ready.push(evaluate(parsed, summary.rows + 1, &mut graders, &default));

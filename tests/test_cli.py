@@ -134,9 +134,9 @@ def test_batch_recovers_from_invalid_rows_and_bounds_the_line(command, tmp_path)
     assert json.loads(p.stderr) == {"rows": len(lines), "invalid_records": 10, "statuses": {"equivalent": 2}}
 
 
-@pytest.mark.parametrize("workers", [[], ["--workers", "4"]])
-def test_batch_streams_before_eof_and_preserves_mismatches(command, tmp_path, workers):
-    proc = subprocess.Popen([*command, "batch", *workers, "--choices", "AB"], cwd=tmp_path,
+@pytest.mark.parametrize("args", [["batch"], ["batch", "--workers", "4"], ["check-labels"]])
+def test_dataset_commands_stream_before_eof(command, tmp_path, args):
+    proc = subprocess.Popen([*command, *args, "--choices", "AB"], cwd=tmp_path,
                             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     try:
         verdicts = Queue()
@@ -147,7 +147,7 @@ def test_batch_streams_before_eof_and_preserves_mismatches(command, tmp_path, wo
 
         reader = Thread(target=receive, daemon=True)
         reader.start()
-        mismatch = b'{"expected":"A","actual":"B"}\n'
+        mismatch = b'{"expected":"A","actual":"B","is_correct":true}\n'
         proc.stdin.write(mismatch)
         proc.stdin.flush()
         assert json.loads(verdicts.get(timeout=15))["result"]["status"] == "not_equivalent"
@@ -155,10 +155,14 @@ def test_batch_streams_before_eof_and_preserves_mismatches(command, tmp_path, wo
         proc.stdin.flush()
         assert [json.loads(verdicts.get(timeout=15))["line"] for _ in range(2)] == [2, 3]
         reader.join(timeout=1)
-        stdout, stderr = proc.communicate(b'"actual":"A or B"}\n', timeout=15)
+        stdout, stderr = proc.communicate(b'"actual":"A or B","is_correct":false}\n', timeout=15)
         assert json.loads(stdout)["line"] == 4
-        assert json.loads(stderr)["statuses"] == {"not_equivalent": 3, "unsupported_expression": 1}
-        assert proc.returncode == 0
+        if args == ["check-labels"]:
+            assert json.loads(stderr)["counts"] == {"false_reject": 3, "ungraded_incorrect": 1}
+            assert proc.returncode == 1
+        else:
+            assert json.loads(stderr)["statuses"] == {"not_equivalent": 3, "unsupported_expression": 1}
+            assert proc.returncode == 0
     finally:
         if proc.poll() is None:
             proc.kill()
@@ -229,6 +233,61 @@ def test_review_groups_follow_physical_lines_and_preserve_verdicts(command, tmp_
     assert (groups[3]["status"], groups[5]["status"], groups[6]["side"]) == (
         "not_equivalent", "resource_limit_exceeded", None)
     assert sum(g["count"] for g in groups) == len(rows) - summary["statuses"]["equivalent"]
+
+
+def test_check_labels_matches_verdicts_and_keeps_physical_lines(command, tmp_path):
+    rows = [
+        {"expected": "1/2", "actual": "0.5", "is_correct": True},
+        {"expected": "1/2", "actual": "2", "is_correct": False},
+        {"expected": "1", "actual": "1.1", "abs_tol": "0.2", "is_correct": False},
+        {"expected": "60", "actual": "6", "is_correct": True, "id": "population"},
+        {"expected": "B", "actual": "B or C", "choices": "ABC", "is_correct": True},
+        {"expected": "B", "actual": "B or C", "choices": "ABC", "is_correct": False},
+    ]
+    path = tmp_path / "--reviewed"
+    path.write_bytes(b"\xef\xbb\xbf" + b"\r\n".join(json.dumps(r).encode() for r in rows))
+    def run(subcommand, *args):
+        return subprocess.run([*command, subcommand, *args, "--", path.name], cwd=tmp_path,
+                              capture_output=True, timeout=30)
+    check, batch = run("check-labels"), run("batch")
+    assert (check.returncode, batch.returncode) == (1, 0)
+    findings = list(map(json.loads, check.stdout.splitlines()))
+    verdicts = list(map(json.loads, batch.stdout.splitlines()))
+    assert [r["finding"] for r in findings] == [
+        "false_accept", "false_reject", "ungraded_correct", "ungraded_incorrect"]
+    assert [r["result"] for r in findings] == [r["result"] for r in verdicts[2:]]
+    assert [r["line"] for r in findings] == [3, 4, 5, 6]
+    assert [r["is_correct"] for r in findings] == [False, True, True, False]
+    assert findings[1]["id"] == "population"
+    assert json.loads(check.stderr) == {"rows": 6, "counts": {k: 1 for k in
+        ["correct_accept", "correct_reject", "false_accept", "false_reject", "ungraded_correct", "ungraded_incorrect"]}}
+    path.write_text('{"expected":"1","actual":"A: 1","is_correct":true}', encoding="utf-8")
+    check = run("check-labels", "--gsm8k")
+    assert check.returncode == 0 and not check.stdout
+    assert json.loads(check.stderr) == {"rows": 1, "counts": {"correct_accept": 1}}
+
+
+def test_check_labels_recovers_from_errors_and_requires_independent_booleans(command, tmp_path):
+    key = b'{"id":"reviewed","expected":"1","actual":"1"'
+    rows = [key + b'}', key + b',"is_correct":1}', key + b',"is_correct":null}',
+            key + b',"is_correct":false,"is_correct":true}', b"x" * (1024 * 1024 + 1),
+            b'{"expected":"1/0","actual":"0","is_correct":false}',
+            b'{"expected":"0","actual":"2^999999","is_correct":true}',
+            key + b',"is_correct":false}', key + b',"is_correct":true}']
+    def run(data, cmd="check-labels"):
+        return subprocess.run([*command, cmd, "-"], input=data, cwd=tmp_path, capture_output=True, timeout=30)
+    checked = run(b"\n".join(rows))
+    issues = [json.loads(line) for line in checked.stdout.splitlines()]
+    assert checked.returncode == 2 and [r["line"] for r in issues] == list(range(1, 9))
+    assert all(r["id"] == "reviewed" and "is_correct" not in r for r in issues[:4])
+    assert issues[4]["error"]["code"] == "record_too_large"
+    assert issues[5]["result"]["side"] == "expected" and issues[6]["result"]["status"] == "resource_limit_exceeded"
+    assert json.loads(checked.stderr) == {"rows": 9, "counts": {"invalid_record": 5, "invalid_reference": 1,
+        "execution_failure": 1, "false_accept": 1, "correct_accept": 1}}
+    empty = run(b"")
+    assert empty.returncode == 2 and not empty.stdout and json.loads(empty.stderr)["rows"] == 0
+    # The ordinary batch format still ignores this metadata, even with non-boolean values.
+    assert run(b"\n".join(rows[:4]), "batch").returncode == 0
 
 
 def test_review_accepts_empty_runs_and_respects_end_of_options(command, tmp_path):

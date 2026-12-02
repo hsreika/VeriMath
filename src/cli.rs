@@ -9,7 +9,7 @@ mod jsonl;
 
 const USAGE: &str =
     "Usage: verimath [--completion | --final-line | --gsm8k] [[--variable LETTER] [--answer-type TYPE] | --choices LABELS | --unit UNIT [--require-unit] [--abs-tol DECIMAL] [--answer-type mixed_number] | --abs-tol DECIMAL [--answer-type mixed_number]] EXPECTED ACTUAL
-       verimath explain [OPTIONS] EXPECTED ACTUAL\n       verimath explain --line N [OPTIONS] [FILE|-]\n       verimath batch [--workers N] [--review] [--completion | --final-line | --gsm8k] [[--variable LETTER] [--answer-type TYPE] | --choices LABELS | --unit UNIT [--require-unit] [--abs-tol DECIMAL] [--answer-type mixed_number] | --abs-tol DECIMAL [--answer-type mixed_number]] [FILE|-]";
+       verimath explain [OPTIONS] EXPECTED ACTUAL\n       verimath explain --line N [OPTIONS] [FILE|-]\n       verimath batch [--workers N] [--review] [OPTIONS] [FILE|-]\n       verimath check-labels [OPTIONS] [FILE|-]";
 const HELP: &str = "Compare mathematical answers and print JSON verdicts.
 
   --completion  Read a final boxed or declared answer from the candidate.
@@ -21,7 +21,8 @@ const HELP: &str = "Compare mathematical answers and print JSON verdicts.
 
 Example: verimath \"|2*x-1| <= 3\" \"-1 <= x <= 2\"
 Exit 0 for equivalent, 1 for different, or 2 for an ungraded answer or invalid invocation.
-Run 'verimath explain --help' to inspect a verdict or 'verimath batch --help' to grade a dataset.";
+Run 'verimath explain --help' to inspect a verdict, 'verimath batch --help' to grade a dataset,
+or 'verimath check-labels --help' to compare grades with independent correctness labels.";
 const BATCH_HELP: &str =
     "Usage: verimath batch [--workers N] [--review] [--completion | --final-line | --gsm8k] [[--variable LETTER] [--answer-type TYPE] | --choices LABELS | --unit UNIT [--require-unit] [--abs-tol DECIMAL] [--answer-type mixed_number] | --abs-tol DECIMAL [--answer-type mixed_number]] [FILE|-]
 
@@ -165,9 +166,25 @@ fn invalid(message: &str) -> io::Result<u8> {
     Ok(2)
 }
 
-fn batch(args: &[String]) -> io::Result<u8> {
+const LABEL_HELP: &str = "Usage: verimath check-labels [OPTIONS] [FILE|-]
+
+Check a grader against reviewed answers before using it for evaluation or training.
+Use the batch JSONL format and add is_correct (true or false) to each row.
+The label states whether the submitted answer deserves credit under the question's rubric.
+Options: --completion, --final-line, --gsm8k, --variable LETTER, --choices LABELS,
+--answer-type TYPE, --unit UNIT, --require-unit and --abs-tol DECIMAL. Row settings override flags.
+Write disagreements, abstentions and errors to stdout with physical line numbers.
+Write the final JSON counts to stderr. Absent categories have zero rows.
+Exit 0 when every label is reproduced, 1 for a disagreement or abstention,
+or 2 for empty input, an invalid row or key, or an execution or I/O failure.";
+
+fn dataset(args: &[String], check_labels: bool) -> io::Result<u8> {
     if matches!(args, [flag] if flag == "--help" || flag == "-h") {
-        writeln!(io::stdout().lock(), "{BATCH_HELP}")?;
+        writeln!(
+            io::stdout().lock(),
+            "{}",
+            if check_labels { LABEL_HELP } else { BATCH_HELP }
+        )?;
         return Ok(0);
     }
     let (settings, detail, paths) = match options(args) {
@@ -179,29 +196,38 @@ fn batch(args: &[String]) -> io::Result<u8> {
     };
     let workers = detail.workers.unwrap_or(1);
     let review = detail.review;
+    if check_labels && (review || detail.workers.is_some()) {
+        return invalid("--review and --workers are available with verimath batch");
+    }
     let mut out = io::stdout().lock();
     let path = match paths {
         [] => "-",
         [path] => path.as_str(),
         _ => return invalid(USAGE),
     };
-    let summary = if path == "-" {
-        jsonl::grade_input(io::stdin().lock(), &mut out, settings, review, workers)?
+    let input: Box<dyn io::Read> = if path == "-" {
+        Box::new(io::stdin().lock())
     } else {
         let file = match File::open(path) {
             Ok(file) => file,
             Err(e) => return invalid(&format!("could not open {path:?}: {e}")),
         };
-        jsonl::grade_input(file, &mut out, settings, review, workers)?
+        Box::new(file)
     };
-    let mut err = io::stderr().lock();
-    if review {
-        serde_json::to_writer_pretty(&mut err, &summary)?;
+    let (code, report) = if check_labels {
+        let summary = jsonl::check_labels(input, &mut out, &settings)?;
+        (summary.exit_code(), serde_json::to_string(&summary)?)
     } else {
-        serde_json::to_writer(&mut err, &summary)?;
-    }
-    writeln!(err)?;
-    Ok(summary.exit_code())
+        let summary = jsonl::grade_input(input, &mut out, settings, review, workers)?;
+        let report = if review {
+            serde_json::to_string_pretty(&summary)?
+        } else {
+            serde_json::to_string(&summary)?
+        };
+        (summary.exit_code(), report)
+    };
+    writeln!(io::stderr().lock(), "{report}")?;
+    Ok(code)
 }
 
 fn exit_code(result: &crate::Verdict) -> u8 {
@@ -281,11 +307,11 @@ pub fn run_cli(args: &[String]) -> io::Result<u8> {
             )?;
             return Ok(0);
         }
-        [cmd, rest @ ..] if cmd == "explain" || cmd == "batch" => {
-            let outcome = if cmd == "batch" {
-                batch(rest)
-            } else {
+        [cmd, rest @ ..] if matches!(cmd.as_str(), "explain" | "batch" | "check-labels") => {
+            let outcome = if cmd == "explain" {
                 explain(rest)
+            } else {
+                dataset(rest, cmd == "check-labels")
             };
             return outcome.or_else(|e| invalid(&format!("{cmd} I/O error: {e}")));
         }

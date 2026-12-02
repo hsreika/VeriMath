@@ -1,0 +1,4 @@
+{"id":"probability","expected":"0.370","actual":"(99/100)^99","is_correct":true}
+{"id":"probability-control","expected":"0.370","actual":"0.38","is_correct":false}
+{"id":"population","expected":"60*(1+x/100)^10","actual":"6*(1+x/100)^10","is_correct":true}
+{"id":"population-control","expected":"60*(1+x/100)^10","actual":"60*(1+x/100)^10","is_correct":false}

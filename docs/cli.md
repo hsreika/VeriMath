@@ -93,6 +93,30 @@ Groups are ordered by descending count, with ties in first-seen order. Each incl
 
 Follow the example with `python -m verimath explain --completion --line 4 answers.jsonl`. To find more examples of a frequent reason, filter the complete `verdicts.jsonl` by those same fields. The report keeps fixed diagnostic keys and three line numbers per group, including when a dataset repeats the same error many times. A completed run with a row or resource error still supplies the report and exits with code 2. [Measured OpenR1 review and recording](../benchmarks/batch-review.md)
 
+## Check a grader against reviewed answers
+
+Use `check-labels` from the RC40 source build before assigning rewards with a new key or rubric. Give it ordinary batch rows with one additional boolean, `is_correct`. A reviewer or an independent calculation supplies that label by deciding whether the submitted answer deserves credit for the question. Include both correct answers and plausible wrong answers.
+
+For example, a question starts with a population of 6 billion. If its key mistakenly starts at 60, the checker can flag both a good answer that loses credit and a wrong answer that earns it. The example also includes a rounded probability key. [Four reviewed rows](../examples/reviewed-answers.jsonl)
+
+~~~sh
+python -m verimath check-labels examples/reviewed-answers.jsonl
+~~~
+
+This prints three issues to stdout and the following summary to stderr. Each issue includes its physical line, ID when available, label and native verdict or input error. An issue with `false_accept` is wrong credit. An issue with `false_reject` is a wrong penalty. Use `explain --line` with the same grading options to inspect a verdict.
+
+~~~json
+{"rows":4,"counts":{"correct_reject":1,"false_accept":1,"false_reject":2}}
+~~~
+
+| Exit | Interpretation |
+| --- | --- |
+| 0 | Every label received its intended decision. |
+| 1 | At least one label disagreed or the grader abstained. |
+| 2 | Empty input, an invalid record, an unusable reference, an execution failure or an I/O error. This takes precedence over disagreement. |
+
+`ungraded_correct` and `ungraded_incorrect` count candidate or pair-level abstentions by label. `invalid_reference` identifies a key the grader could not use under its current rubric. `execution_failure` includes time and resource limits. `invalid_record` covers malformed input, invalid settings and missing or nonboolean labels. Categories with zero rows are omitted. Agreement with known labels measures the examples you supplied. [GSM8K and OpenR1 results](../benchmarks/check-labels.md)
+
 ## Absolute error for a numerical question
 
 Pass `--abs-tol` for a common absolute-error bound or supply a decimal string in a row's `abs_tol` field. This example compares a reported trapezoidal approximation with a reference at the precision specified by the exercise.

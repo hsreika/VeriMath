@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-rc.40
+
+- Add `verimath check-labels` to compare JSONL grading results with independent correctness labels. It streams disagreements and abstentions and exits with a distinct code for invalid keys, inputs or execution failures. [Usage](docs/cli.md#check-a-grader-against-reviewed-answers) · [Field checks](benchmarks/check-labels.md)
+
 ## 0.1.0-rc.39
 
 - Grade TeX-sized parentheses in scalar expressions, powers and factored polynomials. A missing or mismatched closing delimiter identifies its location in the submission. [Examples and evaluation](benchmarks/sized-parentheses.md)
