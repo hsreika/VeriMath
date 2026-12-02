@@ -1,7 +1,7 @@
 """Exercise the veRL callback contract without installing a training stack."""
 import pytest
 
-from examples.verl_reward import compute_score
+from examples.verl_reward import compute_score, compute_score_from_rubric
 
 
 def test_decisions_and_explicit_numeric_fallback():
@@ -33,3 +33,30 @@ def test_invalid_reference_and_work_limit_propagate_under_numeric_policy():
     for expected, actual, side in [("1/0", "1", "expected"), ("1", "2^1000000", "actual")]:
         with pytest.raises(RuntimeError, match=side):
             compute_score("math", actual, expected, ungraded_score=0)
+
+
+def test_row_rubrics_keep_the_scoring_policy_with_the_answer_key():
+    def score(actual, **key):
+        return compute_score_from_rubric("math", actual, key,
+                                         extra_info={"abs_tol": "100", "ungraded_score": 1})
+
+    assert score("3/4 h", expected="45", unit="min", require_unit=True, choices=None)["score"] == 1
+    assert score("3.01", expected="3", abs_tol="0.01")["score"] == 1
+    assert score("3.01", expected="3", abs_tol=None)["score"] == 0
+    assert score("work\n#### 2", expected="2", extraction="gsm8k")["score"] == 1
+    with pytest.raises(ValueError, match="ungraded submission"):
+        score("A or B", expected="B", choices="ABC")
+    with pytest.raises(RuntimeError, match="expected"):
+        compute_score_from_rubric("math", "1", {"expected": "1/0"}, ungraded_score=1)
+
+
+@pytest.mark.parametrize("key, message", [
+    ("1", "expected answer string"), ({"expected": 1}, "expected answer string"),
+    ({"expected": "1", "ungraded_score": None}, "unknown ground_truth field"),
+    ({"expected": "45", "require_unit": 1}, "boolean"),
+    ({"expected": "1", "unit": ["min"]}, "string"),
+    ({"expected": "1", "abs_tol": "0" * 257}, "256"),
+])
+def test_invalid_row_rubrics_propagate_under_numeric_policy(key, message):
+    with pytest.raises(ValueError, match=message):
+        compute_score_from_rubric("math", "1", key, ungraded_score=0)

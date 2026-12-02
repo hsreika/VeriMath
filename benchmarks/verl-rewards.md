@@ -20,3 +20,20 @@ python benchmarks/verl_rewards.py shard.parquet tokenizer.json --output local-re
 ~~~
 
 The companion smoke test also covers a candidate the verifier cannot grade. It checks how the manager propagates an invalid answer key and an exhausted arithmetic budget under a numeric fallback policy. [Smoke test](../examples/verl_cpu_smoke.py)
+
+## Mixed rubrics
+
+One veRL reward manager graded **169 original OpenR1 responses with 13 different rubrics** from their per-question answer keys. A reference setup routed each response to a manager configured for that rubric. Both paths returned identical ordered scores, statuses and decision flags. All 133 matches and two mismatches agreed with the independent labels. There were 31 inconclusive and three unsupported responses. The workload is a selected sample of quantities, choices, tuples, sets, intervals and an approximation. [Selection and independent labels](mixed-rewards.md#field-evaluation) · [Raw results](verl-mixed-windows.json)
+
+| Configuration | Median per 169 responses | Range over seven sweeps |
+| --- | ---: | ---: |
+| One manager reading each answer key | 158.30 ms | 155.40–166.90 ms |
+| Route prepared in advance to 13 fixed managers | 159.25 ms | 154.31–169.36 ms |
+
+Both paths ran veRL 0.9.1 with the public RC33 wheel on a Windows 11 Ryzen 7 7840HS. They decoded the same 553,776 response tokens in batches of up to eight and assembled terminal-token rewards. The timer excludes input tokenization, policy routing setup and correctness checks. After one warm-up, the driver alternated the order across seven measured sweeps. The ranges overlap. The practical gain is that the caller can keep mixed questions in their original order and configure a single manager. [Driver](verl_mixed_rewards.py) · [Recording](../examples/verl-mixed.cast)
+
+To repeat the measurement, use both pinned shards from the mixed-rubric evaluation, the GPT-2 tokenizer linked above and the CPU environment in the veRL guide. The policy-step example separately loads a two-question Parquet dataset and checks one real parameter update with six fixed responses. It uses veRL's estimator, actor loss and optimizer builder in one process. Distributed actor training and model generation remain untested by that example. [CPU setup and policy step](../docs/verl.md#train-on-questions-with-different-grading-rules)
+
+~~~sh
+python benchmarks/verl_mixed_rewards.py shard0.parquet shard1.parquet tokenizer.json --output mixed-results.json
+~~~

@@ -22,14 +22,18 @@ from verl_cpu_smoke import batch, grade, manager
 TOKENIZER_SHA256 = "8414cab924d8b9b33013f0d221c5862f365ee9be39c5c2bfae8a5a9e970478a6"
 
 
-def field_batch(shard, tokenizer_file):
+def load_tokenizer(tokenizer_file):
     if sha256(tokenizer_file.read_bytes()).hexdigest() != TOKENIZER_SHA256:
         raise ValueError("unexpected GPT-2 tokenizer file")
+    return PreTrainedTokenizerFast(tokenizer_file=str(tokenizer_file), pad_token="<|endoftext|>",
+                                   clean_up_tokenization_spaces=False)
+
+
+def field_batch(shard, tokenizer_file):
+    tokenizer = load_tokenizer(tokenizer_file)
     reviewed = reviewed_predictions(shard)
     rows = [(key, answer) for _, key, answer, _ in reviewed]
     expected = [float(match) for _, _, _, match in reviewed]
-    tokenizer = PreTrainedTokenizerFast(tokenizer_file=str(tokenizer_file), pad_token="<|endoftext|>",
-                                        clean_up_tokenization_spaces=False)
     data = batch(tokenizer, rows)
     return tokenizer, rows, data, expected
 

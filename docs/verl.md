@@ -32,6 +32,22 @@ By default the callback raises when a submission cannot be graded. veRL builds a
 
 The fallback accepts a finite number from 0 through 1. That value participates in the training objective. An invalid key, an exhausted work budget or another operational failure raises even with the fallback enabled. The manager returns the decision flag and status in `reward_extra_info` for separate counting.
 
+## Train on questions with different grading rules
+
+Use `reward.custom_reward_function.name=compute_score_from_rubric` with the callback from this checkout. Put an object in each row's `reward_model.ground_truth`. These two keys can share a Parquet column and a training batch.
+
+~~~json
+{"expected": "45", "unit": "min", "require_unit": true}
+~~~
+
+~~~json
+{"expected": "B", "choices": "ABC"}
+~~~
+
+Every key requires an `expected` string. Optional fields are `variable`, `choices`, `answer_type`, `unit`, `require_unit`, `abs_tol` and `extraction`. An ordinary math problem can use just `{"expected": "1/2"}`. Null struct fields take their defaults. Set `ungraded_score` in the run configuration. Unknown key fields and invalid rubrics raise errors.
+
+In the CPU environment below, run `python examples/verl_policy_step.py`. It loads two questions through veRL's Parquet dataset, grades six fixed replies, computes veRL's group-relative advantages and takes one AdamW step on a small, randomly initialized GPT-2. For the duration question, the three rewards are 1 for `3/4 h`, 0 for `45 kg` and the chosen fallback of 0.25 for a bare `45`. Subtracting their group mean gives the bare answer an advantage of −1/6. A numeric fallback can therefore train against an ungraded answer. [Runnable example](../examples/verl_policy_step.py) · [Field benchmark and recording](../benchmarks/verl-rewards.md#mixed-rubrics)
+
 ## Run the CPU check
 
 From a checkout, use a fresh Python 3.12 environment. Install the public wheel and the pinned CPU dependencies, then run the manager without downloading a model.
@@ -55,4 +71,4 @@ Run the following check from the checkout with the CPU dependencies above. It st
 python examples/verl_workers.py
 ~~~
 
-The example submits three differently sized responses to two workers. The configured fallback of `0.25` distinguishes an ungraded submission from a definite mismatch in both the reward tensor and the metadata. It also runs the default strict policy. An invalid key or an exhausted arithmetic budget propagates to the caller. Those workers can grade a subsequent batch. Losing an actor fails the batch with `RayActorError`, so the caller can abandon the rollout or recreate the reward workers before retrying. The check covers worker processes on one CPU host. Multi-node placement, GPU rollouts and a veRL optimizer step remain unmeasured. [Runnable check](../examples/verl_workers.py) · [Worker timings and recording](../benchmarks/verl-workers.md)
+The example submits three differently sized responses to two workers. The configured fallback of `0.25` distinguishes an ungraded submission from a definite mismatch in both the reward tensor and the metadata. An invalid key or an exhausted arithmetic budget propagates to the caller. Those workers can grade a subsequent batch. Losing an actor fails the batch with `RayActorError`, so the caller can abandon the rollout or recreate the reward workers before retrying. Under the strict policy, the workers reject a missing unit, then grade a duration and a choice from their respective answer keys. The check covers worker processes on one CPU host. [Runnable check](../examples/verl_workers.py) · [Worker timings and recording](../benchmarks/verl-workers.md)

@@ -5,21 +5,28 @@ from verimath import Verifier
 from verimath.trl import default_ungraded
 
 
-@lru_cache(maxsize=8)
-def _verifier(variable, choices, answer_type):
-    return Verifier(completion=True, workers=1, variable=variable, choices=choices,
-                    answer_type=answer_type)
+@lru_cache(maxsize=8, typed=True)
+def _verifier(variable, choices, answer_type, unit, require_unit, abs_tol, extraction):
+    # Keep the original fixed-policy callback usable with its RC14 wheel.
+    options = {"completion": True} if extraction == "completion" else {"extraction": extraction}
+    if unit is not None or require_unit:
+        options.update(unit=unit, require_unit=require_unit)
+    if abs_tol is not None:
+        options["abs_tol"] = abs_tol
+    return Verifier(workers=1, variable=variable, choices=choices, answer_type=answer_type, **options)
 
 
 def compute_score(data_source, solution_str, ground_truth, extra_info=None, *,
-                  ungraded_score=None, variable=None, choices=None, answer_type=None):
+                  ungraded_score=None, variable=None, choices=None, answer_type=None,
+                  unit=None, require_unit=False, abs_tol=None, extraction="completion"):
     """Use the run's rubric. A numeric fallback applies only to ungraded submissions."""
     if ungraded_score is not None and (
         type(ungraded_score) not in (int, float) or not 0 <= ungraded_score <= 1
     ):
         raise ValueError("ungraded_score must be a number between 0 and 1")
 
-    result = _verifier(variable, choices, answer_type).verify(ground_truth, solution_str)
+    grader = _verifier(variable, choices, answer_type, unit, require_unit, abs_tol, extraction)
+    result = grader.verify(ground_truth, solution_str)
     if result.equivalent is None:
         default_ungraded(result)  # Raises on an invalid key or operational failure.
         if ungraded_score is None:
@@ -29,3 +36,25 @@ def compute_score(data_source, solution_str, ground_truth, extra_info=None, *,
         score = float(result.equivalent)
     return {"score": score, "verimath_status": result.status,
             "verimath_decided": result.equivalent is not None}
+
+
+def compute_score_from_rubric(data_source, solution_str, ground_truth, extra_info=None, *, ungraded_score=None):
+    """Read the expected answer and its grading options from reward_model.ground_truth."""
+    if not isinstance(ground_truth, dict) or not isinstance(ground_truth.get("expected"), str):
+        raise ValueError("ground_truth must be an object with an expected answer string")
+    settings = {}
+    for key, value in ground_truth.items():
+        if key == "expected":
+            continue
+        if key not in ("variable", "choices", "answer_type", "unit", "require_unit", "abs_tol", "extraction"):
+            raise ValueError(f"unknown ground_truth field: {key}")
+        if value is None:  # Parquet struct columns fill absent fields with null.
+            continue
+        if key == "require_unit":
+            if not isinstance(value, bool):
+                raise ValueError("require_unit must be a boolean")
+        elif not isinstance(value, str) or len(value) > 256:
+            raise ValueError(f"{key} must be a string of at most 256 characters")
+        settings[key] = value
+    return compute_score(data_source, solution_str, ground_truth["expected"], ungraded_score=ungraded_score,
+                         **settings)

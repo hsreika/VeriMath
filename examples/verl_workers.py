@@ -73,15 +73,19 @@ def main():
         else:
             raise AssertionError("A lost worker produced a reward tensor")
 
-    with local_reward_loop(tokenizer, 2) as strict:
+    duration = {"expected": "45", "unit": "min", "require_unit": True}
+    mixed = batch(tokenizer, [(duration, "3/4 h"), ({"expected": "B", "choices": "ABC"}, "A"),
+                              (duration, "45")])
+    with local_reward_loop(tokenizer, 2, "reward.custom_reward_function.name=compute_score_from_rubric") as strict:
         try:
-            strict.compute_rm_score(data)
+            strict.compute_rm_score(mixed)
         except RayTaskError as exc:
             assert isinstance(exc, ValueError) and "ungraded submission" in str(exc.cause), exc
         else:
             raise AssertionError("The strict policy returned a numeric reward for an ungraded response")
-        check_rewards(strict.compute_rm_score(data[:2]), data[:2], scores[:2], statuses[:2])
-        print("The strict policy propagated the ungraded submission and graded the next batch.", flush=True)
+        check_rewards(strict.compute_rm_score(mixed[:2]), mixed[:2], scores[:2], statuses[:2])
+        print("The strict policy rejected a missing unit, then graded a duration and a choice on two workers.",
+              flush=True)
 
 
 if __name__ == "__main__":

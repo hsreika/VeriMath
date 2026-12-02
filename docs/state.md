@@ -2,6 +2,8 @@
 
 ## Current source build
 
+The veRL callback can now read each question's rubric from its Parquet answer key. A CPU integration check feeds six rewards into veRL's GRPO estimator, clipped policy loss and optimizer, and verifies the model update. [Training example](verl.md#train-on-questions-with-different-grading-rules)
+
 Contributors can rebuild the checkout and run its Python tests with one command. The contributor guide includes a recording of a native diagnostic edit reaching both Python CLI entry points. [Run the tests](../CONTRIBUTING.md#run-the-tests-from-a-checkout)
 
 RC36 grades explicit approximate submissions under a positive absolute tolerance. On the 32 μ-MATH responses it accepts nine, rejects five and abstains on eighteen using certified reference bounds. [Field comparison and recording](../benchmarks/mu-math.md#recognizing-approximate-submissions)
@@ -116,6 +118,6 @@ RC3 corrects a completion-grading false positive found by checking the shipped R
 1. Confirm package registry naming and ownership before a registry release. GitHub private vulnerability reporting is enabled. [Security policy](../SECURITY.md)
 2. Obtain a second independent review of the natural disagreements in the rational and mixed-math evaluations. Prioritize units, rounded keys and questions where the key denotes a different quantity from the submitted number. [Rational review](../benchmarks/absolute-tolerance.md)
 3. Evaluate a TeXForm frontend if wider TeX coverage justifies a second grammar layer.
-4. Validate multi-node placement and a veRL optimizer step when a training deployment is available. Two CPU actors on one host now exercise ordered rewards, fallback and strict policies, callback errors and actor loss. [Tested configuration](verl.md#grade-with-two-workers)
+4. Validate multi-node placement, generated rollouts and an accelerator-backed veRL training worker when a training deployment is available. The CPU checks cover two local reward actors and a separate policy update using fixed responses. [Tested configurations](verl.md)
 
 The source repository is public at [hsreika/VeriMath](https://github.com/hsreika/VeriMath). Registry publication remains a separate release decision.
