@@ -64,7 +64,9 @@ JSONL line 4 (id "exam-18")
 
 In Python, pass the original operand to `result.explain(actual=completion)`. [Inspecting a verdict](docs/cli.md#inspect-one-row) · [Diagnostic coverage and timings](benchmarks/diagnostics.md)
 
-For exercises that specify a maximum absolute error, the RC15 source build accepts `Verifier(abs_tol="0.01")` and `verimath explain --abs-tol 0.01 0.6956 0.70`. [API and installation from source](docs/python.md#grading-with-an-absolute-tolerance) · [Field evaluation](benchmarks/absolute-tolerance.md)
+The RC16 source build grades quantities in a unit supplied by the question. `Verifier(unit="min").verify("45", "3/4 h").equivalent` returns `True`. Set `require_unit=True` when a submission must label its answer. [Python and CLI examples](docs/python.md#grading-physical-quantities) · [Benchmark and recording](benchmarks/units.md)
+
+For exercises that specify a maximum absolute error, the source build accepts `Verifier(abs_tol="0.01")` and `verimath explain --abs-tol 0.01 0.6956 0.70`. [API and installation from source](docs/python.md#grading-with-an-absolute-tolerance) · [Field evaluation](benchmarks/absolute-tolerance.md)
 
 ## Repeated grading
 

@@ -26,6 +26,8 @@ Supply one UTF-8 JSON object per line. The file is optional. With no file, or wi
 | `variable` | One lowercase ASCII letter for a real variable. The default math domain uses `x`. |
 | `answer_type` | Selects `auto`, `interval`, `tuple` or `set` for a mathematical question. |
 | `abs_tol` | RC15 source build. Maximum absolute error as a decimal string for rational answers. |
+| `unit` | RC16 source build. Unit of the answer key and of bare numbers, such as `min` or `cm`. |
+| `require_unit` | RC16 source build. Set to `true` to require a unit on the submitted value. |
 | `choices` | Two or more distinct uppercase ASCII letters from the question's allowed labels, such as `"ABCD"`. |
 
 A row can set either `variable` or `choices` to override the domain selected on the command line. For example, within a math dataset, set `"choices":"ABCD"` only on questions with those four options. Additional metadata fields are ignored. The reader accepts LF or CRLF, an initial UTF-8 BOM and a final line without a newline.
@@ -73,7 +75,26 @@ python -m verimath explain --abs-tol 0.01 0.6956 0.70
 {"id":"exact-fraction","expected":"1/3","actual":"0.33","answer_type":"auto"}
 ~~~
 
-In a mixed file, each line inherits the command's default unless it supplies a grading domain. A row may choose `abs_tol`, `choices`, or the mathematical settings `answer_type` and `variable`. [Python API](python.md#grading-with-an-absolute-tolerance)
+In a mixed file, each line inherits the command's default unless it supplies a grading domain. A row may select numeric settings, `choices`, or the mathematical settings `answer_type` and `variable`. [Python API](python.md#grading-with-an-absolute-tolerance)
+
+## Physical quantities
+
+With the RC16 source build, declare the reference unit using `--unit`. The first command accepts the duration. The second points to the missing unit and exits with code 2.
+
+~~~sh
+python -m verimath explain --unit min --require-unit 45 "3/4 h"
+python -m verimath explain --unit min --require-unit 45 "3/4"
+~~~
+
+A dataset can carry a different rubric per question. These rows accept a converted duration, reject a mass submitted for a length, and leave a missing label ungraded.
+
+~~~jsonl
+{"id":"duration","expected":"45","actual":"3/4 h","unit":"min"}
+{"id":"length","expected":"2","actual":"2 kg","unit":"m"}
+{"id":"label","expected":"1","actual":"1","unit":"L","require_unit":true}
+~~~
+
+Rows inherit each numeric setting separately. For example, with `batch --unit min`, a row containing only `"abs_tol":"0.01"` uses a tolerance of 0.01 minute. A row may set `"require_unit":false` to accept bare values when the command requires labels. Selecting a different grading domain, such as `"answer_type":"auto"`, clears the numeric settings for that row. [Quantity grammar](semantics.md#physical-quantities)
 
 ## Inspect one row
 

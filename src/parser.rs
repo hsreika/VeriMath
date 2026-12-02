@@ -598,9 +598,14 @@ impl<'a> Parser<'a, '_, '_> {
     }
 }
 
+pub(crate) enum Operand {
+    Reference,
+    Candidate(Extraction),
+}
+
 pub(crate) fn parse(
     input: &str,
-    mode: Extraction,
+    operand: Operand,
     domain: &Domain,
     budget: &mut Budget,
 ) -> Result<Value, Fault> {
@@ -608,28 +613,91 @@ pub(crate) fn parse(
         return Err(Fault::limit("input byte limit exceeded"));
     }
     budget.charge(1 + input.len() as u64)?;
-    let s = extract(input, mode, domain)?;
+    let mode = match operand {
+        Operand::Reference => Extraction::Strict,
+        Operand::Candidate(mode) => mode,
+    };
+    let mut suffix = crate::units::Suffix::new(
+        input,
+        matches!(domain, Domain::Numeric { unit: Some(_), .. }),
+    );
+    let s = extract(input, mode, domain, &mut suffix)?;
+    let s = suffix.peel(s)?;
     let (variable, answer_type) = match domain {
         Domain::Choices(labels) => return choice::parse(input, s, *labels, budget),
         Domain::Math(variable, answer_type) => (Some(*variable), *answer_type),
-        Domain::AbsoluteTolerance(_) => (None, AnswerType::Auto),
+        Domain::Numeric { .. } => (None, AnswerType::Auto),
     };
     let offset = s.as_ptr() as usize - input.as_ptr() as usize;
     let tokens = lex(s, offset, variable, answer_type, budget)?;
-    let value = Parser {
+    let mut parser = Parser {
         tokens,
         cursor: 0,
         budget,
+    };
+    if let (
+        Domain::Numeric {
+            unit: Some(target), ..
+        },
+        Some((source, position)),
+    ) = (domain, suffix.found)
+    {
+        // The sentinel occupies one slot. Count the suffix as a syntax token.
+        if parser.tokens.len() > parser.budget.limits.tokens {
+            return Err(Fault::limit("syntax token limit exceeded").at(position));
+        }
+        let mut magnitude = parser.signed(0)?;
+        let slash = parser.offset();
+        if parser.take(Kind::Div) {
+            if position == offset + s.len() {
+                return Err(
+                    Fault::unsupported("separate a written fraction from its unit").at(position),
+                );
+            }
+            if !matches!(parser.peek(), Kind::Number(_)) {
+                return Err(Fault::unsupported("group the magnitude before its unit").at(slash));
+            }
+            magnitude = magnitude
+                .calculate(Arithmetic::Divide, parser.signed(0)?, parser.budget)
+                .map_err(|e| e.at(slash))?;
+        }
+        if parser.peek() != Kind::End {
+            return Err(
+                Fault::unsupported("group the magnitude before its unit").at(parser.offset())
+            );
+        }
+        let number = magnitude.constant().map_err(|e| e.at(offset))?;
+        let converted = source
+            .convert(
+                number,
+                *target,
+                matches!(operand, Operand::Reference),
+                parser.budget,
+            )
+            .map_err(|e| e.at(position))?;
+        parser.budget.charge(0)?;
+        return Ok(Value::Rational {
+            magnitude: converted,
+            missing_unit_at: None,
+        });
     }
-    .answer(answer_type)?;
-    budget.charge(0)?;
-    if matches!(domain, Domain::AbsoluteTolerance(_)) {
+    let value = parser.answer(answer_type)?;
+    parser.budget.charge(0)?;
+    if let Domain::Numeric { unit, .. } = domain {
         if let Value::Scalar(mut p) = value
             && p.0.len() <= 1
         {
-            return Ok(Value::Rational(p.0.pop().unwrap_or_default()));
+            return Ok(Value::Rational {
+                magnitude: p.0.pop().unwrap_or_default(),
+                missing_unit_at: unit.map(|_| offset + s.len()),
+            });
         }
-        return Err(Fault::unsupported("absolute tolerance requires a rational number").at(offset));
+        return Err(Fault::unsupported(if unit.is_some() {
+            "a quantity requires a rational magnitude"
+        } else {
+            "absolute tolerance requires a rational number"
+        })
+        .at(offset));
     }
     Ok(value)
 }

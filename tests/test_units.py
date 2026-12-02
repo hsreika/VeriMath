@@ -1,0 +1,177 @@
+"""Exercise units through wheel parsing, source diagnostics, batches and rewards."""
+
+import json
+import subprocess
+import sys
+from fractions import Fraction
+
+import pytest
+from verimath import VerificationError, Verifier, verify
+from verimath.trl import make_reward
+
+
+def test_explicit_quantities_and_conversion_precision():
+    duration = Verifier(unit="minutes")
+    for candidate in (
+        "45",
+        "45 minutes",
+        "2700 s",
+        "3/4 h",
+        r"45\ min",
+        r"\frac{3}{4}\,\mathrm{h}",
+        r"$\boxed{3/4}\,\text{hours}$",
+        r"$\boxed{3/4}$ hours",
+        "(1 - 1/4) h",
+    ):
+        assert duration.verify("45", candidate).equivalent is True, candidate
+    assert duration.verify("45", "45 hours").equivalent is False
+    assert duration.verify("45", "3/4").equivalent is False
+    assert verify("45", "45 min").equivalent is None
+    assert Verifier(unit="µm").verify("1 mm", "1000 μm").equivalent is True
+    assert Verifier(unit="l").verify("1 litre", "1000mL").equivalent is True
+    assert Verifier(unit="kg").verify("1", "1000000 mg").equivalent is True
+    grade = Verifier(unit="min", abs_tol="0.01").prepare("1 h")
+    assert grade.verify("3600.6 s").equivalent is True
+    assert grade.verify("3600.60000000000000000001 s").equivalent is False
+    assert grade.compare(Verifier(unit="minutes", abs_tol=".010").prepare("3600 s")).equivalent is True
+    assert grade.compare(Verifier(unit="s", abs_tol=".01").prepare("3600 s")).equivalent is None
+    assert Verifier(unit="ms", bits=8).verify("1", "1 s").status == "resource_limit_exceeded"
+    assert Verifier(unit="min", tokens=1).verify("1", "1 min").status == "resource_limit_exceeded"
+
+
+def test_unit_binding_and_original_offsets():
+    g = Verifier(unit="min", completion=True)
+    text = "数学\n" + r"Final answer: $\boxed{45}\,\mathrm{kg}$."
+    v = g.verify("45", text)
+    assert (v.equivalent, v.side, v.offset) == (False, "actual", text.encode().index(b"kg"))
+    assert "kg" in v.explain(actual=text)
+    with pytest.raises(VerificationError) as failure:
+        g.prepare("45 kg")
+    assert (
+        failure.value.result.status == "unsupported_expression"
+        and failure.value.result.side == "expected"
+    )
+    for invalid in [
+        "45 kg/m",
+        "45 unknown",
+        "1h 30min",
+        "1/2h",
+        "45 min s",
+        "45 CM",
+        "1+2 min",
+        "1/0 kg",
+        "1 m + 44 m",
+        r"\boxed{45 h} min",
+        r"Do not submit $\boxed{45}$ min.",
+        r"$2 \times \boxed{45} \text{min}$",
+        r"\boxed{45} or \boxed{1} hours",
+        r"\boxed{45}\text{oops} min",
+        "45 m²",
+    ]:
+        assert g.verify("45", invalid).equivalent is None, invalid
+    for ctor in (
+        {"unit": "ounces"},
+        {"unit": "KM"},
+        {"unit": "m", "variable": "m"},
+        {"unit": "cm", "choices": "AB"},
+        {"unit": "g", "answer_type": "set"},
+    ):
+        with pytest.raises(ValueError):
+            Verifier(**ctor)
+
+
+def test_all_scale_pairs_against_rational_factors():
+    # Independent factors in seconds, metres, grams and litres.
+    for factors in (
+        {"ms": Fraction(1, 1000), "s": 1, "min": 60, "h": 3600, "d": 86400},
+        {"µm": Fraction(1, 10**6), "mm": Fraction(1, 1000), "cm": Fraction(1, 100), "m": 1, "km": 1000},
+        {"mg": Fraction(1, 1000), "g": 1, "kg": 1000},
+        {"mL": Fraction(1, 1000), "L": 1},
+    ):
+        for target, basis in factors.items():
+            g = Verifier(unit=target)
+            for name, scale in factors.items():
+                for n in (Fraction(-7, 13), 0, 13):
+                    key = str(Fraction(n) * scale / basis)
+                    assert g.verify(key, f"{n} {name}").equivalent is True
+                    assert g.verify(key, f"{n + 1} {name}").equivalent is False
+
+
+def test_batch_unit_metadata_and_training():
+    records = [
+        {"expected": "1", "actual": "60 s"},
+        {"expected": "1", "actual": "60.6 s", "abs_tol": "0.01"},
+        {"expected": "1", "actual": "1001 m", "unit": "km", "abs_tol": "0.001"},
+        {"expected": "1", "actual": "1000 m", "unit": "km"},
+        {"expected": "1", "actual": "1 kg"},
+        {"expected": "1", "actual": "1", "unit": "km", "answer_type": "set"},
+        {"expected": "1", "actual": "1 min", "answer_type": "auto"},
+    ]
+    data = b"\n".join(json.dumps(row).encode() for row in records)
+    cmd = [sys.executable, "-Im", "verimath"]
+    batch = subprocess.run(
+        [*cmd, "batch", "--unit", "min"], input=data, check=False, capture_output=True
+    )
+    rows = [json.loads(line) for line in batch.stdout.splitlines()]
+    assert batch.returncode == 2
+    assert [row.get("result", {}).get("status") for row in rows] == [
+        "equivalent",
+        "equivalent",
+        "equivalent",
+        "equivalent",
+        "not_equivalent",
+        None,
+        "unsupported_expression",
+    ]
+    assert rows[5]["error"]["code"] == "invalid_record"
+    one = subprocess.run(
+        [*cmd, "explain", "--unit", "min", "--line", "2"], input=data, check=False, capture_output=True
+    )
+    assert one.returncode == 0 and b"within absolute tolerance" in one.stdout
+    reward = make_reward(unit="min", extraction="final_line")
+    assert reward(
+        ["Final answer: 0.75 h", "Final answer: 45 kg", "Final answer: 45 unknown"], ["45"] * 3
+    ) == [1.0, 0.0, None]
+
+
+def test_require_submitted_unit_across_entry_points():
+    duration = Verifier(unit="min", require_unit=True, completion=True)
+    prepared = duration.prepare("45")
+    unlabeled = "<think>数</think>\nFinal answer: 45"
+    for result in [duration.verify("45", unlabeled), prepared.verify(unlabeled)]:
+        assert (result.status, result.side, result.offset) == (
+            "inconclusive",
+            "actual",
+            len(unlabeled.encode()),
+        )
+    assert prepared.compare(duration.prepare("45")).equivalent is None
+    assert prepared.compare(duration.prepare("3/4 h")).equivalent is True
+    assert prepared.verify("0.75 h").equivalent is True
+    assert prepared.verify("45 kg").equivalent is False
+    assert duration.verify("45", "In hours this gives 0.75.\n" + r"\boxed{3/4}").equivalent is None
+    assert duration.verify("45", "In hours this gives 0.75.\n" + r"\boxed{3/4 h}").equivalent is True
+    with pytest.raises(ValueError, match="declared unit"):
+        Verifier(require_unit=True)
+    cmd = [sys.executable, "-Im", "verimath"]
+    assert (
+        subprocess.run(
+            [*cmd, "explain", "--require-unit", "45", "45"], check=False, capture_output=True
+        ).returncode
+        == 2
+    )
+    rows = [{"expected": "45", "actual": "45", **row} for row in ({}, {"require_unit": False})]
+    proc = subprocess.run(
+        [*cmd, "batch", "--unit", "min", "--require-unit"],
+        input=b"\n".join(json.dumps(row).encode() for row in rows),
+        check=False,
+        capture_output=True,
+    )
+    assert [json.loads(line)["result"]["status"] for line in proc.stdout.splitlines()] == [
+        "inconclusive",
+        "equivalent",
+    ]
+    assert make_reward(unit="min", require_unit=True)(["3/4 h", "45 kg", "45"], ["45"] * 3) == [
+        1.0,
+        0.0,
+        None,
+    ]

@@ -1,5 +1,7 @@
 # Benchmark record · RC2 · 2 December 2026
 
+The [physical quantities evaluation](units.md) covers 28 original OpenR1 responses, 84 controlled substitutions and a comparison with Pint.
+
 The [absolute tolerance evaluation](absolute-tolerance.md) checks 500 distinct questions and compares three methods on 256 exact boundary cases.
 
 The [source diagnostics report](diagnostics.md) checks original UTF-8 positions on 2,048 real responses and times a single-row inspection against a short Python script.

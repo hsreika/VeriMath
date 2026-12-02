@@ -73,9 +73,31 @@ Use `Result.explain` to display a verdict. Pass the original strings when you wa
 
 For a reference failure, pass `expected=reference`. When both original strings are available, `result.explain(expected, actual)` selects the relevant one. Rendering uses up to 32 source characters on each side of the location and escapes control characters. An operand-size failure has no individual offending token. A scalar/predicate comparison can fail at the level of the whole pair. In those cases the explanation shows the information the engine has. [Inspect an original JSONL row in the CLI](cli.md#inspect-one-row)
 
+## Grading physical quantities
+
+From an RC16 source checkout, run `python -m pip install .` with a Rust toolchain and native linker. If the question asks “How many minutes?”, declare `unit="min"`. A bare number then denotes minutes. A student can still submit an equivalent duration in another supported unit.
+
+~~~pycon
+>>> from verimath import Verifier
+>>> duration = Verifier(unit="min").prepare("45")
+>>> [duration.verify(s).equivalent for s in ["45", "3/4 h", "45 h", "45 kg"]]
+[True, True, False, False]
+>>> labeled = Verifier(unit="min", require_unit=True).prepare("45")
+>>> [labeled.verify(s).status for s in ["3/4 h", "3/4", "3/4 fortnight"]]
+['equivalent', 'inconclusive', 'unsupported_expression']
+>>> Verifier(unit="min", abs_tol="0.01").verify("1 h", "3600.6 s").equivalent
+True
+>>> from verimath.trl import make_reward
+>>> make_reward(unit="min", require_unit=True)(["3/4 h", "45 kg", "45"], ["45"] * 3)
+[1.0, 0.0, None]
+
+~~~
+
+When the question allows any unit, keep the unit of the reference in the rubric and set `require_unit=True`. The submitted value then needs its own label. This also works with `completion=True` and `extraction="final_line"`. [Unit vocabulary and grammar](semantics.md#physical-quantities) · [Field evaluation and recording](../benchmarks/units.md)
+
 ## Grading with an absolute tolerance
 
-To use RC15 from a checkout, install the Rust toolchain and run `python -m pip install .` from the repository root. Set `abs_tol` when the question specifies a maximum absolute error. Pass the bound as a decimal string, and supply the reference and submission in the same units. The default verifier uses exact equality.
+To use the source build from a checkout, install the Rust toolchain and run `python -m pip install .` from the repository root. Set `abs_tol` when the question specifies a maximum absolute error. Pass the bound as a decimal string, and supply the reference and submission in the same units. The default verifier uses exact equality.
 
 ~~~pycon
 >>> from verimath import Verifier

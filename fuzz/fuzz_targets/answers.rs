@@ -58,6 +58,32 @@ fuzz_target!(|data: &[u8]| {
             Status::Equivalent | Status::Timeout
         ));
     }
+    static DURATION: OnceLock<Verifier> = OnceLock::new();
+    let duration = DURATION.get_or_init(|| {
+        Verifier::with_unit(
+            Config {
+                cache_size: 0,
+                ..Config::default()
+            },
+            "s",
+            None,
+            true,
+        )
+        .unwrap()
+    });
+    let outcome = duration.verify("60", s);
+    if let Some(offset) = outcome.offset {
+        assert!(s.is_char_boundary(offset));
+    }
+    if let [b'U', n, ..] = data {
+        let key = (u32::from(*n) * 60).to_string();
+        for (unit, correct) in [("min", true), ("kg", false)] {
+            let result = duration.verify(&key, &format!("{n} {unit}"));
+            if result.status != Status::Timeout {
+                assert_eq!(result.equivalent(), Some(correct));
+            }
+        }
+    }
     static NUMERIC: OnceLock<Verifier> = OnceLock::new();
     let numeric = NUMERIC
         .get_or_init(|| Verifier::with_absolute_tolerance(Config::default(), "0.01").unwrap());

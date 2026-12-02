@@ -89,3 +89,20 @@ A caller may declare the finite set of allowed uppercase ASCII labels for a sing
 Strict mode accepts a complete label such as `C`, `(C)`, or `\text{(C)}`. One text wrapper (`\text`, `\textbf` or `\mathrm`), one pair of parentheses inside it, and a final period after the label are optional. The usual math delimiters and outer box may enclose the answer. Token and depth limits apply to label punctuation and text wrappers. All inputs share the usual byte, work, cancellation and timeout checks.
 
 Completion mode also accepts an explicit final answer line, such as `Final answer: C` or `The correct answer is (C)`. The accepted introductions are `Final:`, `Answer:`, `Final answer:`, `The answer is`, `The correct answer is`, `The final answer is`, `My answer is` and `My final answer is`, ignoring ASCII case. They may follow `Therefore,`, `Thus,`, `Hence,` or `So,`. A single terminal box may stand on its own line or follow one of these introductions. A closed leading reasoning block is skipped. Multiple final boxes, conflicting declaration lines and a letter boxed inside arbitrary prose are ungraded. This convention relies on the producer designating a single final selection.
+
+## Physical quantities
+
+Use a declared unit to grade a single rational magnitude. A bare key uses the declared unit. A submitted bare number uses it too unless the rubric sets `require_unit=True`. Conversion multiplies by the exact ratio of the source and target scales before comparison. The optional absolute error is expressed in the declared unit. For example, `0.01` minute permits exactly `0.6` second of error, including the boundary.
+
+| Dimension | Accepted symbols | Scale relationships |
+| --- | --- | --- |
+| Time | `ms`, `s`, `min`, `h`, `d` | 1 s = 1000 ms, 1 min = 60 s, 1 h = 60 min, 1 d = 24 h |
+| Length | `µm` or `μm`, `mm`, `cm`, `m`, `km` | 1 mm = 1000 µm, 1 cm = 10 mm, 1 m = 100 cm, 1 km = 1000 m |
+| Mass | `mg`, `g`, `kg` | 1 g = 1000 mg, 1 kg = 1000 g |
+| Volume | `mL` or `ml`, `L` or `l` | 1 L = 1000 mL |
+
+Lowercase singular and plural English names work, including *metre* and *litre* spellings. Unit symbols are case sensitive. [NIST metric prefixes](https://www.nist.gov/pml/owm/metric-si-prefixes) · [NIST units accepted for use with SI](https://www.nist.gov/pml/special-publication-330/sp-330-section-4)
+
+Put one label after the magnitude, inside the final box or directly after it. A label may be plain text or enclosed in `\text{...}` or `\mathrm{...}`. Write a space in a slash fraction such as `3/4 h`, or use `\frac{3}{4}\,\mathrm{h}`. Group arithmetic before appending a unit, as in `(1 - 1/4) h`. Mixed quantities such as `1 h 30 min`, compound units, powers of units and unknown labels are outside this grammar. The parser reads units only in the explicitly selected quantity domain.
+
+A well-formed submission of a different physical dimension receives `not_equivalent`, including for zero. A key of the wrong dimension produces an expected-side error. Omitting a required label produces an actual-side `inconclusive` result and a byte offset immediately after the magnitude. Prepared comparisons use the same declared unit, tolerance and label policy. [Python examples](python.md#grading-physical-quantities)

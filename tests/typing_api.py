@@ -26,3 +26,6 @@ set_reward = make_reward(answer_type="set")
 numeric_reward: RewardFunction = make_reward(abs_tol="0.01")
 numeric_result: Result = Verifier(abs_tol="0.01").verify("3", "3.01")
 diagnostic: str = verdict.explain(expected="x", actual="−1+")
+
+duration: Prepared = Verifier(unit="min", require_unit=True).prepare("45")
+unit_reward: RewardFunction = make_reward(unit="min", require_unit=True)

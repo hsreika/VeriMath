@@ -185,7 +185,7 @@ struct PyVerifier(Verifier);
 impl PyVerifier {
     #[new]
     #[pyo3(signature = (*, completion=None, cache_size=32, workers=None, input_bytes=65536,
-        depth=24, tokens=2048, bits=1024, degree=32, work=100000, timeout_ms=250, variable=None, choices=None, extraction=None, answer_type=None, abs_tol=None))]
+        depth=24, tokens=2048, bits=1024, degree=32, work=100000, timeout_ms=250, variable=None, choices=None, extraction=None, answer_type=None, abs_tol=None, unit=None, require_unit=false))]
     #[allow(clippy::too_many_arguments)]
     fn new(
         completion: Option<bool>,
@@ -203,6 +203,8 @@ impl PyVerifier {
         extraction: Option<&str>,
         answer_type: Option<&str>,
         abs_tol: Option<&Bound<'_, PyString>>,
+        unit: Option<&Bound<'_, PyString>>,
+        require_unit: bool,
     ) -> PyResult<Self> {
         let extraction = match (completion, extraction) {
             (Some(_), Some(_)) => {
@@ -228,18 +230,35 @@ impl PyVerifier {
             cache_size,
             workers: workers.unwrap_or_else(|| Config::default().workers),
         };
-        if let Some(tolerance) = abs_tol {
+        if require_unit && unit.is_none() {
+            return Err(PyValueError::new_err("require_unit needs a declared unit"));
+        }
+        if abs_tol.is_some() || unit.is_some() {
             if choices.is_some() || variable.is_some() || answer_type.is_some() {
                 return Err(PyValueError::new_err(
-                    "use abs_tol alone to grade rational numbers",
+                    "choose numeric settings (abs_tol or unit) or a mathematical or choice domain",
                 ));
             }
-            if tolerance.len()? > 256 {
-                return Err(PyValueError::new_err("abs_tol exceeds 256 bytes"));
-            }
-            return Verifier::with_absolute_tolerance(config, tolerance.to_str()?)
-                .map(Self)
-                .map_err(PyValueError::new_err);
+            let tolerance = abs_tol
+                .map(|s| {
+                    if s.len()? > 256 {
+                        return Err(PyValueError::new_err("abs_tol exceeds 256 bytes"));
+                    }
+                    s.to_str()
+                })
+                .transpose()?;
+            let verifier = if let Some(unit) = unit {
+                if unit.len()? > 16 {
+                    return Err(PyValueError::new_err("unknown declared unit"));
+                }
+                Verifier::with_unit(config, unit.to_str()?, tolerance, require_unit)
+            } else {
+                Verifier::with_absolute_tolerance(
+                    config,
+                    tolerance.expect("one numeric option supplied"),
+                )
+            };
+            return verifier.map(Self).map_err(PyValueError::new_err);
         }
         match (choices, variable, answer_type) {
             (Some(_), Some(_), _) | (Some(_), _, Some(_)) => {

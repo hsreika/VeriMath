@@ -1,6 +1,10 @@
 # Changelog
 
-## 0.1.0-rc.15 (in development)
+## 0.1.0-rc.16 (in development)
+
+- Grade time, length, mass and volume using exact conversion into the question’s unit. Rubrics can require a label on a submitted answer and set an absolute tolerance. Rust, Python, TRL and JSON Lines share these rules. [User guide](docs/python.md#grading-physical-quantities) · [Evaluation](benchmarks/units.md)
+
+## 0.1.0-rc.15
 
 - Grade rational numerical submissions against an inclusive absolute-error bound from the question. Rust, Python, TRL and the CLI support the policy. [Examples](docs/python.md#grading-with-an-absolute-tolerance) · [Independent checks](benchmarks/absolute-tolerance.md)
 

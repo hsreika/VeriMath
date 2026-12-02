@@ -10,6 +10,8 @@ mod parser;
 mod radical;
 mod relation;
 mod term;
+mod units;
+use units::Unit;
 
 use std::collections::{BTreeSet, VecDeque};
 use std::sync::{Arc, Mutex, OnceLock, atomic::AtomicBool};
@@ -168,7 +170,10 @@ impl Default for Config {
 #[derive(Debug, PartialEq, Eq)]
 enum Value {
     Scalar(Poly),
-    Rational(algebra::Q),
+    Rational {
+        magnitude: algebra::Q,
+        missing_unit_at: Option<usize>,
+    },
     Radical(radical::Radical),
     Predicate(Solution),
     Choice(u8),
@@ -204,10 +209,16 @@ impl std::str::FromStr for AnswerType {
 enum Domain {
     Math(char, AnswerType),
     Choices(u32),
-    AbsoluteTolerance(Arc<algebra::Q>),
+    Numeric {
+        unit: Option<Unit>,
+        require_unit: bool,
+        tolerance: Option<Arc<algebra::Q>>,
+    },
 }
 
 impl Domain {
+    const DEFAULT: Self = Self::Math('x', AnswerType::Auto);
+
     fn math(letter: char, answer_type: AnswerType) -> Result<Self, &'static str> {
         if letter.is_ascii_lowercase() {
             Ok(Self::Math(letter, answer_type))
@@ -222,12 +233,22 @@ impl Domain {
         choices: Option<&str>,
         answer_type: Option<&str>,
         abs_tol: Option<&str>,
+        unit: Option<&str>,
+        require_unit: Option<bool>,
     ) -> Result<Self, &'static str> {
-        if let Some(text) = abs_tol {
+        let override_requirement = require_unit.is_some()
+            && matches!(self, Self::Numeric { unit: Some(_), .. })
+            && variable.is_none()
+            && choices.is_none()
+            && answer_type.is_none();
+        if abs_tol.is_some() || unit.is_some() || require_unit == Some(true) || override_requirement
+        {
             if choices.is_some() || variable.is_some() || answer_type.is_some() {
-                return Err("use abs_tol alone to grade rational numbers");
+                return Err(
+                    "choose numeric settings (abs_tol or unit) or a mathematical or choice domain",
+                );
             }
-            return Self::tolerance(text);
+            return self.numeric(unit, abs_tol, require_unit);
         }
         if let Some(labels) = choices {
             if variable.is_some() || answer_type.is_some() {
@@ -240,7 +261,7 @@ impl Domain {
         }
         let (letter, format) = match self {
             Self::Math(letter, format) => (*letter, *format),
-            Self::Choices(_) | Self::AbsoluteTolerance(_) => ('x', AnswerType::Auto),
+            Self::Choices(_) | Self::Numeric { .. } => ('x', AnswerType::Auto),
         };
         Self::math(
             variable.unwrap_or(letter),
@@ -248,7 +269,39 @@ impl Domain {
         )
     }
 
-    fn tolerance(text: &str) -> Result<Self, &'static str> {
+    fn numeric(
+        &self,
+        unit: Option<&str>,
+        tolerance: Option<&str>,
+        require_unit: Option<bool>,
+    ) -> Result<Self, &'static str> {
+        let unit = unit
+            .map(|s| Unit::parse(s).ok_or("unknown declared unit"))
+            .transpose()?;
+        let tolerance = tolerance.map(Self::tolerance).transpose()?;
+        let (unit, tolerance, required) = match self {
+            Self::Numeric {
+                unit: old_unit,
+                tolerance: old_tolerance,
+                require_unit: old_required,
+            } => (
+                unit.or(*old_unit),
+                tolerance.or_else(|| old_tolerance.clone()),
+                require_unit.unwrap_or(*old_required),
+            ),
+            _ => (unit, tolerance, require_unit.unwrap_or(false)),
+        };
+        if unit.is_none() && (required || tolerance.is_none()) {
+            return Err("require_unit needs a declared unit");
+        }
+        Ok(Self::Numeric {
+            unit,
+            tolerance,
+            require_unit: required,
+        })
+    }
+
+    fn tolerance(text: &str) -> Result<Arc<algebra::Q>, &'static str> {
         const INVALID: &str = "abs_tol must be a nonnegative decimal string of at most 256 bytes";
         if text.is_empty() || text.len() > 256 {
             return Err(INVALID);
@@ -264,7 +317,7 @@ impl Domain {
         }
         let limits = Limits::default();
         let value = algebra::decimal(text, &mut Budget::new(&limits, None)).map_err(|_| INVALID)?;
-        Ok(Self::AbsoluteTolerance(Arc::new(value)))
+        Ok(Arc::new(value))
     }
 
     fn choices(labels: &str) -> Result<Self, &'static str> {
@@ -289,10 +342,39 @@ impl Domain {
 
 fn compare(a: &Value, b: &Value, domain: &Domain) -> Verdict {
     match (a, b) {
-        (Value::Rational(p), Value::Rational(q)) => {
+        (
+            Value::Rational { magnitude: p, .. },
+            Value::Rational {
+                magnitude: q,
+                missing_unit_at,
+            },
+        ) => {
             use num_traits::Signed;
-            let Domain::AbsoluteTolerance(limit) = domain else {
+            let Domain::Numeric {
+                tolerance,
+                require_unit,
+                ..
+            } = domain
+            else {
                 unreachable!()
+            };
+            if *require_unit && let Some(position) = missing_unit_at {
+                return Fault::new(
+                    Status::Inconclusive,
+                    "the submitted answer must state its unit",
+                )
+                .at(*position)
+                .on("actual");
+            }
+            let Some(limit) = tolerance else {
+                return if p == q {
+                    Verdict::new(Status::Equivalent, "equal quantities in the declared unit")
+                } else {
+                    Verdict::new(
+                        Status::NotEquivalent,
+                        "quantities differ in the declared unit",
+                    )
+                };
             };
             if (p - q).abs() <= **limit {
                 Verdict::new(Status::Equivalent, "within absolute tolerance")
@@ -430,7 +512,29 @@ impl Verifier {
     /// # Ok::<(), &'static str>(())
     /// ```
     pub fn with_absolute_tolerance(config: Config, abs_tol: &str) -> Result<Self, &'static str> {
-        Self::build(config, Domain::tolerance(abs_tol)?)
+        Self::build(config, Domain::DEFAULT.numeric(None, Some(abs_tol), None)?)
+    }
+
+    /// Grade quantities in the unit supplied by the question. Bare values and
+    /// any absolute tolerance use that unit. Explicit units convert exactly.
+    ///
+    /// ```
+    /// use verimath::{Config, Verifier};
+    /// let duration = Verifier::with_unit(Config::default(), "min", None, true)?;
+    /// assert_eq!(duration.verify("45", "3/4 h").equivalent(), Some(true));
+    /// assert_eq!(duration.verify("45", "3/4").equivalent(), None);
+    /// # Ok::<(), &'static str>(())
+    /// ```
+    pub fn with_unit(
+        config: Config,
+        unit: &str,
+        abs_tol: Option<&str>,
+        require_unit: bool,
+    ) -> Result<Self, &'static str> {
+        Self::build(
+            config,
+            Domain::DEFAULT.numeric(Some(unit), abs_tol, Some(require_unit))?,
+        )
     }
 
     /// Grade one selection from the question's distinct uppercase ASCII labels.
@@ -440,7 +544,9 @@ impl Verifier {
 
     fn build(config: Config, domain: Domain) -> Result<Self, &'static str> {
         config.limits.validate()?;
-        if let Domain::AbsoluteTolerance(t) = &domain
+        if let Domain::Numeric {
+            tolerance: Some(t), ..
+        } = &domain
             && t.numer().bits().max(t.denom().bits()) > config.limits.bits
         {
             return Err("abs_tol exceeds the configured coefficient bit limit");
@@ -488,7 +594,7 @@ impl Verifier {
             Some(v) => v,
             None => {
                 let value = Arc::new(
-                    parser::parse(expected, Extraction::Strict, &self.0.domain, &mut b)
+                    parser::parse(expected, parser::Operand::Reference, &self.0.domain, &mut b)
                         .map_err(|e| e.on("expected"))?,
                 );
                 if config.cache_size != 0 {
@@ -581,7 +687,7 @@ impl Prepared {
         let mut b = Budget::new(self.limits(), None);
         let cost = |value: &Value| match value {
             Value::Radical(r) => r.0.len(),
-            Value::Choice(_) | Value::Rational(_) => 1,
+            Value::Choice(_) | Value::Rational { .. } => 1,
             Value::Scalar(p) => p.0.len(),
             Value::Predicate(s) => s.size(),
             Value::Tuple(v) => v.iter().map(|r| 1 + r.0.len()).sum(),
@@ -603,7 +709,13 @@ impl Prepared {
         let config = &self.verifier.0.config;
         let mut b = Budget::new(&config.limits, cancel);
         let domain = &self.verifier.0.domain;
-        let result = parser::parse(actual, config.extraction, domain, &mut b).and_then(|value| {
+        let result = parser::parse(
+            actual,
+            parser::Operand::Candidate(config.extraction),
+            domain,
+            &mut b,
+        )
+        .and_then(|value| {
             let verdict = compare(&self.reference, &value, domain);
             b.charge(0)?;
             Ok(verdict)

@@ -5,7 +5,7 @@ resolver = "2"
 
 [package]
 name = "verimath"
-version = "0.1.0-rc.15"
+version = "0.1.0-rc.16"
 edition = "2024"
 license = "Apache-2.0"
 description = "Bounded exact verification of polynomial answers and affine relation chains"

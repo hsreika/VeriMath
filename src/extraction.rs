@@ -1,3 +1,4 @@
+use crate::units::Suffix;
 use crate::{Domain, Extraction, Fault, Status};
 
 const ANSWER_LEADS: &[&str] = &[
@@ -183,6 +184,7 @@ fn boxed_completion<'a>(
     s: &'a str,
     i: usize,
     domain: &Domain,
+    units: &mut Suffix<'a>,
 ) -> Result<&'a str, Fault> {
     let box_offset = pos(input, s) + i;
     let (answer, tail) = unbox(input, &s[i..])?;
@@ -203,7 +205,18 @@ fn boxed_completion<'a>(
         )
         .at(box_offset)
     };
-    let open = match tail {
+    let tail = units.peel(tail)?;
+    // A unit can be inside a math span and immediately after the closing box.
+    let mut closing = tail;
+    for delimiter in ["$$", "$", r"\]", r"\)"] {
+        if let Some(inner) = tail.strip_suffix(delimiter) {
+            if units.peel(inner.trim_end())?.is_empty() {
+                closing = delimiter;
+            }
+            break;
+        }
+    }
+    let open = match closing {
         "" => "",
         "$" => "$",
         "$$" => "$$",
@@ -302,9 +315,10 @@ pub(crate) fn extract<'a>(
     input: &'a str,
     mode: Extraction,
     domain: &Domain,
+    units: &mut Suffix<'a>,
 ) -> Result<&'a str, Fault> {
     if mode == Extraction::Strict {
-        return strict(input, input.trim());
+        return strict(input, input.trim(), units);
     }
     let s = without_reasoning(input)?;
     let (previous, last) = s.rsplit_once('\n').unwrap_or(("", s));
@@ -318,10 +332,10 @@ pub(crate) fn extract<'a>(
                 ambiguous("multiple final answer declarations").at(pos(input, last.trim_start()))
             );
         }
-        return strict(input, declared_value(answer, domain));
+        return strict(input, declared_value(answer, domain), units);
     }
     if let Some(i) = s.rfind(r"\boxed{") {
-        return boxed_completion(input, s, i, domain);
+        return boxed_completion(input, s, i, domain, units);
     }
     let heading = previous.trim_end().lines().next_back().unwrap_or("").trim();
     let declared = declaration(last).or_else(|| {
@@ -333,12 +347,13 @@ pub(crate) fn extract<'a>(
                 ambiguous("multiple final answer declarations").at(pos(input, last.trim_start()))
             );
         }
-        return strict(input, declared_value(answer, domain));
+        return strict(input, declared_value(answer, domain), units);
     }
-    strict(input, s)
+    strict(input, s, units)
 }
 
-fn strict<'a>(input: &str, mut s: &'a str) -> Result<&'a str, Fault> {
+fn strict<'a>(input: &str, s: &'a str, units: &mut Suffix<'a>) -> Result<&'a str, Fault> {
+    let mut s = units.peel(s)?;
     for (left, right) in [("$$", "$$"), ("$", "$"), (r"\[", r"\]"), (r"\(", r"\)")] {
         if let Some(rest) = s.strip_prefix(left) {
             s = rest
@@ -355,6 +370,7 @@ fn strict<'a>(input: &str, mut s: &'a str) -> Result<&'a str, Fault> {
     }
     if s.starts_with(r"\boxed{") {
         let (answer, tail) = unbox(input, s)?;
+        let tail = units.peel(tail)?;
         if !tail.is_empty() {
             return Err(Fault::parse("unexpected text following the box").at(pos(input, tail)));
         }
