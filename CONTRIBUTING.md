@@ -28,6 +28,8 @@ On a Ryzen 7 7840HS running Windows 11, the first command took 73.52 seconds for
 
 To reproduce the edit in a disposable checkout, change `different option labels` to `distinct option labels` in both `src/lib.rs` and `tests/test_cli.py` after the first run. Running pytest directly against the old binary failed both CLI checks. Running `uvx --python 3.12 tox -- tests/test_cli.py::test_cli_choice_mode` rebuilt the extension and passed both in 7.91 seconds. Five unchanged runs of that command had a median of 4.23 seconds. [Terminal recording](examples/contributor-tests.cast)
 
+For Python guide edits, use an environment with the wheel installed and run `python -I -X utf8 tests/check_python_guide.py`. Each console example starts with its own variables. Add `--public` to check the examples for the public release. Move a source-build example into the public part of the guide when its feature ships. [Python guide](docs/python.md)
+
 ## Additional checks
 
 For coverage-guided testing install cargo-fuzz and a nightly Rust toolchain. Run `cargo +nightly fuzz run answers -- -max_total_time=60 -max_len=2048`. On Windows the x64 MSVC toolchain, SDK and matching x64 AddressSanitizer runtime must be discoverable in the developer shell. The target exercises completion extraction and exact reflexivity for successful strict parses.

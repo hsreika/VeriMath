@@ -10,7 +10,7 @@ assert verify("x < 2", "x <= 2").equivalent is False
 assert verify("1", "x/x").equivalent is None  # Division by x needs domain analysis.
 ~~~
 
-When `equivalent` is `None`, read `status` to distinguish unsupported math, a malformed answer and an execution failure.
+When `equivalent` is `None`, read `status` to distinguish unsupported math, a malformed answer and an execution failure. For questions with units, rounding, choices or ordered answers, choose the rule the question calls for. [Choose a grading rule](docs/python.md#choose-a-grading-rule)
 
 ## Get your first verdict
 
@@ -90,26 +90,17 @@ On 5,276 archived GSM8K responses, all 5,261 decisions agreed with the published
 
 ## Choose a build
 
-The RC43 source build adds degree and radian grading. For example, `Verifier(unit="deg", require_unit=True)` accepts `(pi/3) rad` for `60°` and sends a bare `pi/3` to review. [Angle examples and benchmark](benchmarks/angle-units.md)
+The public quick start installs RC33. It includes exact fractions, square roots and π, one-variable polynomials, sets, intervals, tuples, choices, physical units and percentage grading. Prepared keys, ordered batches, streaming and source diagnostics work in the same wheel. [Public RC33 API](https://github.com/hsreika/VeriMath/blob/v0.1.0-rc.33/docs/python.md) · [Platform support and recording](benchmarks/free-threaded.md) · [Earlier RC14 documentation](https://github.com/hsreika/VeriMath/blob/v0.1.0-rc.14/README.md)
 
-| Capability | Earlier RC14 | Public RC33 |
+| When you need a newer build | First source build | Example |
 | --- | --- | --- |
-| Fractions, exact square-root constants, single-variable polynomials and affine solution sets | Yes | Yes |
-| Question-declared tuples, sets, intervals, variables and multiple-choice labels | Yes | Yes |
-| Prepared keys, ordered batches, source diagnostics and final-answer extraction | Yes | Yes |
-| Ordered part ratios such as `2:3:5`, including rescaled answers | — | Yes |
-| Numeric coefficients such as `2x^2` or `3n` with a declared `n` | Write `2*x^2` or `3*n` | Yes |
-| Exact π expressions, absolute tolerances, units, percentages and solution-set counterexamples | — | Yes |
-| Ordered parallel JSONL grading and hash answer headings | — | Yes |
-| Streaming Python datasets and marked GSM8K answers | — | Yes |
-| Free-threaded CPython wheels | — | 3.14 and 3.15 |
-| Linux wheels | x86-64, glibc 2.34+ | x86-64 and ARM64, glibc 2.17+ |
+| Schoolbook mixed numbers, including quantities | RC34 for numbers, RC35 for quantities | [Grade a mixed fraction](docs/python.md#grading-mixed-numbers) |
+| A submitted answer explicitly marked as approximate | RC36 | [Read an approximate submission](docs/python.md#reading-an-approximate-submission) |
+| Factored polynomial products and TeX-sized parentheses | RC38 for products, RC39 for sized groups | [Compare factored forms](docs/semantics.md#factored-polynomials) |
+| Validate rewards against independent labels | RC40 | [Check a grader](docs/cli.md#check-a-grader-against-reviewed-answers) |
+| Degree and radian conversion | RC43 | [Grade angles](docs/python.md#grading-angles) |
 
-The pip command above selects the wheel for your interpreter. [Free-threaded installation and benchmark](benchmarks/free-threaded.md) · [Watch the 29-second recording](https://github.com/hsreika/VeriMath/releases/download/v0.1.0-rc.33/verimath-rc33-free-threaded.mp4)
-
-The source build also grades factored polynomials and TeX-sized parentheses. It accepts mixed numbers with units and approximate answers under a tolerance you supply. [Polynomials and grouping](docs/semantics.md#factored-polynomials) · [Approximate answers](docs/python.md#reading-an-approximate-submission) · [Mixed quantities](docs/python.md#mixed-numbers-with-units-or-a-tolerance)
-
-To build from source, install from a checkout with Rust and a native linker using `python -m pip install .`. For the standalone Rust CLI, use `cargo install --path . --locked`. For changes made after a public release, signed-in GitHub users can download wheels from successful main CI runs. [Main builds](https://github.com/hsreika/VeriMath/actions/workflows/ci.yml?query=branch%3Amain) · [Math semantics and limits](docs/semantics.md) · [Python API](docs/python.md)
+To install the source build, check out this repository and run `python -m pip install .` with Rust and a native linker available. For the standalone Rust CLI, use `cargo install --path . --locked`. Signed-in GitHub users can also download wheels from successful main CI runs. [Main builds](https://github.com/hsreika/VeriMath/actions/workflows/ci.yml?query=branch%3Amain)
 
 ## Use in evaluation and training
 

@@ -88,7 +88,8 @@ jobs:
         if: endsWith(matrix.python, 't')
         run: python -IWerror::RuntimeWarning -c "import sys; assert not sys._is_gil_enabled(); import verimath; assert not sys._is_gil_enabled()"
       - run: python -m pytest -q tests
-      - run: python -X utf8 -m doctest docs/python.md
+      - name: Run each Python guide example independently on the built wheel
+        run: python -I -X utf8 tests/check_python_guide.py
       - name: Import and grade an OpenR1 Parquet shard
         if: matrix.os == 'ubuntu-latest' && !endsWith(matrix.python, 't')
         run: |

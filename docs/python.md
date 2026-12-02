@@ -1,6 +1,21 @@
 # Python API
 
-Install the wheel with the [quick start](../README.md#get-your-first-verdict). The [interactive walkthrough](https://colab.research.google.com/github/hsreika/VeriMath/blob/main/examples/quickstart.ipynb) runs the released binary and lets you edit the inputs. All examples below run on the public RC33 wheel.
+The quick start installs RC33. Run `python -m verimath --version` to check your installation. Each Python console example can run in a fresh session. Later additions have their own section with the earliest build that supports each one. [Install RC33](../README.md#get-your-first-verdict) · [Run the editable notebook](https://colab.research.google.com/github/hsreika/VeriMath/blob/main/examples/quickstart.ipynb) · [Features in the source build](#features-in-the-source-build)
+
+## Choose a grading rule
+
+Choose the rule from the question before reading the submitted answer. For a bare `0.5` with a key of `50%`, use `unit="ratio"` when the question requests a proportion. Use `unit="percent"` when it asks for a percentage. Only the first convention gives credit for that bare number. [Watch both rules run in the notebook](../examples/percentage-rubric.gif)
+
+| What the question provides or asks for | Python entry point | Worked example |
+| --- | --- | --- |
+| Exact value or algebraic identity | `verify(expected, actual)` | [Compare two answers](#grading-one-answer) |
+| A stated rounding allowance | `Verifier(abs_tol="0.01")` | [Set an absolute error](#grading-with-an-absolute-tolerance) |
+| A percentage or proportion | `Verifier(unit="percent")` or `Verifier(unit="ratio")` | [Interpret bare numbers](#grading-percentages-and-ratios) |
+| A physical unit such as minutes | `Verifier(unit="min", require_unit=True)` if submissions must name the unit | [Convert quantities](#grading-physical-quantities) |
+| A choice of A through D | `Verifier(choices="ABCD")` | [Read a single selection](#grading-multiple-choice-questions) |
+| Coordinates, a finite set or an interval | `Verifier(answer_type="tuple")`, `"set"` or `"interval"` | [Declare the answer type](#declaring-the-answer-type) |
+
+When a response includes working, add `completion=True` to the verifier. For a prompt that explicitly prescribes a final line, use `extraction="final_line"`. If the result is ungraded, `result.explain(actual=submission)` can show the place where verification stopped. [Final-answer lines](#grading-a-final-answer-line) · [Read a diagnostic](#showing-a-diagnostic)
 
 ## Grading one answer
 
@@ -43,6 +58,7 @@ Using `if result:` raises `TypeError`. Check `result.equivalent is None` before 
 For example, the three-byte Unicode minus sign affects where the caret belongs. To locate a byte offset in a Python string, slice the UTF-8 encoding before decoding the prefix.
 
 ~~~pycon
+>>> from verimath import verify
 >>> text = "−1+"
 >>> result = verify("1", text)
 >>> result.side, result.offset
@@ -145,22 +161,6 @@ True
 
 When the question allows any unit, keep the unit of the reference in the rubric and set `require_unit=True`. The submitted value then needs its own label. This also works with `completion=True` and `extraction="final_line"`. [Unit vocabulary and grammar](semantics.md#physical-quantities) · [Field evaluation and recording](../benchmarks/units.md)
 
-## Grading angles
-
-RC43 accepts degree and radian measures. When a geometry question allows either unit, require a label on the final answer. The reference can still use the unit declared by the question.
-
-~~~pycon
->>> from verimath import Verifier
->>> angle = Verifier(unit="deg", require_unit=True).prepare("60°")
->>> [angle.verify(answer).status for answer in ["(pi/3) rad", "60 degrees", "420°", "pi/3"]]
-['equivalent', 'equivalent', 'not_equivalent', 'inconclusive']
->>> Verifier(unit="rad").verify("60°", "pi/3").equivalent
-True
-
-~~~
-
-If the question specifies a unit for bare numbers, declare it and omit `require_unit`. A bare `pi/3` then denotes π/3 in that unit. Angles are measured on the real line, so an extra full turn changes the answer. [Mixed conventions in real responses](../benchmarks/angle-units.md)
-
 ## Grading with an absolute tolerance
 
 Set `abs_tol` when the question specifies a maximum absolute error. Pass the bound as a decimal string, and supply the reference and submission in the same units. The default verifier uses exact equality.
@@ -184,6 +184,7 @@ True
 With RC20, the reference and submission can also contain square roots and powers of π. Set the tolerance in the units of the question. With a unit suffix, put a compound magnitude in parentheses.
 
 ~~~pycon
+>>> from verimath import Verifier
 >>> circle = "4-2sqrt(3)-pi/6"
 >>> Verifier(abs_tol=".00005").verify("0.0123", circle).equivalent
 True
@@ -196,23 +197,7 @@ True
 
 Use `make_reward(abs_tol="0.01")` for a TRL rollout that shares a bound. For a dataset with different policies per question, supply `abs_tol` in the relevant JSONL rows. [CLI examples](cli.md#absolute-error-for-a-numerical-question) · [Supported operands and boundaries](semantics.md#absolute-error)
 
-### Reading an approximate submission
-
-RC36 accepts the word `approximately` at the start of a declared answer when `abs_tol` is positive. The configured tolerance determines the grade. Use `extraction="final_line"` when you control the response format and `completion=True` for supported prose declarations.
-
-~~~pycon
->>> from verimath import Verifier
->>> grader = Verifier(abs_tol="0.01", completion=True)
->>> grader.verify("3", "Final answer: approximately 3.01").equivalent
-True
->>> grader.verify("3", "The result is approximately 3.02.").equivalent
-False
->>> grader.verify("3", "The result might be approximately 3.01.").equivalent is None
-True
-
-~~~
-
-The value may be inline, on the next line, or boxed. For an integral or sum, the declaration can name the quantity and state a written accuracy. VeriMath grades the submitted value after `approximately`. The caller supplies the reference independently. [Accepted declarations](semantics.md#approximate-declarations) · [Evaluation and recording](../benchmarks/mu-math.md#recognizing-approximate-submissions)
+For a submitted answer explicitly marked as approximate, see the [RC36 extraction rules](#reading-an-approximate-submission).
 
 ### When the reference is approximate
 
@@ -240,9 +225,9 @@ True
 `verify_batch` accepts a list of `(expected, actual)` string pairs and returns a list in input order. Individual operand failures stay at their positions. A rejected batch or a failed explicit `prepare` raises `VerificationError`. Its `result` attribute carries the same diagnostic fields as a grading result.
 
 ~~~pycon
->>> from verimath import VerificationError
+>>> from verimath import VerificationError, Verifier
 >>> try:
-...     grader.prepare("1/0")
+...     Verifier().prepare("1/0")
 ... except VerificationError as error:
 ...     print(error.result.side, error.result.status)
 expected inconclusive
@@ -340,6 +325,7 @@ True
 Pass a single lowercase letter with `Verifier(variable="t")`. Both inputs and all cached references share that declaration. The command-line equivalent is `verimath --variable t "t <= 1" "t in (0,1]"`. A TRL callback for the same problem uses `make_reward(variable="t")`.
 
 ~~~pycon
+>>> from verimath import Verifier
 >>> elapsed = Verifier(variable="t")
 >>> elapsed.verify("t <= 1", "t in (0,1]").equivalent
 False
@@ -353,6 +339,7 @@ False
 Starting with RC23, an integer or decimal coefficient can sit directly before the declared variable. Powers apply to the variable first. A slash earlier in the same product requires explicit multiplication. Use an explicit `*` with a variable named e.
 
 ~~~pycon
+>>> from verimath import Verifier
 >>> grader = Verifier(variable="n")
 >>> grader.verify("(n+1)^2", "n^2+2n+1").equivalent
 True
@@ -390,45 +377,7 @@ False
 
 Use `python -m verimath --answer-type set "{1,2}" "{2,1}"` for a single pair. Use `"answer_type":"tuple"` in a JSON Lines record for a coordinate question. Each tuple or finite set accepts up to 64 numeric entries. [Full grammar](semantics.md#declaring-the-answer-type) · [Model-answer evaluation](../benchmarks/answer-types.md)
 
-## Grading mixed numbers
-
-In RC34, set `answer_type="mixed_number"` when an answer key or a worksheet uses schoolbook fractions. A clock problem asks for the number of minutes before 16:00 and gives its key as a mixed number. The model can give an improper fraction or an exact arithmetic expression.
-
-~~~pycon
->>> from verimath import Verifier
->>> clock = Verifier(answer_type="mixed_number", completion=True)
->>> key = clock.prepare(r"21\frac{9}{11}")
->>> key.verify(r"Final answer: \boxed{\dfrac{240}{11}}").equivalent
-True
->>> key.verify("21 8/11").equivalent
-False
->>> clock.verify("-2 1/3", "-7/3").equivalent
-True
-
-~~~
-
-Use `python -m verimath --answer-type mixed_number "2 1/4" "9/4"` from the CLI. A JSONL record can set `"answer_type":"mixed_number"` for an individual question. [Grammar](semantics.md#mixed-numbers) · [Field evaluation](../benchmarks/mixed-numbers.md)
-
-### Mixed numbers with units or a tolerance
-
-RC35 can use the mixed-number spelling with a question's declared unit. For the basement pump problem, the key is in hours. The two submissions below give the same duration.
-
-~~~pycon
->>> from verimath import Verifier
->>> pump = Verifier(answer_type="mixed_number", unit="h", require_unit=True, completion=True)
->>> duration = pump.prepare(r"1\frac{3}{4}")
->>> duration.verify(r"The pump time is \(\boxed{\dfrac{7}{4}}\) hours.").equivalent
-True
->>> duration.verify("105 min").equivalent
-True
->>> duration.verify("105 h").equivalent
-False
->>> duration.verify("1 3/4").status
-'inconclusive'
-
-~~~
-
-Use `abs_tol="0.01"` if the question permits an absolute error of 0.01 hours. The verifier converts both values to hours before applying the bound. Without a declared unit, the tolerance applies directly to the rational values. A bare reference uses the declared unit even when the candidate must state a unit. [Exact grammar](semantics.md#mixed-numbers) · [Field benchmark](../benchmarks/mixed-quantities.md)
+For whole numbers followed by fractions, see [mixed numbers in RC34](#grading-mixed-numbers) and [mixed quantities in RC35](#mixed-numbers-with-units-or-a-tolerance).
 
 ## Grading ordered ratios
 
@@ -564,3 +513,81 @@ False
 ~~~
 
 Rationalized results can be reused as rational coefficients in polynomials. A square root that depends on a variable, such as `sqrt(x^2)`, requires a different domain analysis and remains ungraded. [Supported arithmetic and limits](semantics.md#exact-square-root-constants)
+
+## Features in the source build
+
+Install the current checkout or its CI wheel for these examples. Each section names its minimum release candidate. [Build and download options](../README.md#choose-a-build)
+
+### Grading mixed numbers
+
+In RC34, set `answer_type="mixed_number"` when an answer key or a worksheet uses schoolbook fractions. A clock problem asks for the number of minutes before 16:00 and gives its key as a mixed number. The model can give an improper fraction or an exact arithmetic expression.
+
+~~~pycon
+>>> from verimath import Verifier
+>>> clock = Verifier(answer_type="mixed_number", completion=True)
+>>> key = clock.prepare(r"21\frac{9}{11}")
+>>> key.verify(r"Final answer: \boxed{\dfrac{240}{11}}").equivalent
+True
+>>> key.verify("21 8/11").equivalent
+False
+>>> clock.verify("-2 1/3", "-7/3").equivalent
+True
+
+~~~
+
+Use `python -m verimath --answer-type mixed_number "2 1/4" "9/4"` from the CLI. A JSONL record can set `"answer_type":"mixed_number"` for an individual question. [Grammar](semantics.md#mixed-numbers) · [Field evaluation](../benchmarks/mixed-numbers.md)
+
+### Mixed numbers with units or a tolerance
+
+RC35 can use the mixed-number spelling with a question's declared unit. For the basement pump problem, the key is in hours. The two submissions below give the same duration.
+
+~~~pycon
+>>> from verimath import Verifier
+>>> pump = Verifier(answer_type="mixed_number", unit="h", require_unit=True, completion=True)
+>>> duration = pump.prepare(r"1\frac{3}{4}")
+>>> duration.verify(r"The pump time is \(\boxed{\dfrac{7}{4}}\) hours.").equivalent
+True
+>>> duration.verify("105 min").equivalent
+True
+>>> duration.verify("105 h").equivalent
+False
+>>> duration.verify("1 3/4").status
+'inconclusive'
+
+~~~
+
+Use `abs_tol="0.01"` if the question permits an absolute error of 0.01 hours. The verifier converts both values to hours before applying the bound. Without a declared unit, the tolerance applies directly to the rational values. A bare reference uses the declared unit even when the candidate must state a unit. [Exact grammar](semantics.md#mixed-numbers) · [Field benchmark](../benchmarks/mixed-quantities.md)
+
+### Reading an approximate submission
+
+RC36 accepts the word `approximately` at the start of a declared answer when `abs_tol` is positive. The configured tolerance determines the grade. Use `extraction="final_line"` when you control the response format and `completion=True` for supported prose declarations.
+
+~~~pycon
+>>> from verimath import Verifier
+>>> grader = Verifier(abs_tol="0.01", completion=True)
+>>> grader.verify("3", "Final answer: approximately 3.01").equivalent
+True
+>>> grader.verify("3", "The result is approximately 3.02.").equivalent
+False
+>>> grader.verify("3", "The result might be approximately 3.01.").equivalent is None
+True
+
+~~~
+
+The value may be inline, on the next line, or boxed. For an integral or sum, the declaration can name the quantity and state a written accuracy. VeriMath grades the submitted value after `approximately`. The caller supplies the reference independently. [Accepted declarations](semantics.md#approximate-declarations) · [Evaluation and recording](../benchmarks/mu-math.md#recognizing-approximate-submissions)
+
+### Grading angles
+
+RC43 accepts degree and radian measures. When a geometry question allows either unit, require a label on the final answer. The reference can still use the unit declared by the question.
+
+~~~pycon
+>>> from verimath import Verifier
+>>> angle = Verifier(unit="deg", require_unit=True).prepare("60°")
+>>> [angle.verify(answer).status for answer in ["(pi/3) rad", "60 degrees", "420°", "pi/3"]]
+['equivalent', 'equivalent', 'not_equivalent', 'inconclusive']
+>>> Verifier(unit="rad").verify("60°", "pi/3").equivalent
+True
+
+~~~
+
+If the question specifies a unit for bare numbers, declare it and omit `require_unit`. A bare `pi/3` then denotes π/3 in that unit. Angles are measured on the real line, so an extra full turn changes the answer. [Mixed conventions in real responses](../benchmarks/angle-units.md)

@@ -35,7 +35,7 @@ def run(args, cwd, expected=0, *, env=None):
     return process, perf_counter() - start
 
 
-def trial(work, sums, sample, links, version, cases):
+def trial(work, sums, sample, links, version, cases, *, public):
     env = work / "env"
     python = env / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
     _, create = run([sys.executable, "-I", "-m", "venv", env], work)
@@ -72,6 +72,11 @@ def trial(work, sums, sample, links, version, cases):
     for example in examples:
         run([python, "-I", "-c", example], work)
     print(f"Verified {len(examples)} independent README Python examples", flush=True)
+    guide = Path(__file__).resolve().parents[1] / "tests/check_python_guide.py"
+    scope = ["--public"] if public else []
+    checked, guide_seconds = run([python, "-I", "-X", "utf8", guide, *scope], work)
+    guide_result = checked.stdout.decode("utf-8").strip()
+    print(guide_result, flush=True)
     (work / SAMPLE).write_bytes(sample)
     batch, _ = run([*cli, "batch", "--completion", SAMPLE], work)
     rows = [json.loads(line) for line in batch.stdout.splitlines()]
@@ -94,9 +99,10 @@ def trial(work, sums, sample, links, version, cases):
         statuses = [json.loads(line)["result"]["status"] for line in contract.stdout.splitlines()]
         assert statuses == [case["status"] for case in cases]
         print(f"{len(cases)} ordered contract verdicts verified", flush=True)
-    return dict(wheel=wheel, sha256=sums[wheel], summary=summary, seconds={
+    return dict(wheel=wheel, sha256=sums[wheel], summary=summary, guide=guide_result, seconds={
         "create_environment": create, "install_wheel": install,
         "first_cli_process": first, "total": create + install + first,
+        "python_guide_after_first_verdict": guide_seconds,
     })
 
 
@@ -131,7 +137,7 @@ def main():
     for index in range(args.trials):
         print(f"Trial {index + 1}: creating an empty environment and installing verimath=={version}", flush=True)
         with TemporaryDirectory() as directory:
-            result = trial(Path(directory), sums, sample, links, version, cases)
+            result = trial(Path(directory), sums, sample, links, version, cases, public=args.wheelhouse is None)
         trials.append(result)
         print(f"Environment creation through first verdict: {result['seconds']['total']:.3f} s", flush=True)
     medians = {key: median(row["seconds"][key] for row in trials) for key in trials[0]["seconds"]}

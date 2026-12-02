@@ -2,6 +2,8 @@
 
 ## Current source build
 
+The Python guide tests 23 standalone console examples against the public RC33 wheel and 27 against the RC43 source build. The quick-start notebook lets readers change the unit on a percentage question and rerun the grader. [Choose a rule](python.md#choose-a-grading-rule) · [Installation benchmark](../benchmarks/README.md#time-to-first-verdict)
+
 RC43 compares degree and radian measures using exact π conversion. Requiring an explicit unit graded 83 of 144 degree-keyed OpenR1 responses. Four bare fractions of π illustrate the effect of the declared unit. [Field results, benchmark and recording](../benchmarks/angle-units.md)
 
 A Polars example works with the public RC33 wheel to find repeated questions with conflicting reference values. The full AQuA scan surfaced nine groups. Independent review resolved eight groups, including eight incorrect source keys. [Runnable example, benchmark and recording](../benchmarks/choice-key-review.md)
