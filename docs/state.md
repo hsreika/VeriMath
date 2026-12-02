@@ -2,6 +2,8 @@
 
 ## Current source build
 
+RC32 exposes bounded streaming for Python datasets. The general iterator and both TRL reward callbacks share native batch admission logic. [Python guide](python.md#grading-a-stream-of-pairs) · [Recorded benchmark](../benchmarks/stream.md)
+
 RC31 adds opt-in GSM8K grading in Rust, Python, JSONL, TRL and Inspect AI. It matched 5,261 published final-answer labels, abstained on 15 malformed or unmarked submissions, and preserved RC30’s existing verdicts on 33,770 OpenR1 responses. [Independent checks, timings and recording](../benchmarks/gsm8k.md)
 
 ## Current release

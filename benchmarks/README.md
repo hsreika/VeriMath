@@ -63,6 +63,10 @@ python benchmarks/rust_consumer.py target/package/verimath-0.1.0-rc.24.crate --t
 
 The JSON records the archive measured before adding the report and recording, the consumer lockfile digest, compiler version, per-trial timings and executable sizes.
 
+## Streaming Python datasets
+
+Compare time to first verdict, total elapsed time and traced Python memory across scalar, eager and streaming grading on original model responses. [Full results and reproduction](stream.md)
+
 ## GSM8K model solutions
 
 RC31 graded 5,261 of the 5,276 model solutions archived by the GSM8K authors. Every decision agreed with the published label. The report times nine configurations, including the source rule, Python Decimal and Math-Verify, on the same 480 transcripts. [Results, controls and recording](gsm8k.md)

@@ -4,7 +4,8 @@ from functools import lru_cache
 from typing import Any, Literal, Protocol
 
 from . import Result, VerificationError, Verifier
-from ._native import _MAX_BATCH, _MAX_BATCH_BYTES
+from ._native import _MAX_BATCH
+from ._stream import _batches, _grade_batch
 
 Completion = str | Sequence[Mapping[str, str]]
 Score = float | None
@@ -35,39 +36,16 @@ def _answer(completion: Completion) -> str:
     return content
 
 
-def _byte_bound(text: str) -> int:
-    # CPython already knows whether the string is ASCII. Avoid making a UTF-8
-    # copy of a long completion or encoding a surrogate before native grading.
-    return len(text) if text.isascii() else 4 * len(text)
-
-
-def _batches(completions: Iterable[Completion], ground_truth: Iterable[str]) -> Iterator[list[tuple[str, str]]]:
-    batch: list[tuple[str, str]] = []
-    size = 0
+def _pairs(completions: Iterable[Completion], ground_truth: Iterable[str]) -> Iterator[tuple[str, str]]:
     for expected, completion in zip(ground_truth, completions, strict=True):
         if not isinstance(expected, str):
             raise TypeError("ground_truth must contain text")
-        actual = _answer(completion)
-        pair_size = _byte_bound(expected) + _byte_bound(actual)
-        if batch and (len(batch) == _MAX_BATCH or size + pair_size > _MAX_BATCH_BYTES):
-            yield batch
-            batch = []
-            size = 0
-        if pair_size > _MAX_BATCH_BYTES:
-            yield [(expected, actual)]
-        else:
-            batch.append((expected, actual))
-            size += pair_size
-    if batch:
-        yield batch
+        yield expected, _answer(completion)
 
 
 def _verify_batch(verifier: Verifier, batch: list[tuple[str, str]]) -> list[Result]:
-    if len(batch) == 1 and sum(map(_byte_bound, batch[0])) > _MAX_BATCH_BYTES:
-        # A single oversized row needs the original operand's diagnostic.
-        return [verifier.verify(*batch[0])]
     try:
-        return verifier.verify_batch(batch)
+        return _grade_batch(verifier, batch)
     except VerificationError as error:
         return [error.result] * len(batch)
 
@@ -79,7 +57,7 @@ def _score(result: Result, on_ungraded: Callable[[Result], Score]) -> Score:
 
 def _fixed_scores(verifier: Verifier, on_ungraded: Callable[[Result], Score],
                   completions: Iterable[Completion], ground_truth: Iterable[str]) -> list[Score]:
-    return [_score(result, on_ungraded) for batch in _batches(completions, ground_truth)
+    return [_score(result, on_ungraded) for batch in _batches(_pairs(completions, ground_truth), _MAX_BATCH)
             for result in _verify_batch(verifier, batch)]
 
 
@@ -147,7 +125,7 @@ def make_reward_from_columns(on_ungraded: Callable[[Result], Score] = default_un
             return _fixed_scores(default, on_ungraded, completions, ground_truth)
         columns = zip(*(_column(name, kwargs[name]) for name in names), strict=True)
         scores: list[Score] = []
-        for batch in _batches(completions, ground_truth):
+        for batch in _batches(_pairs(completions, ground_truth), _MAX_BATCH):
             groups: dict[tuple[_Setting, ...], list[int]] = {}
             for index in range(len(batch)):
                 values = next(columns, None)

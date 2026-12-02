@@ -1,6 +1,6 @@
 # Python API
 
-Install the wheel with the [quick start](../README.md#get-your-first-verdict). The [interactive walkthrough](https://colab.research.google.com/github/hsreika/VeriMath/blob/main/examples/quickstart.ipynb) runs the released binary and lets you edit the inputs. Most examples below run on RC30. The GSM8K example requires RC31.
+Install the wheel with the [quick start](../README.md#get-your-first-verdict). The [interactive walkthrough](https://colab.research.google.com/github/hsreika/VeriMath/blob/main/examples/quickstart.ipynb) runs the released binary and lets you edit the inputs. Most examples below run on RC30. GSM8K requires RC31 and the streaming iterator requires RC32.
 
 ## Grading one answer
 
@@ -210,6 +210,33 @@ expected inconclusive
 ~~~
 
 The verifier admits up to 4,096 pairs and 8 MiB total input per batch. One verifier admits one batch at a time. Scalar and prepared calls can run concurrently. Constructor keywords include `extraction`, `completion`, `workers`, `cache_size`, `input_bytes`, `depth`, `tokens`, `bits`, `degree`, `work` and `timeout_ms`. An invalid worker count such as zero raises `ValueError`. A negative value for an unsigned limit raises `OverflowError`. [Defaults, ceilings and concurrency behavior](architecture.md)
+
+## Grading a stream of pairs
+
+With the RC32 source or CI wheel, pass a generator, a list or another iterable of `(expected, actual)` pairs to `verify_iter`. This works with a file reader or a dataset that cannot fit in memory. Supply a reusable verifier to select extraction, limits and worker count.
+
+~~~pycon
+>>> from verimath import Verifier, verify_iter
+>>> rows = (("1/2", answer) for answer in [".5", "2", "x/x"])
+>>> [r.equivalent for r in verify_iter(rows, verifier=Verifier(workers=2))]
+[True, False, None]
+
+~~~
+
+For a JSON Lines file with your own column names, keep the file open while consuming the results.
+
+~~~python
+import json
+from verimath import Verifier, verify_iter
+
+grader = Verifier(extraction="gsm8k", workers=4)
+with open("predictions.jsonl", encoding="utf-8") as source:
+    pairs = ((r["answer_key"], r["response"]) for r in map(json.loads, source))
+    for result in verify_iter(pairs, verifier=grader):
+        print(result.status)
+~~~
+
+The iterator starts reading on the first `next()`. The default batch size is 128 pairs. Use `batch_size=1` for a live producer that must see each verdict before sending another row. Sizes from 1 through 4,096 are valid. The iterator also limits batches by input bytes. At a byte boundary it can read one pair ahead. An oversized single operand receives a diagnostic in its original position. A malformed pair raises `TypeError` with a one-based row number. If the producer raises, preceding valid pairs are yielded before its exception propagates. A competing native batch on a shared verifier can raise `VerificationError`. [Timing and memory measurements](../benchmarks/stream.md)
 
 ## Grading Markdown answers
 

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-rc.32
+
+- Stream an iterable of answer pairs through bounded parallel batches with `verify_iter`. Results and operand errors keep input order. [Python guide](docs/python.md#grading-a-stream-of-pairs) · [Timing and memory](benchmarks/stream.md)
+
 ## 0.1.0-rc.31
 
 - Add opt-in GSM8K grading for complete annotated reference answers and the archived model solutions. The last marked field must contain a single exact decimal. Missing or repeated declarations abstain. [Python guide](docs/python.md#grading-gsm8k-model-solutions) · [Dataset benchmark](benchmarks/gsm8k.md)

@@ -1,5 +1,6 @@
 """Type-check a consumer of the installed wheel with mypy --strict."""
-from verimath import MembershipWitness, Prepared, Result, Verifier, verify
+from collections.abc import Iterator
+from verimath import MembershipWitness, Prepared, Result, Verifier, verify, verify_iter
 from verimath.trl import RewardFunction, make_reward, make_reward_from_columns
 
 
@@ -11,6 +12,7 @@ reference: Prepared = Verifier(variable="t").prepare("1/2")
 verdict: Result = reference.verify("0.5")
 equivalent: bool | None = verify("x/x", "1").equivalent
 reward: RewardFunction = make_reward(on_ungraded=train_score, variable="t")
+stream: Iterator[Result] = verify_iter((("1", str(i)) for i in range(3)), verifier=Verifier(), batch_size=2)
 choice_result: Result = Verifier(choices="ABCD").verify("B", "C")
 choice_reward: RewardFunction = make_reward(choices="ABCD")
 gsm8k_reward: RewardFunction = make_reward(extraction="gsm8k")
