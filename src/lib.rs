@@ -766,6 +766,70 @@ impl Verifier {
         }
     }
 
+    fn parse_candidate(&self, actual: &str, budget: &mut Budget<'_>) -> Result<Value, Fault> {
+        parser::parse(
+            actual,
+            parser::Operand::Candidate(self.0.config.extraction),
+            &self.0.domain,
+            budget,
+        )
+    }
+
+    /// Grade one submission against prepared alternatives from this verifier.
+    /// Returns the zero-based index of the first match or operational failure.
+    /// Otherwise the first undecided verdict takes precedence over a mismatch.
+    /// Each comparison has the same remaining work allowance after parsing.
+    ///
+    /// ~~~
+    /// let grader = verimath::Verifier::default();
+    /// let keys = [grader.prepare("22")?, grader.prepare("94")?];
+    /// let (index, verdict) = grader.verify_prepared_any(&keys, "47 * 2")?;
+    /// assert_eq!((index, verdict.equivalent()), (1, Some(true)));
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ~~~
+    pub fn verify_prepared_any(
+        &self,
+        references: &[Prepared],
+        actual: &str,
+    ) -> Result<(usize, Verdict), &'static str> {
+        if references.is_empty() {
+            return Err("VeriMath requires at least one reference answer");
+        }
+        if references
+            .iter()
+            .any(|r| !Arc::ptr_eq(&self.0, &r.verifier.0))
+        {
+            return Err("all references must have been prepared by this verifier");
+        }
+        let mut budget = Budget::new(self.limits(), None);
+        let value = match self.parse_candidate(actual, &mut budget) {
+            Ok(value) => value,
+            Err(fault) => return Ok((0, fault.on("actual"))),
+        };
+        let comparison_budget = budget.comparison_budgets();
+        let mut fallback: Option<(usize, Verdict)> = None;
+        for (index, reference) in references.iter().enumerate() {
+            let result = reference
+                .compare_candidate(&value, &mut comparison_budget())
+                .unwrap_or_else(|e| e.on("actual"));
+            match result.status {
+                Status::NotEquivalent => {
+                    fallback.get_or_insert((index, result));
+                }
+                Status::Inconclusive | Status::ParseFailure | Status::UnsupportedExpression => {
+                    if fallback
+                        .as_ref()
+                        .is_none_or(|(_, r)| r.equivalent() == Some(false))
+                    {
+                        fallback = Some((index, result));
+                    }
+                }
+                _ => return Ok((index, result)),
+            }
+        }
+        Ok(fallback.expect("nonempty reference list"))
+    }
+
     /// Grade a batch in input order. Each admitted pair receives its own verdict.
     /// A batch that exceeds the input limits or cannot be admitted returns an error.
     pub fn verify_batch(&self, pairs: &[(&str, &str)]) -> Result<Vec<Verdict>, Verdict> {
@@ -856,33 +920,34 @@ impl Prepared {
         cancel: Option<&AtomicBool>,
         witness: Option<&mut Option<MembershipWitness>>,
     ) -> Verdict {
-        let config = &self.verifier.0.config;
-        let mut b = Budget::new(&config.limits, cancel);
+        let mut b = Budget::new(self.limits(), cancel);
         let domain = &self.verifier.0.domain;
-        let result = parser::parse(
-            actual,
-            parser::Operand::Candidate(config.extraction),
-            domain,
-            &mut b,
-        )
-        .and_then(|value| {
-            let verdict = compare(&self.reference, &value, domain, &mut b);
-            b.charge(0)?;
-            if verdict.status == Status::NotEquivalent
-                && let Some(slot) = witness
-                && let (
-                    Value::Predicate(reference),
-                    Value::Predicate(candidate),
-                    Domain::Math(variable, _),
-                ) = (self.reference.as_ref(), &value, domain)
-                && let Ok(point) = reference.distinguish(candidate, *variable, &mut b)
-                && b.charge(0).is_ok()
-            {
-                *slot = point;
-            }
-            Ok(verdict)
-        });
+        let result = self
+            .verifier
+            .parse_candidate(actual, &mut b)
+            .and_then(|value| {
+                let verdict = self.compare_candidate(&value, &mut b)?;
+                if verdict.status == Status::NotEquivalent
+                    && let Some(slot) = witness
+                    && let (
+                        Value::Predicate(reference),
+                        Value::Predicate(candidate),
+                        Domain::Math(variable, _),
+                    ) = (self.reference.as_ref(), &value, domain)
+                    && let Ok(point) = reference.distinguish(candidate, *variable, &mut b)
+                    && b.charge(0).is_ok()
+                {
+                    *slot = point;
+                }
+                Ok(verdict)
+            });
         result.unwrap_or_else(|e| e.on("actual"))
+    }
+
+    fn compare_candidate(&self, value: &Value, budget: &mut Budget<'_>) -> Result<Verdict, Fault> {
+        let verdict = compare(&self.reference, value, &self.verifier.0.domain, budget);
+        budget.charge(0)?;
+        Ok(verdict)
     }
 }
 
@@ -907,6 +972,20 @@ mod tests {
                 .status,
             Status::Cancelled
         );
+    }
+
+    #[test]
+    fn alternatives_require_keys_from_the_same_verifier() {
+        let verifier = Verifier::default();
+        let cloned = verifier.clone();
+        let key = cloned.prepare("1").unwrap();
+        let other = Verifier::default().prepare("2").unwrap();
+        assert!(verifier.verify_prepared_any(&[], "1").is_err());
+        assert_eq!(
+            verifier.verify_prepared_any(std::slice::from_ref(&key), "1"),
+            Ok((0, key.verify("1")))
+        );
+        assert!(verifier.verify_prepared_any(&[key, other], "1").is_err());
     }
 
     #[test]

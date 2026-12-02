@@ -85,4 +85,13 @@ impl<'a> Budget<'a> {
             .ok_or(Fault::limit("work budget exceeded"))?;
         Ok(())
     }
+
+    /// Give each reference the work and wall time left after parsing the submission.
+    pub(crate) fn comparison_budgets(&self) -> impl Fn() -> Self + '_ {
+        let parse_time = self.start.elapsed();
+        move || Self {
+            start: Instant::now() - parse_time,
+            ..*self
+        }
+    }
 }

@@ -2,6 +2,8 @@
 
 ## Current source build
 
+RC47 reuses a parsed submission across alternative references. On two long OpenR1 solutions, the median time with the two reviewed answers fell from 16.17 to 10.97 µs per response. A replay of 5,276 GSM8K responses preserved every selected index and diagnostic. [Measurements and recording](../benchmarks/shared-candidate.md)
+
 RC46 passes list-valued TRL keys through a CPU optimizer step. Two original box-area responses can now earn credit under the written constraints. On 5,573 DROP questions the multi-key rule reproduced exact numeric membership for every held-out annotation. Four audited questions also illustrate the risk of treating all recorded numbers as approved answers. [Evaluation and recording](../benchmarks/accepted-answers.md)
 
 RC45 grades metric areas. On 58 OpenR1 responses to questions that specified the unit, it made 53 exact comparisons with the supplied keys. One stored key omits a second area compatible with the written dimensions. [Evaluation, calculations and recording](../benchmarks/metric-area.md)

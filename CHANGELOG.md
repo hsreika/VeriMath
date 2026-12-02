@@ -2,6 +2,8 @@
 
 ## Main
 
+- RC47 reads each submitted solution once when grading against several accepted keys in TRL or Inspect AI. Rust callers can reuse prepared keys with `Verifier::verify_prepared_any`. [Timings and replay](benchmarks/shared-candidate.md)
+
 - RC46 accepts alternative reference answers in both TRL reward callbacks. A real CPU optimizer check exercises a second valid box area, a nearby wrong answer and a missing unit. [Python guide](docs/python.md#rewarding-any-of-several-accepted-answers) · [Measurements](benchmarks/accepted-answers.md)
 
 - RC45 grades metric areas with exact squared scale factors. A question can require an explicit area unit or supply the unit for bare numbers. [Python examples](docs/python.md#grading-areas) · [OpenR1 evaluation](benchmarks/metric-area.md)

@@ -358,6 +358,27 @@ impl PyVerifier {
             .map_err(|v| error(py, v))
     }
 
+    fn _verify_prepared_any(
+        &self,
+        py: Python<'_>,
+        references: &Bound<'_, PyList>,
+        actual: &Bound<'_, PyString>,
+    ) -> PyResult<(usize, PyVerdict)> {
+        let keys = references
+            .to_tuple()
+            .iter()
+            .map(|item| Ok(item.cast::<PyPrepared>()?.get().0.clone()))
+            .collect::<PyResult<Vec<_>>>()?;
+        let actual = match view(actual, self.0.limits(), "actual") {
+            Ok(s) => s,
+            Err(verdict) => return Ok((1, PyVerdict(verdict))),
+        };
+        let (index, verdict) = py
+            .detach(|| self.0.verify_prepared_any(&keys, actual))
+            .map_err(PyValueError::new_err)?;
+        Ok((index + 1, PyVerdict(verdict)))
+    }
+
     /// Grade (expected, actual) pairs in order. A rejected batch raises VerificationError.
     fn verify_batch(&self, py: Python<'_>, pairs: &Bound<'_, PyList>) -> PyResult<Vec<PyVerdict>> {
         // Copy at most one extra reference so admission and conversion see the same

@@ -1,5 +1,7 @@
 # VeriMath benchmarks
 
+Grading two original OpenR1 solutions with both valid keys took 10.97 µs per response in RC47, down from 16.17 µs in RC46. The benchmark also measures later matches in longer lists and replays DROP and GSM8K. [Installed-wheel comparison](shared-candidate.md)
+
 Two valid box areas received the same positive training advantage under a reviewed two-key rubric. A separate DROP replay checked numerical agreement on 5,573 questions with multiple annotations. [Training and benchmark results](accepted-answers.md)
 
 An area rubric graded 53 of 58 original geometry responses, including 38 with explicit area labels that the default parser left ungraded. One box problem admits two different surface areas under its written equations. [Results, calculations and timing](metric-area.md)

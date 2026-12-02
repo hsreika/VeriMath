@@ -16,12 +16,6 @@ def grade_references(verifier: Verifier, keys: Iterable[str], actual: str) -> tu
     if not references:
         raise ValueError("VeriMath requires at least one reference answer")
 
-    selected: tuple[int, Result] | None = None
-    for index, reference in enumerate(references, 1):
-        result = reference.verify(actual)
-        if result.status in OPERATIONAL or result.equivalent is True:
-            return index, result
-        if selected is None or (selected[1].equivalent is False and result.equivalent is None):
-            selected = index, result
-    assert selected is not None
-    return selected
+    if len(references) == 1:
+        return 1, references[0].verify(actual)
+    return verifier._verify_prepared_any(references, actual)
