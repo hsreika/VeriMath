@@ -66,9 +66,11 @@ The first command writes two matches, one mismatch and one ungraded answer, pres
 
 On current `main`, add `--review` to the batch command to rank mismatches, ungraded answers and row errors by reason. The report includes example line numbers you can open with `explain`. [Review a batch](docs/cli.md#review-a-batch)
 
+Have an OpenR1 Parquet shard? The optional importer on current main preserves the original responses and uses the question’s declared options to grade letter keys. [Import, grade and inspect a shard](docs/openr1.md)
+
 ## Choose a build
 
-| Capability | Public RC14 | Current main (RC26) |
+| Capability | Public RC14 | Current main (RC27) |
 | --- | --- | --- |
 | Fractions, exact square-root constants, single-variable polynomials and affine solution sets | Yes | Yes |
 | Question-declared tuples, sets, intervals, variables and multiple-choice labels | Yes | Yes |

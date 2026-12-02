@@ -68,6 +68,11 @@ jobs:
       - run: python -c "import glob,subprocess,sys;subprocess.check_call([sys.executable,'-m','pip','install',glob.glob('dist/*.whl')[0]])"
       - run: python -m pytest -q tests
       - run: python -X utf8 -m doctest docs/python.md
+      - name: Import and grade an OpenR1 Parquet shard
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          python -m pip install "pyarrow==20.0.0"
+          python -m pytest -q tests/test_openr1.py
       - name: Rescore a saved Inspect AI evaluation
         if: matrix.os == 'ubuntu-latest' && matrix.python == '3.13'
         run: |

@@ -1,0 +1,36 @@
+# Grading complete OpenR1 shards
+
+The RC27 importer produced **856 additional decisions** on the first 22,514 responses of the pinned OpenR1 `all/train` split. Coverage rose from **10,006 to 10,862 decisions** (44.4% to 48.2%). The historical RC26 benchmark accepted bare multiple-choice keys. The importer also recognizes keys such as `\text{C}` when the original question declares the option list. Both pipelines used the same generation and original key throughout. [Raw results](openr1-import-results.json) · [Importer guide](../docs/openr1.md) · [Terminal recording](../examples/openr1-import.cast)
+
+| Outcome | Shard 0 | Shard 1 | Total |
+| --- | ---: | ---: | ---: |
+| Source rows | 11,257 | 11,257 | 22,514 |
+| Newly recognized choice questions | 634 | 578 | 1,212 |
+| Additional matching decisions | 451 | 391 | 842 |
+| Additional differing decisions | 8 | 6 | 14 |
+| Recognized choice questions still ungraded among those additions | 175 | 181 | 356 |
+
+For each new choice row, a second prompt parser confirmed the alphabet once given the unwrapped key. A separate reader of the submitted text agreed with all 856 new decisions. Substituting a different option for each of the 856 readable submissions produced 856 rejections. In the other 21,302 rows, the entire verdict, diagnostic, ID and physical line agreed between pipelines. The driver also checked every original key, selected generation and UUID, including a null UUID. Both pipelines reported the same 59 resource-limit outcomes and zero invalid records. [Reproduction driver](openr1_import.py) · [Existing choice-label benchmark](choices.md)
+
+Label agreement measures what the model selected. The dataset key itself can warrant review. On shard 0, line 1033, a line parallel to a plane cannot intersect a line contained in that plane. The two lines can be parallel or skew, so option C fits and the submission D differs. On shard 1, line 509, options A and B display the same strict inequality, with a stray quotation mark in B. The label difference is genuine, but treating it as a mathematical error would need a corrected question. The raw results identify all 14 differing rows.
+
+Of the 356 remaining abstentions, the independent reader could identify a terminal letter on 349. For example, shard 0 line 59 ends with a boxed B embedded in a sentence giving the value of a variable. The grader requires a clear final choice declaration there. The remaining seven also lacked a readable label under the independent rule. These results apply to the first generation of two consecutive shards.
+
+## File-to-file timing
+
+| Stage on the first 1,024 rows of shard 0 | Median | p95 |
+| --- | ---: | ---: |
+| Parquet to 15.26 MB UTF-8 JSONL | 533.74 ms | 564.78 ms |
+| JSONL to an ordered verdict file | 470.87 ms | 514.59 ms |
+| Both commands end to end | 1,017.17 ms | 1,059.91 ms |
+
+The complete workflow processed **1,007 rows per second** at the median on Windows 11 x64, AMD Ryzen 7 7840HS, CPython 3.12.16, PyArrow 26.0.1 and a Rust 1.100.1 release build. Each command ran in a fresh process. Times include loading dependencies, reading local data and writing the output files. One warm-up preceded 11 measured runs on a warm filesystem. The nearest-rank p95 is the slowest of the 11 observations. Each repeat produced the same input and verdict hashes. Full-shard validation and hashing ran outside the timers.
+
+## Reproduce
+
+Download the two Parquet shards and install the RC26 wheel in a separate environment. Run the benchmark from the RC27 checkout with Python 3.11+ and the optional PyArrow dependency. The earlier preparation script verifies both shard digests before the comparison. The JSON report contains the source revision, hashes, per-shard statuses, example lines and raw nanosecond measurements. [RC26 wheels](https://github.com/hsreika/VeriMath/actions/runs/46873581815) · [First shard](https://huggingface.co/datasets/open-r1/OpenR1-Math-220k/resolve/e4e141ec9dea9f8326f4d347be56105859b2bd68/all/train-00000-of-00020.parquet) · [Second shard](https://huggingface.co/datasets/open-r1/OpenR1-Math-220k/resolve/e4e141ec9dea9f8326f4d347be56105859b2bd68/all/train-00001-of-00020.parquet)
+
+~~~sh
+python -m pip install . pyarrow==26.0.1
+python benchmarks/openr1_import.py shard0.parquet shard1.parquet --baseline-python PATH_TO_RC26_PYTHON --output local-openr1.json
+~~~

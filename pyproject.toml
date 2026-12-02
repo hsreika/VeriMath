@@ -4,7 +4,7 @@ build-backend = "maturin"
 
 [project]
 name = "verimath"
-version = "0.1.0rc26"
+version = "0.1.0rc27"
 requires-python = ">=3.10"
 description = "Rust-native mathematical answer verification for model evaluation and training, with exact grading and structured diagnostics"
 license = "Apache-2.0"
@@ -12,6 +12,7 @@ license-files = ["LICENSE", "THIRD-PARTY-NOTICES.txt"]
 readme = "README.md"
 
 [project.optional-dependencies]
+openr1 = ["pyarrow>=20"]
 inspect = ["inspect-ai>=0.3.294"]
 
 [project.entry-points.inspect_ai]
