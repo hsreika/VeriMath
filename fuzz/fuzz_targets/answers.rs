@@ -7,8 +7,8 @@ fuzz_target!(|data: &[u8]| {
     let Ok(s) = std::str::from_utf8(data) else {
         return;
     };
-    static ENGINES: OnceLock<(Verifier, Verifier, Verifier, Verifier)> = OnceLock::new();
-    let (strict, completion, choices, final_line) = ENGINES.get_or_init(|| {
+    static ENGINES: OnceLock<(Verifier, Verifier, Verifier, Verifier, Verifier)> = OnceLock::new();
+    let (strict, completion, choices, final_line, gsm8k) = ENGINES.get_or_init(|| {
         let config = Config {
             cache_size: 0,
             ..Config::default()
@@ -16,6 +16,11 @@ fuzz_target!(|data: &[u8]| {
         let strict = Verifier::new(config.clone()).unwrap();
         let final_line = Verifier::new(Config {
             extraction: Extraction::FinalLine,
+            ..config.clone()
+        })
+        .unwrap();
+        let gsm8k = Verifier::new(Config {
+            extraction: Extraction::Gsm8k,
             ..config.clone()
         })
         .unwrap();
@@ -28,15 +33,20 @@ fuzz_target!(|data: &[u8]| {
             Verifier::new(completion.clone()).unwrap(),
             Verifier::with_choices(completion, "AB").unwrap(),
             final_line,
+            gsm8k,
         )
     });
-    for grader in [completion, final_line] {
+    for grader in [completion, final_line, gsm8k] {
         let result = grader.verify("1", s);
         if let Some(offset) = result.offset {
             assert_eq!(result.side, Some("actual"));
             assert!(s.is_char_boundary(offset));
         }
         assert!(result.explain(Some("1"), Some(s)).len() < 1024);
+    }
+    if s.starts_with('G') && s.len() <= 2048 {
+        let duplicate = format!("{s}\nA: 1\n#### 1");
+        assert!(gsm8k.verify("1", &duplicate).equivalent().is_none());
     }
     if s.starts_with('F') && s.len() <= 2048 {
         let duplicate = format!("{s}\nFinal answer: 2\nFinal answer: 1");

@@ -8,13 +8,13 @@ use crate::{Config, Domain, Extraction, Verifier};
 mod jsonl;
 
 const USAGE: &str =
-    "Usage: verimath [--completion | --final-line] [[--variable LETTER] [--answer-type TYPE] | --choices LABELS | --unit UNIT [--require-unit] [--abs-tol DECIMAL] | --abs-tol DECIMAL] EXPECTED ACTUAL
-       verimath explain [OPTIONS] EXPECTED ACTUAL\n       verimath explain --line N [OPTIONS] [FILE|-]\n       verimath batch [--workers N] [--review] [--completion | --final-line] [[--variable LETTER] [--answer-type TYPE] | --choices LABELS | --unit UNIT [--require-unit] [--abs-tol DECIMAL] | --abs-tol DECIMAL] [FILE|-]";
+    "Usage: verimath [--completion | --final-line | --gsm8k] [[--variable LETTER] [--answer-type TYPE] | --choices LABELS | --unit UNIT [--require-unit] [--abs-tol DECIMAL] | --abs-tol DECIMAL] EXPECTED ACTUAL
+       verimath explain [OPTIONS] EXPECTED ACTUAL\n       verimath explain --line N [OPTIONS] [FILE|-]\n       verimath batch [--workers N] [--review] [--completion | --final-line | --gsm8k] [[--variable LETTER] [--answer-type TYPE] | --choices LABELS | --unit UNIT [--require-unit] [--abs-tol DECIMAL] | --abs-tol DECIMAL] [FILE|-]";
 const HELP: &str = "Compare mathematical answers and print JSON verdicts.
 
   --completion  Read a final boxed or declared answer from the candidate.
   --final-line  Require a final line starting with 'Final answer:'.
-  --variable    Declare the single real variable (a-z, default x).
+  --gsm8k       Read a numeric GSM8K submission and a plain or marked key.\n  --variable    Declare the single real variable (a-z, default x).
   --answer-type  Interpret mathematical answers as auto, interval, ratio, tuple or set.
   --require-unit  Require an explicit unit on the submitted quantity.\n  --unit        Convert quantities to the question's unit (e.g. min, cm, percent, ratio).\n  --abs-tol     Grade real constants within a nonnegative absolute error bound.\n  --choices     Grade one option from the given uppercase labels, e.g. ABCD.
   --version     Print the version.
@@ -23,11 +23,11 @@ Example: verimath \"|2*x-1| <= 3\" \"-1 <= x <= 2\"
 Exit 0 for equivalent, 1 for different, or 2 for an ungraded answer or invalid invocation.
 Run 'verimath explain --help' to inspect a verdict or 'verimath batch --help' to grade a dataset.";
 const BATCH_HELP: &str =
-    "Usage: verimath batch [--workers N] [--review] [--completion | --final-line] [[--variable LETTER] [--answer-type TYPE] | --choices LABELS | --unit UNIT [--require-unit] [--abs-tol DECIMAL] | --abs-tol DECIMAL] [FILE|-]
+    "Usage: verimath batch [--workers N] [--review] [--completion | --final-line | --gsm8k] [[--variable LETTER] [--answer-type TYPE] | --choices LABELS | --unit UNIT [--require-unit] [--abs-tol DECIMAL] | --abs-tol DECIMAL] [FILE|-]
 
 Read one JSON object per line from FILE or standard input. Each object must have
 string fields expected and actual. Optional fields are id (string or integer),
-completion (boolean) or extraction (strict, completion, final_line), and either
+completion (boolean) or extraction (strict, completion, final_line, gsm8k), and either
 math fields (variable, answer_type), choices, or numeric fields (unit and abs_tol as strings,\nrequire_unit as a boolean). Row settings override flags.
 
 Write one ordered JSON object per input line to stdout, with line, optional id,
@@ -81,6 +81,10 @@ fn options(mut args: &[String]) -> Result<(Settings, Detail, &[String]), &'stati
             }
             "--final-line" if extraction == Extraction::Strict => {
                 extraction = Extraction::FinalLine;
+                args = rest;
+            }
+            "--gsm8k" if extraction == Extraction::Strict => {
+                extraction = Extraction::Gsm8k;
                 args = rest;
             }
             "--require-unit" if require_unit.is_none() => {

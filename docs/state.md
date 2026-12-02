@@ -1,5 +1,9 @@
 # Development state · 2 December 2026
 
+## Current source build
+
+RC31 adds opt-in GSM8K grading in Rust, Python, JSONL, TRL and Inspect AI. It matched 5,261 published final-answer labels, abstained on 15 malformed or unmarked submissions, and preserved RC30’s existing verdicts on 33,770 OpenR1 responses. [Independent checks, timings and recording](../benchmarks/gsm8k.md)
+
 ## Current release
 
 RC30 recognizes hash answer headings and abstains when a second declaration follows an answered heading. All 84 labelled completion controls passed. On 33,770 OpenR1 responses it recovered nine decisions and withdrew ten matches, including nine multipart submissions. [Field evaluation, timing and recording](../benchmarks/answer-headings.md)

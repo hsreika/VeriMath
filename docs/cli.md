@@ -21,7 +21,7 @@ Supply one UTF-8 JSON object per line. The file is optional. With no file, or wi
 | `expected` | Required string. The answer key uses strict parsing. |
 | `actual` | Required string. Use JSON escapes for line breaks inside a model completion. |
 | `id` | Optional string or integer from −2⁶³ through 2⁶⁴−1. Missing or null IDs are omitted from the output. |
-| `extraction` | Optional string. Selects `strict`, `completion` or `final_line` for this row. The command defaults to strict. |
+| `extraction` | Optional string. Selects `strict`, `completion`, `final_line` or `gsm8k` for this row. The command defaults to strict. |
 | `completion` | Optional boolean. Selects completion or strict mode. Supply only one extraction option per row. |
 | `variable` | One lowercase ASCII letter for a real variable. The default math domain uses `x`. |
 | `answer_type` | Selects `auto`, `interval`, `ratio`, `tuple` or `set` for a mathematical question. |
@@ -31,6 +31,8 @@ Supply one UTF-8 JSON object per line. The file is optional. With no file, or wi
 | `choices` | Two or more distinct uppercase ASCII letters from the question's allowed labels, such as `"ABCD"`. |
 
 A row can set either `variable` or `choices` to override the domain selected on the command line. For example, within a math dataset, set `"choices":"ABCD"` only on questions with those four options. Additional metadata fields are ignored. The reader accepts LF or CRLF, an initial UTF-8 BOM and a final line without a newline.
+
+On the RC31 source or CI build, use `python -m verimath batch --gsm8k --review answers.jsonl` to grade original GSM8K solution text. Put the reference answer in `expected` and the model response in `actual`. [Format and Python examples](python.md#grading-gsm8k-model-solutions)
 
 For runs prompted to end with exactly one `Final answer: <expression>` line, use `python -m verimath batch --final-line answers.jsonl`. A missing or duplicate marker produces an inconclusive verdict. [Prompt and Python examples](python.md#grading-a-final-answer-line)
 

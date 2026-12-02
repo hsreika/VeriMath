@@ -22,7 +22,7 @@ class _VerifierLimits(TypedDict, total=False):
 def math_answer(*, variable: str | None = None, choices: str | None = None,
                 answer_type: Literal["auto", "interval", "ratio", "tuple", "set"] | None = None,
                 unit: str | None = None, require_unit: bool = False, abs_tol: str | None = None,
-                extraction: Literal["strict", "completion", "final_line"] = "completion",
+                extraction: Literal["strict", "completion", "final_line", "gsm8k"] = "completion",
                 **limits: Unpack[_VerifierLimits]) -> Scorer:
     """Compare the final completion with one or more acceptable mathematical answers.
 

@@ -72,6 +72,8 @@ Add `--workers 4` to grade buffered records on several CPU cores while preservin
 
 Have an OpenR1 Parquet shard? The optional OpenR1 importer preserves the original responses and uses the question’s declared options to grade letter keys. [Import, grade and inspect a shard](docs/openr1.md)
 
+The RC31 source and CI wheels can grade original GSM8K keys and model solutions with `--gsm8k`. On 5,276 archived submissions, every one of its 5,261 decisions agreed with the published label. [Grading example](docs/python.md#grading-gsm8k-model-solutions) · [Benchmark and recording](benchmarks/gsm8k.md)
+
 ## Choose a build
 
 | Capability | Earlier RC14 | Public RC30 |

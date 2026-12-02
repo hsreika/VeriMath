@@ -403,6 +403,72 @@ fn unfinished_fence(s: &str) -> Option<usize> {
     open.map(|(_, _, offset)| offset)
 }
 
+fn gsm_marker(line: &str) -> Option<&str> {
+    let line = line.trim();
+    let tail = line
+        .strip_prefix("####")
+        .or_else(|| line.strip_prefix("A:"))?;
+    (tail.is_empty() || tail.starts_with([' ', '\t'])).then(|| tail.trim())
+}
+
+// Read one numeric field without treating calculations in the working as answers.
+// Keep the original slice for byte diagnostics when a grouped numeral needs a copy.
+pub(crate) fn gsm8k(
+    input: &str,
+    reference: bool,
+) -> Result<(&str, std::borrow::Cow<'_, str>), Fault> {
+    use std::borrow::Cow;
+    let s = if reference {
+        input.trim_end()
+    } else {
+        without_reasoning(input)?
+    };
+    let (previous, last) = s.rsplit_once('\n').unwrap_or(("", s));
+    let value = match gsm_marker(last) {
+        Some(n) => {
+            if previous.lines().any(|line| gsm_marker(line).is_some()) {
+                return Err(ambiguous("multiple GSM8K answer markers").at(pos(input, last.trim())));
+            }
+            n
+        }
+        None if reference && previous.trim().is_empty() => last.trim(),
+        None => {
+            return Err(
+                ambiguous("expected a final numeric line starting with '#### ' or 'A: '")
+                    .at(pos(input, last.trim())),
+            );
+        }
+    };
+    if let Some(at) = unfinished_fence(s) {
+        return Err(ambiguous("unfinished code fence in final text").at(pos(input, s) + at));
+    }
+
+    let magnitude = value.strip_prefix(['+', '-']).unwrap_or(value);
+    let (whole, fraction) = magnitude
+        .split_once('.')
+        .map_or((magnitude, None), |(w, f)| (w, Some(f)));
+    let digits = |s: &str| !s.is_empty() && s.bytes().all(|c| c.is_ascii_digit());
+    let mut groups = whole.split(',');
+    let first = groups.next().expect("split always yields a field");
+    let grouped = first.len() != whole.len();
+    let valid_whole = if grouped {
+        first.len() <= 3 && digits(first) && groups.all(|g| g.len() == 3 && digits(g))
+    } else {
+        digits(whole) || (whole.is_empty() && fraction.is_some())
+    };
+    if !valid_whole || !fraction.is_none_or(digits) {
+        return Err(
+            Fault::parse("expected one decimal with valid digit grouping").at(pos(input, value)),
+        );
+    }
+    let number = if grouped {
+        Cow::Owned(value.replace(',', ""))
+    } else {
+        Cow::Borrowed(value)
+    };
+    Ok((value, number))
+}
+
 fn marked_line(line: &str) -> Option<&str> {
     let (prefix, answer) = line.trim().split_at_checked("Final answer:".len())?;
     prefix

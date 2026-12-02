@@ -210,6 +210,7 @@ impl PyPrepared {
 /// Reuse limits, a bounded reference cache and workers across grading calls.
 /// Set completion=True to accept a terminal boxed answer in candidate text.
 /// Use extraction="final_line" to require a final line beginning "Final answer:".
+/// Use extraction="gsm8k" for numeric GSM8K references and marked model submissions.
 /// Set variable to the problem's single real variable (default 'x').
 /// Set answer_type to interval, ratio, tuple or set when the question specifies its answer format.
 /// Set abs_tol="0.01" for an inclusive absolute-error bound on real constants.

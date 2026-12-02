@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-rc.31
+
+- Add opt-in GSM8K grading for complete annotated reference answers and the archived model solutions. The last marked field must contain a single exact decimal. Missing or repeated declarations abstain. [Python guide](docs/python.md#grading-gsm8k-model-solutions) · [Dataset benchmark](benchmarks/gsm8k.md)
+
 ## 0.1.0-rc.30
 
 - Treat Markdown hash headings as answer declarations in completion grading. A second answer after a filled heading abstains. A single heading can introduce a plain value, a box or a multiline math display. [Grading rules](docs/semantics.md#extraction) · [Evaluation and recording](benchmarks/answer-headings.md)

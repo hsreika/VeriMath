@@ -1,6 +1,6 @@
 # Python API
 
-Install the wheel with the [quick start](../README.md#get-your-first-verdict). The [interactive walkthrough](https://colab.research.google.com/github/hsreika/VeriMath/blob/main/examples/quickstart.ipynb) runs the released binary and lets you edit the inputs. The examples below work with RC30.
+Install the wheel with the [quick start](../README.md#get-your-first-verdict). The [interactive walkthrough](https://colab.research.google.com/github/hsreika/VeriMath/blob/main/examples/quickstart.ipynb) runs the released binary and lets you edit the inputs. Most examples below run on RC30. The GSM8K example requires RC31.
 
 ## Grading one answer
 
@@ -229,6 +229,24 @@ True
 
 ~~~
 
+## Grading GSM8K model solutions
+
+Install the RC31 source or CI wheel to use this format. Pass the original annotated answer string as the key. The public test set ends its answers with `####` and the accompanying archive of model solutions uses `A:`. The grader accepts both. The TRL reward callback can take the same annotated keys.
+
+~~~pycon
+>>> from verimath import Verifier
+>>> from verimath.trl import make_reward
+>>> key = "Four cases at 300 each.\n#### 1,200"
+>>> g = Verifier(extraction="gsm8k")
+>>> g.verify(key, "I counted 12 hundreds.\nA: 1200.00").equivalent
+True
+>>> make_reward(extraction="gsm8k")(["#### 1199", "Still calculating."], [key, key])
+[0.0, None]
+
+~~~
+
+[Dataset replay and comparison](../benchmarks/gsm8k.md) · [Complete numeric grammar](semantics.md#gsm8k-numeric-records)
+
 ## Grading a final answer line
 
 If you write the model prompt, ask it to end with exactly one line of the form `Final answer: <expression>`. Select `final_line` to enforce that format. Missing or repeated final markers abstain. This works with scalar results, prepared references, batches and TRL.
@@ -357,7 +375,7 @@ Use `make_reward_from_columns()` when questions in a training dataset have diffe
 
 ~~~
 
-The first row accepts the converted duration. The second rejects the wrong choice. The third skips a duration missing its required unit. In Hugging Face Datasets, use null entries for settings that do not apply to a row. Column lengths must match the number of completions. The supported names are `unit`, `require_unit`, `abs_tol`, `choices`, `variable`, `answer_type` and `extraction`. Each row starts from exact math with completion extraction. Use the string `"strict"` or `"final_line"` in the extraction column to change how a submitted answer is read.
+The first row accepts the converted duration. The second rejects the wrong choice. The third skips a duration missing its required unit. In Hugging Face Datasets, use null entries for settings that do not apply to a row. Column lengths must match the number of completions. The supported names are `unit`, `require_unit`, `abs_tol`, `choices`, `variable`, `answer_type` and `extraction`. Each row starts from exact math with completion extraction. Use `"strict"`, `"final_line"` or `"gsm8k"` in the extraction column to change how a submitted answer is read.
 
 For one shared rubric, `make_reward(unit="min")` keeps that policy for every row and ignores dataset metadata. Both callbacks accept the same `on_ungraded` function. Invalid settings raise an error. Results and calls to `on_ungraded` follow rollout order even when different rubrics are interleaved.
 

@@ -141,6 +141,8 @@ pub enum Extraction {
     Completion,
     /// Require one final line starting with "Final answer:" and a complete answer.
     FinalLine,
+    /// Compare a plain or GSM8K reference with one marked numeric submission.
+    Gsm8k,
 }
 
 impl std::str::FromStr for Extraction {
@@ -151,7 +153,8 @@ impl std::str::FromStr for Extraction {
             "strict" => Ok(Self::Strict),
             "completion" => Ok(Self::Completion),
             "final_line" => Ok(Self::FinalLine),
-            _ => Err("extraction must be strict, completion or final_line"),
+            "gsm8k" => Ok(Self::Gsm8k),
+            _ => Err("extraction must be strict, completion, final_line or gsm8k"),
         }
     }
 }
@@ -159,7 +162,7 @@ impl std::str::FromStr for Extraction {
 #[derive(Clone, Debug)]
 pub struct Config {
     pub limits: Limits,
-    /// Extraction applied only to candidates. References always use strict mode.
+    /// Candidate extraction policy. GSM8K also accepts a marked numeric reference.
     pub extraction: Extraction,
     /// Number of successful reference preparations to retain in FIFO order.
     pub cache_size: usize,
@@ -626,8 +629,13 @@ impl Verifier {
             Some(v) => v,
             None => {
                 let value = Arc::new(
-                    parser::parse(expected, parser::Operand::Reference, &self.0.domain, &mut b)
-                        .map_err(|e| e.on("expected"))?,
+                    parser::parse(
+                        expected,
+                        parser::Operand::Reference(config.extraction),
+                        &self.0.domain,
+                        &mut b,
+                    )
+                    .map_err(|e| e.on("expected"))?,
                 );
                 if config.cache_size != 0 {
                     let mut entries = cache();

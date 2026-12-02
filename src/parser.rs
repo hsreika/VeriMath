@@ -678,7 +678,7 @@ impl<'a> Parser<'a, '_, '_> {
 }
 
 pub(crate) enum Operand {
-    Reference,
+    Reference(Extraction),
     Candidate(Extraction),
 }
 
@@ -693,22 +693,33 @@ pub(crate) fn parse(
     }
     budget.charge(1 + input.len() as u64)?;
     let mode = match operand {
-        Operand::Reference => Extraction::Strict,
+        Operand::Reference(Extraction::Gsm8k) => Extraction::Gsm8k,
+        Operand::Reference(_) => Extraction::Strict,
         Operand::Candidate(mode) => mode,
     };
     let mut suffix = crate::units::Suffix::new(
         input,
         matches!(domain, Domain::Numeric { unit: Some(_), .. }),
     );
-    let s = extract(input, mode, domain, &mut suffix)?;
-    let s = suffix.peel(s)?;
+    let (s, text) = if mode == Extraction::Gsm8k {
+        crate::extraction::gsm8k(input, matches!(operand, Operand::Reference(_)))?
+    } else {
+        let s = extract(input, mode, domain, &mut suffix)?;
+        let s = suffix.peel(s)?;
+        (s, std::borrow::Cow::Borrowed(s))
+    };
     let (variable, answer_type) = match domain {
         Domain::Choices(labels) => return choice::parse(input, s, *labels, budget),
         Domain::Math(variable, answer_type) => (Some(*variable), *answer_type),
         Domain::Numeric { .. } => (None, AnswerType::Auto),
     };
     let offset = s.as_ptr() as usize - input.as_ptr() as usize;
-    let tokens = lex(s, offset, variable, answer_type, budget)?;
+    let mut tokens = lex(&text, offset, variable, answer_type, budget)?;
+    // Group separators are the only removed bytes. All non-end tokens start
+    // before them (a sign and a decimal), so only the sentinel needs remapping.
+    if s.len() != text.len() {
+        tokens.last_mut().expect("lexer emits an end token").offset = offset + s.len();
+    }
     let mut parser = Parser {
         tokens,
         cursor: 0,
@@ -753,7 +764,7 @@ pub(crate) fn parse(
             .convert(
                 number,
                 *target,
-                matches!(operand, Operand::Reference),
+                matches!(operand, Operand::Reference(_)),
                 parser.budget,
             )
             .map_err(|e| e.at(position))?;

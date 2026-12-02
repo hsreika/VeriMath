@@ -45,7 +45,13 @@ Completion mode also recognizes a line beginning with one to six hash marks, a s
 
 A completed line after a heading counts as answer content when the verifier encounters a later box. A lead such as “The probability is” immediately before the box can introduce the same answer. A section containing a table and then a separate boxed expectation abstains. This policy also abstains when a completed answer is repeated in a separate box. [Examples and field results](../benchmarks/answer-headings.md)
 
-Final-line mode reserves a single ASCII case-insensitive `Final answer:` marker at the start of the last nonempty line, after trimming whitespace. It consumes the whole payload as a strict expression, optionally followed by a sentence period. One closed leading reasoning block is skipped. Earlier boxes are allowed. Missing, empty or repeated marker lines abstain. In both candidate modes, stray or nested reasoning tags are inconclusive. References always use strict mode.
+Final-line mode reserves a single ASCII case-insensitive `Final answer:` marker at the start of the last nonempty line, after trimming whitespace. It consumes the whole payload as a strict expression, optionally followed by a sentence period. One closed leading reasoning block is skipped. Earlier boxes are allowed. Missing, empty or repeated marker lines abstain. In both candidate modes, stray or nested reasoning tags are inconclusive. These two modes and strict mode read references as complete mathematical answers.
+
+### GSM8K numeric records
+
+Select `extraction="gsm8k"` for GSM8K records. The final nonempty line of a submission starts with `####` or uppercase `A:`, followed by an ASCII space or tab and one signed or unsigned decimal. A reference accepts the same record format or a bare decimal. Digits are ASCII, a decimal point requires following digits, and comma-separated integer groups must have three digits after a leading group of one to three. For example, `+1,200.50` and `1200.5` denote the same exact rational.
+
+Working before the marker may contain intermediate numbers. An earlier marker line of either spelling makes the record ambiguous. A missing marker or an unfinished code fence abstains. An optional closed leading reasoning block is skipped on submissions. A fraction, unit suffix, expression or trailing explanation in the numeric field fails parsing. Input size and numeric limits apply to the complete original record and parsed numeral respectively. Source offsets refer to the original UTF-8 bytes, including group separators. [GSM8K evaluation](../benchmarks/gsm8k.md)
 
 ## Resource limits
 

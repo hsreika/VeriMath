@@ -13,6 +13,7 @@ equivalent: bool | None = verify("x/x", "1").equivalent
 reward: RewardFunction = make_reward(on_ungraded=train_score, variable="t")
 choice_result: Result = Verifier(choices="ABCD").verify("B", "C")
 choice_reward: RewardFunction = make_reward(choices="ABCD")
+gsm8k_reward: RewardFunction = make_reward(extraction="gsm8k")
 formatted_reward: RewardFunction = make_reward(extraction="final_line")
 formatted_result: Result = Verifier(extraction="final_line").verify("3", "Final answer: 3")
 scores: list[float | None] = reward(
