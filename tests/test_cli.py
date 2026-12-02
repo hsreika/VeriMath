@@ -1,9 +1,12 @@
 """Exercise both launchers from outside the source checkout after wheel installation."""
 import json
+from pathlib import Path
+from queue import Queue
 import shutil
 import subprocess
 import sys
 import sysconfig
+from threading import Thread
 
 import pytest
 from verimath import Verifier
@@ -62,3 +65,103 @@ def test_cli_choice_mode(command, tmp_path):
     args = [*command, "--choices", "ABCD", "--completion", "B", "Final answer: C"]
     answer = subprocess.run(args, cwd=tmp_path, capture_output=True, text=True, timeout=30)
     assert answer.returncode == 1 and json.loads(answer.stdout)["message"] == "different option labels"
+
+
+def test_batch_file_matches_python_policies(command, tmp_path):
+    rows = [
+        {"id": "fraction", "expected": "1/2", "actual": r"Final: \boxed{0.5}"},
+        {"id": 2**64-1, "variable": "t", "expected": "t <= 1", "actual": "(0,1]"},
+        {"id": -91, "choices": "ACD", "expected": "C", "actual": "Final answer: C"},
+        {"id": "日本", "choices": "AB", "completion": False, "expected": "A", "actual": "Answer: A"},
+        {"id": "parse", "expected": "1", "actual": "1+", "metadata": {"split": "test"}},
+        {"id": "budget", "expected": "2", "actual": "2" * 65537},
+        {"id": "both-invalid", "expected": "sqrt(2)", "actual": "2" * 65537},
+    ]
+    # More domains than the stream cache can hold, then revisit the first.
+    rows.extend({"variable": c, "expected": c, "actual": c + "+1"} for c in "abcdefghijk")
+    rows.append(rows[0])
+    path = tmp_path / "model answers.jsonl"
+    path.write_bytes(b"\xef\xbb\xbf" + b"\r\n".join(json.dumps(row).encode() for row in rows))
+    p = subprocess.run([*command, "batch", "--completion", str(path)], cwd=tmp_path, capture_output=True,
+                       timeout=30)
+    outputs = [json.loads(line) for line in p.stdout.splitlines()]
+    assert len(rows) == len(outputs)
+    statuses = {}
+    for n, (row, out) in enumerate(zip(rows, outputs), start=1):
+        kwargs = {k: row[k] for k in ("variable", "choices") if k in row}
+        v = Verifier(completion=row.get("completion", True), **kwargs)
+        truth = v.verify(row["expected"], row["actual"])
+        assert out["line"] == n and out.get("id") == row.get("id")
+        assert out["result"] == {k: getattr(truth, k) for k in ("status", "message", "side", "offset", "witness")}
+        statuses[truth.status] = statuses.get(truth.status, 0) + 1
+    assert p.returncode == 2 and statuses["resource_limit_exceeded"] == 1
+    assert json.loads(p.stderr) == {"rows": len(rows), "invalid_records": 0, "statuses": statuses}
+    invalid = outputs[6]["result"]
+    assert (invalid["status"], invalid["side"]) == ("unsupported_expression", "expected")
+
+
+def test_batch_contract_and_quickstart(command, tmp_path):
+    repo = Path(__file__).resolve().parents[1]
+    cases = json.loads((repo / "fixtures/contract.json").read_text(encoding="utf8"))
+    payload = "\n".join(json.dumps(case) for case in cases).encode()
+    run = subprocess.run([*command, "batch"], cwd=tmp_path, input=payload, capture_output=True, timeout=30)
+    # The labelled exponent-budget case is an operational failure for the run.
+    assert run.returncode == 2 and json.loads(run.stderr)["invalid_records"] == 0
+    assert [json.loads(s)["result"]["status"] for s in run.stdout.splitlines()] == [c["status"] for c in cases]
+    demo = subprocess.run([*command, "batch", "--completion", str(repo / "examples/answers.jsonl")],
+                          cwd=tmp_path, capture_output=True, check=True, timeout=15)
+    assert [(r["id"], r["result"]["status"]) for r in map(json.loads, demo.stdout.splitlines())] == [
+        ("fraction", "equivalent"), ("endpoint", "not_equivalent"), ("exam-17", "equivalent"),
+        ("exam-18", "unsupported_expression")]
+
+
+def test_batch_recovers_from_invalid_rows_and_bounds_the_line(command, tmp_path):
+    valid = b'{"expected":"1","actual":"1"}'
+    exact = valid.ljust(1024 * 1024)
+    lines = [b"", b'["1","1"]', b'{"expected":"A"}', b'{', b'{"expected":1,"actual":"1"}',
+             b'{"expected":"A","actual":"B","id":false}', valid[:-1] + b',"meta":"\xff"}',
+             valid[:-1] + b',"id":"bad config","choices":"AB","variable":"a"}',
+             b"Z" * (3 * 1024 * 1024), exact, exact + b" ", valid]
+    p = subprocess.run([*command, "batch", "-"], input=b"\n".join(lines), cwd=tmp_path,
+                       capture_output=True, timeout=30)
+    out = [json.loads(line) for line in p.stdout.splitlines()]
+    assert [o["line"] for o in out] == list(range(1, len(lines)+1))
+    assert [o["error"]["code"] for o in out[:8]] == ["invalid_record"] * 8
+    assert out[7]["id"] == "bad config"
+    assert out[8]["error"]["code"] == out[10]["error"]["code"] == "record_too_large"
+    assert out[9]["result"]["status"] == out[-1]["result"]["status"] == "equivalent"
+    assert p.returncode == 2
+    assert json.loads(p.stderr) == {"rows": len(lines), "invalid_records": 10, "statuses": {"equivalent": 2}}
+
+
+def test_batch_streams_before_eof_and_preserves_mismatches(command, tmp_path):
+    proc = subprocess.Popen([*command, "batch", "--choices", "AB"], cwd=tmp_path,
+                            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    try:
+        proc.stdin.write(b'{"expected":"A","actual":"B"}\n')
+        proc.stdin.flush()
+        first = Queue()
+        reader = Thread(target=lambda: first.put(proc.stdout.readline()), daemon=True)
+        reader.start()
+        assert json.loads(first.get(timeout=15))["result"]["status"] == "not_equivalent"
+        reader.join(timeout=1)
+        stdout, stderr = proc.communicate(b'{"expected":"A","actual":"A or B"}\n', timeout=15)
+        assert json.loads(stdout)["line"] == 2
+        assert json.loads(stderr)["statuses"] == {"not_equivalent": 1, "unsupported_expression": 1}
+        assert proc.returncode == 0
+    finally:
+        if proc.poll() is None:
+            proc.kill()
+            proc.communicate()
+
+
+def test_batch_usage_and_missing_input(command, tmp_path):
+    def run(*args):
+        return subprocess.run([*command, "batch", *args], cwd=tmp_path, input=b"", capture_output=True, timeout=15)
+    help_out = run("--help")
+    assert help_out.returncode == 0 and b"expected and actual" in help_out.stdout
+    empty = run()
+    assert (empty.returncode, empty.stdout, json.loads(empty.stderr)["rows"]) == (0, b"", 0)
+    for args in [("missing.jsonl",), ("--choices", "AA"), ("--unknown",), ("one", "two")]:
+        p = run(*args)
+        assert p.returncode == 2 and not p.stdout and p.stderr

@@ -96,3 +96,15 @@ def test_python_text_boundary_and_prepared_comparison():
     with pytest.raises(VerificationError) as exc:
         v.verify_batch([("1", " " * 4096)] * 2048)
     assert exc.value.result.side == "batch"
+
+
+def test_bad_reference_precedes_candidate_conversion_failure():
+    v = Verifier(input_bytes=12)
+    for actual in ("1" * 13, "\ud800"):
+        result = v.verify("sqrt(2)", actual)
+        (batch_result,) = v.verify_batch([("sqrt(2)", actual)])
+        for verdict in (result, batch_result):
+            assert (verdict.status, verdict.side) == ("unsupported_expression", "expected")
+    for expected, side in (("é" * 8, "expected"), ("1", "actual")):
+        result = v.verify(expected, "1" * 13)
+        assert (result.status, result.side) == ("resource_limit_exceeded", side)

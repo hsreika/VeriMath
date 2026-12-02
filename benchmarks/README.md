@@ -1,5 +1,7 @@
 # Benchmark record · RC2 · 2 December 2026
 
+The [JSON Lines report](jsonl.md) compares whole-file throughput across the native CLI, the wheel CLI and a Python grading loop on 1,024 complete model answers.
+
 The [single-choice report](choices.md) compares VeriMath with Math-Verify's string extractor on two cohorts chosen from the questions and references before inspecting completions.
 
 The [named-variable report](named-variables.md) compares RC8 source builds with RC7 on two interval shards. The [RC7 report](rc7.md) measures interval coverage, endpoint errors and the common scalar batch. The [RC6 report](rc6.md) measures long training rollouts and a balanced OpenR1 integer sample.

@@ -294,7 +294,7 @@ checksum = "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
 
 [[package]]
 name = "verimath"
-version = "0.1.0-rc.9"
+version = "0.1.0-rc.10"
 dependencies = [
  "allocation-counter",
  "num-bigint",
@@ -307,7 +307,7 @@ dependencies = [
 
 [[package]]
 name = "verimath-python"
-version = "0.1.0-rc.9"
+version = "0.1.0-rc.10"
 dependencies = [
  "pyo3",
  "verimath",

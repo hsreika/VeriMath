@@ -1,0 +1,4 @@
+{"id":"fraction","expected":"1/2","actual":"Final: \\boxed{0.5}"}
+{"id":"endpoint","variable":"t","expected":"t <= 1","actual":"t < 1"}
+{"id":"exam-17","choices":"ABCD","expected":"B","actual":"Final answer: (B)"}
+{"id":"exam-18","choices":"ABCD","expected":"A","actual":"A or C"}

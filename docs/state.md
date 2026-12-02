@@ -2,6 +2,8 @@
 
 ## Public release candidate
 
+RC10 on main adds streaming JSON Lines grading. The standalone CLI, installed Python command and Python grading loop agreed on all 1,024 model answers after correcting the handling of a bad reference paired with an oversized candidate. [Throughput measurements and reproduction](../benchmarks/jsonl.md) · [Dataset quick start](cli.md)
+
 RC9 on main adds single-choice grading with caller-supplied labels. It made 1,939 decisions on 3,176 eligible model answers and agreed with the independent terminal-label reading on every decision. The mixed-math sample rose from 21 to 24 decisions when the caller selected choice grading from the question. [Results, abstentions and reproduction](../benchmarks/choices.md)
 
 RC7 is the public release. The RC8 development build adds explicit variable selection for polynomials, predicates and interval membership. The two-shard evaluation records 102 decisions and 102 one-point controls. [Field measurements](../benchmarks/named-variables.md) · [RC7 recording](https://github.com/hsreika/VeriMath/releases/download/v0.1.0-rc.7/verimath-rc7-verification.mp4)

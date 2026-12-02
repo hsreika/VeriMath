@@ -159,6 +159,35 @@ enum Domain {
     Choices(u32),
 }
 
+impl Domain {
+    fn math(letter: char) -> Result<Self, &'static str> {
+        if letter.is_ascii_lowercase() {
+            Ok(Self::Math(letter))
+        } else {
+            Err("variable must be one lowercase ASCII letter")
+        }
+    }
+
+    fn choices(labels: &str) -> Result<Self, &'static str> {
+        const INVALID: &str = "choices must contain 2 to 26 distinct uppercase ASCII letters";
+        if !(2..=26).contains(&labels.len()) {
+            return Err(INVALID);
+        }
+        let mut mask = 0;
+        for label in labels.bytes() {
+            if !label.is_ascii_uppercase() {
+                return Err(INVALID);
+            }
+            let bit = 1 << (label - b'A');
+            if mask & bit != 0 {
+                return Err(INVALID);
+            }
+            mask |= bit;
+        }
+        Ok(Self::Choices(mask))
+    }
+}
+
 fn compare(a: &Value, b: &Value, domain: Domain) -> Verdict {
     match (a, b) {
         (Value::Scalar(p), Value::Scalar(q)) if p != q => {
@@ -234,30 +263,12 @@ impl Verifier {
 
     /// Declare the single real variable shared by references and candidates.
     pub fn with_variable(config: Config, variable: char) -> Result<Self, &'static str> {
-        if !variable.is_ascii_lowercase() {
-            return Err("variable must be one lowercase ASCII letter");
-        }
-        Self::build(config, Domain::Math(variable))
+        Self::build(config, Domain::math(variable)?)
     }
 
     /// Grade one selection from the question's distinct uppercase ASCII labels.
     pub fn with_choices(config: Config, labels: &str) -> Result<Self, &'static str> {
-        const INVALID: &str = "choices must contain 2 to 26 distinct uppercase ASCII letters";
-        if !(2..=26).contains(&labels.len()) {
-            return Err(INVALID);
-        }
-        let mut mask = 0;
-        for label in labels.bytes() {
-            if !label.is_ascii_uppercase() {
-                return Err(INVALID);
-            }
-            let bit = 1 << (label - b'A');
-            if mask & bit != 0 {
-                return Err(INVALID);
-            }
-            mask |= bit;
-        }
-        Self::build(config, Domain::Choices(mask))
+        Self::build(config, Domain::choices(labels)?)
     }
 
     fn build(config: Config, domain: Domain) -> Result<Self, &'static str> {

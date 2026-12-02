@@ -38,6 +38,16 @@ Source builds for RC8 also accept a declared variable. For a problem in `t`, use
 
 For a multiple-choice exam, the RC9 source build can grade the question's option labels. For example, `Verifier(choices="ABCD").verify("B", "(C)").equivalent` returns `False`. A response of `B or C` stays ungraded. [Python and CLI examples](docs/python.md#grading-multiple-choice-questions) · [Results on real model answers](benchmarks/choices.md)
 
+## Grade a dataset
+
+With the RC10 source build installed, grade a JSON Lines file in one command. Each question carries its own answer key and can declare a variable or a set of option labels.
+
+~~~sh
+python -m verimath batch --completion examples/answers.jsonl > verdicts.jsonl
+~~~
+
+The four-row example produces two matches, one mismatch and one ambiguous response. Output rows preserve input order and IDs. A summary on stderr counts each outcome. Omit the filename to stream questions from another program. [Example input](examples/answers.jsonl) · [File format and review workflow](docs/cli.md) · [Throughput measurements](benchmarks/jsonl.md)
+
 ## Repeated grading
 
 ~~~python

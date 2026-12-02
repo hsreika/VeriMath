@@ -1,10 +1,14 @@
-use std::io::{self, Write};
+use std::fs::File;
+use std::io::{self, BufReader, Write};
 
-use crate::{Config, Extraction, Verifier};
+use crate::{Config, Domain, Extraction, Verifier};
+
+mod jsonl;
 
 const USAGE: &str =
-    "Usage: verimath [--completion] [--variable LETTER | --choices LABELS] EXPECTED ACTUAL";
-const HELP: &str = "Compare two mathematical answers and print a JSON verdict.
+    "Usage: verimath [--completion] [--variable LETTER | --choices LABELS] EXPECTED ACTUAL
+       verimath batch [--completion] [--variable LETTER | --choices LABELS] [FILE|-]";
+const HELP: &str = "Compare mathematical answers and print JSON verdicts.
 
   --completion  Read a final boxed answer from the candidate.
   --variable    Declare the single real variable (a-z, default x).
@@ -12,7 +16,110 @@ const HELP: &str = "Compare two mathematical answers and print a JSON verdict.
   --version     Print the version.
 
 Example: verimath \"|2*x-1| <= 3\" \"-1 <= x <= 2\"
-Exit 0 for equivalent, 1 for different, or 2 for an ungraded answer or invalid invocation.";
+Exit 0 for equivalent, 1 for different, or 2 for an ungraded answer or invalid invocation.
+Run 'verimath batch --help' to grade a JSON Lines file or pipe.";
+const BATCH_HELP: &str =
+    "Usage: verimath batch [--completion] [--variable LETTER | --choices LABELS] [FILE|-]
+
+Read one JSON object per line from FILE or standard input. Each object must have
+string fields expected and actual. Optional fields are id (string or integer),
+completion (boolean), and either variable or choices. Row settings override flags.
+
+Write one ordered JSON object per input line to stdout, with line, optional id,
+and either result or error. A final JSON summary goes to stderr.
+Exit 0 when processing completes, including mathematical mismatches and abstentions.
+Exit 2 for a malformed record, resource or execution failure, or I/O error.";
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct Settings {
+    domain: Domain,
+    extraction: Extraction,
+}
+
+impl Settings {
+    fn verifier(self) -> Verifier {
+        Verifier::build(
+            Config {
+                extraction: self.extraction,
+                ..Config::default()
+            },
+            self.domain,
+        )
+        .expect("validated domain and default limits")
+    }
+}
+
+fn options(mut args: &[String]) -> Result<(Settings, &[String]), &'static str> {
+    let mut extraction = Extraction::Strict;
+    let mut domain = None;
+    while let Some((flag, rest)) = args.split_first() {
+        match flag.as_str() {
+            "--" => {
+                args = rest;
+                break;
+            }
+            "--completion" if extraction == Extraction::Strict => {
+                extraction = Extraction::Completion;
+                args = rest;
+            }
+            "--variable" | "--choices" if domain.is_none() => {
+                let (value, tail) = rest.split_first().ok_or(USAGE)?;
+                domain = Some(if flag == "--choices" {
+                    Domain::choices(value)?
+                } else {
+                    Domain::math(
+                        value
+                            .parse()
+                            .map_err(|_| "variable must be one lowercase ASCII letter")?,
+                    )?
+                });
+                args = tail;
+            }
+            _ if flag.starts_with("--") => return Err(USAGE),
+            _ => break,
+        }
+    }
+    Ok((
+        Settings {
+            extraction,
+            domain: domain.unwrap_or(Domain::Math('x')),
+        },
+        args,
+    ))
+}
+
+fn invalid(message: &str) -> io::Result<u8> {
+    writeln!(io::stderr().lock(), "{message}")?;
+    Ok(2)
+}
+
+fn batch(args: &[String]) -> io::Result<u8> {
+    if matches!(args, [flag] if flag == "--help" || flag == "-h") {
+        writeln!(io::stdout().lock(), "{BATCH_HELP}")?;
+        return Ok(0);
+    }
+    let (settings, paths) = match options(args) {
+        Ok(v) => v,
+        Err(message) => return invalid(message),
+    };
+    let mut out = io::stdout().lock();
+    let summary = match paths {
+        [] => jsonl::grade(io::stdin().lock(), &mut out, settings)?,
+        [path] if path == "-" => jsonl::grade(io::stdin().lock(), &mut out, settings)?,
+        [path] => {
+            let file = match File::open(path) {
+                Ok(f) => f,
+                Err(e) => return invalid(&format!("could not open {path:?}: {e}")),
+            };
+            jsonl::grade(BufReader::new(file), &mut out, settings)?
+        }
+        _ => return invalid(USAGE),
+    };
+    let mut err = io::stderr().lock();
+    serde_json::to_writer(&mut err, &summary)?;
+    writeln!(err)?;
+    Ok(summary.exit_code())
+}
 
 /// Run the native command for both the standalone executable and the Python entry point.
 pub fn run_cli(args: &[String]) -> io::Result<u8> {
@@ -29,62 +136,23 @@ pub fn run_cli(args: &[String]) -> io::Result<u8> {
             )?;
             return Ok(0);
         }
+        [cmd, rest @ ..] if cmd == "batch" => {
+            return match batch(rest) {
+                Ok(code) => Ok(code),
+                Err(e) => invalid(&format!("batch I/O error: {e}")),
+            };
+        }
         _ => {}
     }
-    let Some((mut options, [expected, actual])) = args.split_last_chunk::<2>() else {
-        writeln!(io::stderr().lock(), "{USAGE}")?;
-        return Ok(2);
+    let Some((flags, [expected, actual])) = args.split_last_chunk::<2>() else {
+        return invalid(USAGE);
     };
-    let mut mode = Extraction::Strict;
-    let mut symbol = None;
-    let mut choices = None;
-    while !options.is_empty() {
-        match options {
-            [flag, rest @ ..] if flag == "--completion" && mode == Extraction::Strict => {
-                mode = Extraction::Completion;
-                options = rest;
-            }
-            [flag, name, rest @ ..]
-                if flag == "--variable" && symbol.is_none() && choices.is_none() =>
-            {
-                let Ok(letter) = name.parse::<char>() else {
-                    writeln!(
-                        io::stderr().lock(),
-                        "variable must be one lowercase ASCII letter"
-                    )?;
-                    return Ok(2);
-                };
-                symbol = Some(letter);
-                options = rest;
-            }
-            [flag, labels, rest @ ..]
-                if flag == "--choices" && symbol.is_none() && choices.is_none() =>
-            {
-                choices = Some(labels);
-                options = rest;
-            }
-            _ => {
-                writeln!(io::stderr().lock(), "{USAGE}")?;
-                return Ok(2);
-            }
-        }
-    }
-    let config = Config {
-        extraction: mode,
-        ..Config::default()
+    let settings = match options(flags) {
+        Ok((settings, [])) => settings,
+        Ok(_) => return invalid(USAGE),
+        Err(message) => return invalid(message),
     };
-    let verifier = match choices {
-        Some(labels) => Verifier::with_choices(config, labels),
-        None => Verifier::with_variable(config, symbol.unwrap_or('x')),
-    };
-    let verifier = match verifier {
-        Ok(verifier) => verifier,
-        Err(message) => {
-            writeln!(io::stderr().lock(), "{message}")?;
-            return Ok(2);
-        }
-    };
-    let result = verifier.verify(expected, actual);
+    let result = settings.verifier().verify(expected, actual);
     let mut out = io::stdout().lock();
     serde_json::to_writer(&mut out, &result)?;
     writeln!(out)?;

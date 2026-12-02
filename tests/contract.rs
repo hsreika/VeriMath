@@ -220,6 +220,41 @@ fn depth_ceiling_and_batch_order_hold_on_worker_stacks() {
 }
 
 #[test]
+fn native_cli_batch_keeps_processing_after_a_record_error() {
+    use std::io::Write;
+    use std::process::{Command, Stdio};
+
+    let mut child = Command::new(env!("CARGO_BIN_EXE_verimath"))
+        .args(["batch", "--completion"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child.stdin.take().unwrap().write_all(
+        b"{\"expected\":\"1/2\",\"actual\":\"0.5\"}\n[\n{\"id\":\"q3\",\"choices\":\"AB\",\"expected\":\"A\",\"actual\":\"Final answer: B\"}",
+    ).unwrap();
+    let output = child.wait_with_output().unwrap();
+    assert_eq!(output.status.code(), Some(2));
+    let rows: Vec<serde_json::Value> = serde_json::Deserializer::from_slice(&output.stdout)
+        .into_iter()
+        .collect::<Result<_, _>>()
+        .unwrap();
+    assert_eq!(rows.len(), 3);
+    assert_eq!(rows[0]["result"]["status"], "equivalent");
+    assert_eq!(rows[1]["error"]["code"], "invalid_record");
+    assert_eq!(rows[2]["line"], 3);
+    assert_eq!(rows[2]["id"], "q3");
+    assert_eq!(rows[2]["result"]["status"], "not_equivalent");
+    let summary: serde_json::Value = serde_json::from_slice(&output.stderr).unwrap();
+    assert_eq!(
+        summary,
+        serde_json::json!({"rows":3, "invalid_records":1,
+        "statuses":{"equivalent":1, "not_equivalent":1}})
+    );
+}
+
+#[test]
 fn cli_distinguishes_mismatch_from_undecided() {
     for (actual, code) in [("0", 0), ("x", 1), ("1/0", 2)] {
         let output = std::process::Command::new(env!("CARGO_BIN_EXE_verimath"))

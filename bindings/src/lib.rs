@@ -101,16 +101,30 @@ fn view<'a>(
     })
 }
 
+fn pair_views<'a>(
+    py: Python<'_>,
+    v: &Verifier,
+    expected: &'a Bound<'_, PyString>,
+    actual: &'a Bound<'_, PyString>,
+) -> Result<(&'a str, &'a str), Verdict> {
+    let expected = view(expected, v.limits(), "expected")?;
+    let actual = view(actual, v.limits(), "actual").map_err(|actual_error| {
+        // The Rust verifier prepares the reference first. Preserve its diagnostic
+        // even when the candidate fails CPython's pre-conversion size check.
+        py.detach(|| v.prepare(expected))
+            .err()
+            .unwrap_or(actual_error)
+    })?;
+    Ok((expected, actual))
+}
+
 fn verify_inputs(
     py: Python<'_>,
     v: &Verifier,
     expected: &Bound<'_, PyString>,
     actual: &Bound<'_, PyString>,
 ) -> PyVerdict {
-    let result = view(expected, v.limits(), "expected").and_then(|a| {
-        let b = view(actual, v.limits(), "actual")?;
-        Ok(py.detach(|| v.verify(a, b)))
-    });
+    let result = pair_views(py, v, expected, actual).map(|(a, b)| py.detach(|| v.verify(a, b)));
     PyVerdict(result.unwrap_or_else(|e| e))
 }
 
@@ -244,8 +258,7 @@ impl PyVerifier {
         let mut rejected = Vec::new();
         let mut bytes = 0usize;
         for (i, (a, b)) in owned.iter().enumerate() {
-            let pair = view(a.bind(py), self.0.limits(), "expected")
-                .and_then(|a| view(b.bind(py), self.0.limits(), "actual").map(|b| (a, b)));
+            let pair = pair_views(py, &self.0, a.bind(py), b.bind(py));
             match pair {
                 Ok((a, b)) => {
                     bytes = bytes.saturating_add(a.len()).saturating_add(b.len());

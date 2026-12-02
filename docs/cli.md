@@ -1,0 +1,42 @@
+# Grading a JSON Lines file
+
+From an RC10 checkout, run `python -m pip install .`, then try the four-question example. The standalone Rust executable accepts the same arguments.
+
+~~~sh
+python -m verimath batch --completion examples/answers.jsonl > verdicts.jsonl
+~~~
+
+The example grades a fraction, catches a missing endpoint, accepts a selected option and leaves an ambiguous selection for review. Results go to `verdicts.jsonl`. The terminal shows the run summary.
+
+~~~json
+{"rows":4,"invalid_records":0,"statuses":{"equivalent":2,"not_equivalent":1,"unsupported_expression":1}}
+~~~
+
+## Input
+
+Supply one UTF-8 JSON object per line. The file is optional. With no file, or with `-`, the command reads standard input. Use `--` before a filename starting with a dash. Quoting follows your shell's rules.
+
+| Field | Meaning |
+| --- | --- |
+| `expected` | Required string. The answer key uses strict parsing. |
+| `actual` | Required string. Use JSON escapes for line breaks inside a model completion. |
+| `id` | Optional string or integer from −2⁶³ through 2⁶⁴−1. Missing or null IDs are omitted from the output. |
+| `completion` | Optional boolean. Overrides the command's extraction mode for this row. The default is strict. |
+| `variable` | One lowercase ASCII letter for a real variable. The default math domain uses `x`. |
+| `choices` | Two or more distinct uppercase ASCII letters from the question's allowed labels, such as `"ABCD"`. |
+
+A row can set either `variable` or `choices` to override the domain selected on the command line. For example, within a math dataset, set `"choices":"ABCD"` only on questions with those four options. Additional metadata fields are ignored. The reader accepts LF or CRLF, an initial UTF-8 BOM and a final line without a newline.
+
+## Results and review
+
+Each stdout record contains the one-based physical line number and the supplied ID when available. A successfully decoded question produces a `result` with the same fields as Python's `Verifier.verify`. For example, the ambiguous selection in the sample has status `unsupported_expression`. Mathematical mismatches have status `not_equivalent`. When both answers fail, VeriMath checks the reference first.
+
+Malformed input produces an `error` with a code and message. A blank line, missing string, invalid JSON or invalid options produces `invalid_record`. The reader drains an oversized line and reports `record_too_large`. It continues at the next physical line and flushes each verdict as soon as it is ready. The record cap is 1 MiB of encoded bytes excluding the LF. The mathematical limit is 65,536 UTF-8 bytes per decoded operand.
+
+To collect malformed rows and questions the grader could not decide, run the following on the result file with jq installed.
+
+~~~sh
+jq -c 'select(.error or (.result.status != "equivalent" and .result.status != "not_equivalent"))' verdicts.jsonl
+~~~
+
+After consuming the input, the CLI writes the row count, invalid-record count and status counts to stderr. Exit **0** means the run completed with ordinary decisions or abstentions. Exit **2** flags malformed records, resource exhaustion, cancellation, timeout, engine failure or an I/O error. Inspect the row results even after an exit of 2. On a file or pipe failure, an error message can replace the final summary. Single-pair mode still returns **1** for a mathematical mismatch.

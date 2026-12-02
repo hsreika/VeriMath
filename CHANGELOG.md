@@ -1,6 +1,11 @@
 # Changelog
 
-## 0.1.0-rc.9 · in development
+## 0.1.0-rc.10 · in development
+
+- Grade JSON Lines files or pipes with `verimath batch`. Stream ordered verdicts with row IDs, per-question options and a final summary. [CLI guide](docs/cli.md)
+- Report a bad reference consistently across Rust and Python when the candidate also exceeds its conversion limit. [Regression and throughput results](benchmarks/jsonl.md)
+
+## 0.1.0-rc.9
 
 - Use an explicit set of option labels in Rust, Python, the CLI and TRL. Strict, prepared, batch and completion grading distinguish a different allowed option from an ambiguous selection.
 - Measure coverage and latency on two full OpenR1 multiple-choice cohorts and replay the mixed-math review. [Benchmark report](benchmarks/choices.md)
