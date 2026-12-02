@@ -22,7 +22,7 @@ cargo install --path . --locked
 verimath "x+1" "x-1"
 ~~~
 
-The CLI prints a JSON verdict. Exit code 0 means equivalent, 1 means different, and 2 indicates an undecided result or invalid invocation. A locally built Windows wheel can be installed directly with pip. The working name is provisional.
+The CLI prints a JSON verdict. Exit code 0 means equivalent, 1 means different, and 2 indicates an undecided result or invalid invocation. Local binary wheels are available for Windows x64 and x86_64 musl Linux. The working name is provisional.
 
 ## Repeated grading
 
@@ -65,9 +65,11 @@ assert_eq!(result.status, Status::Equivalent);
 
 ## Use in evaluation
 
-The [TRL reward example](examples/trl_reward.py) accepts plain and conversational completions and a ground_truth column. Pass make_reward() as a reward function. It returns 1.0 or 0.0 for mathematical decisions. Its default policy returns None for ungraded candidates and raises on reference or operational failures. Supply on_ungraded to choose another mapping. TRL treats None as a missing contribution from that reward function. A training pipeline must decide how to handle samples with no applicable rewards.
+Pass `make_reward()` to TRL as a reward function and include a `ground_truth` column in the dataset. The callback accepts plain and conversational completions. Its default policy returns 1.0 or 0.0 for mathematical decisions, returns `None` for ungraded candidates and raises on reference or operational failures. Supply `on_ungraded` to choose another mapping. [Reward example](examples/trl_reward.py)
 
-On the first generation of 24 consecutive OpenR1 training rows, this fragment decided seven. It is suited to tasks whose expected answer types match the grammar. The [coverage sample](benchmarks/openr1-results.json) records each input hash and outcome.
+In a one-step CPU run with TRL 1.19.0, a single reward function and group centering, the correct and incorrect answers received advantages of +0.5 and −0.5. The undefined answer received zero advantage. The smoke test builds a tiny model locally and supplies fixed completions to exercise reward handling and the optimizer. [Runnable trainer example](examples/trl_cpu_smoke.py) · [Reproduction commands](CONTRIBUTING.md)
+
+VeriMath decided 20 of 64 first-generation responses sampled across OpenR1's default training split. An independent answer-pair review agreed with all 20 decisions and identified 16 additional matching answers on which VeriMath abstained. Only one reviewed pair was a mismatch. [Field measurements and limitations](benchmarks/README.md)
 
 - [Mathematical semantics and extraction](docs/semantics.md)
 - [Execution model, concurrency and limits](docs/architecture.md)

@@ -28,6 +28,28 @@ The 74-row [contract corpus](../fixtures/contract.json) contains 34 equivalences
 
 On 24 consecutive OpenR1 default/train generations, input sizes ranged from 4,058 to 51,263 UTF-8 bytes. VeriMath made **7/24 decisions (29%)**. It returned six equivalent, one different, four inconclusive, twelve unsupported and one parse failure. Nine reference expressions were already outside the grammar. This is a small ordered convenience sample from a dataset filtered using upstream judges. It measures coverage and extraction behavior. It does not estimate model accuracy. The data card gives Apache-2.0 and identifies the generations as DeepSeek-R1 outputs. Only hashes, row identifiers and measurements are stored here. [Dataset card](https://huggingface.co/datasets/open-r1/OpenR1-Math-220k) · [Row-level results](openr1-results.json)
 
+### Stratified OpenR1 review
+
+We divided the pinned 93,733-row default training split into 64 contiguous row-index ranges. Python's random number generator with seed 43 chose one row per range. We used generation zero for every row. A single review compared final answers with the supplied references before running VeriMath on this sample. Each label records its basis. The review withheld labels when a reference was incomplete, a response was unfinished, or a comparison needed a question-specific convention such as mapping an option letter to a value. It did not consult the dataset's judge flags or re-solve the original problems. [Review labels and input hashes](openr1-review.json)
+
+| Review outcome | Equivalent verdict | Different verdict | Abstention or operational outcome |
+| --- | ---: | ---: | ---: |
+| Matching answers | 19 | 0 | 16 |
+| Different answers | 0 | 1 | 0 |
+| Label withheld | 0 | 0 | 28 |
+
+Overall coverage was 20/64 (31.25%). Of the other 44 rows, 36 were unsupported, three failed parsing, three exceeded a resource limit and two were inconclusive. The one confirmed mismatch had reference 19 and final answer 27. The sample contains too few mismatches to estimate a population false-positive rate. [Recorded outcomes](openr1-reviewed-results.json)
+
+### Native heap allocations
+
+The following counts cover a single successful scalar call on the calling Rust thread in the Windows x64 release benchmark. Each cell gives allocation count / cumulative bytes / peak simultaneously live bytes within the call. The verifier has its reference cache disabled. Operands in the prepared columns were normalized before measurement. The benchmark checked that eight independent calls in each cell gave identical counts. [Benchmark source](../benches/allocations.rs)
+
+| Pair | Uncached | Prepared reference | Both prepared |
+| --- | ---: | ---: | ---: |
+| 1/2 and 0.5 | 15 / 547 / 304 | 5 / 209 / 192 | 0 / 0 / 0 |
+| (x+1)^16 and (1+x)^16 | 28 / 8,146 / 3,632 | 14 / 4,177 / 2,496 | 0 / 0 / 0 |
+| Absolute-value inequality and equivalent interval constraint | 39 / 5,181 / 1,984 | 16 / 2,170 / 1,520 | 0 / 0 / 0 |
+
 ## Reproduce
 
 Build the Python binding in release mode and install [the benchmark dependencies](requirements.txt) in the same environment. These commands assume an activated environment with Rust and Git on PATH.
@@ -41,6 +63,8 @@ git -C .tools/math-verify fetch origin pull/92/head
 git -C .tools/math-verify worktree add --detach ../math-verify-pr92 eb44afc815f1ed9d10a91836c2246b8c17c3da97
 python benchmarks/run.py --rounds 12 --math-verify-src .tools/math-verify --math-verify-src .tools/math-verify-pr92
 python benchmarks/openr1.py
+python benchmarks/review_openr1.py
+cargo bench --locked --bench allocations
 ~~~
 
 The [raw report](results.json) includes compiler, dependency and OS versions, corpus SHA-256, uncached, reference-cached and both-cached timings, distinct fraction inputs, isolated preparation and comparison, status counts and batch scaling. The driver runs one fresh process per engine, with one initial pair and one full warm-up sweep per mode. Prepared-cache warmup uses the identical pair sequence. Internal upstream caches stay enabled. Math-Verify runs with upstream timeouts disabled because its Windows default failed on ordinary input. VeriMath's native limits remain enabled.

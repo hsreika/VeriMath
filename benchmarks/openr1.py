@@ -14,8 +14,8 @@ REVISION = "e4e141ec9dea9f8326f4d347be56105859b2bd68"
 DATASET = "open-r1/OpenR1-Math-220k"
 
 
-def fetch(offset):
-    params = dict(dataset=DATASET, config="default", split="train", length=4, offset=offset)
+def fetch(offset, length=4):
+    params = dict(dataset=DATASET, config="default", split="train", length=length, offset=offset)
     with urlopen("https://datasets-server.huggingface.co/rows?" + urlencode(params), timeout=20) as response:
         if response.headers.get("x-revision") != REVISION:
             raise RuntimeError("dataset revision changed; use the recorded revision before comparing runs")

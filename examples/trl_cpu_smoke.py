@@ -1,0 +1,66 @@
+"""Run one offline GRPO optimizer step with three fixed mathematical answers."""
+from tempfile import TemporaryDirectory
+
+import torch
+from datasets import Dataset
+from tokenizers import Tokenizer
+from tokenizers.models import WordLevel
+from transformers import GPT2Config, GPT2LMHeadModel, PreTrainedTokenizerFast
+from trl import GRPOConfig, GRPOTrainer
+
+from examples.trl_reward import make_reward
+
+
+def main():
+    torch.manual_seed(43)
+    torch.set_num_threads(1)
+    tokens = ["<pad>", "<eos>", "<unk>", "answer", "1", "2", "1/0"]
+    tokenizer = PreTrainedTokenizerFast(
+        tokenizer_object=Tokenizer(WordLevel(dict(zip(tokens, range(len(tokens)))), unk_token="<unk>")),
+        pad_token="<pad>", eos_token="<eos>", unk_token="<unk>",
+    )
+    model = GPT2LMHeadModel(GPT2Config(
+        vocab_size=len(tokens), n_layer=1, n_head=1, n_embd=16, n_positions=8,
+        bos_token_id=None, eos_token_id=1, pad_token_id=0,
+    ))
+    answers = ["1", "2", "1/0"]
+
+    def rollout(prompts, trainer):
+        assert prompts == ["answer"] * 3
+        return {
+            "prompt_ids": [tokenizer.encode(prompt) for prompt in prompts],
+            "completion_ids": [tokenizer.encode(answer) + [tokenizer.eos_token_id] for answer in answers],
+            "logprobs": None,
+        }
+
+    observed = {}
+
+    class ObservedGRPOTrainer(GRPOTrainer):
+        def compute_loss(self, model, inputs, **kwargs):
+            decoded = tokenizer.batch_decode(inputs["completion_ids"], skip_special_tokens=True)
+            observed.update(zip(decoded, inputs["advantages"].detach().cpu().tolist(), strict=True))
+            return super().compute_loss(model, inputs, **kwargs)
+
+    before = model.get_input_embeddings().weight.detach().clone()
+    with TemporaryDirectory() as output_dir:
+        trainer = ObservedGRPOTrainer(
+            model=model, processing_class=tokenizer, reward_funcs=make_reward(),
+            train_dataset=Dataset.from_dict({"prompt": ["answer"], "ground_truth": ["1"]}),
+            rollout_func=rollout,
+            args=GRPOConfig(
+                output_dir=output_dir, use_cpu=True, bf16=False, fp16=False, beta=0,
+                num_generations=3, per_device_train_batch_size=3, max_steps=1,
+                max_completion_length=2, scale_rewards="none", report_to="none",
+                save_strategy="no", disable_tqdm=True, seed=43,
+            ),
+        )
+        result = trainer.train()
+    assert result.global_step == 1
+    assert observed == {"1": 0.5, "2": -0.5, "1/0": 0.0}, observed
+    weights = model.get_input_embeddings().weight.detach()
+    assert torch.isfinite(weights).all() and not torch.equal(before, weights)
+    print(f"Verified optimizer step {result.global_step} with advantages {observed}")
+
+
+if __name__ == "__main__":
+    main()
