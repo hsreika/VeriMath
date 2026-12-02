@@ -23,16 +23,24 @@ def run(args, cwd, env=None):
 
 def dependencies(app, flags):
     output = run(["cargo", "tree", "--locked", "--offline", "-e", "normal,build",
-                  "--prefix", "none", "--format", "{p}", *flags], app)
+                  "--color", "never", "--prefix", "none", "--format", "{p}", *flags], app)
     packages = {tuple(line.split()[:2]) for line in output.splitlines()}
     return sorted(f"{name} {version}" for name, version in packages
                   if name not in {"verimath-consumer", "verimath"})
 
 
 def benchmark(archive, trials, work):
+    source = (work / archive.stem).resolve()
     with tarfile.open(archive) as bundle:
-        bundle.extractall(work, filter="data")
-    source = work / archive.stem
+        for member in bundle:
+            if member.isdir():
+                continue
+            target = (work / member.name).resolve()
+            if not member.isfile() or source not in target.parents:
+                raise ValueError(f"unexpected crate member: {member.name}")
+            target.parent.mkdir(parents=True, exist_ok=True)
+            with bundle.extractfile(member) as reader, target.open("xb") as writer:
+                shutil.copyfileobj(reader, writer)
     guide = (source / "docs/rust.md").read_text(encoding="utf-8")
     example, = re.findall(r"^~~~rust\n(.+?)\n~~~$", guide, re.MULTILINE | re.DOTALL)
     app = work / "consumer"

@@ -47,7 +47,7 @@ The [Rust quick start](../docs/rust.md) built and ran as an independent Cargo ap
 
 Windows 11 x64, Ryzen 7 7840HS, 16 logical processors, Rust 1.100.1 MSVC. The timer surrounds `cargo build --release --locked --offline` with a fresh target directory each time. The two configurations alternate first position. The dependency fetch, program execution and output checks fall outside the timer. Compiler wrappers and incremental builds were disabled. Filesystem caches could persist. The package count includes unique normal and build dependencies and excludes the application and VeriMath. The optional Serde configuration resolved 19 external packages. Only the default and library-only configurations were timed. These measurements describe compiling an application and do not measure grading throughput.
 
-To reproduce, run `cargo package --locked -p verimath` on a clean checkout. Pass its archive to the runner with a recent Python 3.10+ patch release and a Rust toolchain in your path.
+To reproduce, run `cargo package --locked -p verimath` on a clean checkout. Pass its archive to the runner with Python 3.10+ and a Rust toolchain in your path.
 
 ~~~sh
 python benchmarks/rust_consumer.py target/package/verimath-0.1.0-rc.24.crate --trials 3 --output rust-build.json
