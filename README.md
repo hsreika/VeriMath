@@ -27,6 +27,8 @@ python -m verimath "1/2" "0.5"
 
 The same install provides `from verimath import verify` and the `verimath` terminal command. Try `verimath --help` for command usage or `help(verify)` in Python. For a single pair, exit code **0** means equivalent, **1** means different, and **2** means ungraded or invalid invocation. [Timed install and terminal recording](benchmarks/README.md#time-to-first-verdict)
 
+Linux ARM64 users and x86-64 users with glibc 2.17–2.33 can download a manylinux2014 wheel from a successful `main` build. Open its Artifacts section, choose the filename ending in your architecture, and run `python -m pip install ./WHEEL_FILENAME.whl` with the downloaded filename. GitHub requires sign-in for CI artifact downloads. [Main builds](https://github.com/hsreika/VeriMath/actions/workflows/ci.yml?query=branch%3Amain) · [Linux wheel checks](CONTRIBUTING.md#linux-wheels)
+
 <details>
 <summary>Build from source</summary>
 

@@ -22,3 +22,17 @@ Run `python -m examples.trl_cpu_smoke --final-line` to check the declared-answer
 In the RC13 source build, run `python -m examples.trl_cpu_smoke --answer-type tuple` to exercise coordinate order in a real training step. The same option accepts `set` and `interval`.
 
 Run `python -m examples.trl_cpu_smoke --mixed` from an RC17 checkout to grade duration and choice questions in the same optimizer step. The dataset provides different rubrics for the two prompts.
+
+## Linux wheels
+
+CI builds the distributable CPython ABI3 wheels on native x86-64 and ARM64 Linux runners. Maturin uses Zig to link against the manylinux2014 baseline. Each wheel goes through the regular host test suite and a second installation on glibc 2.17, inside a digest-pinned PyPA container with networking disabled. CPython 3.10 and 3.13 independently let pip choose the wheel and then run the CLI quick start and the labelled contract corpus.
+
+On either Linux architecture, reproduce the wheel build with a Rust toolchain and the following commands. The local installation benchmark prints timings and checks the installed wheel's SHA-256.
+
+~~~sh
+python -m pip install "maturin>=1.9,<2" ziglang==0.15.2
+maturin build --release --locked --zig --target "$(uname -m)-unknown-linux-gnu" --compatibility manylinux2014 --out dist
+python benchmarks/first_verdict.py --wheelhouse dist --output first-verdict.json
+~~~
+
+The CI job records individual installation and first-verdict times in its log. The verify workflow contains the runtime image digests and the offline Docker invocation. [Verify workflow](https://github.com/hsreika/VeriMath/blob/main/.github/workflows/ci.yml) · [PyPA manylinux images](https://github.com/pypa/manylinux) · [Maturin distribution guide](https://www.maturin.rs/distribution)

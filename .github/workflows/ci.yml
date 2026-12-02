@@ -9,6 +9,13 @@ jobs:
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
         python: ["3.10", "3.13"]
+        include:
+          - os: ubuntu-latest
+            python: "3.10"
+            floor_image: quay.io/pypa/manylinux2014_x86_64@sha256:e41a4e96b1e908740d0664bcaba34455a81c7219f0c0b3e093abdc058a52f551
+          - os: ubuntu-24.04-arm
+            python: "3.10"
+            floor_image: quay.io/pypa/manylinux2014_aarch64@sha256:d89ab181c09f5a25372e3c4afa0e2d08e17f0a9feb5d94d94194b5fd9f5dcace
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -22,7 +29,27 @@ jobs:
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo test --workspace --locked
       - run: python -m pip install "maturin>=1.9,<2" pytest hypothesis sympy
-      - run: maturin build --release --locked --out dist
+      - if: matrix.floor_image == ''
+        run: maturin build --release --locked --out dist
+      - name: Build a manylinux2014 wheel on its native architecture
+        if: matrix.floor_image
+        run: |
+          python -m pip install ziglang==0.15.2
+          maturin build --release --locked --zig --target "$(uname -m)-unknown-linux-gnu" --compatibility manylinux2014 --out dist
+      - name: Install and grade offline on glibc 2.17
+        if: matrix.floor_image
+        env:
+          FLOOR_IMAGE: ${{ matrix.floor_image }}
+        run: |
+          docker run --rm --network none --volume "$PWD:/src:ro" --workdir /tmp \
+            --env EXPECT_ARCH="$(uname -m)" "$FLOOR_IMAGE" bash -euc '
+              test "$(uname -m)" = "$EXPECT_ARCH"
+              test "$(getconf GNU_LIBC_VERSION)" = "glibc 2.17"
+              auditwheel show /src/dist/*.whl
+              for abi in cp310-cp310 cp313-cp313; do
+                /opt/python/$abi/bin/python -I /src/benchmarks/first_verdict.py --wheelhouse /src/dist --output "/tmp/$abi.json"
+                cat "/tmp/$abi.json"
+              done'
       - run: python -c "import glob,subprocess,sys;subprocess.check_call([sys.executable,'-m','pip','install',glob.glob('dist/*.whl')[0]])"
       - run: python -m pytest -q tests
       - run: python -X utf8 -m doctest docs/python.md

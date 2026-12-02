@@ -1,4 +1,4 @@
-"""Time the public RC14 quick start in disposable, pip-cache-disabled environments."""
+"""Time the public quick start or test wheels built from this checkout in clean environments."""
 
 import argparse
 import hashlib
@@ -34,20 +34,20 @@ def run(args, cwd, expected=0):
     return process, perf_counter() - start
 
 
-def trial(work, sums, sample):
+def trial(work, sums, sample, links, version, cases):
     env = work / "env"
     python = env / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
     _, create = run([sys.executable, "-I", "-m", "venv", env], work)
     _, install = run([
         python, "-I", "-m", "pip", "--isolated", "--disable-pip-version-check", "--no-input", "--no-cache-dir",
         "install", "--no-index", "--only-binary=:all:", "--report", "install.json",
-        "-f", f"{RELEASE}/expanded_assets/{TAG}", f"verimath=={VERSION}",
+        "-f", links, f"verimath=={version}",
     ], work)
     cli = [python, "-I", "-m", "verimath"]
     result, first = run([*cli, "1/2", "0.5"], work)
     assert json.loads(result.stdout)["status"] == "equivalent"
     installed, = json.loads((work / "install.json").read_bytes())["install"]
-    assert installed["metadata"]["version"] == VERSION
+    assert installed["metadata"]["version"] == version
     info = installed["download_info"]
     wheel = Path(unquote(urlsplit(info["url"]).path)).name
     assert wheel.endswith(".whl") and info["archive_info"]["hashes"]["sha256"] == sums[wheel]
@@ -66,6 +66,14 @@ def trial(work, sums, sample):
     assert b'JSONL line 4 (id "exam-18")' in detail.stdout and b"A or C" in detail.stdout
     print(result.stdout.decode().strip(), flush=True)
     print(detail.stdout.decode().strip(), flush=True)
+    if cases:
+        fixture = work / "contract.jsonl"
+        fixture.write_text("\n".join(json.dumps(case) for case in cases), encoding="utf-8")
+        # The labelled resource-limit case makes the command exit with status 2.
+        contract, _ = run([*cli, "batch", fixture], work, expected=2)
+        statuses = [json.loads(line)["result"]["status"] for line in contract.stdout.splitlines()]
+        assert statuses == [case["status"] for case in cases]
+        print(f"{len(cases)} ordered contract verdicts verified", flush=True)
     return dict(wheel=wheel, sha256=sums[wheel], summary=summary, seconds={
         "create_environment": create, "install_wheel": install,
         "first_cli_process": first, "total": create + install + first,
@@ -76,24 +84,42 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--trials", type=int, default=3)
     parser.add_argument("--output", type=Path)
+    parser.add_argument("--wheelhouse", type=Path, help="test local wheels from this checkout with no index")
     args = parser.parse_args()
     if args.trials < 1:
         parser.error("--trials must be positive")
-    sums = {name: digest for digest, name in (line.split() for line in download("SHA256SUMS.txt").decode().splitlines())}
-    sample = download(SAMPLE)
-    assert hashlib.sha256(sample).hexdigest() == sums[SAMPLE]
+    cases = []
+    if args.wheelhouse:
+        links = args.wheelhouse.resolve()
+        wheels = sorted(links.glob("verimath-*.whl"))
+        versions = {wheel.name.split("-")[1] for wheel in wheels}
+        if len(versions) != 1:
+            parser.error("--wheelhouse must contain VeriMath wheels of exactly one version")
+        version, = versions
+        sums = {wheel.name: hashlib.sha256(wheel.read_bytes()).hexdigest() for wheel in wheels}
+        root = Path(__file__).resolve().parents[1]
+        sample = (root / "examples" / SAMPLE).read_bytes()
+        sums[SAMPLE] = hashlib.sha256(sample).hexdigest()
+        cases = json.loads((root / "fixtures/contract.json").read_text(encoding="utf-8"))
+    else:
+        links = f"{RELEASE}/expanded_assets/{TAG}"
+        version = VERSION
+        sums = {name: digest for digest, name in (line.split() for line in download("SHA256SUMS.txt").decode().splitlines())}
+        sample = download(SAMPLE)
+        assert hashlib.sha256(sample).hexdigest() == sums[SAMPLE]
     trials = []
     for index in range(args.trials):
-        print(f"Trial {index + 1}: creating an empty environment and installing verimath=={VERSION}", flush=True)
+        print(f"Trial {index + 1}: creating an empty environment and installing verimath=={version}", flush=True)
         with TemporaryDirectory() as directory:
-            result = trial(Path(directory), sums, sample)
+            result = trial(Path(directory), sums, sample, links, version, cases)
         trials.append(result)
         print(f"Environment creation through first verdict: {result['seconds']['total']:.3f} s", flush=True)
     medians = {key: median(row["seconds"][key] for row in trials) for key in trials[0]["seconds"]}
     print(f"Median over {len(trials)} trial(s): {medians['total']:.3f} s")
     if args.output:
         report = dict(python=platform.python_version(), system=platform.platform(), machine=platform.machine(),
-                      release=TAG, sample_sha256=sums[SAMPLE], trials=trials, median_seconds=medians)
+                      release=None if args.wheelhouse else TAG, version=version, libc=platform.libc_ver(),
+                      contract_rows=len(cases), sample_sha256=sums[SAMPLE], trials=trials, median_seconds=medians)
         args.output.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
 
 
