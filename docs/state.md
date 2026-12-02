@@ -2,7 +2,7 @@
 
 ## Current source build
 
-RC19 grades exact constants involving π. The reviewed OpenR1 sample gained three matches. A 2,048-response replay retained all 910 prior decisions and added ten. One exact mismatch rounded to the supplied decimal key. [Evaluation and recording](../benchmarks/pi-constants.md)
+RC19 grades exact constants involving π. The reviewed OpenR1 sample gained three matches. A 2,048-response replay retained all 910 prior decisions and added ten. One mathematically correct geometry answer rounded to its decimal key and received an exact mismatch. [Evaluation and recording](../benchmarks/pi-constants.md)
 
 The source distribution includes the editable quick start. CI installs the archive in a fresh environment and compares the notebook's displayed examples with their executed output. The public RC14 CLI reached a first verdict in 14.43 s median across three fresh Windows environments. [Reproduction and recording](../benchmarks/README.md#time-to-first-verdict)
 
