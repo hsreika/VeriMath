@@ -10,6 +10,45 @@ struct Case {
 }
 
 #[test]
+fn a_box_around_an_operand_does_not_earn_credit() {
+    let v = Verifier::new(Config {
+        extraction: Extraction::Completion,
+        ..Config::default()
+    })
+    .unwrap();
+    for op in [
+        "+", "-", "−", "*", "×", r"\cdot", r"\times", "/", "^", "=", "<", ">", "<=", ">=", "!=",
+        "≤", "≥", "≠", r"\le", r"\leq", r"\ge", r"\geq", r"\ne", r"\neq",
+    ] {
+        for actual in [
+            format!(r"Final: 2 {op} \boxed{{3}}."),
+            format!(r"Final: $2 {op} \boxed{{3}}$."),
+        ] {
+            assert_eq!(
+                v.verify("3", &actual).status,
+                Status::Inconclusive,
+                "{actual}"
+            );
+        }
+    }
+    for actual in [r"Final: \(2\boxed{3}\).", r"Final: \[2\,\boxed{3}\]."] {
+        assert_eq!(v.verify("3", actual).status, Status::Inconclusive);
+    }
+    assert_eq!(
+        v.verify("3", r"Final: $$\boxed{3}$.").status,
+        Status::ParseFailure
+    );
+    for actual in [
+        r"Final: \boxed{3}.",
+        r"Final: \(\boxed{3}\).",
+        r"After $1+2$, the total is $$ \boxed{3} $$.",
+        r"Final: \[ \boxed{3} \].",
+    ] {
+        assert_eq!(v.verify("3", actual).status, Status::Equivalent, "{actual}");
+    }
+}
+
+#[test]
 fn labelled_corpus() {
     let cases: Vec<Case> = serde_json::from_str(include_str!("../fixtures/contract.json")).unwrap();
     let strict = Verifier::default();

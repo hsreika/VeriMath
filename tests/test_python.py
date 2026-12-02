@@ -71,6 +71,7 @@ def test_bindings_lifecycle_and_accounting():
 
 def test_trl_reward_contract():
     reward = make_reward()
+    assert reward([r"Final: $2 \times \boxed{3}$.", r"Final: $\boxed{6}$."], ["3", "6"]) == [None, 1.]
     assert reward([r"Thus $\boxed{|x|<1}$.", "|x|<=1"], ["-1<x<1"]*2) == [1., 0.]
     responses = ["Here is my result. " + r"\boxed{.5}", [{"role": "assistant", "content": "2"}], "1/0"]
     assert reward(completions=responses, ground_truth=["1/2","1","1"], prompts=[]) == [1., 0., None]

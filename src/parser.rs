@@ -2,6 +2,19 @@ use crate::algebra::{Poly, decimal};
 use crate::relation::{Conjunction, Op, Term};
 use crate::{Budget, Extraction, Fault, Status, Value};
 
+// A final box can designate a whole answer, but boxing an operand does not
+// remove the operation around it. Share the named operators with the lexer.
+const TEX_INFIX: &[(&str, Kind<'static>)] = &[
+    (r"\cdot", Kind::Mul),
+    (r"\times", Kind::Mul),
+    (r"\le", Kind::Relation(Op::Le)),
+    (r"\leq", Kind::Relation(Op::Le)),
+    (r"\ge", Kind::Relation(Op::Ge)),
+    (r"\geq", Kind::Relation(Op::Ge)),
+    (r"\ne", Kind::Relation(Op::Ne)),
+    (r"\neq", Kind::Relation(Op::Ne)),
+];
+
 fn unbox(s: &str) -> Result<(&str, &str), Fault> {
     let rest = s
         .strip_prefix(r"\boxed{")
@@ -44,17 +57,32 @@ fn extract(input: &str, mode: Extraction) -> Result<&str, Fault> {
             ));
         }
         let prefix = s[..i].trim_end();
-        if !prefix.ends_with(r"\(")
-            && prefix.ends_with(['+', '-', '*', '/', '^', '<', '>', '(', '{'])
-        {
-            return Err(Fault::new(
+        let tail = tail.strip_suffix('.').unwrap_or(tail).trim_end();
+        let operand = || {
+            Fault::new(
                 Status::Inconclusive,
                 "box is an operand of a larger expression",
-            ));
+            )
+        };
+        let open = match tail {
+            "" => "",
+            "$" => "$",
+            "$$" => "$$",
+            r"\]" => r"\[",
+            r"\)" => r"\(",
+            _ => return Err(Fault::parse("unexpected text following the final box")),
+        };
+        // With an explicit closing delimiter, the box must fill the math span.
+        let before = prefix.strip_suffix(open).ok_or_else(operand)?;
+        if open.starts_with('$') && before.ends_with('$') {
+            return Err(Fault::parse("mismatched dollar delimiter around final box"));
         }
-        let tail = tail.strip_suffix('.').unwrap_or(tail).trim_end();
-        if !matches!(tail, "" | "$" | "$$" | r"\]" | r"\)") {
-            return Err(Fault::parse("unexpected text following the final box"));
+        let before = before.trim_end();
+        if before.ends_with([
+            '+', '-', '−', '*', '×', '/', '^', '<', '>', '=', '≤', '≥', '≠', '(', '{', '|',
+        ]) || TEX_INFIX.iter().any(|(op, _)| before.ends_with(op))
+        {
+            return Err(operand());
         }
         return Ok(answer);
     }
@@ -167,16 +195,14 @@ fn lex<'a>(mut s: &'a str, mut offset: usize, b: &mut Budget) -> Result<Vec<Toke
                             RightBar
                         }
                         r"\frac" | r"\dfrac" | r"\tfrac" => Frac,
-                        r"\cdot" | r"\times" => Mul,
-                        r"\le" | r"\leq" => Relation(Op::Le),
-                        r"\ge" | r"\geq" => Relation(Op::Ge),
-                        r"\ne" | r"\neq" => Relation(Op::Ne),
-                        _ => {
-                            return Err(Fault::unsupported(
-                                "unknown variable, function or command",
-                            )
-                            .at(offset));
-                        }
+                        _ => TEX_INFIX
+                            .iter()
+                            .find(|(op, _)| *op == &s[..len])
+                            .map(|(_, kind)| *kind)
+                            .ok_or_else(|| {
+                                Fault::unsupported("unknown variable, function or command")
+                                    .at(offset)
+                            })?,
                     },
                     len,
                 )

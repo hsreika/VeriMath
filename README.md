@@ -40,7 +40,7 @@ assert [r.equivalent for r in results] == [True, None]
 assert v.prepare("x!=2").compare(v.prepare("2!=x")).equivalent
 ~~~
 
-Strict mode reads the whole answer. Completion mode also accepts one terminal box, optionally following a closed leading reasoning block. Several boxes in the final text produce an inconclusive result. Expected answers always use strict mode.
+Strict mode reads the whole answer. Completion mode also accepts one terminal box, optionally following a closed leading reasoning block. Several boxes in the final text or a box around one factor of a product produce an inconclusive result when the surrounding operation is explicit. Expected answers always use strict mode.
 
 Use the status to distinguish mathematical decisions, ambiguity and operational failures. Python's result object disallows implicit truth testing. A failed explicit preparation or rejected batch raises VerificationError with a structured result on its result attribute. Within an admitted batch, ordinary operand failures occupy their own positions.
 

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-rc.3 · local candidate
+
+- Prevent a boxed operand from earning a scalar reward after an arithmetic or comparison operator. Completion grading now handles ASCII, Unicode and supported TeX operator spellings consistently. A box followed by a closing math delimiter must occupy the whole delimited span.
+
 ## 0.1.0-rc.2 · local candidate
 
 - Compare all six relation operators with affine absolute values on either side, including chained constraints and disconnected solution sets.

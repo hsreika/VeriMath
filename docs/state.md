@@ -2,6 +2,8 @@
 
 ## Local release candidate
 
+RC3 corrects a completion-grading false positive found by checking the shipped RC2 wheel. Given a reference of 3, RC2 awarded credit for `2 \times \boxed{3}` while abstaining for the same input using an ASCII asterisk. RC3 abstains for both and grades a standalone `\boxed{2 \times 3}` as 6. The release includes regression checks for all supported arithmetic and comparison spellings and the TRL callback's missing-reward policy.
+
 - Reproduced ordinary mathematical and Windows API discrepancies on the Math-Verify release and main. Defined the fragment and its solution-set semantics before implementing the evaluator.
 - Implemented the Rust kernel, CLI, Python bindings, bounded reference reuse, cooperative cancellation and ordered parallel batches. Added inference-free TRL reward callbacks.
 - Reviewed domain restrictions, dotted literals, ambiguous braces, excluded endpoints, repeated references, batch admission and Python string lifetimes. RC2 extends the real-domain solver to affine absolute values with exact handling of negative bounds, coincident roots and disconnected sets. The independent oracle expands absolute values into linear branches and checks every boundary and open cell.
