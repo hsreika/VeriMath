@@ -1,6 +1,6 @@
 [package]
 name = "verimath-python"
-version = "0.1.0-rc.32"
+version = "0.1.0-rc.33"
 edition = "2024"
 publish = false
 repository = "https://github.com/hsreika/VeriMath"
@@ -13,4 +13,4 @@ crate-type = ["cdylib"]
 
 [dependencies]
 verimath = { path = "..", default-features = false, features = ["cli"] }
-pyo3 = { version = "0.29", features = ["abi3-py310"] }
+pyo3 = { version = "0.29", features = ["abi3-py310", "abi3t-py315"] }

@@ -1,10 +1,10 @@
 [build-system]
-requires = ["maturin>=1.9,<2"]
+requires = ["maturin>=1.15,<2"]
 build-backend = "maturin"
 
 [project]
 name = "verimath"
-version = "0.1.0rc32"
+version = "0.1.0rc33"
 requires-python = ">=3.10"
 description = "Rust-native mathematical answer verification for model evaluation and training, with exact grading and structured diagnostics"
 license = "Apache-2.0"

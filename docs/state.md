@@ -2,6 +2,8 @@
 
 ## Current source build
 
+RC33 adds wheels for free-threaded CPython 3.14 and 3.15. Tests cover concurrent list replacement, shared prepared keys, cache eviction, diagnostics and witness generation. [Compatibility checks, measurements and recording](../benchmarks/free-threaded.md)
+
 RC32 exposes bounded streaming for Python datasets. The general iterator and both TRL reward callbacks share native batch admission logic. [Python guide](python.md#grading-a-stream-of-pairs) · [Recorded benchmark](../benchmarks/stream.md)
 
 RC31 adds opt-in GSM8K grading in Rust, Python, JSONL, TRL and Inspect AI. It matched 5,261 published final-answer labels, abstained on 15 malformed or unmarked submissions, and preserved RC30’s existing verdicts on 33,770 OpenR1 responses. [Independent checks, timings and recording](../benchmarks/gsm8k.md)
@@ -100,7 +102,6 @@ RC3 corrects a completion-grading false positive found by checking the shipped R
 1. Confirm package registry naming and ownership before a registry release. GitHub private vulnerability reporting is enabled. [Security policy](../SECURITY.md)
 2. Obtain a second independent review of the natural disagreements in the rational and mixed-math evaluations. Prioritize units, rounded keys and questions where the key denotes a different quantity from the submitted number. [Rational review](../benchmarks/absolute-tolerance.md)
 3. Evaluate a TeXForm frontend if wider TeX coverage justifies a second grammar layer.
-4. Investigate a separate free-threaded Python build if downstream users need it.
-5. Validate distributed veRL reward workers and training behavior when a deployment is selected. The in-process CPU reward manager has a reproducible integration check. [Tested configuration](verl.md)
+4. Validate distributed veRL reward workers and training behavior when a deployment is selected. The in-process CPU reward manager has a reproducible integration check. [Tested configuration](verl.md)
 
 The source repository is public at [hsreika/VeriMath](https://github.com/hsreika/VeriMath). Registry publication remains a separate release decision.

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-rc.33
+
+- Support free-threaded CPython 3.14 and 3.15. Native batch admission snapshots the submitted list so concurrent replacements preserve a consistent input. [Wheel selection and evidence](benchmarks/free-threaded.md)
+
 ## 0.1.0-rc.32
 
 - Stream an iterable of answer pairs through bounded parallel batches with `verify_iter`. Results and operand errors keep input order. [Python guide](docs/python.md#grading-a-stream-of-pairs) · [Timing and memory](benchmarks/stream.md)

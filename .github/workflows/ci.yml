@@ -8,14 +8,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
-        python: ["3.10", "3.13"]
+        os: [ubuntu-latest, macos-latest, windows-latest, ubuntu-24.04-arm]
+        python: ["3.10", "3.13", "3.14t", "3.15t"]
+        exclude:
+          - os: ubuntu-24.04-arm
+            python: "3.13"
         include:
           - os: ubuntu-latest
-            python: "3.10"
             floor_image: quay.io/pypa/manylinux2014_x86_64@sha256:e41a4e96b1e908740d0664bcaba34455a81c7219f0c0b3e093abdc058a52f551
           - os: ubuntu-24.04-arm
-            python: "3.10"
             floor_image: quay.io/pypa/manylinux2014_aarch64@sha256:d89ab181c09f5a25372e3c4afa0e2d08e17f0a9feb5d94d94194b5fd9f5dcace
     runs-on: ${{ matrix.os }}
     steps:
@@ -26,9 +27,12 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
-      - run: cargo fmt --all -- --check
-      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
-      - run: cargo test --workspace --locked
+      - if: "!endsWith(matrix.python, 't')"
+        run: cargo fmt --all -- --check
+      - if: "!endsWith(matrix.python, 't')"
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - if: "!endsWith(matrix.python, 't')"
+        run: cargo test --workspace --locked
       - name: Test the Rust library feature combinations
         if: matrix.os == 'ubuntu-latest' && matrix.python == '3.13'
         run: |
@@ -40,16 +44,16 @@ jobs:
         run: |
           cargo package --locked --no-verify -p verimath
           python benchmarks/rust_consumer.py target/package/verimath-*.crate --trials 1
-      - run: python -m pip install "maturin>=1.9,<2" pytest hypothesis sympy
-      - if: matrix.floor_image == ''
-        run: maturin build --release --locked --out dist
+      - run: python -m pip install "maturin>=1.15,<2" pytest hypothesis sympy
+      - if: matrix.floor_image == '' || matrix.python == '3.13'
+        run: maturin build -i python --release --locked --out dist
       - name: Build a manylinux2014 wheel on its native architecture
-        if: matrix.floor_image
+        if: matrix.floor_image && matrix.python != '3.13'
         run: |
           python -m pip install ziglang==0.15.2
-          maturin build --release --locked --zig --target "$(uname -m)-unknown-linux-gnu" --compatibility manylinux2014 --out dist
+          maturin build -i python --release --locked --zig --target "$(uname -m)-unknown-linux-gnu" --compatibility manylinux2014 --out dist
       - name: Install and grade offline on glibc 2.17
-        if: matrix.floor_image
+        if: matrix.floor_image && matrix.python == '3.10'
         env:
           FLOOR_IMAGE: ${{ matrix.floor_image }}
         run: |
@@ -65,11 +69,27 @@ jobs:
                 /opt/python/$abi/bin/python -I /src/benchmarks/first_verdict.py --wheelhouse /src/dist --trials "$trials" --output "/tmp/$abi.json"
                 cat "/tmp/$abi.json"
               done'
+      - name: Import the free-threaded wheel offline on glibc 2.17
+        if: matrix.floor_image && endsWith(matrix.python, 't')
+        env:
+          FLOOR_IMAGE: ${{ matrix.floor_image }}
+          RUNTIME: ${{ matrix.python }}
+        run: |
+          docker run --rm --network none --volume "$PWD:/src:ro" --workdir /tmp --env RUNTIME "$FLOOR_IMAGE" bash -euc '
+            test "$(getconf GNU_LIBC_VERSION)" = "glibc 2.17"
+            minor="${RUNTIME#3.}"
+            tag="cp3${minor%t}"
+            py="/opt/python/$tag-${tag}t/bin/python"
+            "$py" -Im pip install --no-index --no-deps /src/dist/*.whl
+            "$py" -IWerror::RuntimeWarning -c "import sys; assert not sys._is_gil_enabled(); import verimath; assert not sys._is_gil_enabled(); assert verimath.verify(\"1/2\", \".5\").equivalent"'
       - run: python -c "import glob,subprocess,sys;subprocess.check_call([sys.executable,'-m','pip','install',glob.glob('dist/*.whl')[0]])"
+      - name: Check that importing the wheel keeps the GIL disabled
+        if: endsWith(matrix.python, 't')
+        run: python -IWerror::RuntimeWarning -c "import sys; assert not sys._is_gil_enabled(); import verimath; assert not sys._is_gil_enabled()"
       - run: python -m pytest -q tests
       - run: python -X utf8 -m doctest docs/python.md
       - name: Import and grade an OpenR1 Parquet shard
-        if: matrix.os == 'ubuntu-latest'
+        if: matrix.os == 'ubuntu-latest' && !endsWith(matrix.python, 't')
         run: |
           python -m pip install "pyarrow==20.0.0"
           python -m pytest -q tests/test_openr1.py
@@ -96,7 +116,7 @@ jobs:
           python -m pip install dist/*.tar.gz nbclient ipykernel
           python -I tests/check_sdist.py dist/*.tar.gz
       - name: Make the tested wheel available for download
-        if: matrix.python == '3.10' && github.ref == 'refs/heads/main'
+        if: (matrix.python == '3.10' || endsWith(matrix.python, 't')) && github.ref == 'refs/heads/main'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           path: dist/*.whl

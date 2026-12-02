@@ -89,6 +89,8 @@ Source and CI wheels from RC31 onward can grade original GSM8K keys and model so
 | Ordered parallel JSONL grading and hash answer headings | — | Yes |
 | Linux wheels | x86-64, glibc 2.34+ | x86-64 and ARM64, glibc 2.17+ |
 
+On free-threaded CPython, use an RC33 CI wheel. Choose `cp314-cp314t` for 3.14t or `cp315-abi3.abi3t` for 3.15t. [Installation and threading measurements](benchmarks/free-threaded.md)
+
 To build from source, install from a checkout with Rust and a native linker using `python -m pip install .`. For the standalone Rust CLI, use `cargo install --path . --locked`. To use a built wheel, open a successful main CI run, download the artifact for your platform and install the downloaded `.whl` file with pip. GitHub requires sign-in for CI downloads. [Main builds](https://github.com/hsreika/VeriMath/actions/workflows/ci.yml?query=branch%3Amain) · [Math semantics and limits](docs/semantics.md) · [Python API](docs/python.md)
 
 ## Use in evaluation and training

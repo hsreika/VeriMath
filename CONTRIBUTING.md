@@ -30,9 +30,11 @@ CI builds the distributable CPython ABI3 wheels on native x86-64 and ARM64 Linux
 On either Linux architecture, reproduce the wheel build with a Rust toolchain and the following commands. The local installation benchmark prints timings and checks the installed wheel's SHA-256.
 
 ~~~sh
-python -m pip install "maturin>=1.9,<2" ziglang==0.15.2
-maturin build --release --locked --zig --target "$(uname -m)-unknown-linux-gnu" --compatibility manylinux2014 --out dist
+python -m pip install "maturin>=1.15,<2" ziglang==0.15.2
+maturin build -i python --release --locked --zig --target "$(uname -m)-unknown-linux-gnu" --compatibility manylinux2014 --out dist
 python benchmarks/first_verdict.py --wheelhouse dist --output first-verdict.json
 ~~~
+
+Select a 3.14t or 3.15t interpreter with `-i` for a free-threaded wheel. CI installs each wheel on its corresponding interpreter, checks the GIL state around import, and runs the Python tests. Linux also checks the free-threaded import offline in the glibc 2.17 image. [Compatibility and concurrency benchmark](benchmarks/free-threaded.md)
 
 The CI job records individual installation and first-verdict times in its log. The verify workflow contains the runtime image digests and the offline Docker invocation. [Verify workflow](https://github.com/hsreika/VeriMath/blob/main/.github/workflows/ci.yml) · [PyPA manylinux images](https://github.com/pypa/manylinux) · [Maturin distribution guide](https://www.maturin.rs/distribution)

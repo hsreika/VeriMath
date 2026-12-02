@@ -349,7 +349,10 @@ impl PyVerifier {
 
     /// Grade (expected, actual) pairs in order. A rejected batch raises VerificationError.
     fn verify_batch(&self, py: Python<'_>, pairs: &Bound<'_, PyList>) -> PyResult<Vec<PyVerdict>> {
-        if pairs.len() > MAX_BATCH {
+        // Copy at most one extra reference so admission and conversion see the same
+        // list contents even when another Python thread replaces the caller's rows.
+        let snapshot = pairs.get_slice(0, MAX_BATCH + 1);
+        if snapshot.len() > MAX_BATCH {
             return Err(error(
                 py,
                 Verdict {
@@ -363,7 +366,7 @@ impl PyVerifier {
         }
         // Strong references keep strings alive across detachment, including if a
         // different Python thread replaces elements of the caller's mutable list.
-        let owned: Vec<(Py<PyString>, Py<PyString>)> = pairs.extract()?;
+        let owned: Vec<(Py<PyString>, Py<PyString>)> = snapshot.extract()?;
         let mut code_points = 0usize;
         for (a, b) in &owned {
             code_points = code_points
@@ -438,7 +441,7 @@ fn _run_cli(py: Python<'_>, args: Vec<String>) -> PyResult<u8> {
     Ok(py.detach(|| verimath::run_cli(&args))?)
 }
 
-#[pymodule(gil_used = true)]
+#[pymodule(gil_used = false)]
 fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add("_MAX_BATCH", MAX_BATCH)?;
     m.add("_MAX_BATCH_BYTES", MAX_BATCH_BYTES)?;

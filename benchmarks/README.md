@@ -63,6 +63,10 @@ python benchmarks/rust_consumer.py target/package/verimath-0.1.0-rc.24.crate --t
 
 The JSON records the archive measured before adding the report and recording, the consumer lockfile digest, compiler version, per-trial timings and executable sizes.
 
+## Free-threaded CPython
+
+Compare one Python caller, four Python callers and native batches on regular and free-threaded builds of the same CPython version. [Results and reproduction](free-threaded.md)
+
 ## Streaming Python datasets
 
 Compare time to first verdict, total elapsed time and traced Python memory across scalar, eager and streaming grading on original model responses. [Full results and reproduction](stream.md)
