@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.0-rc.24
+
+- Embed VeriMath with `default-features = false` to build the Rust grading library without the JSON CLI dependencies. Enable `serde` for serializable verdicts and membership witnesses.
+- Propagate preparation and batch errors with `?` into a standard Rust error type. Printing a verdict shows its status and diagnostic message. [Runnable Rust guide](docs/rust.md)
+
 ## 0.1.0-rc.23
 
 - Grade integer and decimal coefficients written next to the declared real variable, including `2x^2` and `.5n`. Ambiguous division still requires an explicit operator. [Python examples](docs/python.md#declaring-the-problems-variable) · [Field evaluation](benchmarks/literal-coefficients.md)

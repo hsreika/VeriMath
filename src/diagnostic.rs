@@ -1,4 +1,4 @@
-use std::fmt::Write;
+use std::fmt::{self, Write};
 
 use unicode_width::UnicodeWidthStr;
 
@@ -18,11 +18,19 @@ pub(crate) fn visible(text: &str) -> String {
     out
 }
 
+impl fmt::Display for Verdict {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "[{}] {}", self.status.as_str(), self.message)
+    }
+}
+
+impl std::error::Error for Verdict {}
+
 impl Verdict {
     /// Render a human-readable diagnostic. Pass the original operands to show
     /// a bounded excerpt at the UTF-8 byte offset, when one is available.
     pub fn explain(&self, expected: Option<&str>, actual: Option<&str>) -> String {
-        let mut out = format!("[{}] {}", self.status.as_str(), self.message);
+        let mut out = self.to_string();
         if let Some(witness) = self.witness {
             write!(out, "\n  witness: {witness}").unwrap();
         }

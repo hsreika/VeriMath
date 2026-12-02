@@ -1,0 +1,119 @@
+{
+  "archive": "verimath-0.1.0-rc.24.crate",
+  "archive_sha256": "76ade1ae2858bc326f95a69735d024d04752dae4cb8ec41674335010d25c38be",
+  "consumer_lock_sha256": "3c9478b04e00938df98761a55a30f983f24b0d0fc97e33872a3df23c5f065bd7",
+  "platform": "Windows-11-10.0.26200-SP0",
+  "machine": "AMD64",
+  "processor": "AMD64 Family 25 Model 116 Stepping 1, AuthenticAMD",
+  "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)\nbinary: rustc\ncommit-hash: 20ddd01716a87c0fcf06ae4752d85a4abc15bcdf\ncommit-date: 2026-11-25\nhost: x86_64-pc-windows-msvc\nrelease: 1.100.1\nLLVM version: 23.1.5",
+  "cargo": "cargo 1.100.1 (3acc79c0c 2026-11-05)",
+  "external_packages": {
+    "default": [
+      "autocfg v1.5.1",
+      "crossbeam-deque v0.8.8",
+      "crossbeam-epoch v0.9.21",
+      "crossbeam-utils v0.8.23",
+      "either v1.19.0",
+      "itoa v1.0.19",
+      "memchr v2.8.3",
+      "num-bigint v0.4.8",
+      "num-integer v0.1.47",
+      "num-rational v0.4.2",
+      "num-traits v0.2.19",
+      "proc-macro2 v1.0.107",
+      "quote v1.0.47",
+      "rayon v1.12.0",
+      "rayon-core v1.13.0",
+      "serde v1.0.229",
+      "serde_core v1.0.229",
+      "serde_derive v1.0.229",
+      "serde_json v1.0.154",
+      "syn v3.0.10",
+      "unicode-ident v1.0.27",
+      "unicode-width v0.2.3",
+      "zmij v1.0.23"
+    ],
+    "library": [
+      "autocfg v1.5.1",
+      "crossbeam-deque v0.8.8",
+      "crossbeam-epoch v0.9.21",
+      "crossbeam-utils v0.8.23",
+      "either v1.19.0",
+      "num-bigint v0.4.8",
+      "num-integer v0.1.47",
+      "num-rational v0.4.2",
+      "num-traits v0.2.19",
+      "rayon v1.12.0",
+      "rayon-core v1.13.0",
+      "unicode-width v0.2.3"
+    ],
+    "serde": [
+      "autocfg v1.5.1",
+      "crossbeam-deque v0.8.8",
+      "crossbeam-epoch v0.9.21",
+      "crossbeam-utils v0.8.23",
+      "either v1.19.0",
+      "num-bigint v0.4.8",
+      "num-integer v0.1.47",
+      "num-rational v0.4.2",
+      "num-traits v0.2.19",
+      "proc-macro2 v1.0.107",
+      "quote v1.0.47",
+      "rayon v1.12.0",
+      "rayon-core v1.13.0",
+      "serde v1.0.229",
+      "serde_core v1.0.229",
+      "serde_derive v1.0.229",
+      "syn v3.0.10",
+      "unicode-ident v1.0.27",
+      "unicode-width v0.2.3"
+    ]
+  },
+  "trials": [
+    {
+      "trial": 1,
+      "mode": "default",
+      "seconds": 52.908,
+      "executable_bytes": 724480
+    },
+    {
+      "trial": 1,
+      "mode": "library",
+      "seconds": 30.355,
+      "executable_bytes": 719872
+    },
+    {
+      "trial": 2,
+      "mode": "library",
+      "seconds": 26.715,
+      "executable_bytes": 719872
+    },
+    {
+      "trial": 2,
+      "mode": "default",
+      "seconds": 57.109,
+      "executable_bytes": 724480
+    },
+    {
+      "trial": 3,
+      "mode": "default",
+      "seconds": 57.552,
+      "executable_bytes": 724480
+    },
+    {
+      "trial": 3,
+      "mode": "library",
+      "seconds": 27.579,
+      "executable_bytes": 719872
+    }
+  ],
+  "output": [
+    "[equivalent] identical polynomial coefficients",
+    "[not_equivalent] polynomial coefficients differ",
+    "[unsupported_expression] division by a nonconstant would require a domain analysis"
+  ],
+  "median_seconds": {
+    "default": 57.109,
+    "library": 27.579
+  }
+}

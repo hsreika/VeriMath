@@ -29,6 +29,17 @@ jobs:
       - run: cargo fmt --all -- --check
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo test --workspace --locked
+      - name: Test the Rust library feature combinations
+        if: matrix.os == 'ubuntu-latest' && matrix.python == '3.13'
+        run: |
+          cargo test --locked -p verimath --no-default-features
+          cargo test --locked -p verimath --no-default-features --features serde
+      - name: Build and run the Rust guide from the packaged crate
+        if: matrix.python == '3.10'
+        shell: bash
+        run: |
+          cargo package --locked --no-verify -p verimath
+          python benchmarks/rust_consumer.py target/package/verimath-*.crate --trials 1
       - run: python -m pip install "maturin>=1.9,<2" pytest hypothesis sympy
       - if: matrix.floor_image == ''
         run: maturin build --release --locked --out dist

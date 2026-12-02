@@ -5,7 +5,7 @@ resolver = "2"
 
 [package]
 name = "verimath"
-version = "0.1.0-rc.23"
+version = "0.1.0-rc.24"
 edition = "2024"
 license = "Apache-2.0"
 description = "Rust-native mathematical answer verification for model evaluation and training, with exact grading and structured diagnostics"
@@ -13,17 +13,29 @@ readme = "README.md"
 repository = "https://github.com/hsreika/VeriMath"
 include = ["/src/**", "/Cargo.toml", "/Cargo.lock", "/README.md", "/LICENSE", "/THIRD-PARTY-NOTICES.txt", "/docs/**", "/tests/*.rs", "/fixtures/*.json", "/examples/quickstart.ipynb", "/examples/*.py", "/examples/*.jsonl", "/examples/*.cast", "/research/*.py", "/research/*.md", "/research/*.json", "/benches/*.rs", "/benchmarks/*.md", "/benchmarks/*.json", "/benchmarks/*.py", "/benchmarks/*.txt", "/CONTRIBUTING.md", "/SECURITY.md", "/CHANGELOG.md"]
 
+[features]
+default = ["cli"]
+cli = ["serde", "dep:serde_json"]
+serde = ["dep:serde"]
+
+[[bin]]
+name = "verimath"
+path = "src/bin/verimath.rs"
+required-features = ["cli"]
+
 [dependencies]
 num-bigint = "0.4"
 num-integer = "0.1"
 num-rational = "0.4"
 num-traits = "0.2"
 rayon = "1"
-serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+serde = { version = "1", features = ["derive"], optional = true }
+serde_json = { version = "1", optional = true }
 unicode-width = { version = "0.2", default-features = false }
 
 [dev-dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
 allocation-counter = "0.8.1"
 
 [[bench]]

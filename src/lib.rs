@@ -1,8 +1,9 @@
-//! Bounded, exact mathematical answer verification for scalar, predicate and collection answers.
+#![doc = include_str!("../docs/rust.md")]
 #![forbid(unsafe_code)]
 mod algebra;
 mod budget;
 mod choice;
+#[cfg(feature = "cli")]
 mod cli;
 mod constant;
 mod diagnostic;
@@ -18,18 +19,23 @@ use std::collections::{BTreeSet, VecDeque};
 use std::sync::{Arc, Mutex, OnceLock, atomic::AtomicBool};
 
 use rayon::{ThreadPool, ThreadPoolBuilder, prelude::*};
-use serde::Serialize;
 
 use algebra::Poly;
 use budget::Budget;
 pub use budget::{Limits, MAX_INPUT_BYTES};
 #[doc(hidden)]
+#[cfg(feature = "cli")]
 pub use cli::run_cli;
 pub use relation::MembershipWitness;
 use relation::Solution;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "snake_case")]
+/// The mathematical decision or the reason verification could not decide.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(
+    feature = "serde",
+    derive(serde::Serialize),
+    serde(rename_all = "snake_case")
+)]
 pub enum Status {
     Equivalent,
     NotEquivalent,
@@ -58,7 +64,9 @@ impl Status {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+/// A grading outcome with a diagnostic and optional location in the original input.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
 pub struct Verdict {
     pub status: Status,
     pub message: &'static str,
@@ -78,6 +86,7 @@ impl Verdict {
             witness: None,
         }
     }
+    /// Return the mathematical decision, or `None` if verification was ungraded.
     pub fn equivalent(&self) -> Option<bool> {
         match self.status {
             Status::Equivalent => Some(true),
@@ -229,6 +238,7 @@ impl Domain {
         }
     }
 
+    #[cfg(feature = "cli")]
     fn with_options(
         &self,
         variable: Option<char>,
@@ -573,6 +583,8 @@ impl Verifier {
         &self.0.config.limits
     }
 
+    /// Parse and retain a strict reference for repeated grading.
+    /// An invalid reference returns its diagnostic as an error.
     pub fn prepare(&self, expected: &str) -> Result<Prepared, Verdict> {
         self.prepare_inner(expected, None)
     }
@@ -654,6 +666,8 @@ impl Verifier {
         }
     }
 
+    /// Grade a batch in input order. Each admitted pair receives its own verdict.
+    /// A batch that exceeds the input limits or cannot be admitted returns an error.
     pub fn verify_batch(&self, pairs: &[(&str, &str)]) -> Result<Vec<Verdict>, Verdict> {
         if pairs.len() > MAX_BATCH {
             return Err(Fault::limit("batch exceeds 4096 pairs").on("batch"));

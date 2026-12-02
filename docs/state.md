@@ -2,6 +2,8 @@
 
 ## Current source build
 
+RC24 adds a tested path for embedding the library from Cargo. The native example prepares a key, grades an extracted completion, and prints ordered batch decisions. Each supported CI architecture builds and runs it from the packaged crate. [Rust guide](rust.md) · [Clean build benchmark](../benchmarks/README.md#embedding-the-rust-library)
+
 RC23 accepts literal coefficients on the question’s declared variable. All 30 field decisions agreed with independent coefficient comparison. One of the two natural differences identified a wrong dataset key. [Cases, timings and recording](../benchmarks/literal-coefficients.md)
 
 The README now identifies which capabilities ship in the public wheel and gives an isolated one-command CLI trial. On Windows, the median first verdict with an empty uv cache was 1.55 s, and the repeat took 0.51 s. [Method, measurements and recording](../benchmarks/README.md#one-command-cli-trial)

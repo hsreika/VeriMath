@@ -35,6 +35,8 @@ Both CLI invocations print the same verdict. For a single pair the exit code is 
 
 To try the Python API in your browser, open the [editable Colab notebook](https://colab.research.google.com/github/hsreika/VeriMath/blob/main/examples/quickstart.ipynb). [Read the notebook on GitHub](examples/quickstart.ipynb) · [Installation timings and recordings](benchmarks/README.md#time-to-first-verdict)
 
+**Use the Rust library.** Add VeriMath as a Cargo dependency to grade directly in a Rust application. The library-only configuration includes parallel batches and prepared references. [Runnable Rust quick start and Cargo features](docs/rust.md)
+
 ## Grade model answers
 
 Use `Verifier(completion=True)` when a submission includes working. It looks for a declared final answer or a terminal box. The answer key always uses strict parsing. For a prompt you control, `extraction="final_line"` requires an explicit final answer line and allows intermediate boxes earlier in the response. [Extraction rules](docs/python.md#grading-a-final-answer-line)
@@ -64,7 +66,7 @@ The first command writes two matches, one mismatch and one ungraded answer, pres
 
 ## Choose a build
 
-| Capability | Public RC14 | Current main (RC23) |
+| Capability | Public RC14 | Current main (RC24) |
 | --- | --- | --- |
 | Fractions, exact square-root constants, single-variable polynomials and affine solution sets | Yes | Yes |
 | Question-declared tuples, sets, intervals, variables and multiple-choice labels | Yes | Yes |

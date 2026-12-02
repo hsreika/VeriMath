@@ -53,7 +53,8 @@ pub(crate) struct Solution {
 }
 
 /// An exact point in the symmetric difference of two real solution sets.
-#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
 pub struct MembershipWitness {
     pub variable: char,
     /// Reduced rational, written as an integer or a numerator/denominator pair.

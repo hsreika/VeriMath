@@ -219,6 +219,7 @@ fn depth_ceiling_and_batch_order_hold_on_worker_stacks() {
     }
 }
 
+#[cfg(feature = "cli")]
 #[test]
 fn native_cli_batch_keeps_processing_after_a_record_error() {
     use std::io::Write;
@@ -254,6 +255,7 @@ fn native_cli_batch_keeps_processing_after_a_record_error() {
     );
 }
 
+#[cfg(feature = "cli")]
 #[test]
 fn cli_distinguishes_mismatch_from_undecided() {
     for (actual, code) in [("0", 0), ("x", 1), ("1/0", 2)] {
@@ -319,4 +321,31 @@ fn inspection_preserves_a_decision_when_optional_work_runs_out() {
         }
     }
     assert!(saw_limited && saw_witness);
+}
+
+#[test]
+fn propagated_preparation_error_keeps_its_structured_verdict() {
+    fn prepare() -> Result<verimath::Prepared, Box<dyn std::error::Error + Send + Sync>> {
+        Ok(Verifier::default().prepare("1/0")?)
+    }
+    let error = prepare().err().expect("undefined reference");
+    let verdict = error.downcast_ref::<verimath::Verdict>().unwrap();
+    assert_eq!(verdict.status, Status::Inconclusive);
+    assert_eq!(verdict.side, Some("expected"));
+    assert_eq!(verdict.offset, Some(1));
+    assert_eq!(error.to_string(), "[inconclusive] division by zero");
+}
+
+#[cfg(feature = "serde")]
+#[test]
+fn serde_preserves_verdict_and_membership_fields() {
+    let (verdict, point) = Verifier::default().inspect("x<2", "x<=2");
+    let value = serde_json::to_value(&verdict).unwrap();
+    assert_eq!(value["status"], "not_equivalent");
+    assert_eq!(value["message"], verdict.message);
+    assert!(value["offset"].is_null());
+    assert_eq!(
+        serde_json::to_value(point.unwrap()).unwrap(),
+        serde_json::json!({"variable":"x", "value":"2", "in_expected":false, "in_actual":true})
+    );
 }

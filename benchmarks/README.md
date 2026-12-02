@@ -36,6 +36,25 @@ The RC22 CI wheels installed on native x86-64 and ARM64 Linux with glibc 2.17. E
 
 Each table entry is a median of three fresh environments on one GitHub-hosted runner. CPython 3.11 through 3.14 had one trial each. Pip installed a local SHA-256-checked wheel with its cache disabled inside a container with networking disabled. Totals include environment creation, pip installation and the first CLI comparison. The wheel build, container pull and subsequent corpus checks are outside the timed interval. Runner variation and interpreter startup both affect these numbers. The terminal replay uses the original timestamps from the ARM64 job on CPython 3.15.2. [All timings, wheel hashes and runtime images](linux-wheel-install.json) · [Terminal replay](../examples/linux-wheel.cast) · [Reproduction instructions](../CONTRIBUTING.md#linux-wheels)
 
+## Embedding the Rust library
+
+The [Rust quick start](../docs/rust.md) built and ran as an independent Cargo application against the packaged RC24 crate. The same program verified a prepared answer and printed all three expected batch outcomes in every run. [Raw times and dependency lists](rust-consumer-windows.json) · [Recorded terminal session](../examples/rust-consumer.cast)
+
+| Rust dependency features | External build and runtime packages | Median clean release build | Range over three builds | Application executable |
+| --- | ---: | ---: | ---: | ---: |
+| Default | 23 | 57.109 s | 52.908–57.552 s | 724,480 bytes |
+| `default-features = false` | 12 | 27.579 s | 26.715–30.355 s | 719,872 bytes |
+
+Windows 11 x64, Ryzen 7 7840HS, 16 logical processors, Rust 1.100.1 MSVC. The timer surrounds `cargo build --release --locked --offline` with a fresh target directory each time. The two configurations alternate first position. The dependency fetch, program execution and output checks fall outside the timer. Compiler wrappers and incremental builds were disabled. Filesystem caches could persist. The package count includes unique normal and build dependencies and excludes the application and VeriMath. The optional Serde configuration resolved 19 external packages. Only the default and library-only configurations were timed. These measurements describe compiling an application and do not measure grading throughput.
+
+To reproduce, run `cargo package --locked -p verimath` on a clean checkout. Pass its archive to the runner with a recent Python 3.10+ patch release and a Rust toolchain in your path.
+
+~~~sh
+python benchmarks/rust_consumer.py target/package/verimath-0.1.0-rc.24.crate --trials 3 --output rust-build.json
+~~~
+
+The JSON records the archive measured before adding the report and recording, the consumer lockfile digest, compiler version, per-trial timings and executable sizes.
+
 ## Grading workloads
 
 The [polynomial coefficient evaluation](literal-coefficients.md) checks 30 full model responses containing ordinary coefficient notation such as `2n`. It includes independent checks of both natural disagreements.
