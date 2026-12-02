@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-rc.21
+
+- Rescore a saved Inspect AI evaluation with the optional `verimath/math_answer` scorer. Logs retain candidate abstentions and their diagnostics. [Usage](docs/inspect.md) · [Benchmark](benchmarks/inspect-saved-eval.md)
+
 ## 0.1.0-rc.20
 
 - Grade exact π and square-root expressions against an explicit absolute tolerance, including quantities with units. Ambiguous boundary comparisons refine within the configured budgets. [Examples](docs/python.md#grading-with-an-absolute-tolerance) · [Independent evaluation](benchmarks/certified-tolerance.md)

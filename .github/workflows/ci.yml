@@ -26,11 +26,17 @@ jobs:
       - run: python -c "import glob,subprocess,sys;subprocess.check_call([sys.executable,'-m','pip','install',glob.glob('dist/*.whl')[0]])"
       - run: python -m pytest -q tests
       - run: python -X utf8 -m doctest docs/python.md
+      - name: Rescore a saved Inspect AI evaluation
+        if: matrix.os == 'ubuntu-latest' && matrix.python == '3.13'
+        run: |
+          python -m pip install "inspect-ai==0.3.294"
+          python -m pytest -q tests/test_inspect_ai.py
       - name: Check typing and execute the quick start from the source distribution
         if: matrix.os == 'ubuntu-latest' && matrix.python == '3.13'
         run: |
           python -m pip install mypy==2.4.1
           python -m mypy --strict --python-version 3.10 tests/typing_api.py
+          python -m mypy --strict --follow-imports=silent python/verimath/inspect_ai.py
           maturin sdist --out dist
           python -m venv "$RUNNER_TEMP/source-env"
           source "$RUNNER_TEMP/source-env/bin/activate"

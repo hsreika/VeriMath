@@ -4,12 +4,18 @@ build-backend = "maturin"
 
 [project]
 name = "verimath"
-version = "0.1.0rc20"
+version = "0.1.0rc21"
 requires-python = ">=3.10"
 description = "Exact mathematical answer verification for polynomials and affine relations"
 license = "Apache-2.0"
 license-files = ["LICENSE", "THIRD-PARTY-NOTICES.txt"]
 readme = "README.md"
+
+[project.optional-dependencies]
+inspect = ["inspect-ai>=0.3.294"]
+
+[project.entry-points.inspect_ai]
+verimath = "verimath.inspect_ai"
 
 [project.scripts]
 verimath = "verimath.__main__:main"

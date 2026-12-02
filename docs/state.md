@@ -2,6 +2,8 @@
 
 ## Current source build
 
+RC21 adds an optional Inspect AI scorer for saved evaluation logs. Both VeriMath and Inspect math agreed with 24 reviewed OpenR1 integer pairs. Their median rescoring times were 97.08 ms and 285.00 ms on Windows x64. [Results and recording](../benchmarks/inspect-saved-eval.md)
+
 RC20 accepts explicit absolute-error rubrics for π and radical expressions. All five eligible rounded-key examples on two OpenR1 shards and 192 boundary controls agreed with independent Arb arithmetic. [Benchmark and recording](../benchmarks/certified-tolerance.md)
 
 RC19 grades exact constants involving π. The reviewed OpenR1 sample gained three matches. A 2,048-response replay retained all 910 prior decisions and added ten. One mathematically correct geometry answer rounded to its decimal key and received an exact mismatch. [Evaluation and recording](../benchmarks/pi-constants.md)

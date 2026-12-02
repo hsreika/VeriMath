@@ -130,6 +130,14 @@ The released wheel also accepts the answer type supplied by a question. `Verifie
 
 ## Use in evaluation
 
+With the RC21 source build, add math grades to an existing Inspect AI log in one command. Incorrect answers count toward accuracy. Unsupported submissions stay visible as unscored samples.
+
+~~~sh
+inspect score original.eval --scorer verimath/math_answer --model mockllm/model --action append --output-file graded.eval
+~~~
+
+[Install the optional scorer and try a three-answer log](docs/inspect.md) · [Timings on 24 reviewed OpenR1 answers](benchmarks/inspect-saved-eval.md)
+
 The wheel includes a reward function for TRL. Pass it to `GRPOTrainer(reward_funcs=...)` and add a `ground_truth` column to your dataset. Try the callback directly with the same inputs the trainer supplies.
 
 ~~~python
