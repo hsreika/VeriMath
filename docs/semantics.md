@@ -55,17 +55,24 @@ For each finite endpoint, the verifier records how many intervals cover the poin
 
 ## Declaring the answer type
 
-By default, `(0,1)` can mean an open interval or an ordered pair. Set `answer_type` from the question or trusted dataset metadata. It governs both reference and candidate, including prepared references. The supported settings are `auto` (the default), `interval`, `tuple` and `set`. A choice alphabet selects a separate domain.
+By default, `(0,1)` can mean an open interval or an ordered pair. Set `answer_type` from the question or trusted dataset metadata. It governs both reference and candidate, including prepared references. The supported settings are `auto` (the default), `interval`, `ratio`, `tuple` and `set`. A choice alphabet selects a separate domain.
 
 | Type | Accepted answers | Equality |
 | --- | --- | --- |
 | `interval` | Bare intervals, unions, supported real predicates, `∅`, `\emptyset` or `\varnothing` | Identical membership on the real line, including each endpoint |
+| `ratio` | Up to 64 ordered nonnegative rational parts separated by colons, or a rational quotient | Equal after dividing each vector by its first positive part |
 | `tuple` | Parenthesized comma-separated constants, including `()` and the singleton `(v,)` | Equal length and equal values at every index |
 | `set` | Finite constants in `{…}` or `\{…\}`, or an empty-set symbol | Each value in either set occurs in the other |
 
 Intervals use the existing rational-endpoint grammar and may use a declared variable in predicates. In tuples and finite sets each entry is a real constant in the rational and square-root grammar. Each value has a unique square-free coefficient representation. Tuple comparison uses that representation component by component. A finite set stores each distinct representation once. Its internal sort order has no mathematical significance.
 
 Collection entries use commas. A tuple permits a trailing comma. Braces distinguish singleton sets from scalars. Parenthesized tuples and escaped set braces accept matched TeX sizing delimiters. Nested collections, variables within entries, bare comma lists and set-builder expressions are outside this fragment. Each input may contain at most 64 entries before duplicate removal. The entire operand shares its token, work, depth and byte budgets. An undefined entry leaves the entire answer ungraded. [Usage examples](python.md#declaring-the-answer-type)
+
+### Ordered ratios
+
+The declared `ratio` type accepts 2–64 parts separated by `:`, `∶` or `\colon`. Each part is a defined nonnegative rational expression. Parentheses and arithmetic may appear inside a part. A single rational value q denotes the two-part vector (q, 1). Thus 3/5 and 3:5 agree. A vector such as 1:0 is valid. The quotient 1/0 is undefined.
+
+Two nonzero vectors denote the same proportions precisely when they have the same length and one is a positive scalar multiple of the other. Dividing each entry by the first positive entry produces a unique representative, including when leading parts are zero. The arithmetic uses reduced rationals and shares the operand's coefficient, work and time limits. An all-zero vector is inconclusive. Negative or irrational parts are outside this type. A question that accepts arbitrary permutations needs a different rubric. [Worked examples](python.md#grading-ordered-ratios)
 
 ## Absolute error
 

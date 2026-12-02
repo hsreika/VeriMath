@@ -188,6 +188,7 @@ enum Value {
     Constant(constant::Constant),
     Predicate(Solution),
     Choice(u8),
+    Ratio(Vec<algebra::Q>),
     Tuple(Vec<constant::Constant>),
     Set(BTreeSet<constant::Constant>),
 }
@@ -198,6 +199,8 @@ pub enum AnswerType {
     #[default]
     Auto,
     Interval,
+    /// Ordered nonnegative rational parts, up to a common positive scale.
+    Ratio,
     Tuple,
     Set,
 }
@@ -209,9 +212,10 @@ impl std::str::FromStr for AnswerType {
         match value {
             "auto" => Ok(Self::Auto),
             "interval" => Ok(Self::Interval),
+            "ratio" => Ok(Self::Ratio),
             "tuple" => Ok(Self::Tuple),
             "set" => Ok(Self::Set),
-            _ => Err("answer_type must be auto, interval, tuple or set"),
+            _ => Err("answer_type must be auto, interval, ratio, tuple or set"),
         }
     }
 }
@@ -431,6 +435,13 @@ fn compare(a: &Value, b: &Value, domain: &Domain, budget: &mut Budget) -> Verdic
         (Value::Predicate(_), Value::Predicate(_)) => {
             Verdict::new(Status::Equivalent, "identical real solution sets")
         }
+        (Value::Ratio(p), Value::Ratio(q)) => {
+            if p == q {
+                Verdict::new(Status::Equivalent, "same ordered proportions")
+            } else {
+                Verdict::new(Status::NotEquivalent, "ratio lengths or proportions differ")
+            }
+        }
         (Value::Tuple(p), Value::Tuple(q)) => {
             if p == q {
                 Verdict::new(Status::Equivalent, "same ordered tuple")
@@ -507,6 +518,8 @@ impl Verifier {
     /// assert_eq!(point.verify("(1,2)", "(2,1)").equivalent(), Some(false));
     /// let range = Verifier::with_answer_type(Config::default(), 't', AnswerType::Interval)?;
     /// assert_eq!(range.verify("(1,2)", "1<t<2").equivalent(), Some(true));
+    /// let mix = Verifier::with_answer_type(Config::default(), 'x', AnswerType::Ratio)?;
+    /// assert_eq!(mix.verify("1:3:5", "2:6:10").equivalent(), Some(true));
     /// # Ok::<(), &'static str>(())
     /// ```
     pub fn with_answer_type(
@@ -725,6 +738,7 @@ impl Prepared {
         let cost = |value: &Value| match value {
             Value::Constant(r) => r.0.len(),
             Value::Choice(_) => 1,
+            Value::Ratio(parts) => parts.len(),
             Value::Quantity { magnitude, .. } => magnitude.size(),
             Value::Scalar(p) => p.0.len(),
             Value::Predicate(s) => s.size(),

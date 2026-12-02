@@ -2,6 +2,8 @@
 
 ## Current source build
 
+RC25 grades ordered ratios and equivalent fractions for two-part answers. On 55 questions selected by their keys, 41 submissions had independently readable numeric answers. Three differed in order from the key. [Field results and recording](../benchmarks/ratios.md)
+
 RC24 adds a tested path for embedding the library from Cargo. The native example prepares a key, grades an extracted completion, and prints ordered batch decisions. Each supported CI architecture builds and runs it from the packaged crate. [Rust guide](rust.md) · [Clean build benchmark](../benchmarks/README.md#embedding-the-rust-library)
 
 RC23 accepts literal coefficients on the question’s declared variable. All 30 field decisions agreed with independent coefficient comparison. One of the two natural differences identified a wrong dataset key. [Cases, timings and recording](../benchmarks/literal-coefficients.md)

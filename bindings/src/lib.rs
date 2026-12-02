@@ -211,7 +211,7 @@ impl PyPrepared {
 /// Set completion=True to accept a terminal boxed answer in candidate text.
 /// Use extraction="final_line" to require a final line beginning "Final answer:".
 /// Set variable to the problem's single real variable (default 'x').
-/// Set answer_type to interval, tuple or set when the question specifies its answer format.
+/// Set answer_type to interval, ratio, tuple or set when the question specifies its answer format.
 /// Set abs_tol="0.01" for an inclusive absolute-error bound on real constants.
 /// For a single-choice question, pass choices="ABCD" with its allowed labels.
 #[pyclass(name = "Verifier", module = "verimath", frozen)]

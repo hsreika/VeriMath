@@ -24,7 +24,7 @@ Supply one UTF-8 JSON object per line. The file is optional. With no file, or wi
 | `extraction` | Optional string. Selects `strict`, `completion` or `final_line` for this row. The command defaults to strict. |
 | `completion` | Optional boolean. Selects completion or strict mode. Supply only one extraction option per row. |
 | `variable` | One lowercase ASCII letter for a real variable. The default math domain uses `x`. |
-| `answer_type` | Selects `auto`, `interval`, `tuple` or `set` for a mathematical question. |
+| `answer_type` | Selects `auto`, `interval`, `ratio`, `tuple` or `set` for a mathematical question. |
 | `abs_tol` | Maximum absolute error as a decimal string. RC20 supports exact submissions containing π and square roots. |
 | `unit` | RC16 source build. Unit of the key and bare numbers, such as `min` or `cm`. RC22 also accepts `percent` and `ratio` for dimensionless answers. |
 | `require_unit` | RC16 source build. Set to `true` to require a unit on the submitted value. |
@@ -37,6 +37,7 @@ For runs prompted to end with exactly one `Final answer: <expression>` line, use
 For a mixed worksheet, declare the question's type in each input record. With `python -m verimath batch` these rows produce a coordinate mismatch, a set match and an interval match, in that order.
 
 ~~~jsonl
+{"id":"mix","answer_type":"ratio","expected":"1:2:3","actual":"2:4:6"}
 {"id":"point","answer_type":"tuple","expected":"(1,2)","actual":"(2,1)"}
 {"id":"roots","answer_type":"set","expected":"{1,2}","actual":"{2,1,2}"}
 {"id":"range","answer_type":"interval","variable":"t","expected":"(0,1)","actual":"0<t<1"}

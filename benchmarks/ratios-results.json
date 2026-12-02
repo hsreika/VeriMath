@@ -1,0 +1,1534 @@
+{
+  "dataset": "open-r1/OpenR1-Math-220k",
+  "revision": "e4e141ec9dea9f8326f4d347be56105859b2bd68",
+  "shards_sha256": [
+    "fc09ca74674fdb9b2586b562ec494b94a80b90a899e3550492b952a213e7e7aa",
+    "9c3aa4f99ccc3c3a9a3ca7e9da5d88335fc4a062e1f2972d9099b7cacf56b7ea"
+  ],
+  "python": "3.12.16",
+  "platform": "Windows-11-10.0.26200-SP0",
+  "input_sha256": "671fe25416b6bfe0ea168413d5cbf9aab983afc83889b799cbaabb7a5230a2a4",
+  "rows": [
+    {
+      "id": [
+        0,
+        433,
+        "f380ee0a-09b2-5a78-bebe-8d8fa8f8c871"
+      ],
+      "expected": "1:3:6",
+      "submitted_parts": null,
+      "label": null
+    },
+    {
+      "id": [
+        0,
+        515,
+        "2e4a6942-dca2-595d-9fc4-a771d39982af"
+      ],
+      "expected": "3:5:7",
+      "submitted_parts": [
+        "3",
+        "5",
+        "7"
+      ],
+      "label": true
+    },
+    {
+      "id": [
+        0,
+        755,
+        "99935922-42c1-5cba-af48-8f968f943cae"
+      ],
+      "expected": "1:3",
+      "submitted_parts": null,
+      "label": null
+    },
+    {
+      "id": [
+        0,
+        1628,
+        "3d9e0cbf-4db7-5b9e-9172-510089f692fc"
+      ],
+      "expected": "1:2",
+      "submitted_parts": null,
+      "label": null
+    },
+    {
+      "id": [
+        0,
+        1970,
+        "c40e09a8-1f91-55b0-834f-bff2554793ad"
+      ],
+      "expected": "1:3",
+      "submitted_parts": [
+        "1",
+        "3"
+      ],
+      "label": true
+    },
+    {
+      "id": [
+        0,
+        1986,
+        "73170599-2e9c-565b-958e-7d79eeb25df4"
+      ],
+      "expected": "1:47",
+      "submitted_parts": null,
+      "label": null
+    },
+    {
+      "id": [
+        0,
+        2153,
+        "f5e9144f-167b-5a2f-b174-c1d92f732f15"
+      ],
+      "expected": "5:6:7",
+      "submitted_parts": [
+        "7",
+        "6",
+        "5"
+      ],
+      "label": false
+    },
+    {
+      "id": [
+        0,
+        3168,
+        "a54fccfd-46d5-5d7d-b6a7-1d00300fac01"
+      ],
+      "expected": "2:1",
+      "submitted_parts": [
+        "2",
+        "1"
+      ],
+      "label": true
+    },
+    {
+      "id": [
+        0,
+        3251,
+        "bebe9115-af06-59bd-b65f-bc21fcd2a97f"
+      ],
+      "expected": "1:2",
+      "submitted_parts": null,
+      "label": null
+    },
+    {
+      "id": [
+        0,
+        4733,
+        "f3e5e5a0-9b22-5b0c-a25c-05446496e3c1"
+      ],
+      "expected": "5:11",
+      "submitted_parts": [
+        "5/11",
+        "1"
+      ],
+      "label": true
+    },
+    {
+      "id": [
+        0,
+        4798,
+        "23129431-383b-5d13-8ae7-d2f566d1e1e8"
+      ],
+      "expected": "1:1",
+      "submitted_parts": null,
+      "label": null
+    },
+    {
+      "id": [
+        0,
+        4849,
+        "35a41e1d-c7d0-5e7e-8baa-bb732bbfddc3"
+      ],
+      "expected": "1:2",
+      "submitted_parts": [
+        "1/2",
+        "1"
+      ],
+      "label": true
+    },
+    {
+      "id": [
+        0,
+        4906,
+        "50381b2d-abaa-589f-b229-61d96377b5c4"
+      ],
+      "expected": "1:3",
+      "submitted_parts": null,
+      "label": null
+    },
+    {
+      "id": [
+        0,
+        4978,
+        "92b96d44-00f3-5b4e-b7de-8afd3f327f0c"
+      ],
+      "expected": "5:3",
+      "submitted_parts": null,
+      "label": null
+    },
+    {
+      "id": [
+        0,
+        5431,
+        "b576e27a-6a55-51f2-a934-ed2ced6a596c"
+      ],
+      "expected": "3:1",
+      "submitted_parts": [
+        "3",
+        "1"
+      ],
+      "label": true
+    },
+    {
+      "id": [
+        0,
+        6275,
+        "a68fae06-fadc-5e1f-aa03-087a614bb0e7"
+      ],
+      "expected": "7:1",
+      "submitted_parts": [
+        "7",
+        "1"
+      ],
+      "label": true
+    },
+    {
+      "id": [
+        0,
+        6426,
+        "1cda9932-6a3c-57c8-ba80-b9071f3af509"
+      ],
+      "expected": "1:4",
+      "submitted_parts": [
+        "1/4",
+        "1"
+      ],
+      "label": true
+    },
+    {
+      "id": [
+        0,
+        6825,
+        "df17600d-34cd-5d68-b282-ca18dbe21538"
+      ],
+      "expected": "6:1",
+      "submitted_parts": [
+        "6",
+        "1"
+      ],
+      "label": true
+    },
+    {
+      "id": [
+        0,
+        6901,
+        "099f3ae5-f6e7-562a-9483-a03296061dbe"
+      ],
+      "expected": "4:3",
+      "submitted_parts": [
+        "4",
+        "3"
+      ],
+      "label": true
+    },
+    {
+      "id": [
+        0,
+        7388,
+        "c45f9f0a-d316-5ecb-81f3-40da006b77c0"
+      ],
+      "expected": "3:4:5",
+      "submitted_parts": null,
+      "label": null
+    },
+    {
+      "id": [
+        0,
+        7416,
+        "0f4facef-5551-564a-826e-c8a24c22a318"
+      ],
+      "expected": "1:2",
+      "submitted_parts": [
+        "1",
+        "2"
+      ],
+      "label": true
+    },
+    {
+      "id": [
+        0,
+        8643,
+        "b2b8033c-af25-518b-8e1c-81a2090120d6"
+      ],
+      "expected": "1:1",
+      "submitted_parts": [
+        "1",
+        "1"
+      ],
+      "label": true
+    },
+    {
+      "id": [
+        0,
+        8727,
+        "96a0c611-34d1-51ae-98ee-d3253b230a8b"
+      ],
+      "expected": "24:24:25",
+      "submitted_parts": [
+        "24",
+        "24",
+        "25"
+      ],
+      "label": true
+    },
+    {
+      "id": [
+        0,
+        9674,
+        "84127acd-d1e5-5c40-befe-0622904120c6"
+      ],
+      "expected": "40:27",
+      "submitted_parts": [
+        "40/27",
+        "1"
+      ],
+      "label": true
+    },
+    {
+      "id": [
+        0,
+        11211,
+        "b4efc5c3-2d27-5571-b1f4-ab28cebb5b0d"
+      ],
+      "expected": "2:1",
+      "submitted_parts": null,
+      "label": null
+    },
+    {
+      "id": [
+        1,
+        206,
+        "47836ce5-a0c4-5f4b-9f99-8e601e2b5f39"
+      ],
+      "expected": "1:2",
+      "submitted_parts": [
+        "1",
+        "2"
+      ],
+      "label": true
+    },
+    {
+      "id": [
+        1,
+        419,
+        "a65268fc-088f-57b2-a830-0ed62700996c"
+      ],
+      "expected": "1:2",
+      "submitted_parts": [
+        "1",
+        "2"
+      ],
+      "label": true
+    },
+    {
+      "id": [
+        1,
+        1452,
+        "efbe64a0-5d84-5fcf-a5aa-2f635df83c91"
+      ],
+      "expected": "2:3",
+      "submitted_parts": null,
+      "label": null
+    },
+    {
+      "id": [
+        1,
+        2002,
+        "488b6e72-9c1a-5c1f-9ec1-73ef81f9e164"
+      ],
+      "expected": "2:1",
+      "submitted_parts": [
+        "2",
+        "1"
+      ],
+      "label": true
+    },
+    {
+      "id": [
+        1,
+        2005,
+        "38fd1333-ee64-5a65-aa54-77d556df6062"
+      ],
+      "expected": "3:1",
+      "submitted_parts": [
+        "3",
+        "1"
+      ],
+      "label": true
+    },
+    {
+      "id": [
+        1,
+        2090,
+        "416dffc2-d668-5c0b-8a5c-db87092e850b"
+      ],
+      "expected": "3:5",
+      "submitted_parts": [
+        "3/5",
+        "1"
+      ],
+      "label": true
+    },
+    {
+      "id": [
+        1,
+        2936,
+        "fa9682eb-a2c9-5d03-a990-641d0d3137a8"
+      ],
+      "expected": "2:5",
+      "submitted_parts": [
+        "2",
+        "5"
+      ],
+      "label": true
+    },
+    {
+      "id": [
+        1,
+        3349,
+        "fa1f5160-42d1-55f3-9ae6-e2ef6368ba9f"
+      ],
+      "expected": "2:1",
+      "submitted_parts": [
+        "2",
+        "1"
+      ],
+      "label": true
+    },
+    {
+      "id": [
+        1,
+        3520,
+        "8dd589b6-02bc-5d31-b1dc-78a1a0eae880"
+      ],
+      "expected": "10:1",
+      "submitted_parts": [
+        "10",
+        "1"
+      ],
+      "label": true
+    },
+    {
+      "id": [
+        1,
+        3591,
+        "30a58fee-46a7-5980-8d01-3cef62dd2fc3"
+      ],
+      "expected": "34:11",
+      "submitted_parts": [
+        "34",
+        "11"
+      ],
+      "label": true
+    },
+    {
+      "id": [
+        1,
+        4091,
+        "e6caecd6-12f5-5ac2-b5d2-0624ae7ece4a"
+      ],
+      "expected": "3:1",
+      "submitted_parts": [
+        "3",
+        "1"
+      ],
+      "label": true
+    },
+    {
+      "id": [
+        1,
+        4102,
+        "99d07d95-e926-54ae-814c-1b787f698b97"
+      ],
+      "expected": "1:4",
+      "submitted_parts": [
+        "4",
+        "1"
+      ],
+      "label": false
+    },
+    {
+      "id": [
+        1,
+        4305,
+        "ef6f1777-5ab1-5e19-8b56-2e868f6b374c"
+      ],
+      "expected": "4:11",
+      "submitted_parts": [
+        "4/11",
+        "1"
+      ],
+      "label": true
+    },
+    {
+      "id": [
+        1,
+        5451,
+        "62a0d66d-592a-50d8-b96a-3bcbc34f2dfc"
+      ],
+      "expected": "35:12",
+      "submitted_parts": [
+        "35/12",
+        "1"
+      ],
+      "label": true
+    },
+    {
+      "id": [
+        1,
+        5748,
+        "9c48b293-22c7-5d72-b7ba-5726bcd2a240"
+      ],
+      "expected": "1:3",
+      "submitted_parts": [
+        "1",
+        "3"
+      ],
+      "label": true
+    },
+    {
+      "id": [
+        1,
+        6103,
+        "352be8be-79c0-558d-b232-5dfc3335cc7a"
+      ],
+      "expected": "3:4",
+      "submitted_parts": [
+        "3",
+        "4"
+      ],
+      "label": true
+    },
+    {
+      "id": [
+        1,
+        6211,
+        "749045b5-abc7-5365-b197-757cc165f210"
+      ],
+      "expected": "20:5:8",
+      "submitted_parts": [
+        "20",
+        "5",
+        "8"
+      ],
+      "label": true
+    },
+    {
+      "id": [
+        1,
+        6489,
+        "6683d34c-ee64-5f15-94f5-d565fb9ad548"
+      ],
+      "expected": "1:2",
+      "submitted_parts": [
+        "1",
+        "2"
+      ],
+      "label": true
+    },
+    {
+      "id": [
+        1,
+        6584,
+        "d8b9f80c-4938-5f96-a84d-514b1195e33e"
+      ],
+      "expected": "1:2",
+      "submitted_parts": null,
+      "label": null
+    },
+    {
+      "id": [
+        1,
+        8233,
+        "e3dfd4f1-5f1c-5012-b9ce-3c0241e0ec77"
+      ],
+      "expected": "3:1",
+      "submitted_parts": [
+        "3",
+        "1"
+      ],
+      "label": true
+    },
+    {
+      "id": [
+        1,
+        8253,
+        "829cd383-35af-5f4d-964c-71a14da7c942"
+      ],
+      "expected": "2:3",
+      "submitted_parts": [
+        "2",
+        "3"
+      ],
+      "label": true
+    },
+    {
+      "id": [
+        1,
+        8981,
+        "607ecf83-4817-53eb-9b9c-a1e06ab6079e"
+      ],
+      "expected": "9:1",
+      "submitted_parts": [
+        "9",
+        "1"
+      ],
+      "label": true
+    },
+    {
+      "id": [
+        1,
+        9087,
+        "b0dcbf46-c5ae-5c36-af08-bc01d88cf960"
+      ],
+      "expected": "1:2",
+      "submitted_parts": [
+        "1/2",
+        "1"
+      ],
+      "label": true
+    },
+    {
+      "id": [
+        1,
+        9358,
+        "02569275-1d8c-5bcf-ad70-3d389ae7a361"
+      ],
+      "expected": "2:3",
+      "submitted_parts": null,
+      "label": null
+    },
+    {
+      "id": [
+        1,
+        9602,
+        "bd69db56-b45a-5932-89d7-38011b9114b5"
+      ],
+      "expected": "2:1",
+      "submitted_parts": [
+        "2",
+        "1"
+      ],
+      "label": true
+    },
+    {
+      "id": [
+        1,
+        9648,
+        "ad211bbe-559f-594a-8981-145c7dbc59e5"
+      ],
+      "expected": "2: 3",
+      "submitted_parts": [
+        "3/2",
+        "1"
+      ],
+      "label": false
+    },
+    {
+      "id": [
+        1,
+        9836,
+        "d9e02095-62b7-570d-aed6-a7887c2bd3ff"
+      ],
+      "expected": "3:4",
+      "submitted_parts": [
+        "3/4",
+        "1"
+      ],
+      "label": true
+    },
+    {
+      "id": [
+        1,
+        9877,
+        "94b0a43f-dced-5248-9044-c5d63aa31bff"
+      ],
+      "expected": "4:5",
+      "submitted_parts": null,
+      "label": null
+    },
+    {
+      "id": [
+        1,
+        10913,
+        "03045bc4-db75-5ea5-9348-3800b7c3a799"
+      ],
+      "expected": "9:8",
+      "submitted_parts": [
+        "9/8",
+        "1"
+      ],
+      "label": true
+    },
+    {
+      "id": [
+        1,
+        10961,
+        "e15637f4-1904-5472-ba44-e53af84bb5d5"
+      ],
+      "expected": "3 : 4",
+      "submitted_parts": [
+        "3/4",
+        "1"
+      ],
+      "label": true
+    }
+  ],
+  "engines": {
+    "rc24_auto": {
+      "version": "0.1.0rc24",
+      "field": {
+        "counts": {
+          "unlabelled_abstention": 14,
+          "ungraded_match": 38,
+          "ungraded_difference": 3
+        },
+        "decisions": [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "controls": {
+        "counts": {
+          "ungraded_match": 55,
+          "ungraded_difference": 55
+        },
+        "decisions": [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "samples_ns": [
+        24500,
+        21500,
+        20700,
+        20400,
+        20600,
+        20800,
+        20600,
+        20600,
+        20500,
+        20500,
+        20400,
+        23600,
+        20900,
+        20800,
+        20700,
+        20900,
+        20200,
+        20700,
+        20800,
+        20400,
+        20800
+      ],
+      "median_ms": 0.0207,
+      "p95_ms": 0.0236
+    },
+    "rc25_auto": {
+      "version": "0.1.0rc25",
+      "field": {
+        "counts": {
+          "unlabelled_abstention": 14,
+          "ungraded_match": 38,
+          "ungraded_difference": 3
+        },
+        "decisions": [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "controls": {
+        "counts": {
+          "ungraded_match": 55,
+          "ungraded_difference": 55
+        },
+        "decisions": [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "samples_ns": [
+        28500,
+        23000,
+        21300,
+        21700,
+        22300,
+        20700,
+        119500,
+        21900,
+        21000,
+        34600,
+        25500,
+        21400,
+        21300,
+        21100,
+        21300,
+        21000,
+        21300,
+        21200,
+        20900,
+        21000,
+        21000
+      ],
+      "median_ms": 0.0213,
+      "p95_ms": 0.0346
+    },
+    "ratio": {
+      "version": "0.1.0rc25",
+      "field": {
+        "counts": {
+          "unlabelled_abstention": 14,
+          "accepted_match": 38,
+          "rejected_difference": 3
+        },
+        "decisions": [
+          null,
+          true,
+          null,
+          null,
+          true,
+          null,
+          false,
+          true,
+          null,
+          true,
+          null,
+          true,
+          null,
+          null,
+          true,
+          true,
+          true,
+          true,
+          true,
+          null,
+          true,
+          true,
+          true,
+          true,
+          null,
+          true,
+          true,
+          null,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          false,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          null,
+          true,
+          true,
+          true,
+          true,
+          null,
+          true,
+          false,
+          true,
+          null,
+          true,
+          true
+        ]
+      },
+      "controls": {
+        "counts": {
+          "accepted_match": 55,
+          "rejected_difference": 55
+        },
+        "decisions": [
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false
+        ]
+      },
+      "samples_ns": [
+        1004800,
+        1180400,
+        949000,
+        892100,
+        1003100,
+        1001400,
+        1060800,
+        1096500,
+        992100,
+        938200,
+        1219800,
+        1148200,
+        1189700,
+        903100,
+        943700,
+        856300,
+        912900,
+        935000,
+        836800,
+        916200,
+        1016400
+      ],
+      "median_ms": 0.9921,
+      "p95_ms": 1.1897
+    },
+    "math-verify": {
+      "version": "0.9.0",
+      "field": {
+        "counts": {
+          "unlabelled_decision": 11,
+          "accepted_match": 38,
+          "unlabelled_abstention": 3,
+          "rejected_difference": 3
+        },
+        "decisions": [
+          false,
+          true,
+          false,
+          false,
+          true,
+          null,
+          false,
+          true,
+          null,
+          true,
+          false,
+          true,
+          false,
+          false,
+          true,
+          true,
+          true,
+          true,
+          true,
+          null,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          false,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          false,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          false,
+          true,
+          true,
+          true,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          true
+        ]
+      },
+      "controls": {
+        "counts": {
+          "incorrect_penalty": 6,
+          "rejected_difference": 55,
+          "accepted_match": 49
+        },
+        "decisions": [
+          false,
+          false,
+          false,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          false,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          false,
+          false,
+          true,
+          false,
+          true,
+          false,
+          false,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          false,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false
+        ]
+      },
+      "samples_ns": [
+        70673700,
+        65877500,
+        81208500,
+        66692500,
+        65604600,
+        67563900,
+        64119200,
+        70150800,
+        69105200,
+        116450800,
+        71269500,
+        64037000,
+        67959700,
+        64834800,
+        69498600,
+        73733000,
+        68873300,
+        70742000,
+        66363800,
+        67987900,
+        74758100
+      ],
+      "median_ms": 68.8733,
+      "p95_ms": 81.2085
+    }
+  }
+}

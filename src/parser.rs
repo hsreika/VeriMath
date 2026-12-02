@@ -1,4 +1,4 @@
-use crate::algebra::{Poly, Q, decimal};
+use crate::algebra::{Poly, Q, checked, decimal};
 use crate::choice;
 use crate::constant::Constant;
 use crate::extraction::extract;
@@ -6,6 +6,7 @@ use crate::relation::{Conjunction, IntervalUnion, Op};
 use crate::term::{Arithmetic, Term};
 use crate::tolerance::Magnitude;
 use crate::{AnswerType, Budget, Domain, Extraction, Fault, Value};
+use num_traits::{One, Signed, Zero};
 
 const TEX_INFIX: &[(&str, Kind<'static>)] = &[
     (r"\cdot", Kind::Mul),
@@ -35,6 +36,7 @@ enum Kind<'a> {
     RBracket,
     Comma,
     Semicolon,
+    Colon,
     EscapedLeftBrace,
     EscapedRightBrace,
     EmptySet,
@@ -121,7 +123,10 @@ fn lex<'a>(
                     match &s[..len] {
                         _ if len == 1
                             && variable == Some(bytes[0] as char)
-                            && !matches!(answer_type, AnswerType::Set | AnswerType::Tuple) =>
+                            && !matches!(
+                                answer_type,
+                                AnswerType::Set | AnswerType::Tuple | AnswerType::Ratio
+                            ) =>
                         {
                             Variable(bytes[0] as char)
                         }
@@ -130,6 +135,7 @@ fn lex<'a>(
                         {
                             EmptySet
                         }
+                        r"\colon" if answer_type == AnswerType::Ratio => Colon,
                         "in" => In,
                         "inf" | r"\infty" => Infinity,
                         "abs" => Abs,
@@ -184,6 +190,7 @@ fn lex<'a>(
                             ']' => RBracket,
                             ',' => Comma,
                             ';' => Semicolon,
+                            ':' | '∶' if answer_type == AnswerType::Ratio => Colon,
                             '∅' if matches!(
                                 answer_type,
                                 AnswerType::Set | AnswerType::Interval
@@ -252,6 +259,9 @@ impl<'a> Parser<'a, '_, '_> {
     }
 
     fn answer(&mut self, answer_type: AnswerType) -> Result<Value, Fault> {
+        if answer_type == AnswerType::Ratio {
+            return self.ratio();
+        }
         if matches!(answer_type, AnswerType::Tuple | AnswerType::Set) {
             return self.collection(answer_type);
         }
@@ -310,6 +320,44 @@ impl<'a> Parser<'a, '_, '_> {
         }
         self.end()?;
         Ok(Value::Predicate(solution.finish(self.budget)?))
+    }
+
+    fn ratio(&mut self) -> Result<Value, Fault> {
+        let start = self.offset();
+        let mut parts = Vec::new();
+        loop {
+            let pos = self.offset();
+            if parts.len() == 64 {
+                return Err(Fault::limit("ratio exceeds 64 parts").at(pos));
+            }
+            let part = self.sum(0)?.constant().map_err(|e| e.at(pos))?;
+            if part.is_negative() {
+                return Err(Fault::unsupported("ratio parts must be nonnegative").at(pos));
+            }
+            parts.push(part);
+            if !self.take(Kind::Colon) {
+                break;
+            }
+        }
+        self.end()?;
+        if parts.len() == 1 {
+            // A quotient q denotes the two-part ratio q:1.
+            parts.push(Q::one());
+        }
+        let Some(pivot) = parts.iter().find(|q| !q.is_zero()).cloned() else {
+            return Err(Fault::new(
+                crate::Status::Inconclusive,
+                "an all-zero ratio has no scale",
+            )
+            .at(start));
+        };
+        if !pivot.is_one() {
+            for part in &mut parts {
+                *part =
+                    checked(std::mem::take(part) / &pivot, self.budget).map_err(|e| e.at(start))?;
+            }
+        }
+        Ok(Value::Ratio(parts))
     }
 
     fn collection(&mut self, answer_type: AnswerType) -> Result<Value, Fault> {

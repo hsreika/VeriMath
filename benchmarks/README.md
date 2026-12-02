@@ -57,6 +57,8 @@ The JSON records the archive measured before adding the report and recording, th
 
 ## Grading workloads
 
+The [ordered ratio evaluation](ratios.md) compares full model responses and controlled changes on 55 OpenR1 questions using exact rational cross products and Math-Verify.
+
 The [polynomial coefficient evaluation](literal-coefficients.md) checks 30 full model responses containing ordinary coefficient notation such as `2n`. It includes independent checks of both natural disagreements.
 
 The [certified tolerance evaluation](certified-tolerance.md) compares five original exact submissions against rounded keys and tests 192 nearby decisions against Arb.

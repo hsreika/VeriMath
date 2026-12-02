@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-rc.25
+
+- Grade ordered ratios with `answer_type="ratio"`. Positive rescaling preserves the answer. A rational quotient can express a two-part ratio. [Usage](docs/python.md#grading-ordered-ratios) · [Field evaluation](benchmarks/ratios.md)
+
 ## 0.1.0-rc.24
 
 - Embed VeriMath with `default-features = false` to build the Rust grading library without the JSON CLI dependencies. Enable `serde` for serializable verdicts and membership witnesses.

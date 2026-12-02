@@ -122,9 +122,15 @@ fuzz_target!(|data: &[u8]| {
             assert_eq!(result.equivalent(), Some(a.abs_diff(*b) <= 1));
         }
     }
-    static TYPED: OnceLock<[Verifier; 3]> = OnceLock::new();
-    let [point, set, interval] = TYPED.get_or_init(|| {
-        [AnswerType::Tuple, AnswerType::Set, AnswerType::Interval].map(|kind| {
+    static TYPED: OnceLock<[Verifier; 4]> = OnceLock::new();
+    let [point, set, interval, ratio] = TYPED.get_or_init(|| {
+        [
+            AnswerType::Tuple,
+            AnswerType::Set,
+            AnswerType::Interval,
+            AnswerType::Ratio,
+        ]
+        .map(|kind| {
             Verifier::with_answer_type(
                 Config {
                     cache_size: 0,
@@ -136,7 +142,12 @@ fuzz_target!(|data: &[u8]| {
             .unwrap()
         })
     });
-    for (grader, reference) in [(point, "(0,1)"), (set, "{0,1}"), (interval, "(0,1)")] {
+    for (grader, reference) in [
+        (point, "(0,1)"),
+        (set, "{0,1}"),
+        (interval, "(0,1)"),
+        (ratio, "0:2:3"),
+    ] {
         let _ = grader.verify(reference, s);
     }
     if let [b'C', a, b, ..] = data {

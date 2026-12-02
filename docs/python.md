@@ -287,6 +287,26 @@ False
 
 Use `python -m verimath --answer-type set "{1,2}" "{2,1}"` for a single pair. Use `"answer_type":"tuple"` in a JSON Lines record for a coordinate question. Each tuple or finite set accepts up to 64 numeric entries. [Full grammar](semantics.md#declaring-the-answer-type) · [Model-answer evaluation](../benchmarks/answer-types.md)
 
+## Grading ordered ratios
+
+Use RC25 or newer when the question specifies relative amounts in a known order. For a recipe that lists flour, sugar and butter in that order, positive rescaling preserves the answer.
+
+~~~pycon
+>>> from verimath import Verifier
+>>> recipe = Verifier(answer_type="ratio").prepare("3:2:1")
+>>> recipe.verify("1.5 : 1 : .5").equivalent
+True
+>>> recipe.verify("2:3:1").equivalent
+False
+>>> Verifier(answer_type="ratio").verify("3:5", r"\frac{3}{5}").equivalent
+True
+>>> recipe.verify("0:0:0").status
+'inconclusive'
+
+~~~
+
+A quotient expresses first part divided by second part. Individual zero parts are allowed. An all-zero list has no proportions. Use this rubric when the order is meaningful. For percentages use `unit="percent"` or `unit="ratio"` according to the question's scale. [Mathematical contract](semantics.md#ordered-ratios) · [Field evaluation](../benchmarks/ratios.md)
+
 ## Using TRL
 
 Pass `choices="ABCD"` to `make_reward` for a rollout of single-choice questions sharing those labels. For mixed datasets, select the grader using the question's declared answer format. A numeric answer and an option letter can be compared only when the dataset supplies a mapping between them.
