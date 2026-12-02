@@ -1,6 +1,6 @@
 """Type-check a consumer of the installed wheel with mypy --strict."""
 from collections.abc import Iterator
-from verimath import MembershipWitness, Prepared, Result, Verifier, verify, verify_iter
+from verimath import MembershipWitness, Prepared, PreparedAnswers, Result, Verifier, verify, verify_iter
 from verimath.trl import RewardFunction, make_reward, make_reward_from_columns
 
 
@@ -10,6 +10,8 @@ def train_score(result: Result) -> float | None:
 
 reference: Prepared = Verifier(variable="t").prepare("1/2")
 verdict: Result = reference.verify("0.5")
+areas: PreparedAnswers = Verifier(unit="cm²").prepare_any(["22", "94"])
+matched_area: tuple[int, Result] = areas.verify("0.0094 m²")
 equivalent: bool | None = verify("x/x", "1").equivalent
 reward: RewardFunction = make_reward(on_ungraded=train_score, variable="t")
 stream: Iterator[Result] = verify_iter((("1", str(i)) for i in range(3)), verifier=Verifier(), batch_size=2)

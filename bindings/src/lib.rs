@@ -1,6 +1,6 @@
 use pyo3::exceptions::{PyException, PyTypeError, PyValueError};
 use pyo3::prelude::*;
-use pyo3::types::{PyList, PyString};
+use pyo3::types::{PyList, PyString, PyTuple};
 use std::time::Duration;
 use verimath::{
     AnswerType, Config, Extraction, Limits, MAX_BATCH, MAX_BATCH_BYTES, MAX_INPUT_BYTES, Prepared,
@@ -8,6 +8,7 @@ use verimath::{
 };
 
 pyo3::create_exception!(_native, VerificationError, PyException);
+const MAX_REFERENCES: usize = 64;
 
 /// A grading decision and its diagnostic. Inspect equivalent for True, False, or None.
 #[pyclass(name = "Result", module = "verimath", frozen)]
@@ -76,8 +77,21 @@ impl PyVerdict {
 }
 
 fn error(py: Python<'_>, verdict: Verdict) -> PyErr {
-    let exc = VerificationError::new_err(verdict.message);
-    match exc.value(py).setattr("result", PyVerdict(verdict)) {
+    reference_error(py, verdict, None)
+}
+
+fn reference_error(py: Python<'_>, verdict: Verdict, index: Option<usize>) -> PyErr {
+    let exc = match index {
+        Some(position) => {
+            VerificationError::new_err(format!("reference {position}: {}", verdict.message))
+        }
+        None => VerificationError::new_err(verdict.message),
+    };
+    let value = exc.value(py);
+    match value
+        .setattr("result", PyVerdict(verdict))
+        .and_then(|()| value.setattr("reference_index", index))
+    {
         Ok(()) => exc,
         Err(e) => e,
     }
@@ -204,6 +218,28 @@ impl PyPrepared {
     /// Compare two prepared answers without parsing either one again.
     fn compare(&self, py: Python<'_>, actual: &PyPrepared) -> PyVerdict {
         PyVerdict(py.detach(|| self.0.compare(&actual.0)))
+    }
+}
+
+/// A validated list of acceptable answers with stable one-based positions.
+#[pyclass(name = "PreparedAnswers", module = "verimath", frozen)]
+struct PyPreparedAnswers {
+    verifier: Verifier,
+    keys: Vec<Prepared>,
+}
+
+#[pymethods]
+impl PyPreparedAnswers {
+    /// Return the one-based reference index and its grading result.
+    fn verify(&self, py: Python<'_>, actual: &Bound<'_, PyString>) -> PyResult<(usize, PyVerdict)> {
+        let actual = match view(actual, self.verifier.limits(), "actual") {
+            Ok(s) => s,
+            Err(verdict) => return Ok((1, PyVerdict(verdict))),
+        };
+        let (index, verdict) = py
+            .detach(|| self.verifier.verify_prepared_any(&self.keys, actual))
+            .map_err(PyValueError::new_err)?;
+        Ok((index + 1, PyVerdict(verdict)))
     }
 }
 
@@ -358,6 +394,42 @@ impl PyVerifier {
             .map_err(|v| error(py, v))
     }
 
+    /// Prepare 1–64 acceptable answers. A rejected key raises VerificationError
+    /// with its one-based reference_index and its original result diagnostic.
+    fn prepare_any(
+        &self,
+        py: Python<'_>,
+        expected: &Bound<'_, PyAny>,
+    ) -> PyResult<PyPreparedAnswers> {
+        let snapshot = if let Ok(list) = expected.cast::<PyList>() {
+            list.get_slice(0, MAX_REFERENCES + 1).to_tuple()
+        } else if let Ok(tuple) = expected.cast::<PyTuple>() {
+            tuple.clone()
+        } else {
+            return Err(PyTypeError::new_err(
+                "expected a list or tuple of reference answers",
+            ));
+        };
+        if !(1..=MAX_REFERENCES).contains(&snapshot.len()) {
+            return Err(PyValueError::new_err("expected 1 to 64 reference answers"));
+        }
+        let mut keys = Vec::with_capacity(snapshot.len());
+        for (index, item) in snapshot.iter().enumerate() {
+            let position = index + 1;
+            let key = item
+                .cast::<PyString>()
+                .map_err(|_| PyTypeError::new_err(format!("reference {position} must be text")))?;
+            let key = view(key, self.0.limits(), "expected")
+                .and_then(|s| py.detach(|| self.0.prepare(s)))
+                .map_err(|v| reference_error(py, v, Some(position)))?;
+            keys.push(key);
+        }
+        Ok(PyPreparedAnswers {
+            verifier: self.0.clone(),
+            keys,
+        })
+    }
+
     fn _verify_prepared_any(
         &self,
         py: Python<'_>,
@@ -369,14 +441,11 @@ impl PyVerifier {
             .iter()
             .map(|item| Ok(item.cast::<PyPrepared>()?.get().0.clone()))
             .collect::<PyResult<Vec<_>>>()?;
-        let actual = match view(actual, self.0.limits(), "actual") {
-            Ok(s) => s,
-            Err(verdict) => return Ok((1, PyVerdict(verdict))),
-        };
-        let (index, verdict) = py
-            .detach(|| self.0.verify_prepared_any(&keys, actual))
-            .map_err(PyValueError::new_err)?;
-        Ok((index + 1, PyVerdict(verdict)))
+        PyPreparedAnswers {
+            verifier: self.0.clone(),
+            keys,
+        }
+        .verify(py, actual)
     }
 
     /// Grade (expected, actual) pairs in order. A rejected batch raises VerificationError.
@@ -475,12 +544,14 @@ fn _run_cli(py: Python<'_>, args: Vec<String>) -> PyResult<u8> {
 
 #[pymodule(gil_used = false)]
 fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
+    m.add("_MAX_REFERENCES", MAX_REFERENCES)?;
     m.add("_MAX_BATCH", MAX_BATCH)?;
     m.add("_MAX_BATCH_BYTES", MAX_BATCH_BYTES)?;
     m.add_class::<PyVerdict>()?;
     m.add_class::<PyMembershipWitness>()?;
     m.add_class::<PyVerifier>()?;
     m.add_class::<PyPrepared>()?;
+    m.add_class::<PyPreparedAnswers>()?;
     m.add("VerificationError", m.py().get_type::<VerificationError>())?;
     m.add_function(wrap_pyfunction!(verify, m)?)?;
     m.add_function(wrap_pyfunction!(_run_cli, m)?)

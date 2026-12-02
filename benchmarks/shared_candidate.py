@@ -16,7 +16,7 @@ from accepted_answers import BOX_ID, DROP_SHA, box_answers, numeric_rows
 from verimath.trl import make_reward_from_columns
 
 
-def replay(directory):
+def replay(directory, *, prepare_once=False):
     from gsm8k import load_data
     from verimath import Verifier
     from verimath._references import grade_references
@@ -24,8 +24,16 @@ def replay(directory):
     verifier = Verifier(extraction="gsm8k", workers=1)
     digest = sha256()
     statuses = Counter()
+    last_reference = None
+    prepared = None
     for reference, actual, _, truth in load_data(directory):
-        index, verdict = grade_references(verifier, ["#### -999999999", reference], actual)
+        if prepare_once:
+            if reference != last_reference:
+                prepared = verifier.prepare_any(["#### -999999999", reference])
+                last_reference = reference
+            index, verdict = prepared.verify(actual)
+        else:
+            index, verdict = grade_references(verifier, ["#### -999999999", reference], actual)
         assert verdict.equivalent is truth
         if truth:
             assert index == 2
@@ -61,12 +69,27 @@ def measure(data):
                 drop_reward_sha256=sha256(bytes(map(int, workloads["DROP"][2]))).hexdigest())
 
 
+def check_prepared_annotations(rows):
+    from verimath import Verifier
+
+    verifier = Verifier(workers=1)
+    matches = Counter()
+    for _, question, annotations in rows:
+        actual = Fraction(annotations[-1])
+        first = next((i for i, value in enumerate(annotations[:-1], 1) if Fraction(value) == actual), None)
+        index, result = verifier.prepare_any(annotations[:-1]).verify(annotations[-1])
+        assert (index, result.equivalent) == (first or 1, first is not None), question
+        if first is not None:
+            matches[first] += 1
+    return dict(rows=len(rows), matches_by_reference=dict(sorted(matches.items())), differences=len(rows)-sum(matches.values()))
+
+
 def main():
     if sys.argv[1:] == ["--measure"]:
         print(json.dumps(measure(json.load(sys.stdin))))
         return
-    if len(sys.argv) == 3 and sys.argv[1] == "--replay":
-        print(json.dumps(replay(Path(sys.argv[2]))))
+    if len(sys.argv) == 3 and sys.argv[1] in ("--replay", "--replay-prepared"):
+        print(json.dumps(replay(Path(sys.argv[2]), prepare_once=sys.argv[1] == "--replay-prepared")))
         return
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("drop_dev", type=Path)
@@ -74,6 +97,8 @@ def main():
     parser.add_argument("gsm8k_directory", type=Path)
     parser.add_argument("--baseline-python", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--prepared-replay", action="store_true",
+                        help="use the candidate wheel's public prepared answer list for GSM8K")
     args = parser.parse_args()
     import pyarrow.parquet as pq
 
@@ -104,11 +129,16 @@ def main():
         print(f"{result['version']:14s}", *(f"{medians[str(n)] * 1000 / 64:8.2f}" for n in (1, 2, 8, 32, 64)),
               f"{medians['DROP']:7.2f}")
     print(f"Both wheels agreed with exact fractions on {len(rows):,} DROP rows.")
-    replays = [json.loads(subprocess.check_output([exe, __file__, "--replay", args.gsm8k_directory]))
-               for exe in [args.baseline_python, sys.executable]]
+    modes = ["--replay", "--replay-prepared" if args.prepared_replay else "--replay"]
+    replays = [json.loads(subprocess.check_output([exe, __file__, mode, args.gsm8k_directory]))
+               for exe, mode in zip([args.baseline_python, sys.executable], modes)]
     assert replays[0] == replays[1]
     report["gsm8k"] = replays[0]
+    report["gsm8k_replays"] = modes
     print("Matching GSM8K verdicts and reference indices:", sum(replays[0]["statuses"].values()))
+    if args.prepared_replay:
+        report["prepared_drop"] = check_prepared_annotations(rows)
+        print("DROP matches by reference position:", report["prepared_drop"]["matches_by_reference"])
     args.output.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
 
 

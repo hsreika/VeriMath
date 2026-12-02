@@ -18,6 +18,22 @@ On 5,573 short DROP submissions with numerical annotations, both builds agreed w
 
 For each of the 5,276 archived GSM8K solutions we prepended a fixed incorrect key to the original reference. Both wheels returned the same reference index, decision, status, message, operand, byte offset and witness on every row. Each decision also matched the independent decimal check. There were 2,001 matches, 3,260 differences and 15 abstentions. [Dataset and independent comparison](gsm8k.md) · [Replay digest](shared-candidate-results.json)
 
+## Reusing a question's keys in RC48
+
+An application can validate a question once with `Verifier.prepare_any` and reuse the resulting answer list. On 5,573 DROP rows, the public API returned the exact reference position predicted by independently comparing fractions. Of 5,022 matches, 4,778 matched the first key and 244 matched a later key. The other 551 differed from every key. On GSM8K, the application reused a prepared pair of keys for each question's four submissions. All 5,276 reference positions and diagnostics matched RC47. [Python example](../docs/python.md#reusing-several-accepted-answers) · [Counts and timing samples](prepared-answers-results.json)
+
+The TRL callback now reuses a prepared list for consecutive responses with the same keys and grading rule within a batch. The table compares installed RC47 and RC48 wheels on the OpenR1 workload above. The larger lists place deliberately wrong keys before the two valid areas. Each recorded median covers eight timed batches of 64 responses.
+
+| Number of keys | RC47 µs/response | RC48 µs/response |
+| ---: | ---: | ---: |
+| 1 | 9.37 | 9.27 |
+| 2 | 11.40 | 10.89 |
+| 8 | 14.54 | 12.25 |
+| 32 | 26.19 | 18.23 |
+| 64 | 93.65 | 26.65 |
+
+The short DROP workload used a different annotation list for each question. Its median batch time rose from 19.35 to 20.06 ms. The two-key OpenR1 result and the short DROP timings are specific to this machine and run. To replay RC48, use the command below with RC47 as the baseline, RC48 as the active environment and the additional flag `--prepared-replay`. [Terminal recording](../examples/prepared-answers.cast)
+
 ## Reproduce
 
 Install RC46 and RC47 in separate Python environments. Install PyArrow in the RC47 environment. The command uses the DROP development file, OpenR1 all/train shard 0 and the directory containing both GSM8K files. The driver checks the source file hashes before measuring. [DROP and OpenR1 inputs](accepted-answers.md#reproduce) · [GSM8K inputs](gsm8k.md)

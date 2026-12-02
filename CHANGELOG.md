@@ -2,6 +2,8 @@
 
 ## Main
 
+- RC48 adds reusable lists of accepted answers to the Python API. A failed preparation identifies the rejected key, and each graded submission reports the selected position. [Python example](docs/python.md#reusing-several-accepted-answers) · [Dataset replay and benchmark](benchmarks/shared-candidate.md#reusing-a-questions-keys-in-rc48)
+
 - RC47 reads each submitted solution once when grading against several accepted keys in TRL or Inspect AI. Rust callers can reuse prepared keys with `Verifier::verify_prepared_any`. [Timings and replay](benchmarks/shared-candidate.md)
 
 - RC46 accepts alternative reference answers in both TRL reward callbacks. A real CPU optimizer check exercises a second valid box area, a nearby wrong answer and a missing unit. [Python guide](docs/python.md#rewarding-any-of-several-accepted-answers) · [Measurements](benchmarks/accepted-answers.md)

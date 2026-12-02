@@ -23,6 +23,7 @@ class Result:
 
 class VerificationError(Exception):
     result: Result
+    reference_index: int | None
 
 @final
 class MembershipWitness:
@@ -42,6 +43,10 @@ class Prepared:
     def compare(self, actual: Prepared) -> Result: ...
 
 @final
+class PreparedAnswers:
+    def verify(self, actual: str) -> tuple[int, Result]: ...
+
+@final
 class Verifier:
     def __init__(self, *, completion: bool = ..., cache_size: int = ..., workers: int | None = ...,
                  input_bytes: int = ..., depth: int = ..., tokens: int = ..., bits: int = ...,
@@ -52,6 +57,7 @@ class Verifier:
     def verify(self, expected: str, actual: str) -> Result: ...
     def inspect(self, expected: str, actual: str) -> tuple[Result, MembershipWitness | None]: ...
     def prepare(self, expected: str) -> Prepared: ...
+    def prepare_any(self, expected: list[str] | tuple[str, ...]) -> PreparedAnswers: ...
     def _verify_prepared_any(self, references: list[Prepared], actual: str) -> tuple[int, Result]: ...
     def verify_batch(self, pairs: list[tuple[str, str]]) -> list[Result]: ...
 

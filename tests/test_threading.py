@@ -10,6 +10,7 @@ from verimath import VerificationError, Verifier, verify
 def test_shared_prepared_keys_and_diagnostics():
     g = Verifier(cache_size=2, workers=1)
     key = g.prepare("1/2")
+    keys = g.prepare_any(tuple(map(str, range(11))))
     barrier = Barrier(4)
     def check(lane):
         barrier.wait(timeout=20)
@@ -18,6 +19,8 @@ def test_shared_prepared_keys_and_diagnostics():
             assert g.verify(n, n).equivalent is True
             assert key.verify(".5").equivalent is True
             assert key.verify("1").equivalent is False
+            index, result = keys.verify(n)
+            assert (index, result.equivalent) == (int(n) + 1, True)
             result, point = g.inspect("x < 1", "x <= 1")
             assert result.equivalent is False and point.value == "1"
             assert verify("2", "\ud800").side == "actual"

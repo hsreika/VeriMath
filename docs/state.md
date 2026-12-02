@@ -2,6 +2,8 @@
 
 ## Current source build
 
+RC48 adds `Verifier.prepare_any` to Python and reuses prepared answers within training batches. The public API preserved all 5,276 GSM8K verdicts and identified the first matching numerical annotation on 5,573 DROP rows, including 244 later-key matches. [Python guide](python.md#reusing-several-accepted-answers) · [Benchmark and recording](../benchmarks/shared-candidate.md#reusing-a-questions-keys-in-rc48)
+
 RC47 reuses a parsed submission across alternative references. On two long OpenR1 solutions, the median time with the two reviewed answers fell from 16.17 to 10.97 µs per response. A replay of 5,276 GSM8K responses preserved every selected index and diagnostic. [Measurements and recording](../benchmarks/shared-candidate.md)
 
 RC46 passes list-valued TRL keys through a CPU optimizer step. Two original box-area responses can now earn credit under the written constraints. On 5,573 DROP questions the multi-key rule reproduced exact numeric membership for every held-out annotation. Four audited questions also illustrate the risk of treating all recorded numbers as approved answers. [Evaluation and recording](../benchmarks/accepted-answers.md)

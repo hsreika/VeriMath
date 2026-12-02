@@ -5,14 +5,13 @@ from itertools import groupby
 from typing import Any, Literal, Protocol, cast
 
 from . import Result, VerificationError, Verifier
-from ._native import _MAX_BATCH, _MAX_BATCH_BYTES
-from ._references import OPERATIONAL, grade_references
+from ._native import _MAX_BATCH, _MAX_BATCH_BYTES, _MAX_REFERENCES
+from ._references import OPERATIONAL
 from ._stream import _byte_bound, _grade_batch, _sized_batches
 
 Completion = str | Sequence[Mapping[str, str]]
 GroundTruth = str | list[str] | tuple[str, ...]
 _Pair = tuple[str | tuple[str, ...], str]
-_MAX_REFERENCES = 64
 Score = float | None
 
 
@@ -74,6 +73,22 @@ def _scalar_batch(verifier: Verifier, batch: list[tuple[str, str]]) -> list[Resu
         return [error.result] * len(batch)
 
 
+def _grade_alternatives(verifier: Verifier, rows: Iterator[tuple[tuple[str, ...], str]]) -> Iterator[Result]:
+    previous: tuple[str, ...] = ()
+    prepared = None
+    for keys, actual in rows:
+        # Compare stored text even when a str subclass customizes Python equality.
+        if prepared is None or len(keys) != len(previous) or any(
+                a is not b and not str.__eq__(a, b) for a, b in zip(keys, previous)):
+            try:
+                prepared = verifier.prepare_any(keys)
+            except VerificationError as error:
+                yield error.result
+                continue
+            previous = keys
+        yield prepared.verify(actual)[1]
+
+
 def _verify_batch(verifier: Verifier, batch: list[_Pair]) -> list[Result]:
     if all(isinstance(key, str) for key, _ in batch):
         return _scalar_batch(verifier, cast(list[tuple[str, str]], batch))
@@ -82,7 +97,7 @@ def _verify_batch(verifier: Verifier, batch: list[_Pair]) -> list[Result]:
         if scalar:
             results.extend(_scalar_batch(verifier, list(cast(Iterator[tuple[str, str]], group))))
         else:
-            results.extend(grade_references(verifier, keys, actual)[1] for keys, actual in group)
+            results.extend(_grade_alternatives(verifier, cast(Iterator[tuple[tuple[str, ...], str]], group)))
     return results
 
 
