@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-rc.26
+
+- Add `batch --review` to group mismatches, abstentions and row errors in the final JSON summary. Each reason has a count and up to three source lines to inspect. [CLI example](docs/cli.md#review-a-batch) · [Evaluation](benchmarks/batch-review.md)
+
 ## 0.1.0-rc.25
 
 - Grade ordered ratios with `answer_type="ratio"`. Positive rescaling preserves the answer. A rational quotient can express a two-part ratio. [Usage](docs/python.md#grading-ordered-ratios) · [Field evaluation](benchmarks/ratios.md)

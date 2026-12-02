@@ -64,9 +64,11 @@ python -m verimath explain --completion --line 4 answers.jsonl
 
 The first command writes two matches, one mismatch and one ungraded answer, preserving each row’s ID and order. The second marks the ambiguous text (`A or C`) in the original submission and exits with code 2. [JSONL format and diagnostics](docs/cli.md) · [Watch the worked example](https://github.com/hsreika/VeriMath/releases/download/v0.1.0-rc.14/verimath-rc14-verification.mp4)
 
+On current `main`, add `--review` to the batch command to rank mismatches, ungraded answers and row errors by reason. The report includes example line numbers you can open with `explain`. [Review a batch](docs/cli.md#review-a-batch)
+
 ## Choose a build
 
-| Capability | Public RC14 | Current main (RC25) |
+| Capability | Public RC14 | Current main (RC26) |
 | --- | --- | --- |
 | Fractions, exact square-root constants, single-variable polynomials and affine solution sets | Yes | Yes |
 | Question-declared tuples, sets, intervals, variables and multiple-choice labels | Yes | Yes |

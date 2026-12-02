@@ -2,6 +2,8 @@
 
 ## Current source build
 
+RC26 can collect review reasons while grading a dataset. On the 2,048-row OpenR1 replay it grouped all 18 differences and 1,127 ungraded answers. Inspecting the first example in each of the 29 groups reproduced the reported diagnostic. [Evaluation, reproduction and recording](../benchmarks/batch-review.md)
+
 RC25 grades ordered ratios and equivalent fractions for two-part answers. On 55 questions selected by their keys, 41 submissions had independently readable numeric answers. Three differed in order from the key. [Field results and recording](../benchmarks/ratios.md)
 
 RC24 adds a tested path for embedding the library from Cargo. The native example prepares a key, grades an extracted completion, and prints ordered batch decisions. Each supported CI architecture builds and runs it from the packaged crate. [Rust guide](rust.md) · [Clean build benchmark](../benchmarks/README.md#embedding-the-rust-library)

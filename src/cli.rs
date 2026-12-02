@@ -7,7 +7,7 @@ mod jsonl;
 
 const USAGE: &str =
     "Usage: verimath [--completion | --final-line] [[--variable LETTER] [--answer-type TYPE] | --choices LABELS | --unit UNIT [--require-unit] [--abs-tol DECIMAL] | --abs-tol DECIMAL] EXPECTED ACTUAL
-       verimath explain [OPTIONS] EXPECTED ACTUAL\n       verimath explain --line N [OPTIONS] [FILE|-]\n       verimath batch [--completion | --final-line] [[--variable LETTER] [--answer-type TYPE] | --choices LABELS | --unit UNIT [--require-unit] [--abs-tol DECIMAL] | --abs-tol DECIMAL] [FILE|-]";
+       verimath explain [OPTIONS] EXPECTED ACTUAL\n       verimath explain --line N [OPTIONS] [FILE|-]\n       verimath batch [--review] [--completion | --final-line] [[--variable LETTER] [--answer-type TYPE] | --choices LABELS | --unit UNIT [--require-unit] [--abs-tol DECIMAL] | --abs-tol DECIMAL] [FILE|-]";
 const HELP: &str = "Compare mathematical answers and print JSON verdicts.
 
   --completion  Read a final boxed or declared answer from the candidate.
@@ -21,7 +21,7 @@ Example: verimath \"|2*x-1| <= 3\" \"-1 <= x <= 2\"
 Exit 0 for equivalent, 1 for different, or 2 for an ungraded answer or invalid invocation.
 Run 'verimath explain --help' to inspect a verdict or 'verimath batch --help' to grade a dataset.";
 const BATCH_HELP: &str =
-    "Usage: verimath batch [--completion | --final-line] [[--variable LETTER] [--answer-type TYPE] | --choices LABELS | --unit UNIT [--require-unit] [--abs-tol DECIMAL] | --abs-tol DECIMAL] [FILE|-]
+    "Usage: verimath batch [--review] [--completion | --final-line] [[--variable LETTER] [--answer-type TYPE] | --choices LABELS | --unit UNIT [--require-unit] [--abs-tol DECIMAL] | --abs-tol DECIMAL] [FILE|-]
 
 Read one JSON object per line from FILE or standard input. Each object must have
 string fields expected and actual. Optional fields are id (string or integer),
@@ -30,6 +30,7 @@ math fields (variable, answer_type), choices, or numeric fields (unit and abs_to
 
 Write one ordered JSON object per input line to stdout, with line, optional id,
 and either result or error. A final JSON summary goes to stderr.
+Use --review to list reasons for differences, abstentions and row errors, with up to three line numbers each.
 Exit 0 when processing completes, including mathematical mismatches and abstentions.
 Exit 2 for a malformed record, resource or execution failure, or I/O error.";
 
@@ -52,8 +53,15 @@ impl Settings {
     }
 }
 
-fn options(mut args: &[String]) -> Result<(Settings, Option<u64>, &[String]), &'static str> {
-    let mut line = None;
+#[derive(PartialEq, Eq)]
+enum Detail {
+    Standard,
+    Review,
+    Line(u64),
+}
+
+fn options(mut args: &[String]) -> Result<(Settings, Detail, &[String]), &'static str> {
+    let mut detail = Detail::Standard;
     let mut require_unit = None;
     let mut extraction = Extraction::Strict;
     let (mut variable, mut choices, mut answer_type, mut abs_tol, mut unit) =
@@ -76,11 +84,15 @@ fn options(mut args: &[String]) -> Result<(Settings, Option<u64>, &[String]), &'
                 require_unit = Some(true);
                 args = rest;
             }
-            "--line" if line.is_none() => {
+            "--review" if detail == Detail::Standard => {
+                detail = Detail::Review;
+                args = rest;
+            }
+            "--line" if detail == Detail::Standard => {
                 let (value, tail) = rest
                     .split_first()
                     .ok_or("--line requires a positive line number")?;
-                line = Some(
+                detail = Detail::Line(
                     value
                         .parse::<u64>()
                         .ok()
@@ -123,7 +135,7 @@ fn options(mut args: &[String]) -> Result<(Settings, Option<u64>, &[String]), &'
                 require_unit,
             )?,
         },
-        line,
+        detail,
         args,
     ))
 }
@@ -138,26 +150,31 @@ fn batch(args: &[String]) -> io::Result<u8> {
         writeln!(io::stdout().lock(), "{BATCH_HELP}")?;
         return Ok(0);
     }
-    let (settings, paths) = match options(args) {
-        Ok((settings, None, paths)) => (settings, paths),
+    let (settings, review, paths) = match options(args) {
+        Ok((settings, Detail::Review, paths)) => (settings, true, paths),
+        Ok((settings, Detail::Standard, paths)) => (settings, false, paths),
         Ok(_) => return invalid("--line is available with verimath explain"),
         Err(message) => return invalid(message),
     };
     let mut out = io::stdout().lock();
     let summary = match paths {
-        [] => jsonl::grade(io::stdin().lock(), &mut out, settings)?,
-        [path] if path == "-" => jsonl::grade(io::stdin().lock(), &mut out, settings)?,
+        [] => jsonl::grade(io::stdin().lock(), &mut out, settings, review)?,
+        [path] if path == "-" => jsonl::grade(io::stdin().lock(), &mut out, settings, review)?,
         [path] => {
             let file = match File::open(path) {
                 Ok(f) => f,
                 Err(e) => return invalid(&format!("could not open {path:?}: {e}")),
             };
-            jsonl::grade(BufReader::new(file), &mut out, settings)?
+            jsonl::grade(BufReader::new(file), &mut out, settings, review)?
         }
         _ => return invalid(USAGE),
     };
     let mut err = io::stderr().lock();
-    serde_json::to_writer(&mut err, &summary)?;
+    if review {
+        serde_json::to_writer_pretty(&mut err, &summary)?;
+    } else {
+        serde_json::to_writer(&mut err, &summary)?;
+    }
     writeln!(err)?;
     Ok(summary.exit_code())
 }
@@ -198,12 +215,13 @@ fn explain(args: &[String]) -> io::Result<u8> {
         writeln!(io::stdout().lock(), "{EXPLAIN_HELP}")?;
         return Ok(0);
     }
-    let (settings, line, rest) = match options(args) {
+    let (settings, detail, rest) = match options(args) {
+        Ok((_, Detail::Review, _)) => return invalid("--review is available with verimath batch"),
         Ok(options) => options,
         Err(message) => return invalid(message),
     };
     let mut out = io::stdout().lock();
-    if let Some(n) = line {
+    if let Detail::Line(n) = detail {
         return match rest {
             [] => jsonl::explain_line(io::stdin().lock(), &mut out, n, settings),
             [path] if path == "-" => jsonl::explain_line(io::stdin().lock(), &mut out, n, settings),
@@ -249,7 +267,7 @@ pub fn run_cli(args: &[String]) -> io::Result<u8> {
         return invalid(USAGE);
     };
     let settings = match options(flags) {
-        Ok((settings, None, [])) => settings,
+        Ok((settings, Detail::Standard, [])) => settings,
         Ok(_) => return invalid(USAGE),
         Err(message) => return invalid(message),
     };

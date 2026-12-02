@@ -102,11 +102,54 @@ struct Output {
     outcome: Outcome,
 }
 
+#[derive(PartialEq, Eq, PartialOrd, Ord, Serialize)]
+#[serde(untagged)]
+enum Reason {
+    Verdict {
+        status: &'static str,
+        side: Option<&'static str>,
+        message: &'static str,
+    },
+    Record {
+        error: &'static str,
+    },
+}
+
+impl Outcome {
+    fn review_reason(&self) -> Option<Reason> {
+        match self {
+            Self::Result(v) if v.status == Status::Equivalent => None,
+            Self::Result(v) => Some(Reason::Verdict {
+                status: v.status.as_str(),
+                side: v.side,
+                message: v.message,
+            }),
+            Self::Error(e) => Some(Reason::Record { error: e.code }),
+        }
+    }
+}
+
+#[derive(Default, Serialize)]
+struct Occurrences {
+    count: u64,
+    lines: Vec<u64>,
+}
+
+#[derive(Serialize)]
+struct ReviewGroup {
+    #[serde(flatten)]
+    reason: Reason,
+    #[serde(flatten)]
+    occurrences: Occurrences,
+}
+
 #[derive(Default, Serialize)]
 pub(super) struct Summary {
     rows: u64,
     invalid_records: u64,
     statuses: BTreeMap<&'static str, u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    review: Option<Vec<ReviewGroup>>,
 }
 
 impl Summary {
@@ -241,8 +284,11 @@ pub(super) fn grade(
     mut reader: impl BufRead,
     writer: &mut impl Write,
     default: Settings,
+    review: bool,
 ) -> io::Result<Summary> {
     let mut summary = Summary::default();
+    // Only native static reasons become keys. Per-row error text can contain arbitrary input.
+    let mut reasons = review.then(BTreeMap::<Reason, Occurrences>::new);
     let mut graders = Graders::default();
     let mut input = Vec::new();
     let mut encoded = Vec::new();
@@ -259,6 +305,15 @@ pub(super) fn grade(
             Outcome::Result(v) => *summary.statuses.entry(v.status.as_str()).or_default() += 1,
             Outcome::Error(_) => summary.invalid_records += 1,
         }
+        if let Some(groups) = &mut reasons
+            && let Some(reason) = outcome.review_reason()
+        {
+            let group = groups.entry(reason).or_default();
+            group.count += 1;
+            if group.lines.len() < 3 {
+                group.lines.push(summary.rows);
+            }
+        }
         encoded.clear();
         serde_json::to_writer(
             &mut encoded,
@@ -272,5 +327,21 @@ pub(super) fn grade(
         writer.write_all(&encoded)?;
         writer.flush()?;
     }
+    summary.review = reasons.map(|groups| {
+        let mut ranked: Vec<_> = groups
+            .into_iter()
+            .map(|(reason, occurrences)| ReviewGroup {
+                reason,
+                occurrences,
+            })
+            .collect();
+        ranked.sort_unstable_by_key(|g| {
+            (
+                std::cmp::Reverse(g.occurrences.count),
+                g.occurrences.lines[0],
+            )
+        });
+        ranked
+    });
     Ok(summary)
 }

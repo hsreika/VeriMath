@@ -165,3 +165,42 @@ def test_batch_usage_and_missing_input(command, tmp_path):
     for args in [("missing.jsonl",), ("--choices", "AA"), ("--unknown",), ("one", "two")]:
         p = run(*args)
         assert p.returncode == 2 and not p.stdout and p.stderr
+
+
+def test_review_groups_follow_physical_lines_and_preserve_verdicts(command, tmp_path):
+    def pair(expected, actual):
+        return json.dumps({"id": "duplicate", "expected": expected, "actual": actual}).encode()
+    too_big = b"x" * (1024 * 1024 + 1)
+    rows = [pair("2", "2"), pair("x", "sin(x)"), pair("sin(x)", "x"), pair("1", "2"),
+            b"[]", pair("x", "sin(x)"), b'{"actual":"bad"}', too_big, pair("x", "sin(x)"),
+            pair("x", "sin(x)"), pair("1", "2^10000"), pair("x", "x=1")]
+    payload = b"\xef\xbb\xbf" + b"\r\n".join(rows)
+    def run(*flags):
+        return subprocess.run([*command, "batch", *flags, "-"], input=payload, cwd=tmp_path,
+                              capture_output=True, timeout=30)
+    plain, reviewed = run(), run("--review")
+    summary = json.loads(reviewed.stderr)
+    groups = summary.pop("review")
+    assert reviewed.stdout == plain.stdout and reviewed.returncode == plain.returncode == 2
+    assert summary == json.loads(plain.stderr)
+    assert [(g["count"], g["lines"]) for g in groups] == [
+        (4, [2, 6, 9]), (2, [5, 7]), (1, [3]), (1, [4]), (1, [8]), (1, [11]), (1, [12])]
+    assert groups[0]["side"] == "actual" and groups[2]["side"] == "expected"
+    assert groups[0]["message"] == groups[2]["message"]
+    assert groups[1] == {"error": "invalid_record", "count": 2, "lines": [5, 7]}
+    assert groups[4] == {"error": "record_too_large", "count": 1, "lines": [8]}
+    assert (groups[3]["status"], groups[5]["status"], groups[6]["side"]) == (
+        "not_equivalent", "resource_limit_exceeded", None)
+    assert sum(g["count"] for g in groups) == len(rows) - summary["statuses"]["equivalent"]
+
+
+def test_review_accepts_empty_runs_and_respects_end_of_options(command, tmp_path):
+    only_match = tmp_path / "--review"
+    only_match.write_bytes(b'{"expected":"1","actual":"1"}\n')
+    for args in (["batch", "--review"], ["batch", "--review", "--", "--review"]):
+        result = subprocess.run([*command, *args], cwd=tmp_path, input=b"", capture_output=True)
+        assert result.returncode == 0 and json.loads(result.stderr)["review"] == []
+    for args in (["--review", "1", "1"], ["explain", "--review", "1", "1"],
+                 ["batch", "--review", "--review"], ["batch", "--review", "--line", "1"]):
+        result = subprocess.run([*command, *args], cwd=tmp_path, input=b"", capture_output=True)
+        assert result.returncode == 2 and not result.stdout

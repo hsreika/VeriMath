@@ -34,7 +34,7 @@ A row can set either `variable` or `choices` to override the domain selected on 
 
 For runs prompted to end with exactly one `Final answer: <expression>` line, use `python -m verimath batch --final-line answers.jsonl`. A missing or duplicate marker produces an inconclusive verdict. [Prompt and Python examples](python.md#grading-a-final-answer-line)
 
-For a mixed worksheet, declare the question's type in each input record. With `python -m verimath batch` these rows produce a coordinate mismatch, a set match and an interval match, in that order.
+For a mixed worksheet, declare the question's type in each input record. With `python -m verimath batch` the RC26 source build reports a ratio match, a coordinate mismatch, a set match and an interval match, in that order.
 
 ~~~jsonl
 {"id":"mix","answer_type":"ratio","expected":"1:2:3","actual":"2:4:6"}
@@ -58,6 +58,24 @@ jq -c 'select(.error or (.result.status != "equivalent" and .result.status != "n
 ~~~
 
 After consuming the input, the CLI writes the row count, invalid-record count and status counts to stderr. Exit **0** means the run completed with ordinary decisions or abstentions. Exit **2** flags malformed records, resource exhaustion, cancellation, timeout, engine failure or an I/O error. Inspect the row results even after an exit of 2. On a file or pipe failure, an error message can replace the final summary. Single-pair mode still returns **1** for a mathematical mismatch.
+
+## Review a batch
+
+On RC26 or newer, add `--review` to produce a ranked report while writing the ordinary verdict file. Use the same grading options you would use for the full dataset.
+
+~~~sh
+python -m verimath batch --completion --review answers.jsonl > verdicts.jsonl 2> review.json
+~~~
+
+Open `review.json` and look at the `review` array. Each group counts a distinct mismatch or ungraded diagnostic by status, side and message. An `expected` side points to the answer key, and `actual` points to the submission. A null side means the verifier supplied no operand location. Malformed records are grouped by their `error` code. Equivalent rows count toward the usual status totals.
+
+Groups are ordered by descending count, with ties in first-seen order. Each includes up to three physical line numbers from the original file. For example, the four-question sample includes this group.
+
+~~~json
+{"status":"unsupported_expression","side":"actual","message":"expected one uppercase option label","count":1,"lines":[4]}
+~~~
+
+Follow the example with `python -m verimath explain --completion --line 4 answers.jsonl`. To find more examples of a frequent reason, filter the complete `verdicts.jsonl` by those same fields. The report keeps fixed diagnostic keys and three line numbers per group, including when a dataset repeats the same error many times. A completed run with a row or resource error still supplies the report and exits with code 2. [Measured OpenR1 review and recording](../benchmarks/batch-review.md)
 
 ## Absolute error for a numerical question
 
