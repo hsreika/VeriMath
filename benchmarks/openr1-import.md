@@ -16,6 +16,12 @@ Label agreement measures what the model selected. The dataset key itself can war
 
 Of the 356 remaining abstentions, the independent reader could identify a terminal letter on 349. For example, shard 0 line 59 ends with a boxed B embedded in a sentence giving the value of a variable. The grader requires a clear final choice declaration there. The remaining seven also lacked a readable label under the independent rule. These results apply to the first generation of two consecutive shards.
 
+## Held-out shard
+
+After freezing the importer, we replayed all 11,256 rows from the final shard of the same dataset revision. The importer newly recognized 611 choice questions and decided 390 of them. An independent label reader agreed with all 383 matches and seven differences. All 390 rotated-key controls were rejected. Two questions returned to math mode, including one previous match. Decision coverage rose from **5,037 to 5,426**, a net gain of 389. Both runs recorded 35 resource-limit outcomes. [Raw held-out results](openr1-import-holdout.json) · [Held-out shard](https://huggingface.co/datasets/open-r1/OpenR1-Math-220k/resolve/e4e141ec9dea9f8326f4d347be56105859b2bd68/all/train-00019-of-00020.parquet)
+
+We inspected the three rows where the option readers differed. On line 3472 the old reader truncated a seven-day list at F. Both versions abstained. Line 8668 labels four expressions A–D and then lists four answer combinations A–D. The candidate abstained on this previously matching row because there are two complete lists. On line 10206 the question gives four numeric options inline and repeats their identifiers in an explicit A–D list. The candidate used that list. The older reader returned no alphabet. These cases show where formatting can change the grading mode.
+
 ## File-to-file timing
 
 | Stage on the first 1,024 rows of shard 0 | Median | p95 |
@@ -33,4 +39,5 @@ Download the two Parquet shards and install the RC26 wheel in a separate environ
 ~~~sh
 python -m pip install . pyarrow==26.0.1
 python benchmarks/openr1_import.py shard0.parquet shard1.parquet --baseline-python PATH_TO_RC26_PYTHON --output local-openr1.json
+python benchmarks/openr1_import.py --holdout shard19.parquet --baseline-python PATH_TO_RC26_PYTHON --output local-holdout.json
 ~~~

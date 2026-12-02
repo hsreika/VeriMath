@@ -21,6 +21,7 @@ from jsonl import make_workload
 from openr1 import DATASET, REVISION
 from openr1_choices import SHARDS, choices_for, terminal_label
 
+HOLDOUT = (19, "578fa30d9685b7781904305c3c4f122e86f2ac4e9a9408cb72b6e08c0f53eaa8")
 IMPORT = [sys.executable, "-Im", "verimath.openr1"]
 GRADE = [sys.executable, "-Im", "verimath", "batch"]
 
@@ -40,17 +41,18 @@ def digest(path):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
-def compare(shard, index, baseline, work):
+def compare(shard, index, baseline, work, expected_sha256):
     old, new, before, after = [work / name for name in ("old", "new", "before", "after")]
     with pq.ParquetFile(shard) as table:
         count = table.metadata.num_rows
-    make_workload(shard, old, count, index)  # Also checks the pinned shard digest.
+    make_workload(shard, old, count, index, expected_sha256=expected_sha256)
     subprocess.run([*IMPORT, str(shard), "-o", str(new)], check=True)
     old_summary = grade(baseline, old, before)
     new_summary = grade(GRADE, new, after)
     assert count == old_summary["rows"] == new_summary["rows"]
     added, checks, routes = Counter(), Counter(), Counter()
     examples, graders = [], {}
+    removed, prompt_disagreements = [], []
     columns = ["uuid", "problem", "answer", "question_type", "generations"]
     with ExitStack() as stack:
         table = stack.enter_context(pq.ParquetFile(shard))
@@ -68,10 +70,16 @@ def compare(shard, index, baseline, work):
             if prev == labels:
                 assert was == now
                 continue
+            if prev and labels is None:
+                removed.append(dict(line=line, id=row["uuid"], previous_choices=prev,
+                                    baseline=was["result"]["status"], current=now["result"]["status"]))
+                continue
             assert prev is None and labels and was["result"]["side"] == "expected"
             assert was["result"]["status"] not in ("equivalent", "not_equivalent")
             key = re.sub(r"[^A-Z]", "", row["answer"])
-            assert choices_for({**row, "answer": key}) == labels
+            check_labels = choices_for({**row, "answer": key})
+            if check_labels != labels:
+                prompt_disagreements.append(dict(line=line, id=row["uuid"], choices=labels, check=check_labels))
             status = now["result"]["status"]
             added[status] += 1
             submitted = terminal_label(final["actual"], labels)
@@ -87,8 +95,10 @@ def compare(shard, index, baseline, work):
             checks["rejected_rotated_keys"] += 1
             if status == "not_equivalent" or not examples:
                 examples.append(dict(line=line, id=row["uuid"], key=key, submitted=submitted))
-    return dict(shard=index, sha256=SHARDS[index], rows=count, routes=routes, new_routes=added,
+    return dict(shard=index, sha256=expected_sha256, rows=count, routes=routes, new_routes=added,
                 checks=checks, examples=examples, baseline=old_summary, current=new_summary,
+                **({"removed_routes": removed} if removed else {}),
+                **({"prompt_disagreements": prompt_disagreements} if prompt_disagreements else {}),
                 jsonl_sha256=digest(new), verdicts_sha256=digest(after))
 
 
@@ -119,24 +129,30 @@ def timings(shard, work):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("shards", type=Path, nargs=2)
+    parser.add_argument("shards", type=Path, nargs="+")
+    parser.add_argument("--holdout", action="store_true", help="replay only pinned shard 19, without timing")
     parser.add_argument("--baseline-python", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
+    if len(args.shards) != (1 if args.holdout else 2):
+        parser.error("supply shard 19 with --holdout, or shards 0 and 1 for the timed comparison")
     baseline = [str(args.baseline_python.resolve()), "-Im", "verimath"]
     assert subprocess.check_output([*baseline, "--version"], text=True).strip() == "verimath 0.1.0-rc.26"
     assert version("verimath") == "0.1.0rc27"
     with TemporaryDirectory() as tmp:
         work = Path(tmp)
-        shards = [compare(path, i, [*baseline, "batch", "--completion"], work) for i, path in enumerate(args.shards)]
-        times = timings(args.shards[0], work)
+        pins = [HOLDOUT] if args.holdout else list(enumerate(SHARDS))
+        grade_command = [*baseline, "batch", "--completion"]
+        shards = [compare(path, index, grade_command, work, checksum)
+                  for path, (index, checksum) in zip(args.shards, pins, strict=True)]
+        times = {} if args.holdout else timings(args.shards[0], work)
     report = dict(dataset=DATASET, revision=REVISION, split="all/train", generation=0, baseline="0.1.0rc26",
                   version=version("verimath"), python=platform.python_version(), platform=platform.platform(),
                   pyarrow=version("pyarrow"), shards=shards, timing=times)
     args.output.write_text(json.dumps(report, indent=2) + "\n", encoding="utf8")
     for s in shards:
         print(f"Shard {s['shard']}  {s['rows']:,} original rows  {dict(s['new_routes'])}")
-    for name, stage in times["stages"].items():
+    for name, stage in times.get("stages", {}).items():
         print(f"{name:7} {stage['median_ms']:7.2f} ms median   {stage['p95_ms']:7.2f} ms p95   "
               f"{stage['rows_per_second']:,.0f} rows/s")
 

@@ -2,7 +2,7 @@
 
 ## Current source build
 
-RC27 imports OpenR1 Parquet into completion-mode JSONL. Across two complete shards, it recovered 842 matching and 14 differing choice decisions. The 21,302 rows with unchanged grading mode retained their original verdicts. [Usage](openr1.md) · [Evaluation, timing and recording](../benchmarks/openr1-import.md)
+RC27 imports OpenR1 Parquet into completion-mode JSONL. Across two complete shards, it recovered 842 matching and 14 differing choice decisions. The 21,302 rows with unchanged grading mode retained their original verdicts. A third, held-out shard added 390 decisions and withdrew one previous match on a question with two A–D lists. [Usage](openr1.md) · [Evaluation, timing and recording](../benchmarks/openr1-import.md)
 
 RC26 can collect review reasons while grading a dataset. On the 2,048-row OpenR1 replay it grouped all 18 differences and 1,127 ungraded answers. Inspecting the first example in each of the 29 groups reproduced the reported diagnostic. [Evaluation, reproduction and recording](../benchmarks/batch-review.md)
 

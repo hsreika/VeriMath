@@ -1,0 +1,140 @@
+{
+  "dataset": "open-r1/OpenR1-Math-220k",
+  "revision": "e4e141ec9dea9f8326f4d347be56105859b2bd68",
+  "split": "all/train",
+  "generation": 0,
+  "baseline": "0.1.0rc26",
+  "version": "0.1.0rc27",
+  "python": "3.12.16",
+  "platform": "Windows-11-10.0.26200-SP0",
+  "pyarrow": "26.0.1",
+  "shards": [
+    {
+      "shard": 19,
+      "sha256": "578fa30d9685b7781904305c3c4f122e86f2ac4e9a9408cb72b6e08c0f53eaa8",
+      "rows": 11256,
+      "routes": {
+        "math to ABCD": 600,
+        "math to math": 8983,
+        "ABCD to ABCD": 1590,
+        "ABCDE to ABCDE": 70,
+        "math to ABCDE": 11,
+        "ABCDEF to math": 1,
+        "ABCD to math": 1
+      },
+      "new_routes": {
+        "inconclusive": 220,
+        "equivalent": 383,
+        "not_equivalent": 7,
+        "unsupported_expression": 1
+      },
+      "checks": {
+        "abstained_with_readable_label": 217,
+        "agreements_with_label_reader": 390,
+        "rejected_rotated_keys": 390,
+        "abstained_without_label": 4
+      },
+      "examples": [
+        {
+          "line": 22,
+          "id": "5aa5a36c-314e-5304-9298-33ad46dcf900",
+          "key": "D",
+          "submitted": "D"
+        },
+        {
+          "line": 79,
+          "id": "715f8e97-9b22-5b80-946e-25d25afaccc6",
+          "key": "B",
+          "submitted": "C"
+        },
+        {
+          "line": 1222,
+          "id": "f206f024-c2e6-543d-829d-7cec17916a09",
+          "key": "B",
+          "submitted": "C"
+        },
+        {
+          "line": 5389,
+          "id": "756e71d6-bea9-5c29-9efc-d901f3973739",
+          "key": "D",
+          "submitted": "B"
+        },
+        {
+          "line": 8046,
+          "id": "96cb236f-6b9a-596f-938a-3f28c8a200f9",
+          "key": "A",
+          "submitted": "B"
+        },
+        {
+          "line": 8059,
+          "id": "68e1443f-5555-5475-90a3-a8cc68cd8adb",
+          "key": "A",
+          "submitted": "D"
+        },
+        {
+          "line": 9888,
+          "id": "5c65ed1c-7202-5926-a87a-a9c93aaab8a7",
+          "key": "B",
+          "submitted": "C"
+        },
+        {
+          "line": 10496,
+          "id": "370cec0d-cb89-5cf1-bb96-e7bdbc89c602",
+          "key": "C",
+          "submitted": "D"
+        }
+      ],
+      "baseline": {
+        "rows": 11256,
+        "invalid_records": 0,
+        "statuses": {
+          "equivalent": 4937,
+          "inconclusive": 1476,
+          "not_equivalent": 100,
+          "parse_failure": 397,
+          "resource_limit_exceeded": 35,
+          "unsupported_expression": 4311
+        }
+      },
+      "current": {
+        "rows": 11256,
+        "invalid_records": 0,
+        "statuses": {
+          "equivalent": 5319,
+          "inconclusive": 1695,
+          "not_equivalent": 107,
+          "parse_failure": 397,
+          "resource_limit_exceeded": 35,
+          "unsupported_expression": 3703
+        }
+      },
+      "removed_routes": [
+        {
+          "line": 3472,
+          "id": "d3cce6bc-4fe9-522d-bf4b-6577b90c184e",
+          "previous_choices": "ABCDEF",
+          "baseline": "inconclusive",
+          "current": "unsupported_expression"
+        },
+        {
+          "line": 8668,
+          "id": "b0c7d5e2-789e-59d7-bc58-d6825386235c",
+          "previous_choices": "ABCD",
+          "baseline": "equivalent",
+          "current": "unsupported_expression"
+        }
+      ],
+      "prompt_disagreements": [
+        {
+          "line": 10206,
+          "id": "a9603e7e-3982-5394-9863-bafac26c6e0c",
+          "choices": "ABCD",
+          "check": null
+        }
+      ],
+      "jsonl_sha256": "127ccd06bd0407020d525702898217284aa3944308e1ff1f35c9b5e8c1463ec1",
+      "verdicts_sha256": "b76024c0e94df2bff1422506ab1af2df2868d6bbbc4772552d48e359d97338a9"
+    }
+  ],
+  "timing": {}
+}
