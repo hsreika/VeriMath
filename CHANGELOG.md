@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.0-rc.4
+
+- Install the CLI and Python library together. Both `verimath` and `python -m verimath` run the standalone CLI's Rust implementation.
+- Download tested platform wheels from the verification workflow on `main`. The quick start includes an example with its exact JSON output, and the installed Python API includes help for grading and prepared references.
+
 ## 0.1.0-rc.3 · local candidate
 
 - Prevent a boxed operand from earning a scalar reward after an arithmetic or comparison operator. Completion grading now handles ASCII, Unicode and supported TeX operator spellings consistently. A box followed by a closing math delimiter must occupy the whole delimited span.

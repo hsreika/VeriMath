@@ -4,12 +4,19 @@ build-backend = "maturin"
 
 [project]
 name = "verimath"
-version = "0.1.0rc3"
+version = "0.1.0rc4"
 requires-python = ">=3.10"
 description = "Exact mathematical answer verification for polynomials and affine relations"
 license = "Apache-2.0"
 license-files = ["LICENSE", "THIRD-PARTY-NOTICES.txt"]
 readme = "README.md"
+
+[project.scripts]
+verimath = "verimath.__main__:main"
+
+[project.urls]
+Repository = "https://github.com/hsreika/VeriMath"
+Issues = "https://github.com/hsreika/VeriMath/issues"
 
 [tool.maturin]
 manifest-path = "bindings/Cargo.toml"

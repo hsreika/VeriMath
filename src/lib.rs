@@ -2,6 +2,7 @@
 #![forbid(unsafe_code)]
 mod algebra;
 mod budget;
+mod cli;
 mod parser;
 mod relation;
 
@@ -14,6 +15,8 @@ use serde::Serialize;
 use algebra::Poly;
 use budget::Budget;
 pub use budget::Limits;
+#[doc(hidden)]
+pub use cli::run_cli;
 use relation::Solution;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]

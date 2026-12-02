@@ -8,6 +8,7 @@ use verimath::{
 
 pyo3::create_exception!(_native, VerificationError, PyException);
 
+/// A grading decision and its diagnostic. Inspect equivalent for True, False, or None.
 #[pyclass(name = "Result", module = "verimath", frozen)]
 struct PyVerdict(Verdict);
 
@@ -18,6 +19,7 @@ impl PyVerdict {
         self.0.status.as_str()
     }
     #[getter]
+    /// True for a match, False for a mathematical difference, or None when ungraded.
     fn equivalent(&self) -> Option<bool> {
         self.0.equivalent()
     }
@@ -112,11 +114,13 @@ fn verify_inputs(
     PyVerdict(result.unwrap_or_else(|e| e))
 }
 
+/// An exact reference that can be reused across candidates and threads.
 #[pyclass(name = "Prepared", module = "verimath", frozen)]
 struct PyPrepared(Prepared);
 
 #[pymethods]
 impl PyPrepared {
+    /// Grade one candidate using this reference and its verifier's extraction policy.
     fn verify(&self, py: Python<'_>, actual: &Bound<'_, PyString>) -> PyVerdict {
         PyVerdict(
             view(actual, self.0.limits(), "actual")
@@ -125,11 +129,14 @@ impl PyPrepared {
         )
     }
 
+    /// Compare two prepared answers without parsing either one again.
     fn compare(&self, py: Python<'_>, actual: &PyPrepared) -> PyVerdict {
         PyVerdict(py.detach(|| self.0.compare(&actual.0)))
     }
 }
 
+/// Reuse limits, a bounded reference cache and workers across grading calls.
+/// Set completion=True to accept a terminal boxed answer in candidate text.
 #[pyclass(name = "Verifier", module = "verimath", frozen)]
 struct PyVerifier(Verifier);
 
@@ -174,6 +181,7 @@ impl PyVerifier {
             .map_err(PyValueError::new_err)
     }
 
+    /// Grade an expected answer and a candidate using this verifier's limits and policy.
     fn verify(
         &self,
         py: Python<'_>,
@@ -183,6 +191,7 @@ impl PyVerifier {
         verify_inputs(py, &self.0, expected, actual)
     }
 
+    /// Parse a reference once. A rejected reference raises VerificationError with a result attribute.
     fn prepare(&self, py: Python<'_>, expected: &Bound<'_, PyString>) -> PyResult<PyPrepared> {
         let expected = view(expected, self.0.limits(), "expected").map_err(|v| error(py, v))?;
         py.detach(|| self.0.prepare(expected))
@@ -190,6 +199,7 @@ impl PyVerifier {
             .map_err(|v| error(py, v))
     }
 
+    /// Grade (expected, actual) pairs in order. A rejected batch raises VerificationError.
     fn verify_batch(&self, py: Python<'_>, pairs: &Bound<'_, PyList>) -> PyResult<Vec<PyVerdict>> {
         if pairs.len() > MAX_BATCH {
             return Err(error(
@@ -264,6 +274,9 @@ impl PyVerifier {
     }
 }
 
+/// Compare two complete mathematical answers using exact arithmetic.
+/// The result's equivalent property is True, False, or None. For an ungraded
+/// answer, inspect status and message before assigning a score.
 #[pyfunction]
 fn verify(
     py: Python<'_>,
@@ -273,11 +286,17 @@ fn verify(
     verify_inputs(py, verimath::default_verifier(), expected, actual)
 }
 
+#[pyfunction]
+fn _run_cli(py: Python<'_>, args: Vec<String>) -> PyResult<u8> {
+    Ok(py.detach(|| verimath::run_cli(&args))?)
+}
+
 #[pymodule(gil_used = true)]
 fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<PyVerdict>()?;
     m.add_class::<PyVerifier>()?;
     m.add_class::<PyPrepared>()?;
     m.add("VerificationError", m.py().get_type::<VerificationError>())?;
-    m.add_function(wrap_pyfunction!(verify, m)?)
+    m.add_function(wrap_pyfunction!(verify, m)?)?;
+    m.add_function(wrap_pyfunction!(_run_cli, m)?)
 }

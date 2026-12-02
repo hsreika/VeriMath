@@ -2,6 +2,8 @@
 
 ## Local release candidate
 
+RC4 makes one Python install sufficient for the CLI and the library. The hosted verification workflow installs its wheel, tests both launchers outside the source tree and offers the tested wheel as a downloadable artifact on main.
+
 RC3 corrects a completion-grading false positive found by checking the shipped RC2 wheel. Given a reference of 3, RC2 awarded credit for `2 \times \boxed{3}` while abstaining for the same input using an ASCII asterisk. RC3 abstains for both and grades a standalone `\boxed{2 \times 3}` as 6. The release includes regression checks for all supported arithmetic and comparison spellings and the TRL callback's missing-reward policy.
 
 - Reproduced ordinary mathematical and Windows API discrepancies on the Math-Verify release and main. Defined the fragment and its solution-set semantics before implementing the evaluator.
@@ -19,10 +21,10 @@ RC3 corrects a completion-grading false positive found by checking the shipped R
 
 ## Prioritized backlog
 
-1. Run the configured hosted CI matrix before a public release, particularly macOS. Select a public project identity and private security contact.
+1. Select the public package identity and private security contact before a registry release. The RC3 hosted matrix passed on Windows, Ubuntu and macOS with Python 3.10 and 3.13. [CI run](https://github.com/hsreika/VeriMath/actions/runs/46789528709)
 2. Evaluate a mismatch-enriched sample and obtain a second independent review for ambiguous rows. The field measurements show how often abstention and unsupported formats affect real responses.
 3. Evaluate a TeXForm frontend if wider TeX coverage justifies a second grammar layer.
 4. Investigate a separate free-threaded Python build if downstream users need it.
 5. Validate the deployment-specific veRL reward manager if a training deployment is selected.
 
-The release candidate uses the provisional local identity. No remote repository, package or release was created.
+The source repository is public at [hsreika/VeriMath](https://github.com/hsreika/VeriMath). Registry publication remains a separate release decision.

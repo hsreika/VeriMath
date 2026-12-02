@@ -1,28 +1,36 @@
 # VeriMath
 
-VeriMath compares mathematical answers over the real line. Give it two exact polynomials in x or two relation chains involving affine expressions and their absolute values. It returns a decision, the reason for that decision and, when available, a counterexample. It can also tell a reward function when an answer could not be graded.
+VeriMath grades exact mathematical answers in Rust. It compares fractions, polynomials in `x`, and real solution sets of affine inequalities, including absolute values. Every result carries a reason. A grader can distinguish a wrong answer from one it couldn't evaluate.
 
 ~~~python
 from verimath import verify
 
-assert verify(expected=r"\frac{1}{2}", actual="0.5").equivalent
-assert verify("1 < x < 3", "3 > x > 1").equivalent
-assert verify("|2*x-1| <= 3", "-1 <= x <= 2").equivalent
-assert verify("x < 2", "x <= 2").equivalent is False
-assert verify("x/x", "1").status == "unsupported_expression"
+verify(expected="|2*x-1| <= 3", actual="-1 <= x <= 2").equivalent  # True
+verify("x < 2", "x <= 2").equivalent                               # False
+verify("x/x", "1").status                                          # 'unsupported_expression'
 ~~~
 
-## Install the local candidate
+## Get your first verdict
 
-With a Rust toolchain, a native linker and GIL-enabled CPython 3.10 or later, run these commands from the checkout. The wheel has no Python runtime dependencies.
+Use GIL-enabled CPython 3.10 or later. Sign in to GitHub, open the latest successful `main` run, and download the `.whl` for your operating system and CPU from **Artifacts**. In the folder containing the downloaded wheel, run the following commands in your Python environment. [Download a tested wheel](https://github.com/hsreika/VeriMath/actions/workflows/ci.yml?query=branch%3Amain+is%3Asuccess)
 
 ~~~sh
-python -m pip install .
-cargo install --path . --locked
-verimath "x+1" "x-1"
+python -m pip install --no-index --find-links . --pre --upgrade verimath
+python -m verimath "1/2" "0.5"
 ~~~
 
-The CLI prints a JSON verdict. Exit code 0 means equivalent, 1 means different, and 2 indicates an undecided result or invalid invocation. Local x86_64 wheels cover Windows and Linux. On Linux, use the manylinux wheel for glibc or the musllinux wheel for musl. The working name is provisional.
+~~~json
+{"status":"equivalent","message":"identical polynomial coefficients","side":null,"offset":null,"witness":null}
+~~~
+
+The same install provides `from verimath import verify` and the `verimath` terminal command. Try `verimath --help` for command usage or `help(verify)` in Python. Exit code **0** means equivalent, **1** means different, and **2** means ungraded or invalid invocation.
+
+<details>
+<summary>Build from source</summary>
+
+From a checkout with a Rust toolchain and a native linker, run `python -m pip install .` for the Python library and CLI. For a standalone Rust executable, run `cargo install --path . --locked`.
+
+</details>
 
 ## Repeated grading
 
