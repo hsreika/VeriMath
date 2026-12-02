@@ -1,0 +1,17 @@
+"""Type-check a consumer of the installed wheel with mypy --strict."""
+from verimath import Prepared, Result, Verifier, verify
+from verimath.trl import RewardFunction, make_reward
+
+
+def train_score(result: Result) -> float | None:
+    return None if result.side == "actual" else -1.0
+
+
+reference: Prepared = Verifier().prepare("1/2")
+verdict: Result = reference.verify("0.5")
+equivalent: bool | None = verify("x/x", "1").equivalent
+reward: RewardFunction = make_reward(on_ungraded=train_score)
+scores: list[float | None] = reward(
+    completions=["0.5", [{"role": "assistant", "content": "2"}]],
+    ground_truth=["1/2", "1/2"],
+)

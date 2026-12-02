@@ -293,6 +293,8 @@ fn _run_cli(py: Python<'_>, args: Vec<String>) -> PyResult<u8> {
 
 #[pymodule(gil_used = true)]
 fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
+    m.add("_MAX_BATCH", MAX_BATCH)?;
+    m.add("_MAX_BATCH_BYTES", MAX_BATCH_BYTES)?;
     m.add_class::<PyVerdict>()?;
     m.add_class::<PyVerifier>()?;
     m.add_class::<PyPrepared>()?;

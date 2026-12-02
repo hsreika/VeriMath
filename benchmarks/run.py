@@ -50,6 +50,20 @@ def stats(samples):
             "p95_us": round(values[math.ceil(.95*len(values))-1]/1000, 3)}
 
 
+def checked_batch(fn, truth, repeats):
+    """Only report timings if each returned score agrees with its fixture."""
+    times = []
+    for index in range(repeats + 1):
+        start = now()
+        scores = fn()
+        elapsed = now() - start
+        if scores != truth:
+            raise ValueError("batch did not return the expected ordered verdicts")
+        if index:
+            times.append(elapsed)
+    return times
+
+
 def adapter(engine, cache):
     """Return prepare, verify-prepared-candidate, eligible groups."""
     groups = {"fraction", "polynomial", "relation", "absolute_value", "completion", "malformed"}
@@ -205,15 +219,14 @@ def run(engine, rounds):
         pairs = [(a,b) for g,a,b,_ in eligible if g in {"fraction","polynomial"}]*64
         for workers in [1,2,4,8]:
             v = Verifier(workers=workers)
-            v.verify_batch(pairs)
-            times = [classify(None, v.verify_batch, pairs)[0] for _ in range(15)]
+            truth = [t for g,_,_,t in eligible if g in {"fraction","polynomial"}]*64
+            times = checked_batch(lambda: [r.equivalent for r in v.verify_batch(pairs)], truth, 15)
             result["batch"][workers] = {**stats(times), "pairs": len(pairs),
                 "pairs_per_sec": round(1e9*len(pairs)/statistics.median(times), 1)}
         v = Verifier(workers=4)
-        v.verify_batch(pairs[:128])
         def native_batch():
             return [r.equivalent for r in v.verify_batch(pairs[:128])]
-        times = [classify(None,native_batch)[0] for _ in range(15)]
+        times = checked_batch(native_batch, truth[:128], 15)
         result["native_common_batch"] = {**stats(times), "pairs":128,
             "pairs_per_sec": round(128e9/statistics.median(times),1)}
         result["tiny_work_budget"] = Verifier(work=8).verify("1", "1+1+1+1").status
@@ -225,8 +238,8 @@ def run(engine, rounds):
         pairs = [(a,b) for g,a,b,_ in eligible if g in {"fraction","polynomial"}]*8
         def batch():
             return [grade(prepare(a), b) for a,b in pairs]
-        batch()
-        times = [classify(None,batch)[0] for _ in range(9)]
+        truth = [t for g,_,_,t in eligible if g in {"fraction","polynomial"}]*8
+        times = checked_batch(batch, truth, 9)
         result["serial_common_batch"] = {**stats(times), "pairs":len(pairs),
             "pairs_per_sec": round(1e9*len(pairs)/statistics.median(times), 1)}
     result["peak_rss_mib"] = peak_memory()

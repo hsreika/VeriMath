@@ -8,7 +8,7 @@ from tokenizers.models import WordLevel
 from transformers import GPT2Config, GPT2LMHeadModel, PreTrainedTokenizerFast
 from trl import GRPOConfig, GRPOTrainer
 
-from examples.trl_reward import make_reward
+from verimath.trl import make_reward
 
 
 def main():

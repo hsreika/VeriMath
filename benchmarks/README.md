@@ -1,5 +1,7 @@
 # Benchmark record · RC2 · 2 December 2026
 
+For the RC6 release benchmarks, long-rollout measurements and balanced OpenR1 evaluation, see the [RC6 report](rc6.md).
+
 On one Windows 11 machine (AMD Ryzen 7 7840HS, 8 cores / 16 logical CPUs), VeriMath processed the 128-pair serial batch in **0.318 ms**. Math-Verify 0.9.0 took **75.595 ms**. Both returned the expected verdict on every distinct scalar pair. The batch consists of eight repetitions of 16 small, manually labelled pairs.
 
 | Python entry point | Fraction median, µs | Polynomial median / p95, µs | Both operands cached, median µs | Serial 128-pair median, ms | Peak working set, MiB |

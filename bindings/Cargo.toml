@@ -1,6 +1,6 @@
 [package]
 name = "verimath-python"
-version = "0.1.0-rc.5"
+version = "0.1.0-rc.6"
 edition = "2024"
 publish = false
 license = "Apache-2.0"

@@ -12,10 +12,10 @@ verify("x/x", "1").status                                          # 'unsupporte
 
 ## Get your first verdict
 
-Use GIL-enabled CPython 3.10 or later. Sign in to GitHub, open the latest successful `main` run, and download the `.whl` for your operating system and CPU from **Artifacts**. In the folder containing the downloaded wheel, run the following commands in your Python environment. [Download a tested wheel](https://github.com/hsreika/VeriMath/actions/workflows/ci.yml?query=branch%3Amain)
+With GIL-enabled CPython 3.10 or later, run these commands in your Python environment. Pip selects a tested wheel for Windows x64, Apple Silicon macOS 11+, or x86-64 Linux with glibc 2.34+. [Release files](https://github.com/hsreika/VeriMath/releases/tag/v0.1.0-rc.6)
 
 ~~~sh
-python -m pip install --no-index --find-links . --pre --upgrade verimath
+python -m pip install --no-index -f https://github.com/hsreika/VeriMath/releases/expanded_assets/v0.1.0-rc.6 verimath==0.1.0rc6
 python -m verimath "1/2" "0.5"
 ~~~
 
@@ -73,11 +73,22 @@ assert_eq!(result.status, Status::Equivalent);
 
 ## Use in evaluation
 
-Pass `make_reward()` to TRL as a reward function and include a `ground_truth` column in the dataset. The callback accepts plain and conversational completions. Its default policy returns 1.0 or 0.0 for mathematical decisions, returns `None` for ungraded candidates and raises on reference or operational failures. Supply `on_ungraded` to choose another mapping. [Reward example](examples/trl_reward.py)
+The wheel includes a reward function for TRL. Pass it to `GRPOTrainer(reward_funcs=...)` and add a `ground_truth` column to your dataset. Try the callback directly with the same inputs the trainer supplies.
+
+~~~python
+from verimath.trl import make_reward
+
+reward = make_reward()
+assert reward(completions=["0.5", "2", "x/x"], ground_truth=["1/2"] * 3) == [1.0, 0.0, None]
+~~~
+
+The callback accepts text and conversational completions, preserves rollout order, and splits large batches within the verifier's byte and pair limits. The default policy raises on invalid references and operational failures. Supply `on_ungraded` to choose another mapping. [Reward example](examples/trl_reward.py)
 
 In a one-step CPU run with TRL 1.19.0, a single reward function and group centering, the correct and incorrect answers received advantages of +0.5 and −0.5. The undefined answer received zero advantage. The smoke test builds a tiny model locally and supplies fixed completions to exercise reward handling and the optimizer. [Runnable trainer example](examples/trl_cpu_smoke.py) · [Reproduction commands](CONTRIBUTING.md)
 
 VeriMath decided 20 of 64 first-generation responses sampled across OpenR1's default training split. An independent answer-pair review agreed with all 20 decisions and identified 16 additional matching answers on which VeriMath abstained. Only one reviewed pair was a mismatch. [Field measurements and limitations](benchmarks/README.md)
+
+In a separate OpenR1 sample, RC6 accepted all 12 reviewed integer matches and rejected all 12 reviewed mismatches. Five further rows needed a multipart or multiple-choice interpretation. We kept those rows in the report and withheld their correctness labels. [RC6 measurements, labels and reproduction commands](benchmarks/rc6.md)
 
 - [Mathematical semantics and extraction](docs/semantics.md)
 - [Execution model, concurrency and limits](docs/architecture.md)

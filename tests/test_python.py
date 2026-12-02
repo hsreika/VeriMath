@@ -6,7 +6,7 @@ import pytest
 import sympy as sp
 from hypothesis import given, settings, strategies as st
 from verimath import Verifier, VerificationError, verify
-from examples.trl_reward import make_reward
+from verimath.trl import make_reward
 
 ints = st.integers(-20, 20)
 positive = st.integers(1, 20)

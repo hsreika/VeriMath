@@ -2,6 +2,8 @@
 
 ## Local release candidate
 
+RC6 ships the TRL reward function inside the wheel, splits full training rollouts within native limits and checks ordered correctness during batch benchmarks. The CPU GRPO smoke passed using the installed callback. [Test evidence, limitations and release benchmarks](../benchmarks/rc6.md)
+
 RC5 updates the Python bindings to PyO3 0.29 for two upstream security fixes.
 
 RC4 makes one Python install sufficient for the CLI and the library. The hosted verification workflow installs its wheel, tests both launchers outside the source tree and offers the tested wheel as a downloadable artifact on main.
@@ -23,8 +25,8 @@ RC3 corrects a completion-grading false positive found by checking the shipped R
 
 ## Prioritized backlog
 
-1. Select the public package identity and private security contact before a registry release. The RC3 hosted matrix passed on Windows, Ubuntu and macOS with Python 3.10 and 3.13. [CI run](https://github.com/hsreika/VeriMath/actions/runs/46789528709)
-2. Evaluate a mismatch-enriched sample and obtain a second independent review for ambiguous rows. The field measurements show how often abstention and unsupported formats affect real responses.
+1. Confirm package registry naming and ownership before a registry release. GitHub private vulnerability reporting is enabled. [Security policy](../SECURITY.md)
+2. Extend the mismatch-enriched evaluation beyond integers and obtain a second independent review for ambiguous rows. The balanced integer sample and the stratified field review measure different populations.
 3. Evaluate a TeXForm frontend if wider TeX coverage justifies a second grammar layer.
 4. Investigate a separate free-threaded Python build if downstream users need it.
 5. Validate the deployment-specific veRL reward manager if a training deployment is selected.

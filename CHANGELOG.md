@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.0-rc.6
+
+- Install a tested binary wheel directly from the GitHub prerelease. The same install includes the CLI, Python API and typed TRL callback.
+- Import `make_reward` from `verimath.trl`. Large rollouts are split by both pair count and byte budget. Custom policies receive per-operand diagnostics for oversized inputs.
+- Record release benchmarks, check the ordered scores on every timed comparison batch, and evaluate a mismatch-enriched sample of real model outputs. [RC6 evidence](benchmarks/rc6.md)
+
 ## 0.1.0-rc.5
 
 - Build the Python wheels with patched PyO3 0.29 bindings for GHSA-36hh-v3qg-5jq4 and GHSA-chgr-c6px-7xpp.
