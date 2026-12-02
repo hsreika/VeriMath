@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-rc.5
+
+- Build the Python wheels with patched PyO3 0.29 bindings for GHSA-36hh-v3qg-5jq4 and GHSA-chgr-c6px-7xpp.
+
 ## 0.1.0-rc.4
 
 - Install the CLI and Python library together. Both `verimath` and `python -m verimath` run the standalone CLI's Rust implementation.

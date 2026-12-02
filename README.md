@@ -12,7 +12,7 @@ verify("x/x", "1").status                                          # 'unsupporte
 
 ## Get your first verdict
 
-Use GIL-enabled CPython 3.10 or later. Sign in to GitHub, open the latest successful `main` run, and download the `.whl` for your operating system and CPU from **Artifacts**. In the folder containing the downloaded wheel, run the following commands in your Python environment. [Download a tested wheel](https://github.com/hsreika/VeriMath/actions/workflows/ci.yml?query=branch%3Amain+is%3Asuccess)
+Use GIL-enabled CPython 3.10 or later. Sign in to GitHub, open the latest successful `main` run, and download the `.whl` for your operating system and CPU from **Artifacts**. In the folder containing the downloaded wheel, run the following commands in your Python environment. [Download a tested wheel](https://github.com/hsreika/VeriMath/actions/workflows/ci.yml?query=branch%3Amain)
 
 ~~~sh
 python -m pip install --no-index --find-links . --pre --upgrade verimath

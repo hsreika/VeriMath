@@ -819,7 +819,7 @@ Apache License
    END OF TERMS AND CONDITIONS
 
 
-pyo3 0.28.3 (LICENSE-APACHE) / pyo3-build-config 0.28.3 (LICENSE-APACHE) / pyo3-ffi 0.28.3 (LICENSE-APACHE) / pyo3-macros 0.28.3 (LICENSE-APACHE) / pyo3-macros-backend 0.28.3 (LICENSE-APACHE)
+pyo3 0.29.3 (LICENSE-APACHE) / pyo3-build-config 0.29.3 (LICENSE-APACHE) / pyo3-ffi 0.29.3 (LICENSE-APACHE) / pyo3-macros 0.29.3 (LICENSE-APACHE) / pyo3-macros-backend 0.29.3 (LICENSE-APACHE)
 
 Copyright (c) 2017-present PyO3 Project and Contributors.  https://github.com/PyO3
 
@@ -1001,7 +1001,7 @@ TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION
 END OF TERMS AND CONDITIONS
 
 
-pyo3 0.28.3 (LICENSE-MIT) / pyo3-build-config 0.28.3 (LICENSE-MIT) / pyo3-ffi 0.28.3 (LICENSE-MIT) / pyo3-macros 0.28.3 (LICENSE-MIT) / pyo3-macros-backend 0.28.3 (LICENSE-MIT)
+pyo3 0.29.3 (LICENSE-MIT) / pyo3-build-config 0.29.3 (LICENSE-MIT) / pyo3-ffi 0.29.3 (LICENSE-MIT) / pyo3-macros 0.29.3 (LICENSE-MIT) / pyo3-macros-backend 0.29.3 (LICENSE-MIT)
 
 Copyright (c) 2023-present PyO3 Project and Contributors.  https://github.com/PyO3
 

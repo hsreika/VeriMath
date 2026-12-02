@@ -2,6 +2,8 @@
 
 ## Local release candidate
 
+RC5 updates the Python bindings to PyO3 0.29 for two upstream security fixes.
+
 RC4 makes one Python install sufficient for the CLI and the library. The hosted verification workflow installs its wheel, tests both launchers outside the source tree and offers the tested wheel as a downloadable artifact on main.
 
 RC3 corrects a completion-grading false positive found by checking the shipped RC2 wheel. Given a reference of 3, RC2 awarded credit for `2 \times \boxed{3}` while abstaining for the same input using an ASCII asterisk. RC3 abstains for both and grades a standalone `\boxed{2 \times 3}` as 6. The release includes regression checks for all supported arithmetic and comparison spellings and the TRL callback's missing-reward policy.
