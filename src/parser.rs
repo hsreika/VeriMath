@@ -234,6 +234,7 @@ fn lex<'a>(
 }
 
 struct Parser<'a, 'b, 'c> {
+    input: &'a str,
     tokens: Vec<Token<'a>>,
     cursor: usize,
     budget: &'b mut Budget<'c>,
@@ -621,17 +622,38 @@ impl<'a> Parser<'a, '_, '_> {
         Ok(lhs)
     }
 
+    fn may_follow_with_group(&self, start: usize) -> bool {
+        // A line break can separate two submitted answers. Only horizontal
+        // spacing is allowed at an implicit parenthesized product.
+        let prefix = self.input[..self.offset()].trim_end_matches([' ', '\t']);
+        if prefix.ends_with(char::is_whitespace) {
+            return false;
+        }
+        let mut primary = self.tokens[start..self.cursor]
+            .iter()
+            .map(|t| t.kind)
+            .skip_while(|kind| matches!(kind, Kind::Plus | Kind::Minus));
+        match primary.next() {
+            Some(Kind::LParen) => true,
+            Some(Kind::Number(_)) => primary.next().is_none(),
+            _ => false,
+        }
+    }
+
     fn product(&mut self, depth: usize) -> Result<Term, Fault> {
         let mut start = self.cursor;
         let mut saw_slash = false;
         let mut lhs = self.signed(depth)?;
         loop {
             let offset = self.offset();
+            let grouped = self.peek() == Kind::LParen;
             let op = if self.take(Kind::Mul) {
                 Arithmetic::Multiply
             } else if self.take(Kind::Div) {
                 saw_slash = true;
                 Arithmetic::Divide
+            } else if grouped && !saw_slash && self.may_follow_with_group(start) {
+                Arithmetic::Multiply
             } else if matches!(
                 self.peek(),
                 Kind::Variable(_) | Kind::Root | Kind::TexRoot | Kind::Pi
@@ -672,9 +694,23 @@ impl<'a> Parser<'a, '_, '_> {
             } else {
                 break;
             };
+            let previous = start;
             start = self.cursor;
+            let rhs = self.signed(depth)?;
+            if grouped {
+                // A declared variable establishes polynomial notation even if it
+                // cancels. Leave numeric spellings such as 0.1(6) undecided.
+                let factors = &self.tokens[previous..self.cursor];
+                self.budget.charge(factors.len() as u64)?;
+                if !factors.iter().any(|t| matches!(t.kind, Kind::Variable(_))) {
+                    return Err(Fault::unsupported(
+                        "use explicit multiplication between numeric factors",
+                    )
+                    .at(offset));
+                }
+            }
             lhs = lhs
-                .calculate(op, self.signed(depth)?, self.budget)
+                .calculate(op, rhs, self.budget)
                 .map_err(|e| e.at(offset))?;
         }
         Ok(lhs)
@@ -838,6 +874,7 @@ pub(crate) fn parse(
         tokens.last_mut().expect("lexer emits an end token").offset = offset + s.len();
     }
     let mut parser = Parser {
+        input,
         tokens,
         cursor: 0,
         budget,

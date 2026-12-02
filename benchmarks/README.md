@@ -1,5 +1,7 @@
 # VeriMath benchmarks
 
+The factored-polynomial evaluation compares VeriMath with Khan Academy’s KAS on 144 independently labelled algebra pairs and checks every newly graded answer on three OpenR1 shards. [Coverage and timings](literal-coefficients.md#factored-polynomials)
+
 The μ-MATH evaluation checks full model responses against the accuracy requested in each question. It measures incorrect credit, incorrect penalties and abstentions using independently bounded mathematical answers. [Results and recording](mu-math.md)
 
 The mixed-number quantity benchmark compares grading original submissions with rewriting reference keys into improper fractions. [Field review and timings](mixed-quantities.md)

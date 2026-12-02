@@ -1,0 +1,183 @@
+{
+  "versions": [
+    "verimath 0.1.0-rc.37",
+    "verimath 0.1.0-rc.38"
+  ],
+  "dataset": "open-r1/OpenR1-Math-220k",
+  "revision": "e4e141ec9dea9f8326f4d347be56105859b2bd68",
+  "field": [
+    {
+      "shard": 0,
+      "rows": 11257,
+      "input_sha256": "fcdb5ea28f43290455982362d1dabafa0dda15856dfb0ec835651572f5ef3b27",
+      "identical": 11236,
+      "transitions": {
+        "parse_failure -> unsupported_expression": 8,
+        "unsupported_expression -> inconclusive": 1,
+        "unsupported_expression -> parse_failure": 1,
+        "unsupported_expression -> unsupported_expression": 8,
+        "unsupported_expression -> equivalent": 3
+      },
+      "reviewed": [
+        {
+          "line": 4967,
+          "id": "7cc712e6-4be4-58d4-9d97-c4116b42556c",
+          "key": "(x^{4}+2x^{3}+2x^{2}+2x+2)(x^{4}-2x^{3}+2x^{2}-2x+2)",
+          "submitted": "(x^4 + 2x^3 + 2x^2 + 2x + 2)(x^4 - 2x^3 + 2x^2 - 2x + 2)",
+          "coefficients": {
+            "0": "4",
+            "2": "4",
+            "8": "1"
+          }
+        },
+        {
+          "line": 9263,
+          "id": "311393dd-cab5-524c-8d86-0e2bb9749091",
+          "key": "(x^{2}-2x+2)(x^{2}+2x+2)",
+          "submitted": "(x^2 - 2x + 2)(x^2 + 2x + 2)",
+          "coefficients": {
+            "0": "4",
+            "4": "1"
+          }
+        },
+        {
+          "line": 10403,
+          "id": "efa23a64-77ee-51ea-ae33-d8489bd1e629",
+          "key": "(x + 1)(x - 4)",
+          "submitted": "(x+1)(x-4)",
+          "coefficients": {
+            "0": "-4",
+            "1": "-3",
+            "2": "1"
+          }
+        }
+      ],
+      "expanded_controls": 3,
+      "wrong_controls": 3
+    },
+    {
+      "shard": 1,
+      "rows": 11257,
+      "input_sha256": "ec5e14f0e61a77841a06238000844115bc6a2bb65a2c6ba328e5e067863b405f",
+      "identical": 11238,
+      "transitions": {
+        "unsupported_expression -> inconclusive": 1,
+        "unsupported_expression -> unsupported_expression": 10,
+        "parse_failure -> unsupported_expression": 1,
+        "unsupported_expression -> equivalent": 5,
+        "unsupported_expression -> parse_failure": 2
+      },
+      "reviewed": [
+        {
+          "line": 1875,
+          "id": "7169e1ae-1f32-5981-926a-b336286b9f8c",
+          "key": "(x^{2}-2x+3)(x^{2}+3x+4)",
+          "submitted": "(x^2 - 2x + 3)(x^2 + 3x + 4)",
+          "coefficients": {
+            "0": "12",
+            "1": "1",
+            "2": "1",
+            "3": "1",
+            "4": "1"
+          }
+        },
+        {
+          "line": 3337,
+          "id": "8ffe4b34-7b94-5583-8c9e-ea2635f0084c",
+          "key": "(x^{2}+x+1)(x^{3}-x+1)",
+          "submitted": "(x^2 + x + 1)(x^3 - x + 1)",
+          "coefficients": {
+            "0": "1",
+            "4": "1",
+            "5": "1"
+          }
+        },
+        {
+          "line": 3964,
+          "id": "0135aceb-d9f3-5c92-8234-52c189f686f3",
+          "key": "(x^{2}+5x+3)(x^{2}+5x+8)",
+          "submitted": "(x^2 + 5x + 3)(x^2 + 5x + 8)",
+          "coefficients": {
+            "0": "24",
+            "1": "55",
+            "2": "36",
+            "3": "10",
+            "4": "1"
+          }
+        },
+        {
+          "line": 5817,
+          "id": "c4bc049b-c4fb-5900-9a4c-c4502f0d63e7",
+          "key": "(x+4)(x-4)",
+          "submitted": "(x - 4)(x + 4)",
+          "coefficients": {
+            "0": "-16",
+            "2": "1"
+          }
+        },
+        {
+          "line": 6301,
+          "id": "ab34ee66-09fb-537a-93d8-c87db2d26e92",
+          "key": "(x+5)(x-5)",
+          "submitted": "(x - 5)(x + 5)",
+          "coefficients": {
+            "0": "-25",
+            "2": "1"
+          }
+        }
+      ],
+      "expanded_controls": 5,
+      "wrong_controls": 5
+    },
+    {
+      "shard": 19,
+      "rows": 11256,
+      "input_sha256": "127ccd06bd0407020d525702898217284aa3944308e1ff1f35c9b5e8c1463ec1",
+      "identical": 11235,
+      "transitions": {
+        "unsupported_expression -> inconclusive": 2,
+        "parse_failure -> unsupported_expression": 6,
+        "unsupported_expression -> unsupported_expression": 8,
+        "unsupported_expression -> parse_failure": 2,
+        "unsupported_expression -> equivalent": 3
+      },
+      "reviewed": [
+        {
+          "line": 4863,
+          "id": "9effccea-4b6c-5c45-88d6-e29ce58439ab",
+          "key": "(x+2)(x-2)",
+          "submitted": "(x-2)(x+2)",
+          "coefficients": {
+            "0": "-4",
+            "2": "1"
+          }
+        },
+        {
+          "line": 8055,
+          "id": "608306cc-b26a-5337-ba69-5acbd70681b6",
+          "key": "(x-2)(x-3)",
+          "submitted": "(x-2)(x-3)",
+          "coefficients": {
+            "0": "6",
+            "1": "-5",
+            "2": "1"
+          }
+        },
+        {
+          "line": 11242,
+          "id": "a384f379-f06d-516c-91c1-b0d325ecdcc8",
+          "key": "(x^{2}+x+1)(x^{5}-x^{4}+2 x^{3}-x^{2}-x+2)",
+          "submitted": "(x^2 + x + 1)(x^5 - x^4 + 2x^3 - x^2 - x + 2)",
+          "coefficients": {
+            "0": "2",
+            "1": "1",
+            "5": "2",
+            "7": "1"
+          }
+        }
+      ],
+      "expanded_controls": 3,
+      "wrong_controls": 3
+    }
+  ]
+}

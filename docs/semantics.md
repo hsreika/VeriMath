@@ -9,7 +9,8 @@ answer    = sum, { rel, sum } | [ "x", membership ], interval, { union, interval
 interval  = ("[" | "("), endpoint, ("," | ";"), endpoint, ("]" | ")") ;
 endpoint  = sum | [ "+" | "-" ], infinity ;
 sum       = product, { ("+" | "-"), product } ;
-product   = signed, { ("*" | "/"), signed } ;
+product   = signed, { ("*" | "/"), signed | adjacent_group } ;
+adjacent_group = "(", sum, ")", [ "^", exponent ] ;
 signed    = ("+" | "-"), signed | coefficient_product | power ;
 coefficient_product = decimal, "x", [ "^", exponent ] ;
 power     = atom, [ "^", exponent ] ;
@@ -32,6 +33,12 @@ A relation chain is the conjunction of adjacent comparisons. For an ordinary lin
 For affine f and g, the sign of |f| − |g| equals the sign of (f − g)(f + g). This follows from multiplying by |f| + |g|, which is positive except when both values vanish, where both differences are zero. For |f| − g with g negative the sign is positive. For g nonnegative the same product rule applies. These rules cover all six comparison operators, including equality, coincident roots and constant-zero factors. The evaluator only needs the signs of affine factors. Each nonconstant factor changes sign at its single rational root.
 
 To identify a solution set, record membership on the leftmost open interval, then at and immediately to the right of each boundary, in order. Discard a boundary when membership is identical on its left, at the point and on its right. This representation is unique for finite unions of intervals and isolated points. Two chains are equivalent exactly when their records are equal, including whether each endpoint belongs to the solution.
+
+## Factored polynomials
+
+RC38 accepts a signed numeric literal or parenthesized factor followed by a parenthesized factor. At least one of the two factors must contain the declared variable. Thus `3(x-2)^2` means `3*(x-2)^2`, and `(t-1)(t+1)` equals `t^2-1` when the question declares `t`. An ordinary space or tab may separate the factors. A line break or an earlier division slash at the same product level requires an explicit multiplication sign.
+
+Write `x*(x+1)` for a variable followed by parentheses and `0.1*6` for a product of two numbers. Spellings such as `0.1(6)` can express a recurring decimal or measurement uncertainty. The parser leaves these ungraded. Polynomial expansion uses the existing degree, coefficient and work limits. A match certifies equal values for every real assignment. A question that requires a particular factored form also needs a separate check on the submitted form.
 
 ## Extraction
 

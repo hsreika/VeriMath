@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-rc.38
+
+- Grade single-variable products written as `3(t-1)` or `(x-2)(x+2)` through the Rust, Python and CLI interfaces. [Notation and limits](docs/semantics.md#factored-polynomials) · [Independent comparisons](benchmarks/literal-coefficients.md#factored-polynomials)
+
 ## 0.1.0-rc.37
 
 - Completion grading detects an earlier explicit answer inside a sentence-delimited paragraph before assigning credit to a later declaration. A choice grader can read a concluding option after a calculation on the same line. [Rules](docs/semantics.md#single-choice-answers) · [Field results and recording](benchmarks/answer-headings.md#inline-declarations-in-rc37)
