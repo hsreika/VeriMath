@@ -1,0 +1,114 @@
+{
+  "platform": "Windows-11-10.0.26200-SP0",
+  "python": "3.12.16",
+  "uv": "uv 0.13.10 (e3e7c1eac 2026-11-24 x86_64-pc-windows-msvc)",
+  "release": "v0.1.0-rc.33",
+  "other_dependency": "packaging==24.2",
+  "trials": [
+    {
+      "wheel": "verimath-0.1.0rc33-cp310-abi3-win_amd64.whl",
+      "sha256": "5bf1aef13b86e0e6147f715f001cd150a4caa02c08c4668a86100187240473ad",
+      "locked_wheels": 12,
+      "native_sha256": "f3d1472a6e25f90926bb76d1a9a2c10e592579b1f7a14400f7e28966856b89e3",
+      "checkout_order": [
+        "checkout",
+        "console"
+      ],
+      "seconds": {
+        "pip_create": 5.678618899997673,
+        "pip_install": 2.5935972000006586,
+        "pip_first_verdict": 0.0807347000009031,
+        "pip_total": 8.352950799999235,
+        "uv_add": 1.031943100002536,
+        "uv_first_verdict": 0.29073409999909927,
+        "uv_author_total": 1.3226772000016354,
+        "uv_locked_sync": 0.39363090000188095,
+        "uv_checkout_first_verdict": 0.27408439999999246,
+        "uv_checkout_total": 0.6677153000018734,
+        "uv_console_first_verdict": 3.205314599999838
+      }
+    },
+    {
+      "wheel": "verimath-0.1.0rc33-cp310-abi3-win_amd64.whl",
+      "sha256": "5bf1aef13b86e0e6147f715f001cd150a4caa02c08c4668a86100187240473ad",
+      "locked_wheels": 12,
+      "native_sha256": "f3d1472a6e25f90926bb76d1a9a2c10e592579b1f7a14400f7e28966856b89e3",
+      "checkout_order": [
+        "console",
+        "checkout"
+      ],
+      "seconds": {
+        "pip_create": 5.665340200001083,
+        "pip_install": 1.8413781999988714,
+        "pip_first_verdict": 0.0768385000010312,
+        "pip_total": 7.5835569000009855,
+        "uv_add": 0.7132233999982418,
+        "uv_first_verdict": 0.2764896000007866,
+        "uv_author_total": 0.9897129999990284,
+        "uv_locked_sync": 0.43123800000103074,
+        "uv_checkout_first_verdict": 0.25652350000018487,
+        "uv_checkout_total": 0.6877615000012156,
+        "uv_console_first_verdict": 5.832500500000606
+      }
+    },
+    {
+      "wheel": "verimath-0.1.0rc33-cp310-abi3-win_amd64.whl",
+      "sha256": "5bf1aef13b86e0e6147f715f001cd150a4caa02c08c4668a86100187240473ad",
+      "locked_wheels": 12,
+      "native_sha256": "f3d1472a6e25f90926bb76d1a9a2c10e592579b1f7a14400f7e28966856b89e3",
+      "checkout_order": [
+        "checkout",
+        "console"
+      ],
+      "seconds": {
+        "pip_create": 5.529951699998492,
+        "pip_install": 1.8676842000022589,
+        "pip_first_verdict": 0.07352800000080606,
+        "pip_total": 7.471163900001557,
+        "uv_add": 0.6939174999970419,
+        "uv_first_verdict": 0.3596819999984291,
+        "uv_author_total": 1.053599499995471,
+        "uv_locked_sync": 0.42685469999923953,
+        "uv_checkout_first_verdict": 0.2706543000022066,
+        "uv_checkout_total": 0.6975090000014461,
+        "uv_console_first_verdict": 2.477767699998367
+      }
+    },
+    {
+      "wheel": "verimath-0.1.0rc33-cp310-abi3-win_amd64.whl",
+      "sha256": "5bf1aef13b86e0e6147f715f001cd150a4caa02c08c4668a86100187240473ad",
+      "locked_wheels": 12,
+      "native_sha256": "f3d1472a6e25f90926bb76d1a9a2c10e592579b1f7a14400f7e28966856b89e3",
+      "checkout_order": [
+        "console",
+        "checkout"
+      ],
+      "seconds": {
+        "pip_create": 5.5993656999999075,
+        "pip_install": 1.866449900000589,
+        "pip_first_verdict": 0.07445290000032401,
+        "pip_total": 7.5402685000008205,
+        "uv_add": 0.7492912000016076,
+        "uv_first_verdict": 0.2745197000003827,
+        "uv_author_total": 1.0238109000019904,
+        "uv_locked_sync": 0.4253617000031227,
+        "uv_checkout_first_verdict": 0.30554320000010193,
+        "uv_checkout_total": 0.7309049000032246,
+        "uv_console_first_verdict": 2.910585900001024
+      }
+    }
+  ],
+  "median_seconds": {
+    "pip_create": 5.632352950000495,
+    "pip_install": 1.867067050001424,
+    "pip_first_verdict": 0.07564570000067761,
+    "pip_total": 7.561912700000903,
+    "uv_add": 0.7312572999999247,
+    "uv_first_verdict": 0.28361184999994293,
+    "uv_author_total": 1.0387051999987307,
+    "uv_locked_sync": 0.4261082000011811,
+    "uv_checkout_first_verdict": 0.2723693500010995,
+    "uv_checkout_total": 0.6926352500013309,
+    "uv_console_first_verdict": 3.057950250000431
+  }
+}

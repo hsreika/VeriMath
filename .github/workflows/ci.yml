@@ -105,12 +105,13 @@ jobs:
         run: |
           python -m pip install "datasets==5.2.0"
           python -m pytest -q tests/test_hf_datasets.py
-      - name: Follow the public quick start with pip and uvx
+      - name: Verify public installs with pip, uvx and project lockfiles
         if: matrix.python == '3.10' || endsWith(matrix.python, 't')
         run: |
           python -m pip install uv==0.13.10
           python benchmarks/first_verdict.py --trials 1
           python benchmarks/uvx_first_verdict.py --trials 1
+          python benchmarks/project_install.py --trials 1
       - name: Review permuted choice keys across Parquet files
         if: matrix.python == '3.13' && (matrix.os == 'ubuntu-latest' || matrix.os == 'windows-latest')
         run: |

@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import platform
 import re
+import shlex
 from statistics import median
 import subprocess
 import sys
@@ -36,6 +37,13 @@ def run(args, cwd, expected=0, *, env=None):
 
 
 def trial(work, sums, sample, links, version, cases, *, public):
+    readme = (Path(__file__).resolve().parents[1] / "README.md").read_text(encoding="utf-8")
+    install_block, = re.findall(r"^~~~sh\n(python -m pip install [^\n]+\n[^\n]+)\n~~~$", readme, re.M)
+    documented_install, grade = map(shlex.split, install_block.splitlines())
+    if public:
+        assert documented_install == ["python", "-m", "pip", "install", "--no-index", "-f", links, f"verimath=={version}"]
+    assert grade[:3] == ["python", "-m", "verimath"]
+    expected_output = json.loads(re.search(r"^~~~json\n(.+?)\n~~~$", readme, re.M | re.S)[1])
     env = work / "env"
     python = env / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
     _, create = run([sys.executable, "-I", "-m", "venv", env], work)
@@ -48,8 +56,8 @@ def trial(work, sums, sample, links, version, cases, *, public):
         "--require-hashes", "-f", links, "-r", requirements,
     ], work)
     cli = [python, "-I", "-m", "verimath"]
-    result, first = run([*cli, "1/2", "0.5"], work)
-    assert json.loads(result.stdout)["status"] == "equivalent"
+    result, first = run([python, "-I", *grade[1:]], work)
+    assert json.loads(result.stdout) == expected_output and expected_output["status"] == "equivalent"
     run([python, "-IWerror::RuntimeWarning", "-c",
          "import sysconfig,sys; ft=bool(sysconfig.get_config_var('Py_GIL_DISABLED')); "
          "from verimath import verify; assert getattr(sys, '_is_gil_enabled', lambda: True)() != ft"], work)
@@ -66,7 +74,6 @@ def trial(work, sums, sample, links, version, cases, *, public):
     elif legacy := archive.get("hash"):
         assert legacy == f"sha256={sums[wheel]}"
 
-    readme = (Path(__file__).resolve().parents[1] / "README.md").read_text(encoding="utf-8")
     examples = re.findall(r"^~~~python\n(.*?)^~~~$", readme, re.MULTILINE | re.DOTALL)
     assert examples, "Expected a Python quick start in README.md"
     for example in examples:

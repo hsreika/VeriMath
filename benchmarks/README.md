@@ -50,6 +50,20 @@ In the original Windows 11 x64 run with CPython 3.12.16, three fresh environment
 
 Use the RC27 checkout at `382d53a` to repeat the historical RC14 timings. The current scripts exercise the public RC33 wheel. Run `python benchmarks/first_verdict.py --trials 3 --output first-verdict.json` on a supported wheel platform with Python, venv and bundled pip 22.2+. Each trial checks the wheel digest against the published manifest, grades the four-row release example, and inspects its ambiguous answer. The total covers environment creation through the first fraction verdict. The dataset checks run afterwards. [Raw times and hashes](first-verdict-windows.json) · [Terminal recording](../examples/first-verdict.cast)
 
+### Installing in a shared project
+
+The public RC33 wheel was installed alongside `packaging==24.2` from PyPI using the commands and configurations in the project guide. Each fresh uv checkout started with only `pyproject.toml` and `uv.lock` and an empty download cache. A third directory regenerated the same lockfile from the project configuration alone. The lock referenced all 12 released wheels. The pip wheel matched the release checksum and the uv installation loaded the same native binary. [Project setup](../docs/install.md) · [Terminal recording](../examples/project-install.cast)
+
+| Starting point | Commands timed | Median time to first verdict |
+| --- | --- | ---: |
+| Python application with requirements | Create a virtual environment, install with pip, grade a fraction | 7.56 s |
+| uv application with the release source configured | Add VeriMath and grade a fraction | 1.04 s |
+| Fresh checkout of the locked uv application | Sync the lock and grade a fraction | 0.69 s |
+
+Four trials ran on Windows 11 x64 with CPython 3.12.16 and uv 0.13.10. Pip's cache was disabled and each uv project received a new cache. The interpreter, uv installation, OS caches and network connection were shared. After sync, `uv run --locked python -m verimath` returned its first verdict in 0.27 s median. The console entry point took 3.06 s in separate fresh checkouts with launcher order alternating by trial. Both returned identical JSON. These timings include process startup. [Raw times and digests](project-install-windows.json) · [Benchmark driver](project_install.py)
+
+To reproduce, run `python benchmarks/project_install.py --trials 4 --compare-launchers --output project-install.json` with uv on the path and a supported Python with bundled pip 22.2 or later.
+
 ### One-command CLI trial
 
 With uv 0.13.10 and CPython 3.12.16 already installed, the exact README command reached its first fraction verdict in **1.55 s** on Windows 11 x64. Repeating it with the same uv cache took **0.51 s**. Creating a fresh virtual environment, installing the RC14 wheel with pip and invoking its CLI took **11.17 s**. [Raw times](quickstart-commands-windows.json) · [Recorded terminal session](../examples/uvx-first-verdict.cast)

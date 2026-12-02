@@ -1,6 +1,19 @@
 # VeriMath
 
-VeriMath grades mathematical answers with exact arithmetic in Rust. Use it to score model completions, check an answer key, or review a dataset. A result tells you when two answers agree, when they differ, and when the verifier needs to abstain.
+VeriMath compares mathematical answers using exact arithmetic in Rust. Use it to grade model responses or audit an answer key. Each result distinguishes a match, a mathematical difference, and an answer that needs review.
+
+## Get your first verdict
+
+In your Python environment, install the public RC33 wheel and grade a fraction. The download is available without signing in. [Set up an environment or add a project dependency](docs/install.md) · [Supported platforms and builds](#choose-a-build)
+
+~~~sh
+python -m pip install --no-index -f https://github.com/hsreika/VeriMath/releases/expanded_assets/v0.1.0-rc.33 verimath==0.1.0rc33
+python -m verimath "1/2" "0.5"
+~~~
+
+~~~json
+{"status":"equivalent","message":"identical polynomial coefficients","side":null,"offset":null,"witness":null}
+~~~
 
 ~~~python
 from verimath import verify
@@ -10,36 +23,15 @@ assert verify("x < 2", "x <= 2").equivalent is False
 assert verify("1", "x/x").equivalent is None  # Division by x needs domain analysis.
 ~~~
 
-When `equivalent` is `None`, read `status` to distinguish unsupported math, a malformed answer and an execution failure. For questions with units, rounding, choices or ordered answers, choose the rule the question calls for. [Choose a grading rule](docs/python.md#choose-a-grading-rule)
+When `equivalent` is `None`, read `status` to distinguish unsupported math, a malformed answer and an execution failure. The single-pair CLI exits with 0 for a match, 1 for a difference and 2 for an ungraded answer or invalid invocation. [Choose a grading rule](docs/python.md#choose-a-grading-rule)
 
-## Get your first verdict
-
-**Open the offline answer checker.** Download the single HTML file from a successful browser build and open it locally. Try an answer or a worked solution and see the verdict, reason and source location. The file includes the Rust grader and works offline. [Download instructions and demo](docs/browser.md)
-
-**Install the Python library and CLI** in your Python environment. The public RC33 wheels support regular CPython 3.10+ and free-threaded CPython 3.14 and 3.15 on Windows x64, Apple Silicon macOS 11+, and Linux x86-64 or ARM64 with glibc 2.17+. [Release files](https://github.com/hsreika/VeriMath/releases/tag/v0.1.0-rc.33) · [Build options and supported features](#choose-a-build)
-
-~~~sh
-python -m pip install --no-index -f https://github.com/hsreika/VeriMath/releases/expanded_assets/v0.1.0-rc.33 verimath==0.1.0rc33
-python -m verimath "1/2" "0.5"
-~~~
-
-**Try the CLI with uv.** If you already use uv on a supported platform, this one command runs the same public release in a cached environment.
+If you already have uv, try the CLI in one command. For a project you will share with others, save the release source in its dependency configuration. [Use uv in a project](docs/install.md#with-uv)
 
 ~~~sh
 uvx --no-index -f https://github.com/hsreika/VeriMath/releases/expanded_assets/v0.1.0-rc.33 verimath@0.1.0rc33 "1/2" "0.5"
 ~~~
 
-Both CLI invocations print the same verdict. For a single pair the exit code is **0** for a match, **1** for a difference and **2** for an ungraded answer or invalid invocation.
-
-~~~json
-{"status":"equivalent","message":"identical polynomial coefficients","side":null,"offset":null,"witness":null}
-~~~
-
-To try the Python API in your browser, open the [editable Colab notebook](https://colab.research.google.com/github/hsreika/VeriMath/blob/main/examples/quickstart.ipynb). [Read the notebook on GitHub](examples/quickstart.ipynb) · [Installation timings and recordings](benchmarks/README.md#time-to-first-verdict)
-
-**Use the Rust library.** Add VeriMath as a Cargo dependency to grade directly in a Rust application. The library-only configuration includes parallel batches and prepared references. [Runnable Rust quick start and Cargo features](docs/rust.md)
-
-**Use JavaScript or TypeScript.** Call `verify("1/2", ".5")` directly in Node.js. One WebAssembly bundle includes the Rust grader and TypeScript declarations. Download it from a successful Node.js build or build it locally. [Node.js quick start](docs/node.md)
+Rust and JavaScript have their own quick starts. The offline HTML checker is available from a signed-in GitHub build. The Python notebook runs in Colab. [Rust](docs/rust.md) · [Node.js and TypeScript](docs/node.md) · [Offline browser checker](docs/browser.md) · [Editable notebook](https://colab.research.google.com/github/hsreika/VeriMath/blob/main/examples/quickstart.ipynb)
 
 ## Grade model answers
 
@@ -94,7 +86,7 @@ On 5,276 archived GSM8K responses, all 5,261 decisions agreed with the published
 
 ## Choose a build
 
-The public quick start installs RC33. It includes exact fractions, square roots and π, one-variable polynomials, sets, intervals, tuples, choices, physical units and percentage grading. Prepared keys, ordered batches, streaming and source diagnostics work in the same wheel. [Public RC33 API](https://github.com/hsreika/VeriMath/blob/v0.1.0-rc.33/docs/python.md) · [Platform support and recording](benchmarks/free-threaded.md) · [Earlier RC14 documentation](https://github.com/hsreika/VeriMath/blob/v0.1.0-rc.14/README.md)
+The public RC33 wheels support regular CPython 3.10+ and free-threaded CPython 3.14 and 3.15 on Windows x64, Apple Silicon macOS 11+, and Linux x86-64 or ARM64 with glibc 2.17+. RC33 grades exact fractions, square roots and π, one-variable polynomials, sets, intervals, tuples, choices, physical units and percentages. [Release files](https://github.com/hsreika/VeriMath/releases/tag/v0.1.0-rc.33) · [Public RC33 API](https://github.com/hsreika/VeriMath/blob/v0.1.0-rc.33/docs/python.md) · [Platform support and recording](benchmarks/free-threaded.md)
 
 | When you need a newer build | First source build | Example |
 | --- | --- | --- |
