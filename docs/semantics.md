@@ -10,11 +10,12 @@ interval  = ("[" | "("), endpoint, ("," | ";"), endpoint, ("]" | ")") ;
 endpoint  = sum | [ "+" | "-" ], infinity ;
 sum       = product, { ("+" | "-"), product } ;
 product   = signed, { ("*" | "/"), signed | adjacent_group } ;
-adjacent_group = "(", sum, ")", [ "^", exponent ] ;
+adjacent_group = group, [ "^", exponent ] ;
+group     = "(", sum, ")" | "\left", "(", sum, "\right", ")" ;
 signed    = ("+" | "-"), signed | coefficient_product | power ;
 coefficient_product = decimal, "x", [ "^", exponent ] ;
 power     = atom, [ "^", exponent ] ;
-atom      = decimal | "pi" | "π" | "\pi" | "x" | "(", sum, ")"
+atom      = decimal | "pi" | "π" | "\pi" | "x" | group
           | "|", sum, "|" | "abs", "(", sum, ")"
           | "\frac", "{", sum, "}", "{", sum, "}"
           | "sqrt", "(", sum, ")" | "\sqrt", "{", sum, "}" ;
@@ -35,6 +36,8 @@ For affine f and g, the sign of |f| − |g| equals the sign of (f − g)(f + g).
 To identify a solution set, record membership on the leftmost open interval, then at and immediately to the right of each boundary, in order. Discard a boundary when membership is identical on its left, at the point and on its right. This representation is unique for finite unions of intervals and isolated points. Two chains are equivalent exactly when their records are equal, including whether each endpoint belongs to the solution.
 
 ## Factored polynomials
+
+RC39 accepts matched TeX-sized parentheses wherever a scalar group can appear. For example, `\left(\frac{13}{2}\right)^2` equals `169/4`, and `\left(x-1\right)(x+1)` equals `x^2-1`. Each group closes with its own delimiter pair. The size commands count toward the token and work budgets, and a diagnostic points into the original answer. Tuple and interval rubrics retain their delimiter rules.
 
 RC38 accepts a signed numeric literal or parenthesized factor followed by a parenthesized factor. At least one of the two factors must contain the declared variable. Thus `3(x-2)^2` means `3*(x-2)^2`, and `(t-1)(t+1)` equals `t^2-1` when the question declares `t`. An ordinary space or tab may separate the factors. A line break or an earlier division slash at the same product level requires an explicit multiplication sign.
 

@@ -598,9 +598,14 @@ impl<'a> Parser<'a, '_, '_> {
             Kind::Comma | Kind::Semicolon => {
                 Err(Fault::unsupported("a sequence of answers is ambiguous").at(self.offset()))
             }
-            Kind::Variable(_) | Kind::Number(_) | Kind::LParen | Kind::Frac => Err(
-                Fault::unsupported("adjacent terms require an explicit operator").at(self.offset()),
-            ),
+            kind if matches!(kind, Kind::Variable(_) | Kind::Number(_) | Kind::Frac)
+                || self.opens_parenthesis() =>
+            {
+                Err(
+                    Fault::unsupported("adjacent terms require an explicit operator")
+                        .at(self.offset()),
+                )
+            }
             _ => Err(Fault::parse("unexpected trailing token").at(self.offset())),
         }
     }
@@ -622,6 +627,11 @@ impl<'a> Parser<'a, '_, '_> {
         Ok(lhs)
     }
 
+    fn opens_parenthesis(&self) -> bool {
+        self.peek() == Kind::LParen
+            || (self.peek() == Kind::LeftSize && self.tokens[self.cursor + 1].kind == Kind::LParen)
+    }
+
     fn may_follow_with_group(&self, start: usize) -> bool {
         // A line break can separate two submitted answers. Only horizontal
         // spacing is allowed at an implicit parenthesized product.
@@ -634,7 +644,7 @@ impl<'a> Parser<'a, '_, '_> {
             .map(|t| t.kind)
             .skip_while(|kind| matches!(kind, Kind::Plus | Kind::Minus));
         match primary.next() {
-            Some(Kind::LParen) => true,
+            Some(Kind::LParen | Kind::LeftSize) => true,
             Some(Kind::Number(_)) => primary.next().is_none(),
             _ => false,
         }
@@ -646,7 +656,7 @@ impl<'a> Parser<'a, '_, '_> {
         let mut lhs = self.signed(depth)?;
         loop {
             let offset = self.offset();
-            let grouped = self.peek() == Kind::LParen;
+            let grouped = self.opens_parenthesis();
             let op = if self.take(Kind::Mul) {
                 Arithmetic::Multiply
             } else if self.take(Kind::Div) {
@@ -682,6 +692,7 @@ impl<'a> Parser<'a, '_, '_> {
                                     | Kind::Root
                                     | Kind::TexRoot
                                     | Kind::LParen
+                                    | Kind::LeftSize
                             )
                         ));
                 if saw_slash || !(literal_number || pi_product) {
@@ -743,9 +754,13 @@ impl<'a> Parser<'a, '_, '_> {
                 self.cursor += 1;
                 Term::Polynomial(Poly::variable(self.budget).map_err(|e| e.at(offset))?)
             }
-            Kind::LParen => {
+            Kind::LParen | Kind::LeftSize if self.opens_parenthesis() => {
+                let sized = self.take(Kind::LeftSize);
                 self.cursor += 1;
                 let value = self.sum(depth + 1)?;
+                if sized {
+                    self.require(Kind::RightSize, "expected a matching TeX right delimiter")?;
+                }
                 self.require(Kind::RParen, "expected closing parenthesis")?;
                 value
             }

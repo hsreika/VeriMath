@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-rc.39
+
+- Grade TeX-sized parentheses in scalar expressions, powers and factored polynomials. A missing or mismatched closing delimiter identifies its location in the submission. [Examples and evaluation](benchmarks/sized-parentheses.md)
+
 ## 0.1.0-rc.38
 
 - Grade single-variable products written as `3(t-1)` or `(x-2)(x+2)` through the Rust, Python and CLI interfaces. [Notation and limits](docs/semantics.md#factored-polynomials) · [Independent comparisons](benchmarks/literal-coefficients.md#factored-polynomials)

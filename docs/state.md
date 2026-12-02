@@ -2,6 +2,8 @@
 
 ## Current source build
 
+RC39 recognizes TeX-sized parentheses in arithmetic and one-variable algebra. Replaying 33,770 OpenR1 responses produced seven new reference matches and two exact differences. Both differences exposed a problem with using the supplied key for an exact reward. [Field review, parser comparison and recording](../benchmarks/sized-parentheses.md)
+
 A public RC33 training example now samples SmolLM2's own answers through TRL. Its numeric-option callback decided 30 of 72 replies, and the check matched all 72 advantages entering three CPU optimizer steps. [Outcomes, timings and recording](../benchmarks/mixed-rewards.md#training-on-model-generated-replies)
 
 RC38 accepts factored one-variable polynomials. It recovered 11 independently confirmed equivalences across 33,770 original OpenR1 responses. In Khan Academy’s 144-pair algebra suite it decided 39, including one difference in numerical tolerance. [Coverage, timings and recording](../benchmarks/literal-coefficients.md#factored-polynomials)
@@ -123,7 +125,7 @@ RC3 corrects a completion-grading false positive found by checking the shipped R
 
 1. Confirm package registry naming and ownership before a registry release. GitHub private vulnerability reporting is enabled. [Security policy](../SECURITY.md)
 2. Obtain a second independent review of the natural disagreements in the rational and mixed-math evaluations. Prioritize units, rounded keys and questions where the key denotes a different quantity from the submitted number. [Rational review](../benchmarks/absolute-tolerance.md)
-3. Evaluate a TeXForm frontend if wider TeX coverage justifies a second grammar layer.
+3. Revisit a TeXForm syntax-tree adapter when a specific family of answers needs more than the native grammar can express. [Measured frontend comparison](../benchmarks/sized-parentheses.md)
 4. Validate multi-node placement, generated rollouts and an accelerator-backed veRL training worker when a training deployment is available. The CPU checks cover two local reward actors and a separate policy update using fixed responses. [Tested configurations](verl.md)
 
 The source repository is public at [hsreika/VeriMath](https://github.com/hsreika/VeriMath). Registry publication remains a separate release decision.

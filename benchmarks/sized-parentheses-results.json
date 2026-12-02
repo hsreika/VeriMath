@@ -1,0 +1,253 @@
+{
+  "dataset": "open-r1/OpenR1-Math-220k",
+  "revision": "e4e141ec9dea9f8326f4d347be56105859b2bd68",
+  "platform": "Windows-11-10.0.26200-SP0",
+  "python": "3.12.16",
+  "sympy": "1.14.0",
+  "antlr": "4.11.1",
+  "field": [
+    {
+      "shard": 0,
+      "rows": 11257,
+      "input_sha256": "fcdb5ea28f43290455982362d1dabafa0dda15856dfb0ec835651572f5ef3b27",
+      "identical": 11252,
+      "transitions": {
+        "parse_failure -> equivalent": 3,
+        "parse_failure -> unsupported_expression": 1,
+        "parse_failure -> not_equivalent": 1
+      },
+      "reviewed": [
+        {
+          "line": 1733,
+          "id": "cb4f583f-ccb6-5e3a-aeb8-1a75f14c5eef",
+          "expected": "(x-2)(x+1)\\left(x^{2}-x+12\\right)",
+          "submitted": "(x^2 - x + 12)(x - 2)(x + 1)",
+          "status": "equivalent"
+        },
+        {
+          "line": 2623,
+          "id": "9fe6f9f5-38de-5f38-a00c-33c4da481c0f",
+          "expected": "\\left(\\frac{13}{2}\\right)^{2}",
+          "submitted": "\\dfrac{169}{4}",
+          "status": "equivalent"
+        },
+        {
+          "line": 5291,
+          "id": "200012a4-5bd8-5c50-b14a-0b17e39da5d3",
+          "expected": "\\frac{2 \\times \\left(-\\frac{7 \\sqrt{2}}{10}\\right) \\times \\left(-\\frac{\\sqrt{2}}{10}\\right) + 2 \\times \\left(-\\frac{7 \\sqrt{2}}{10}\\right)^2}{1 - 7}",
+          "submitted": "-\\dfrac{28}{75}",
+          "status": "equivalent"
+        },
+        {
+          "line": 8117,
+          "id": "3871194c-8e7b-58c8-be0a-62546ca7a299",
+          "expected": "0.370",
+          "submitted": "\\left( \\dfrac{99}{100} \\right)^{99}",
+          "status": "not_equivalent"
+        }
+      ]
+    },
+    {
+      "shard": 1,
+      "rows": 11257,
+      "input_sha256": "ec5e14f0e61a77841a06238000844115bc6a2bb65a2c6ba328e5e067863b405f",
+      "identical": 11250,
+      "transitions": {
+        "parse_failure -> unsupported_expression": 2,
+        "parse_failure -> equivalent": 3,
+        "parse_failure -> inconclusive": 1,
+        "parse_failure -> not_equivalent": 1
+      },
+      "reviewed": [
+        {
+          "line": 8503,
+          "id": "76b1214d-ce30-51b5-b8b4-1c9e161c267f",
+          "expected": "\\left(\\frac{8}{3}\\right)^{3}",
+          "submitted": "\\left(\\frac{8}{3}\\right)^3",
+          "status": "equivalent"
+        },
+        {
+          "line": 9053,
+          "id": "0543b6b7-9eb9-52ea-b6d7-f863da7ebe01",
+          "expected": "60(1+\\frac{x}{100})^{10}",
+          "submitted": "6 \\left(1 + \\frac{x}{100}\\right)^{10}",
+          "status": "not_equivalent"
+        },
+        {
+          "line": 9999,
+          "id": "d7e9e478-9728-55e6-ba97-0fb992528f5f",
+          "expected": "\\left(x^{2}+x+1\\right)\\left(x^{6}-x^{4}+x^{3}-x+1\\right)",
+          "submitted": "(x^2 + x + 1)(x^6 - x^4 + x^3 - x + 1)",
+          "status": "equivalent"
+        },
+        {
+          "line": 10578,
+          "id": "078bf1a7-1a56-5228-9a64-4578d784908c",
+          "expected": "(x-1)(x+1)\\left(x^{2}+2\\right)\\left(x^{2}+x+1\\right)\\left(x^{2}-x+1\\right)",
+          "submitted": "(x^2 + x + 1)(x^2 - x + 1)(x + 1)(x - 1)(x^2 + 2)",
+          "status": "equivalent"
+        }
+      ]
+    },
+    {
+      "shard": 19,
+      "rows": 11256,
+      "input_sha256": "127ccd06bd0407020d525702898217284aa3944308e1ff1f35c9b5e8c1463ec1",
+      "identical": 11250,
+      "transitions": {
+        "parse_failure -> unsupported_expression": 4,
+        "parse_failure -> resource_limit_exceeded": 1,
+        "parse_failure -> equivalent": 1
+      },
+      "reviewed": [
+        {
+          "line": 10772,
+          "id": "03e9de6b-bf66-52f7-acb2-52c805f791b2",
+          "expected": " \\left(\\frac{2019}{3}\\right)^2 ",
+          "submitted": "452929",
+          "status": "equivalent"
+        }
+      ]
+    }
+  ],
+  "timings": [
+    {
+      "verimath": "0.1.0rc38",
+      "texform": "0.12.0",
+      "pairs": 9,
+      "methods": {
+        "native": {
+          "statuses": {
+            "parse_failure": 9
+          },
+          "us_per_pair": [
+            11.195222222222222,
+            11.198777777777778,
+            11.240444444444444,
+            11.187444444444445,
+            11.190666666666667,
+            11.189222222222222,
+            11.186222222222222,
+            11.474444444444444,
+            11.207333333333333,
+            11.169555555555556,
+            11.266222222222222
+          ],
+          "median_us": 11.195222222222222,
+          "p95_us": 11.474444444444444
+        },
+        "equiv_then_native": {
+          "statuses": {
+            "parse_failure": 9
+          },
+          "us_per_pair": [
+            22.532,
+            22.745555555555555,
+            22.61311111111111,
+            22.541555555555554,
+            22.554555555555556,
+            22.588555555555555,
+            22.350555555555555,
+            22.547666666666668,
+            22.602555555555554,
+            25.946444444444445,
+            22.57988888888889
+          ],
+          "median_us": 22.57988888888889,
+          "p95_us": 25.946444444444445
+        },
+        "compact_equiv_then_native": {
+          "statuses": {
+            "parse_failure": 9
+          },
+          "us_per_pair": [
+            24.709555555555557,
+            24.778111111111112,
+            24.845777777777776,
+            24.870555555555555,
+            24.783333333333335,
+            24.785666666666668,
+            24.717333333333332,
+            24.80088888888889,
+            24.905,
+            24.966555555555555,
+            24.64688888888889
+          ],
+          "median_us": 24.785666666666668,
+          "p95_us": 24.966555555555555
+        }
+      }
+    },
+    {
+      "verimath": "0.1.0rc39",
+      "texform": "0.12.0",
+      "pairs": 9,
+      "methods": {
+        "native": {
+          "statuses": {
+            "equivalent": 7,
+            "not_equivalent": 2
+          },
+          "us_per_pair": [
+            46.004444444444445,
+            46.120666666666665,
+            46.50866666666667,
+            46.53611111111111,
+            46.94811111111111,
+            48.608777777777775,
+            46.656444444444446,
+            46.47566666666667,
+            46.41122222222222,
+            46.46277777777778,
+            46.61566666666667
+          ],
+          "median_us": 46.50866666666667,
+          "p95_us": 48.608777777777775
+        },
+        "equiv_then_native": {
+          "statuses": {
+            "equivalent": 7,
+            "parse_failure": 1,
+            "not_equivalent": 1
+          },
+          "us_per_pair": [
+            49.70744444444444,
+            49.452444444444446,
+            49.244,
+            49.98733333333333,
+            50.25111111111111,
+            50.86322222222222,
+            49.65866666666667,
+            49.345,
+            50.39622222222222,
+            49.99733333333333,
+            49.799
+          ],
+          "median_us": 49.799,
+          "p95_us": 50.86322222222222
+        },
+        "compact_equiv_then_native": {
+          "statuses": {
+            "equivalent": 7,
+            "not_equivalent": 2
+          },
+          "us_per_pair": [
+            61.207,
+            60.69311111111111,
+            62.029222222222224,
+            60.99622222222222,
+            62.67433333333334,
+            60.77055555555555,
+            61.12766666666667,
+            60.605,
+            61.413222222222224,
+            60.849666666666664,
+            60.650777777777776
+          ],
+          "median_us": 60.99622222222222,
+          "p95_us": 62.67433333333334
+        }
+      }
+    }
+  ]
+}
