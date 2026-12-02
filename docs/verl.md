@@ -39,8 +39,20 @@ From a checkout, use a fresh Python 3.12 environment. Install the public wheel a
 ~~~sh
 python -m pip install --no-index -f https://github.com/hsreika/VeriMath/releases/expanded_assets/v0.1.0-rc.33 verimath==0.1.0rc33
 python -m pip install torch==2.11.0 --index-url https://download.pytorch.org/whl/cpu
-python -m pip install verl==0.9.1 transformers==5.9.0
+python -m pip install verl==0.9.1 transformers==5.9.0 ray==2.60.1
 python examples/verl_cpu_smoke.py
 ~~~
 
-The check uses veRL’s packaged reward configuration and callback loader, a local ByT5 tokenizer and a padded CPU tensor. It checks the terminal-token rewards, the diagnostic attached to each response, and error propagation. It exercises the in-process manager. Ray scheduling, GPU rollouts and an optimizer step in veRL remain unmeasured. [CPU smoke test](../examples/verl_cpu_smoke.py) · [OpenR1 benchmark and recording](../benchmarks/verl-rewards.md)
+The check uses veRL’s packaged reward configuration and callback loader, a local ByT5 tokenizer and a padded CPU tensor. It checks the terminal-token rewards, the diagnostic attached to each response, and error propagation. [CPU smoke test](../examples/verl_cpu_smoke.py) · [OpenR1 benchmark and recording](../benchmarks/verl-rewards.md)
+
+## Grade with two workers
+
+In a veRL run, set `reward.num_workers=2` to let `RewardLoopManager` divide a batch between two Ray actors. Both workers need the wheel, the callback file at the same path and access to the configured tokenizer. Reward metadata on the returned `DataProto` follows input order. At index `i`, read `non_tensor_batch["verimath_status"][i]` alongside `batch["rm_scores"][i]`. The score occupies the last response token. [veRL 0.9.1 reward loop](https://github.com/verl-project/verl/blob/1876b06d0a3e4e71e06230be10af14492ca8a75b/verl/experimental/reward_loop/reward_loop.py)
+
+Run the following check from the checkout with the CPU dependencies above. It starts a local Ray runtime on loopback and writes a tokenizer to a temporary directory.
+
+~~~sh
+python examples/verl_workers.py
+~~~
+
+The example submits three differently sized responses to two workers. The configured fallback of `0.25` distinguishes an ungraded submission from a definite mismatch in both the reward tensor and the metadata. It also runs the default strict policy. An invalid key or an exhausted arithmetic budget propagates to the caller. Those workers can grade a subsequent batch. Losing an actor fails the batch with `RayActorError`, so the caller can abandon the rollout or recreate the reward workers before retrying. The check covers worker processes on one CPU host. Multi-node placement, GPU rollouts and a veRL optimizer step remain unmeasured. [Runnable check](../examples/verl_workers.py) · [Worker timings and recording](../benchmarks/verl-workers.md)

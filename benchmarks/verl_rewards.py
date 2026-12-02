@@ -22,16 +22,21 @@ from verl_cpu_smoke import batch, grade, manager
 TOKENIZER_SHA256 = "8414cab924d8b9b33013f0d221c5862f365ee9be39c5c2bfae8a5a9e970478a6"
 
 
-async def measure(shard, tokenizer_file, output):
+def field_batch(shard, tokenizer_file):
     if sha256(tokenizer_file.read_bytes()).hexdigest() != TOKENIZER_SHA256:
         raise ValueError("unexpected GPT-2 tokenizer file")
-    torch.set_num_threads(1)
     reviewed = reviewed_predictions(shard)
     rows = [(key, answer) for _, key, answer, _ in reviewed]
     expected = [float(match) for _, _, _, match in reviewed]
     tokenizer = PreTrainedTokenizerFast(tokenizer_file=str(tokenizer_file), pad_token="<|endoftext|>",
                                         clean_up_tokenization_spaces=False)
     data = batch(tokenizer, rows)
+    return tokenizer, rows, data, expected
+
+
+async def measure(shard, tokenizer_file, output):
+    torch.set_num_threads(1)
+    tokenizer, rows, data, expected = field_batch(shard, tokenizer_file)
     scorer = manager(tokenizer)
     print(f"Replaying {len(rows)} reviewed completions with {type(scorer).__name__}.", flush=True)
     timings = {"decoded_callback": [], "reward_manager": []}

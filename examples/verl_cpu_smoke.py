@@ -10,15 +10,18 @@ from verl import DataProto
 from verl.trainer.ppo.reward import load_reward_manager
 
 
-def manager(tokenizer, *overrides):
+def config(*overrides):
     callback = Path(__file__).with_name("verl_reward.py").resolve().as_posix()
     config_dir = str(files("verl").joinpath("trainer/config"))
     with initialize_config_dir(version_base=None, config_dir=config_dir):
-        config = compose(config_name="ppo_trainer", overrides=[
+        return compose(config_name="ppo_trainer", overrides=[
             "reward.reward_manager.name=naive", f'reward.custom_reward_function.path="{callback}"',
             "reward.custom_reward_function.name=compute_score", *overrides,
         ])
-    return load_reward_manager(config, tokenizer)
+
+
+def manager(tokenizer, *overrides):
+    return load_reward_manager(config(*overrides), tokenizer)
 
 
 def batch(tokenizer, rows):

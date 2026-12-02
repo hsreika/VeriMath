@@ -112,7 +112,7 @@ To build from source, install from a checkout with Rust and a native linker usin
 | Tool | How to use it | Build |
 | --- | --- | --- |
 | TRL | Pass `make_reward()` to `GRPOTrainer`. Matches earn 1, differences earn 0, and ungraded submissions return `None` by default. [Reward policies](docs/python.md#using-trl) | RC33, including per-question rubric columns |
-| veRL | Load the example callback in the naive reward manager. Choose how to handle ungraded submissions. [Configuration and CPU test](docs/verl.md) | RC33 and the callback file |
+| veRL | Load the example callback in the naive reward manager. Grade across Ray workers with a configurable ungraded-answer policy. [Configuration and two-worker example](docs/verl.md#grade-with-two-workers) | RC33 and the callback file |
 | Inspect AI | Add the `verimath/math_answer` scorer to a saved evaluation log. [Install and rescore](docs/inspect.md) | RC33 with the `inspect` extra |
 
 ## Field results

@@ -126,6 +126,8 @@ jobs:
     runs-on: ubuntu-latest
     env:
       HF_HUB_OFFLINE: "1"
+      RAY_USAGE_STATS_ENABLED: "0"
+      OMP_NUM_THREADS: "1"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -135,8 +137,11 @@ jobs:
       - name: Exercise the veRL CPU reward manager
         run: |
           python -m pip install torch==2.11.0 --index-url https://download.pytorch.org/whl/cpu
-          python -m pip install . verl==0.9.1 transformers==5.9.0
+          python -m pip install . verl==0.9.1 transformers==5.9.0 ray==2.60.1
           python examples/verl_cpu_smoke.py
+      - name: Grade a rollout with two veRL Ray workers
+        timeout-minutes: 10
+        run: python examples/verl_workers.py
   audit:
     runs-on: ubuntu-latest
     steps:

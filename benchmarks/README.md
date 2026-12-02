@@ -2,7 +2,7 @@
 
 The mixed-number benchmark grades 118 original submissions and 106 exact-arithmetic controls. It reports warm timings for the full field sample and the subset with independently readable numeric answers. [Results and recording](mixed-numbers.md)
 
-The veRL CPU benchmark measures the configured reward manager on 24 reviewed model responses, including decoding and reward tensor assembly. [Raw timings and reproduction commands](verl-rewards.md)
+The veRL CPU benchmark measures the configured reward manager on 24 reviewed model responses, including decoding and reward tensor assembly. [In-process timings](verl-rewards.md) · [One and two Ray workers](verl-workers.md)
 
 The OpenR1 importer evaluation compares every verdict on two complete Parquet shards and times the path from a local shard to a verdict file. [Field results and recording](openr1-import.md)
 
