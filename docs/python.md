@@ -1,0 +1,96 @@
+# Python API
+
+Install the wheel with the [quick start](../README.md#get-your-first-verdict). The [interactive walkthrough](https://colab.research.google.com/github/hsreika/VeriMath/blob/main/examples/quickstart.ipynb) runs the released binary and lets you edit the inputs.
+
+## Grading one answer
+
+`verify(expected, actual)` takes two strings and compares complete answers. Both arguments accept keywords. Read `result.equivalent` when deciding a reward and `result.status` when recording why a decision was possible.
+
+~~~pycon
+>>> from verimath import verify
+>>> result = verify(expected="x < 2", actual="x <= 2")
+>>> result.equivalent, result.status
+(False, 'not_equivalent')
+>>> verify("x/x", "1").equivalent is None
+True
+
+~~~
+
+| Result field | Meaning |
+| --- | --- |
+| `equivalent` | `True` for a match, `False` for a mathematical difference, `None` for every other status |
+| `status` | A machine-readable string from the table below |
+| `message` | A human-readable diagnostic |
+| `side` | The affected operand or operation when known, otherwise `None` |
+| `offset` | Zero-based UTF-8 byte offset in the original text when available, otherwise `None` |
+| `witness` | A distinguishing assignment when available, otherwise `None` |
+
+Using `if result:` raises `TypeError`. Check `result.equivalent is None` before converting a mathematical decision into a numeric score.
+
+| Status | Meaning |
+| --- | --- |
+| `equivalent`, `not_equivalent` | Exact comparison decided the pair |
+| `inconclusive` | Undefined value, incompatible answer types or ambiguous extraction |
+| `parse_failure` | The input is malformed |
+| `unsupported_expression` | The expression is outside the supported mathematical fragment |
+| `resource_limit_exceeded` | The input, work or batch exceeded a configured bound |
+| `timeout`, `cancelled`, `internal_execution_failure` | Execution could not complete. Cooperative external cancellation is available through the Rust API. |
+
+For example, the three-byte Unicode minus sign affects where the caret belongs. To locate a byte offset in a Python string, slice the UTF-8 encoding before decoding the prefix.
+
+~~~pycon
+>>> text = "−1+"
+>>> result = verify("1", text)
+>>> result.side, result.offset
+('actual', 5)
+>>> len(text.encode("utf-8")[:result.offset].decode("utf-8"))
+3
+
+~~~
+
+## Reusing references
+
+Use `Verifier(completion=True)` when the candidate is model output containing a terminal box. The expected answer always uses strict mode. A prepared reference holds the configuration with which it was created.
+
+~~~pycon
+>>> from verimath import Verifier
+>>> grader = Verifier(workers=2, completion=True)
+>>> half = grader.prepare("1/2")
+>>> half.verify(r"Final: $\boxed{0.5}$.").equivalent
+True
+>>> half.compare(grader.prepare("2/4")).equivalent
+True
+>>> [r.equivalent for r in grader.verify_batch([("1/2", ".5"), ("1", "1/0")])]
+[True, None]
+
+~~~
+
+`verify_batch` accepts a list of `(expected, actual)` string pairs and returns a list in input order. Individual operand failures stay at their positions. A rejected batch or a failed explicit `prepare` raises `VerificationError`. Its `result` attribute carries the same diagnostic fields as a grading result.
+
+~~~pycon
+>>> from verimath import VerificationError
+>>> try:
+...     grader.prepare("1/0")
+... except VerificationError as error:
+...     print(error.result.side, error.result.status)
+expected inconclusive
+
+~~~
+
+The verifier admits up to 4,096 pairs and 8 MiB total input per batch. One verifier admits one batch at a time. Scalar and prepared calls can run concurrently. Constructor keywords include `completion`, `workers`, `cache_size`, `input_bytes`, `depth`, `tokens`, `bits`, `degree`, `work` and `timeout_ms`. An invalid worker count such as zero raises `ValueError`. A negative value for an unsigned limit raises `OverflowError`. [Defaults, ceilings and concurrency behavior](architecture.md)
+
+## Using TRL
+
+Pass `make_reward()` to a trainer as `reward_funcs` and include a `ground_truth` string per completion. Conversational inputs must end in an assistant message whose content is text. The installed adapter splits a rollout across native batches as needed.
+
+~~~pycon
+>>> from verimath.trl import make_reward
+>>> reward = make_reward()
+>>> reward(completions=[[{"role": "assistant", "content": "2"}]], ground_truth=["1"])
+[0.0]
+>>> reward(completions=["x/x"], ground_truth=["1"])
+[None]
+
+~~~
+
+The default policy raises on reference and operational failures. Pass a callable as `on_ungraded` to inspect `Result` and select your own reward policy. [CPU trainer example](../examples/trl_cpu_smoke.py) · [Supported mathematical grammar](semantics.md)

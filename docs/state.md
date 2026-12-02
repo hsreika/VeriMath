@@ -1,8 +1,10 @@
 # Development state · 2 December 2026
 
-## Local release candidate
+## Public release candidate
 
 RC6 ships the TRL reward function inside the wheel, splits full training rollouts within native limits and checks ordered correctness during batch benchmarks. The CPU GRPO smoke passed using the installed callback. [Test evidence, limitations and release benchmarks](../benchmarks/rc6.md)
+
+The RC6 hosted matrix passed all eight jobs. An anonymous install from the release succeeded on Windows, and pip selected each of the three public platform wheels with the recorded CI digest. GitHub private vulnerability reporting is enabled. The four Dependabot entries for the two PyO3 advisories closed as fixed. [Release](https://github.com/hsreika/VeriMath/releases/tag/v0.1.0-rc.6) · [CI verification](https://github.com/hsreika/VeriMath/actions/runs/46795144942)
 
 RC5 updates the Python bindings to PyO3 0.29 for two upstream security fixes.
 

@@ -12,6 +12,8 @@ verify("x/x", "1").status                                          # 'unsupporte
 
 ## Get your first verdict
 
+Try the editable [quick start in Colab](https://colab.research.google.com/github/hsreika/VeriMath/blob/main/examples/quickstart.ipynb), or [read its examples on GitHub](examples/quickstart.ipynb).
+
 With GIL-enabled CPython 3.10 or later, run these commands in your Python environment. Pip selects a tested wheel for Windows x64, Apple Silicon macOS 11+, or x86-64 Linux with glibc 2.34+. [Release files](https://github.com/hsreika/VeriMath/releases/tag/v0.1.0-rc.6)
 
 ~~~sh
@@ -90,6 +92,7 @@ VeriMath decided 20 of 64 first-generation responses sampled across OpenR1's def
 
 In a separate OpenR1 sample, RC6 accepted all 12 reviewed integer matches and rejected all 12 reviewed mismatches. Five further rows needed a multipart or multiple-choice interpretation. We kept those rows in the report and withheld their correctness labels. [RC6 measurements, labels and reproduction commands](benchmarks/rc6.md)
 
+- [Python API and diagnostics](docs/python.md)
 - [Mathematical semantics and extraction](docs/semantics.md)
 - [Execution model, concurrency and limits](docs/architecture.md)
 - [Measurements and reproduction commands](benchmarks/README.md)
