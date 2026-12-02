@@ -2,6 +2,8 @@
 
 ## Public release candidate
 
+RC7 compares explicit interval unions with affine real solution sets. The field evaluation records 49 decisions on 52 qualifying OpenR1 pairs and 52 rejected one-point differences. The sole naturally different pair was outside the single-variable grammar. [RC7 evidence and reproduction](../benchmarks/rc7.md)
+
 RC6 ships the TRL reward function inside the wheel, splits full training rollouts within native limits and checks ordered correctness during batch benchmarks. The CPU GRPO smoke passed using the installed callback. [Test evidence, limitations and release benchmarks](../benchmarks/rc6.md)
 
 The RC6 hosted matrix passed all eight jobs. An anonymous install from the release succeeded on Windows, and pip selected each of the three public platform wheels with the recorded CI digest. GitHub private vulnerability reporting is enabled. The four Dependabot entries for the two PyO3 advisories closed as fixed. [Release](https://github.com/hsreika/VeriMath/releases/tag/v0.1.0-rc.6) · [CI verification](https://github.com/hsreika/VeriMath/actions/runs/46795144942)

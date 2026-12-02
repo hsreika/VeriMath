@@ -34,6 +34,20 @@ fn a_box_around_an_operand_does_not_earn_credit() {
     for actual in [r"Final: \(2\boxed{3}\).", r"Final: \[2\,\boxed{3}\]."] {
         assert_eq!(v.verify("3", actual).status, Status::Inconclusive);
     }
+    for actual in [
+        r"Final: 2\boxed{3}.",
+        r"Final: 2 \boxed{3}.",
+        r"Final: $2\boxed{3}.",
+        r"Final: x\boxed{3}.",
+        r"Final: x \boxed{3}.",
+        r"Final: (1+1)\boxed{3}.",
+    ] {
+        assert_eq!(v.verify("3", actual).status, Status::Inconclusive);
+    }
+    assert_eq!(
+        v.verify("3", r"Final: $\boxed{3}.").status,
+        Status::ParseFailure
+    );
     assert_eq!(
         v.verify("3", r"Final: $$\boxed{3}$.").status,
         Status::ParseFailure

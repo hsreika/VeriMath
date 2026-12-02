@@ -13,6 +13,10 @@ Install the wheel with the [quick start](../README.md#get-your-first-verdict). T
 (False, 'not_equivalent')
 >>> verify("x/x", "1").equivalent is None
 True
+>>> verify("|x| <= 1", "x in [-1,1]").equivalent
+True
+>>> verify("x != 0", "(-inf,0) ∪ (0,inf)").equivalent
+True
 
 ~~~
 

@@ -1,5 +1,5 @@
-use crate::algebra::{Poly, decimal};
-use crate::relation::{Conjunction, Op, Term};
+use crate::algebra::{Poly, Q, decimal};
+use crate::relation::{Conjunction, IntervalUnion, Op, Term};
 use crate::{Budget, Extraction, Fault, Status, Value};
 
 // A final box can designate a whole answer, but boxing an operand does not
@@ -13,6 +13,8 @@ const TEX_INFIX: &[(&str, Kind<'static>)] = &[
     (r"\geq", Kind::Relation(Op::Ge)),
     (r"\ne", Kind::Relation(Op::Ne)),
     (r"\neq", Kind::Relation(Op::Ne)),
+    (r"\cup", Kind::Union),
+    (r"\in", Kind::In),
 ];
 
 fn unbox(s: &str) -> Result<(&str, &str), Fault> {
@@ -56,7 +58,8 @@ fn extract(input: &str, mode: Extraction) -> Result<&str, Fault> {
                 "multiple boxed answers in the final text",
             ));
         }
-        let prefix = s[..i].trim_end();
+        let leading = &s[..i];
+        let prefix = leading.trim_end();
         let tail = tail.strip_suffix('.').unwrap_or(tail).trim_end();
         let operand = || {
             Fault::new(
@@ -72,6 +75,25 @@ fn extract(input: &str, mode: Extraction) -> Result<&str, Fault> {
             r"\)" => r"\(",
             _ => return Err(Fault::parse("unexpected text following the final box")),
         };
+        if open.is_empty() {
+            if prefix.ends_with('$') {
+                return Err(Fault::parse(
+                    "expected closing dollar delimiter after final box",
+                ));
+            }
+            // An unwrapped box appended to a number, a group, or an identifier
+            // can be a factor in a larger product rather than a final answer.
+            let attached = leading.len() == prefix.len() && prefix.ends_with(char::is_alphanumeric);
+            let variable_factor = prefix
+                .strip_suffix('x')
+                .is_some_and(|s| !s.ends_with(char::is_alphabetic));
+            if attached
+                || variable_factor
+                || prefix.ends_with(|c: char| c.is_ascii_digit() || matches!(c, ')' | ']' | '}'))
+            {
+                return Err(operand());
+            }
+        }
         // With an explicit closing delimiter, the box must fill the math span.
         let before = prefix.strip_suffix(open).ok_or_else(operand)?;
         if open.starts_with('$') && before.ends_with('$') {
@@ -79,8 +101,12 @@ fn extract(input: &str, mode: Extraction) -> Result<&str, Fault> {
         }
         let before = before.trim_end();
         if before.ends_with([
-            '+', '-', '−', '*', '×', '/', '^', '<', '>', '=', '≤', '≥', '≠', '(', '{', '|',
+            '+', '-', '−', '*', '×', '/', '^', '<', '>', '=', '≤', '≥', '≠', '(', '{', '|', '∈',
+            '∪', '[',
         ]) || TEX_INFIX.iter().any(|(op, _)| before.ends_with(op))
+            || before
+                .strip_suffix("in")
+                .is_some_and(|s| s.ends_with(char::is_whitespace) && s.trim_end().ends_with('x'))
         {
             return Err(operand());
         }
@@ -121,6 +147,14 @@ enum Kind<'a> {
     Pow,
     LParen,
     RParen,
+    LBracket,
+    RBracket,
+    Separator,
+    LeftSize,
+    RightSize,
+    In,
+    Union,
+    Infinity,
     LBrace,
     RBrace,
     Frac,
@@ -183,6 +217,8 @@ fn lex<'a>(mut s: &'a str, mut offset: usize, b: &mut Budget) -> Result<Vec<Toke
                 (
                     match &s[..len] {
                         "x" => X,
+                        "in" => In,
+                        "inf" | r"\infty" => Infinity,
                         "abs" => Abs,
                         r"\lvert" => LVert,
                         r"\rvert" => RVert,
@@ -194,6 +230,8 @@ fn lex<'a>(mut s: &'a str, mut offset: usize, b: &mut Budget) -> Result<Vec<Toke
                             len += 1;
                             RightBar
                         }
+                        r"\left" => LeftSize,
+                        r"\right" => RightSize,
                         r"\frac" | r"\dfrac" | r"\tfrac" => Frac,
                         _ => TEX_INFIX
                             .iter()
@@ -226,6 +264,12 @@ fn lex<'a>(mut s: &'a str, mut offset: usize, b: &mut Budget) -> Result<Vec<Toke
                             '|' => Bar,
                             '(' => LParen,
                             ')' => RParen,
+                            '[' => LBracket,
+                            ']' => RBracket,
+                            ',' | ';' => Separator,
+                            '∈' => In,
+                            '∪' => Union,
+                            '∞' => Infinity,
                             '{' => LBrace,
                             '}' => RBrace,
                             '=' => Relation(Op::Eq),
@@ -283,6 +327,27 @@ impl<'a> Parser<'a, '_, '_> {
     }
 
     fn answer(&mut self) -> Result<Value, Fault> {
+        if self.peek() == Kind::X && self.tokens[1].kind == Kind::In {
+            self.cursor += 2;
+            return self.interval_union();
+        }
+        let first = self.tokens[usize::from(self.peek() == Kind::LeftSize)].kind;
+        if matches!(first, Kind::LParen | Kind::LBracket)
+            && self.tokens.iter().any(|t| t.kind == Kind::Separator)
+        {
+            let last = self.tokens[self.tokens.len() - 2].kind;
+            let half_open = matches!(
+                (first, last),
+                (Kind::LParen, Kind::RBracket) | (Kind::LBracket, Kind::RParen)
+            );
+            if half_open || self.tokens.iter().any(|t| t.kind == Kind::Union) {
+                return self.interval_union();
+            }
+            return Err(
+                Fault::unsupported("ambiguous pair or list; use x in for an interval")
+                    .at(self.offset()),
+            );
+        }
         let mut lhs = self.sum(0)?;
         if !matches!(self.peek(), Kind::Relation(_)) {
             self.end()?;
@@ -299,9 +364,66 @@ impl<'a> Parser<'a, '_, '_> {
         Ok(Value::Predicate(solution.finish(self.budget)?))
     }
 
+    fn interval_union(&mut self) -> Result<Value, Fault> {
+        let mut union = IntervalUnion::default();
+        loop {
+            let sized = self.take(Kind::LeftSize);
+            let lower_closed = self.take(Kind::LBracket);
+            if !lower_closed {
+                self.require(Kind::LParen, "expected an interval opening delimiter")?;
+            }
+            let lower = self.endpoint(true)?;
+            self.require(Kind::Separator, "expected an interval endpoint separator")?;
+            let upper = self.endpoint(false)?;
+            if sized {
+                self.require(Kind::RightSize, "expected a matching TeX right delimiter")?;
+            }
+            let upper_closed = self.take(Kind::RBracket);
+            if !upper_closed {
+                self.require(Kind::RParen, "expected an interval closing delimiter")?;
+            }
+            if (lower_closed && lower.is_none()) || (upper_closed && upper.is_none()) {
+                return Err(Fault::parse("infinite endpoints must be open"));
+            }
+            union.insert(lower, upper, lower_closed, upper_closed, self.budget)?;
+            if !self.take(Kind::Union) {
+                break;
+            }
+        }
+        self.end()?;
+        Ok(Value::Predicate(union.finish(self.budget)?))
+    }
+
+    fn endpoint(&mut self, lower: bool) -> Result<Option<Q>, Fault> {
+        let pos = self.offset();
+        let sign = self.peek();
+        let signed = matches!(sign, Kind::Plus | Kind::Minus);
+        if self
+            .tokens
+            .get(self.cursor + usize::from(signed))
+            .is_some_and(|t| t.kind == Kind::Infinity)
+        {
+            self.cursor += 1 + usize::from(signed);
+            if lower != (sign == Kind::Minus) {
+                return Err(Fault::parse("infinity has the wrong sign for this endpoint").at(pos));
+            }
+            return Ok(None);
+        }
+        let p = self.sum(1)?.polynomial()?;
+        if p.0.len() > 1 {
+            return Err(
+                Fault::unsupported("interval endpoints must be rational constants").at(pos),
+            );
+        }
+        Ok(Some(p.0.into_iter().next().unwrap_or_default()))
+    }
+
     fn end(&self) -> Result<(), Fault> {
         match self.peek() {
             Kind::End => Ok(()),
+            Kind::Separator => {
+                Err(Fault::unsupported("a sequence of answers is ambiguous").at(self.offset()))
+            }
             Kind::X | Kind::Number(_) | Kind::LParen | Kind::Frac => Err(Fault::unsupported(
                 "adjacent terms require an explicit operator",
             )

@@ -84,12 +84,94 @@ impl Solution {
     pub fn size(&self) -> usize {
         1 + self.boundaries.len()
     }
+
+    fn from_counts(
+        initial: i32,
+        changes: BTreeMap<Q, Change>,
+        contains: impl Fn(i32) -> bool,
+        b: &mut Budget,
+    ) -> Result<Self, Fault> {
+        let mut count = initial;
+        let mut boundaries = Vec::new();
+        for (point, change) in changes {
+            b.charge(1)?;
+            let left_included = contains(count);
+            let included = contains(count + change.at);
+            count += change.after;
+            let right_included = contains(count);
+            if included != left_included || right_included != left_included {
+                boundaries.push(Boundary {
+                    point,
+                    included,
+                    right_included,
+                });
+            }
+        }
+        Ok(Self {
+            left_included: contains(initial),
+            boundaries,
+        })
+    }
 }
 
 #[derive(Default)]
 struct Change {
     at: i32,
     after: i32,
+}
+
+/// Count covering intervals on each open segment and at each finite endpoint.
+#[derive(Default)]
+pub(crate) struct IntervalUnion {
+    left_count: i32,
+    changes: BTreeMap<Q, Change>,
+}
+
+impl IntervalUnion {
+    pub fn insert(
+        &mut self,
+        lower: Option<Q>,
+        upper: Option<Q>,
+        lower_closed: bool,
+        upper_closed: bool,
+        b: &mut Budget,
+    ) -> Result<(), Fault> {
+        b.charge(2)?;
+        if let (Some(lo), Some(hi)) = (&lower, &upper) {
+            match lo.cmp(hi) {
+                std::cmp::Ordering::Greater => {
+                    return Err(Fault::new(
+                        crate::Status::Inconclusive,
+                        "interval endpoints are reversed",
+                    ));
+                }
+                std::cmp::Ordering::Equal => {
+                    if lower_closed && upper_closed {
+                        self.changes.entry(lo.clone()).or_default().at += 1;
+                    }
+                    return Ok(());
+                }
+                std::cmp::Ordering::Less => {}
+            }
+        }
+        if let Some(lo) = lower {
+            let change = self.changes.entry(lo).or_default();
+            change.at += i32::from(lower_closed);
+            change.after += 1;
+        } else {
+            self.left_count += 1;
+        }
+        if let Some(hi) = upper {
+            let change = self.changes.entry(hi).or_default();
+            change.at -= i32::from(!upper_closed);
+            change.after -= 1;
+        }
+        Ok(())
+    }
+
+    pub fn finish(self, b: &mut Budget) -> Result<Solution, Fault> {
+        Solution::from_counts(self.left_count, self.changes, |n| n > 0, b)
+    }
 }
 
 /// Sum changes in the number of false links. Both deltas at a root are
@@ -197,25 +279,6 @@ impl Conjunction {
     }
 
     pub fn finish(self, b: &mut Budget) -> Result<Solution, Fault> {
-        let mut failures = self.left_failures;
-        let mut boundaries = Vec::new();
-        for (point, change) in self.changes {
-            b.charge(1)?;
-            let left_included = failures == 0;
-            let included = failures + change.at == 0;
-            failures += change.after;
-            let right_included = failures == 0;
-            if included != left_included || right_included != left_included {
-                boundaries.push(Boundary {
-                    point,
-                    included,
-                    right_included,
-                });
-            }
-        }
-        Ok(Solution {
-            left_included: self.left_failures == 0,
-            boundaries,
-        })
+        Solution::from_counts(self.left_failures, self.changes, |n| n == 0, b)
     }
 }

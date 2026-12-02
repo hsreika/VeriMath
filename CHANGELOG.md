@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.0-rc.7
+
+- Grade real intervals, unions and affine inequalities against one another using exact rational endpoints. Support includes half-open boundaries, singletons, unbounded intervals and paired TeX sizing delimiters.
+- Keep ambiguous pairs and lists ungraded. Completion extraction also abstains on a box used as an implicit factor after a number, group or variable.
+- Evaluate full OpenR1 model completions and one-point differences against independently constructed SymPy sets. [Field results, timings and reproduction](benchmarks/rc7.md)
+
 ## 0.1.0-rc.6
 
 - Install a tested binary wheel directly from the GitHub prerelease. The same install includes the CLI, Python API and typed TRL callback.

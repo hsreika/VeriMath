@@ -1,0 +1,90 @@
+"""Check the native boundary sweep against independently constructed SymPy sets."""
+from fractions import Fraction
+
+from hypothesis import given, settings, strategies as st
+import pytest
+import sympy as sp
+from verimath import Verifier, verify
+
+
+@st.composite
+def intervals(draw):
+    values = st.fractions(min_value=-5, max_value=5, max_denominator=5)
+    a, b = sorted((draw(values), draw(values)))
+    lo = draw(st.sampled_from([a, None]))
+    hi = draw(st.sampled_from([b, None]))
+    return lo, hi, lo is not None and draw(st.booleans()), hi is not None and draw(st.booleans())
+
+
+def source(parts):
+    def interval(part):
+        lo, hi, lower_closed, upper_closed = part
+        return ("[" if lower_closed else "(") + (str(lo) if lo is not None else "-∞") + "," + (
+            str(hi) if hi is not None else "∞") + ("]" if upper_closed else ")")
+    return "x in " + " ∪ ".join(interval(part) for part in parts)
+
+
+def solution(parts):
+    return sp.Union(*(sp.Interval(-sp.oo if lo is None else sp.Rational(lo),
+                                  sp.oo if hi is None else sp.Rational(hi),
+                                  left_open=not lc, right_open=not uc) for lo, hi, lc, uc in parts))
+
+
+unions = st.lists(intervals(), min_size=1, max_size=5)
+
+
+@settings(derandomize=True, max_examples=350, deadline=None)
+@given(unions, unions)
+def test_exact_union_and_set_identity(left, right):
+    assert verify(source(left), source(right)).equivalent is (solution(left) == solution(right))
+    reordered = list(reversed(left)) + left[:1]
+    assert verify(source(left), source(reordered)).equivalent is True
+
+
+@settings(derandomize=True, max_examples=180, deadline=None)
+@given(st.integers(-8, 8), st.integers(0, 8), st.booleans(), st.booleans())
+def test_interval_vs_independently_solved_absolute_relation(center, radius, outside, closed):
+    op = (">=" if closed else ">") if outside else ("<=" if closed else "<")
+    expr = f"|x-({center})|{op}{radius}"
+    lo, hi = Fraction(center-radius), Fraction(center+radius)
+    parts = [(None, lo, False, closed), (hi, None, closed, False)] if outside else [(lo, hi, closed, closed)]
+    assert verify(expr, source(parts)).equivalent is True
+    # The boundary point is always added or removed when strictness changes,
+    # including radius zero.
+    inverse = {">=": ">", ">": ">=", "<=": "<", "<": "<="}
+    assert verify(f"|x-({center})|{inverse[op]}{radius}", source(parts)).equivalent is False
+
+
+@pytest.mark.parametrize(("candidate", "status"), [
+    ("x in [2,1]", "inconclusive"),
+    ("x in [-inf,2]", "parse_failure"),
+    ("x in (+inf,2)", "parse_failure"),
+    ("x in (2,-inf)", "parse_failure"),
+    ("x in [0,1] ∪", "parse_failure"),
+    ("x in [0,x]", "unsupported_expression"),
+    ("x in [0,1/0]", "inconclusive"),
+    ("x in [0,1,2]", "parse_failure"),
+    (r"x in \left[0,1)", "parse_failure"),
+    (r"x in [0,1\right)", "parse_failure"),
+    ("[0,1] + [1,2]", "unsupported_expression"),
+])
+def test_interval_failures(candidate, status):
+    result = verify("x<1", candidate)
+    assert (result.status, result.side) == (status, "actual")
+
+
+def test_budget_and_order_across_interval_failures():
+    v = Verifier(tokens=20, bits=5)
+    batch = [("x=1", "x in [1,1]"), ("x=1", "x in [0,64]"),
+             ("x=1", "x in " + " ∪ ".join(["[0,1]"]*5)), ("x<0", "x in (-inf,0)")]
+    assert [r.status for r in v.verify_batch(batch)] == [
+        "equivalent", "resource_limit_exceeded", "resource_limit_exceeded", "equivalent"]
+
+
+def test_tex_sized_interval_delimiters():
+    assert verify(r"\left[ -\frac{1}{2},0 \right) \cup \left(0,1 \right]",
+                  "-1/2<=x<=1").equivalent is False
+    assert verify(r"\left[ -\frac{1}{2},0 \right) \cup \left(0,1 \right]",
+                  r"[-0.5,0) ∪ (0,1]").equivalent is True
+    grader = Verifier()
+    assert grader.prepare("x!=0").compare(grader.prepare("(-inf,0) ∪ (0,+inf)")).equivalent is True

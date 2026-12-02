@@ -14,10 +14,10 @@ verify("x/x", "1").status                                          # 'unsupporte
 
 Try the editable [quick start in Colab](https://colab.research.google.com/github/hsreika/VeriMath/blob/main/examples/quickstart.ipynb), or [read its examples on GitHub](examples/quickstart.ipynb).
 
-With GIL-enabled CPython 3.10 or later, run these commands in your Python environment. Pip selects a tested wheel for Windows x64, Apple Silicon macOS 11+, or x86-64 Linux with glibc 2.34+. [Release files](https://github.com/hsreika/VeriMath/releases/tag/v0.1.0-rc.6)
+With GIL-enabled CPython 3.10 or later, run these commands in your Python environment. Pip selects a tested wheel for Windows x64, Apple Silicon macOS 11+, or x86-64 Linux with glibc 2.34+. [Release files](https://github.com/hsreika/VeriMath/releases/tag/v0.1.0-rc.7)
 
 ~~~sh
-python -m pip install --no-index -f https://github.com/hsreika/VeriMath/releases/expanded_assets/v0.1.0-rc.6 verimath==0.1.0rc6
+python -m pip install --no-index -f https://github.com/hsreika/VeriMath/releases/expanded_assets/v0.1.0-rc.7 verimath==0.1.0rc7
 python -m verimath "1/2" "0.5"
 ~~~
 
@@ -61,10 +61,12 @@ Use the status to distinguish mathematical decisions, ambiguity and operational 
 | Equations, order comparisons, disequalities and chains with affine differences | Equality of real solution sets |
 | Comparisons involving absolute values of affine expressions | Exact intervals, disconnected regions and isolated points |
 | Division by zero or a scalar paired with a predicate | Inconclusive |
-| Variable divisors, other variables, radicals, general functions, literal sets/intervals and tuples | Outside the fragment |
+| Variable divisors, other variables, radicals, general functions, arbitrary sets and tuples | Outside the fragment |
 | Malformed syntax, work/size exhaustion, deadline, cancellation and engine failure | Distinct diagnostic statuses |
 
 The Rust API exposes the same verifier and prepared references. It additionally accepts a cooperative cancellation flag.
+
+RC7 grades interval notation. For example, `verify("|x| <= 1", "x in [-1,1]").equivalent` returns `True`. It can compare disconnected unions, and keeps a bare `(1,2)` ungraded because it could be an ordered pair. [Interval semantics](docs/semantics.md#interval-answers) · [RC7 field evaluation](benchmarks/rc7.md)
 
 ~~~rust
 use verimath::{Status, verify};
@@ -88,7 +90,7 @@ The callback accepts text and conversational completions, preserves rollout orde
 
 In a one-step CPU run with TRL 1.19.0, a single reward function and group centering, the correct and incorrect answers received advantages of +0.5 and −0.5. The undefined answer received zero advantage. The smoke test builds a tiny model locally and supplies fixed completions to exercise reward handling and the optimizer. [Runnable trainer example](examples/trl_cpu_smoke.py) · [Reproduction commands](CONTRIBUTING.md)
 
-VeriMath decided 20 of 64 first-generation responses sampled across OpenR1's default training split. An independent answer-pair review agreed with all 20 decisions and identified 16 additional matching answers on which VeriMath abstained. Only one reviewed pair was a mismatch. [Field measurements and limitations](benchmarks/README.md)
+RC7 decided 21 of 64 first-generation responses sampled across OpenR1's default training split. An independent answer-pair review agreed with all 21 decisions and identified 15 additional matching answers on which VeriMath abstained. Only one reviewed pair was a mismatch. [Field measurements and limitations](benchmarks/rc7.md)
 
 In a separate OpenR1 sample, RC6 accepted all 12 reviewed integer matches and rejected all 12 reviewed mismatches. Five further rows needed a multipart or multiple-choice interpretation. We kept those rows in the report and withheld their correctness labels. [RC6 measurements, labels and reproduction commands](benchmarks/rc6.md)
 

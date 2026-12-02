@@ -22,6 +22,7 @@ def command(request):
 
 @pytest.mark.parametrize("completion,expected,actual,code", [
     (False, "-1/2", "-0.5", 0),
+    (False, "x!=0", r"(-\infty,0) \cup (0,\infty)", 0),
     (False, "1", "2", 1),
     (False, "1", "1+", 2),
     (True, "6", r"Final: $\boxed{2 \times 3}$.", 0),

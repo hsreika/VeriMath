@@ -1,5 +1,68 @@
 [
   {
+    "expected": "x\\in(-\\infty;-0.1]\\cup[-0.001;0)",
+    "actual": "The solution is \\[\\boxed{(-\\infty,-1/10] \\cup [-1/1000,0)}\\]",
+    "status": "equivalent",
+    "reason": "two disconnected intervals written using the two separators and equal rational endpoints, adapted from OpenR1 row 78",
+    "completion": true
+  },
+  {
+    "expected": "|2*x-1|<=3",
+    "actual": "x ∈ [-1,2]",
+    "status": "equivalent",
+    "reason": "both finite boundaries are included",
+    "completion": false
+  },
+  {
+    "expected": "x!=2",
+    "actual": "(-inf,2) ∪ (2,+inf)",
+    "status": "equivalent",
+    "reason": "the shared open boundary is the unique missing point",
+    "completion": false
+  },
+  {
+    "expected": "x in [0,2]",
+    "actual": "[0,1) ∪ (1,2]",
+    "status": "not_equivalent",
+    "reason": "the candidate excludes 1",
+    "completion": false
+  },
+  {
+    "expected": "x=1/2",
+    "actual": "x in [\\frac{2}{4},0.5]",
+    "status": "equivalent",
+    "reason": "a closed interval of zero length is the singleton one half",
+    "completion": false
+  },
+  {
+    "expected": "0=1",
+    "actual": "(2,2]",
+    "status": "equivalent",
+    "reason": "a half-open interval with coincident endpoints is empty",
+    "completion": false
+  },
+  {
+    "expected": "x in (0,1)",
+    "actual": "(0,1)",
+    "status": "unsupported_expression",
+    "reason": "a bare ordered pair retains its ambiguity even with an interval reference",
+    "completion": false
+  },
+  {
+    "expected": "x in [0,1]",
+    "actual": "[0,1]",
+    "status": "unsupported_expression",
+    "reason": "a bare square-bracketed pair could be a list",
+    "completion": false
+  },
+  {
+    "expected": "x in (0,1]",
+    "actual": "Final: [2,3] \\cup \\boxed{(0,1]}.",
+    "status": "inconclusive",
+    "reason": "a boxed operand cannot discard the other member of a union",
+    "completion": true
+  },
+  {
     "expected": "|x|<1",
     "actual": "-1<x<1",
     "status": "equivalent",

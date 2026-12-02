@@ -1,4 +1,4 @@
-//! Bounded, exact comparison of univariate polynomial answers and affine predicates.
+//! Bounded, exact comparison of univariate polynomials, affine predicates and interval unions.
 #![forbid(unsafe_code)]
 mod algebra;
 mod budget;

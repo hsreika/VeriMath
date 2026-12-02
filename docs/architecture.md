@@ -7,6 +7,8 @@ The root crate contains the public Rust API and the JSON CLI. The binding crate 
 3. Each comparison contributes changes in the number of failed conditions at rational roots. An affine difference contributes at most one root. An absolute-value comparison needs at most three. The parser holds two adjacent operands and a sorted map of changes. A final pass retains just the boundaries where membership changes or an isolated point differs from both neighbors. This covers bounded intervals, rays, isolated points and their unions.
 4. Compare canonical values. Different constant coefficients give an inexpensive certificate at x = 0. Other inequalities are justified by the canonical form without requiring a witness in the result.
 
+RC7 also builds the same real solution-set representation from explicit intervals. A union of n intervals contributes at most 2n finite endpoints to the sorted map. For unions the sweep tracks positive coverage. For chains it tracks the number of failed comparisons and includes locations where that count is zero. Token, input, work and coefficient limits apply along both paths.
+
 | Limit | Default | Implementation ceiling or unit |
 | --- | ---: | --- |
 | Input bytes per operand | 65,536 | 1,048,576 UTF-8 bytes, including prose |

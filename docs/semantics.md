@@ -3,7 +3,9 @@
 One free variable, lower-case x, ranges over all real numbers. An expression denotes a total polynomial in Q[x]. Decimal literals are base-ten rationals. Coefficients use reduced arbitrary-precision fractions subject to a bit budget. There is no floating point, tolerance, rounding, sampling, variable renaming, or implicit assumption about positivity. Applications requiring approximate answers must select another policy outside this verifier.
 
 ~~~ebnf
-answer    = sum, { rel, sum } ;
+answer    = sum, { rel, sum } | [ "x", membership ], interval, { union, interval } ;
+interval  = ("[" | "("), endpoint, ("," | ";"), endpoint, ("]" | ")") ;
+endpoint  = sum | [ "+" | "-" ], infinity ;
 sum       = product, { ("+" | "-"), product } ;
 product   = signed, { ("*" | "/"), signed } ;
 signed    = ("+" | "-"), signed | power ;
@@ -19,7 +21,7 @@ rel       = "=" | "!=" | "<" | "<=" | ">" | ">=" ;
 
 Whitespace separates tokens. Multiplication must be explicit. Exponents fit an unsigned 32-bit integer. Nested powers need parentheses. Unary minus binds outside powers. Division requires a normalized nonzero constant denominator. A zero denominator yields inconclusive. A variable denominator yields unsupported, even if factors could cancel. Powers use polynomial-ring semantics, including the empty product p^0 = 1. Every operand must be defined before an operation can simplify it. The display and text fraction commands \dfrac and \tfrac have the same meaning as \frac. Accepted TeX operator aliases are \cdot, \times, \le, \leq, \ge, \geq, \ne and \neq. Unicode ≤, ≥, ≠, × and − are aliases.
 
-Two scalar expressions are equivalent exactly when their reduced coefficient vectors are equal. This is sufficient by evaluation and necessary because a nonzero polynomial over the reals has finitely many roots. Comparing a scalar with a predicate is inconclusive. Other variables, functions, approximate numbers in scientific notation, set/interval literals and tuples are outside the grammar.
+Two scalar expressions are equivalent exactly when their reduced coefficient vectors are equal. This is sufficient by evaluation and necessary because a nonzero polynomial over the reals has finitely many roots. Comparing a scalar with a predicate is inconclusive. Other variables, general functions, scientific notation, arbitrary sets and tuples are outside the grammar. Interval support starts with RC7.
 
 A relation chain is the conjunction of adjacent comparisons. For an ordinary link the difference of the two polynomials must normalize to degree at most one. A link may also compare an absolute value of an affine expression against another absolute value or a signed affine expression, in either order. The TeX pairs \lvert … \rvert and \left| … \right| are accepted. Constant absolute values reduce to rational scalars. An absolute value that depends on x is supported as a whole relation operand. Arithmetic on such a value and standalone grading of absolute-value functions are outside the fragment.
 
@@ -32,3 +34,11 @@ To identify a solution set, record membership on the leftmost open interval, the
 Completion mode recognizes a leading `<think>…</think>` block and reads the final text following it. An unfinished leading block is inconclusive. The final text may be a strict answer or prose containing one terminal box. Multiple boxes are ambiguous. The suffix after the box may contain whitespace, one closing math delimiter and a sentence period. With a closing delimiter, the box must fill the math span. A recognized arithmetic or comparison operator directly before the box or its opening delimiter makes the answer inconclusive. For example, `Final: $2 \times \boxed{3}$.` abstains, while `Final: $\boxed{2 \times 3}$.` evaluates to 6. A trailing operation fails parsing. This formatting convention relies on the producer using a terminal box to identify its answer.
 
 **Limits.** Each reference preparation and each candidate evaluation has an independent work counter and cooperative deadline. Input scans, token/node processing and coefficient operations consume work. Size caps bound the work between checks, including individual rational operations. A reduced coefficient may reach the configured bit cap. A single arithmetic step can temporarily require products or a sum of products of two bounded operands. The input, degree, coefficient count and nesting have implementation ceilings even when user-configured limits are higher. Callers requiring a hard wall-clock limit must supervise a process. Time and cancellation are operational outcomes.
+
+## Interval answers
+
+An explicit membership statement, such as \(x \in (0,1]\), denotes the real numbers satisfying it. Use `x in`, `x ∈` or `x \in` with an interval or a union of intervals. The union operators are `∪` and `\cup`. A union and a half-open interval are also recognizable without a membership statement. A bare `(a,b)` or `[a,b]` could be an ordered pair or a list. Such an answer is unsupported unless its interval meaning is explicit in the same input.
+
+Each endpoint is a rational constant expression under the usual arithmetic limits, or an open infinity on the appropriate side. Separate endpoints with a comma or semicolon. Parentheses exclude an endpoint and square brackets include it. TeX's paired `\left` and `\right` may size either interval delimiter. Equal finite endpoints give a singleton if both ends are closed and the empty set otherwise. Reversed finite endpoints are rejected as inconclusive. Open negative and positive infinity may be written with `∞`, `inf` or `\infty`. A scalar and an interval have different answer types.
+
+For each finite endpoint, the verifier records how many intervals cover the point and how many cover the open segment immediately to its right, relative to the segment on its left. Membership means that at least one interval covers the location. The same boundary representation used for inequalities makes overlaps, duplicates, isolated points and open holes comparable exactly.
