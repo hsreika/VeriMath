@@ -184,6 +184,7 @@ impl Default for Config {
 #[derive(Debug, PartialEq, Eq)]
 enum Value {
     Scalar(Poly),
+    Rational(algebra::Q),
     Quantity {
         magnitude: tolerance::Magnitude,
         missing_unit_at: Option<usize>,
@@ -202,6 +203,8 @@ pub enum AnswerType {
     #[default]
     Auto,
     Interval,
+    /// Exact rational answers with optional schoolbook mixed-number notation.
+    MixedNumber,
     /// Ordered nonnegative rational parts, up to a common positive scale.
     Ratio,
     Tuple,
@@ -215,10 +218,11 @@ impl std::str::FromStr for AnswerType {
         match value {
             "auto" => Ok(Self::Auto),
             "interval" => Ok(Self::Interval),
+            "mixed_number" => Ok(Self::MixedNumber),
             "ratio" => Ok(Self::Ratio),
             "tuple" => Ok(Self::Tuple),
             "set" => Ok(Self::Set),
-            _ => Err("answer_type must be auto, interval, ratio, tuple or set"),
+            _ => Err("answer_type must be auto, interval, mixed_number, ratio, tuple or set"),
         }
     }
 }
@@ -437,6 +441,13 @@ fn compare(a: &Value, b: &Value, domain: &Domain, budget: &mut Budget) -> Verdic
         }
         (Value::Predicate(_), Value::Predicate(_)) => {
             Verdict::new(Status::Equivalent, "identical real solution sets")
+        }
+        (Value::Rational(p), Value::Rational(q)) => {
+            if p == q {
+                Verdict::new(Status::Equivalent, "equal rational values")
+            } else {
+                Verdict::new(Status::NotEquivalent, "rational values differ")
+            }
         }
         (Value::Ratio(p), Value::Ratio(q)) => {
             if p == q {
@@ -746,7 +757,7 @@ impl Prepared {
         let mut b = Budget::new(self.limits(), None);
         let cost = |value: &Value| match value {
             Value::Constant(r) => r.0.len(),
-            Value::Choice(_) => 1,
+            Value::Choice(_) | Value::Rational(_) => 1,
             Value::Ratio(parts) => parts.len(),
             Value::Quantity { magnitude, .. } => magnitude.size(),
             Value::Scalar(p) => p.0.len(),

@@ -26,6 +26,7 @@ scores: list[float | None] = reward(
 coordinate: bool | None = Verifier(answer_type="tuple").verify("(1,2)", "(2,1)").equivalent
 set_reward = make_reward(answer_type="set")
 ratio_reward = make_reward(answer_type="ratio")
+mixed_reward = make_reward(answer_type="mixed_number")
 
 numeric_reward: RewardFunction = make_reward(abs_tol="0.01")
 numeric_result: Result = Verifier(abs_tol="0.01").verify("3", "3.01")

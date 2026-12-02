@@ -67,11 +67,12 @@ For each finite endpoint, the verifier records how many intervals cover the poin
 
 ## Declaring the answer type
 
-By default, `(0,1)` can mean an open interval or an ordered pair. Set `answer_type` from the question or trusted dataset metadata. It governs both reference and candidate, including prepared references. The supported settings are `auto` (the default), `interval`, `ratio`, `tuple` and `set`. A choice alphabet selects a separate domain.
+By default, `(0,1)` can mean an open interval or an ordered pair. Set `answer_type` from the question or trusted dataset metadata. It governs both reference and candidate, including prepared references. The supported settings are `auto` (the default), `interval`, `mixed_number`, `ratio`, `tuple` and `set`. A choice alphabet selects a separate domain.
 
 | Type | Accepted answers | Equality |
 | --- | --- | --- |
 | `interval` | Bare intervals, unions, supported real predicates, `∅`, `\emptyset` or `\varnothing` | Identical membership on the real line, including each endpoint |
+| `mixed_number` | A whole mixed numeral or an exact rational expression | Equal as reduced fractions, including sign |
 | `ratio` | Up to 64 ordered nonnegative rational parts separated by colons, or a rational quotient | Equal after dividing each vector by its first positive part |
 | `tuple` | Parenthesized comma-separated constants, including `()` and the singleton `(v,)` | Equal length and equal values at every index |
 | `set` | Finite constants in `{…}` or `\{…\}`, or an empty-set symbol | Each value in either set occurs in the other |
@@ -79,6 +80,12 @@ By default, `(0,1)` can mean an open interval or an ordered pair. Set `answer_ty
 Intervals use the existing rational-endpoint grammar and may use a declared variable in predicates. In tuples and finite sets each entry is a real constant in the rational and square-root grammar. Each value has a unique square-free coefficient representation. Tuple comparison uses that representation component by component. A finite set stores each distinct representation once. Its internal sort order has no mathematical significance.
 
 Collection entries use commas. A tuple permits a trailing comma. Braces distinguish singleton sets from scalars. Parenthesized tuples and escaped set braces accept matched TeX sizing delimiters. Nested collections, variables within entries, bare comma lists and set-builder expressions are outside this fragment. Each input may contain at most 64 entries before duplicate removal. The entire operand shares its token, work, depth and byte budgets. An undefined entry leaves the entire answer ungraded. [Usage examples](python.md#declaring-the-answer-type)
+
+### Mixed numbers
+
+Use `mixed_number` for schoolbook answers that allow a whole number followed by a proper fraction. In `-2 1/3` the leading sign applies to the entire value, giving `-7/3`. A mixed numeral must fill the extracted answer on one line. Its three components are unsigned decimal integers with `0 < numerator < denominator`. The whole part may be zero. Separate the whole part from a slash fraction with spaces or tabs. Braced TeX fractions (`\frac`, `\dfrac` and `\tfrac`) may directly follow the whole part. A zero denominator is undefined.
+
+A scalar arithmetic expression that reduces to a rational is also a valid answer. Write an explicit sum or product inside a larger expression. For example, `(2+1/3)*3` evaluates to `7`. An embedded mixed numeral such as `2 1/3 * 3` abstains. The same token, integer-size, depth and work limits apply to both sides.
 
 ### Ordered ratios
 

@@ -1,5 +1,9 @@
 # Development state · 2 December 2026
 
+## Current source build
+
+RC34 adds opt-in mixed-number grading. On 118 complete OpenR1 submissions, the grader agreed with the independent fraction reader on 41 matches and one difference and abstained on the remaining 76. [Benchmark and terminal recording](../benchmarks/mixed-numbers.md)
+
 ## Current release
 
 RC33 is the public GitHub prerelease. All 18 hosted checks passed on the tagged commit. Anonymous downloads of the 12 wheels matched their CI checksums. Fresh public Windows installs on CPython 3.10, 3.14t, 3.15 and 3.15t each reproduced all 5,276 archived GSM8K verdicts and diagnostics. [Release, wheels and recording](https://github.com/hsreika/VeriMath/releases/tag/v0.1.0-rc.33) · [Tagged commit CI](https://github.com/hsreika/VeriMath/actions/runs/46905108789)

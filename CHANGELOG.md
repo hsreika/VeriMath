@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-rc.34
+
+- Grade signed schoolbook mixed numbers against exact rational expressions with `answer_type="mixed_number"`. [Examples](docs/python.md#grading-mixed-numbers) · [OpenR1 benchmark](benchmarks/mixed-numbers.md)
+
 ## 0.1.0-rc.33
 
 - Support free-threaded CPython 3.14 and 3.15. Native batch admission snapshots the submitted list so concurrent replacements preserve a consistent input. [Wheel selection and evidence](benchmarks/free-threaded.md)

@@ -24,7 +24,7 @@ Supply one UTF-8 JSON object per line. The file is optional. With no file, or wi
 | `extraction` | Optional string. Selects `strict`, `completion`, `final_line` or `gsm8k` for this row. The command defaults to strict. |
 | `completion` | Optional boolean. Selects completion or strict mode. Supply only one extraction option per row. |
 | `variable` | One lowercase ASCII letter for a real variable. The default math domain uses `x`. |
-| `answer_type` | Selects `auto`, `interval`, `ratio`, `tuple` or `set` for a mathematical question. |
+| `answer_type` | Selects `auto`, `interval`, `mixed_number` (RC34), `ratio`, `tuple` or `set` for a mathematical question. |
 | `abs_tol` | Maximum absolute error as a decimal string. RC20 supports exact submissions containing π and square roots. |
 | `unit` | Unit of the key and bare numbers, such as `min` or `cm`. RC22 also accepts `percent` and `ratio` for dimensionless answers. |
 | `require_unit` | Set to `true` to require a unit on the submitted value. |

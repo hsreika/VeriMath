@@ -103,6 +103,8 @@ On 5,276 archived GSM8K responses, all 5,261 decisions agreed with the published
 
 The pip command above selects the wheel for your interpreter. [Free-threaded installation and benchmark](benchmarks/free-threaded.md) · [Watch the 29-second recording](https://github.com/hsreika/VeriMath/releases/download/v0.1.0-rc.33/verimath-rc33-free-threaded.mp4)
 
+The RC34 source build adds exact mixed-number grading for schoolbook fractions such as `-2 1/3`. [Python and CLI examples](docs/python.md#grading-mixed-numbers)
+
 To build from source, install from a checkout with Rust and a native linker using `python -m pip install .`. For the standalone Rust CLI, use `cargo install --path . --locked`. For changes made after a public release, signed-in GitHub users can download wheels from successful main CI runs. [Main builds](https://github.com/hsreika/VeriMath/actions/workflows/ci.yml?query=branch%3Amain) · [Math semantics and limits](docs/semantics.md) · [Python API](docs/python.md)
 
 ## Use in evaluation and training

@@ -125,7 +125,10 @@ fn lex<'a>(
                             && variable == Some(bytes[0] as char)
                             && !matches!(
                                 answer_type,
-                                AnswerType::Set | AnswerType::Tuple | AnswerType::Ratio
+                                AnswerType::Set
+                                    | AnswerType::Tuple
+                                    | AnswerType::Ratio
+                                    | AnswerType::MixedNumber
                             ) =>
                         {
                             Variable(bytes[0] as char)
@@ -320,6 +323,79 @@ impl<'a> Parser<'a, '_, '_> {
         }
         self.end()?;
         Ok(Value::Predicate(solution.finish(self.budget)?))
+    }
+
+    fn unsigned_integer(&mut self) -> Result<Q, Fault> {
+        let offset = self.offset();
+        if let Kind::Number(digits) = self.peek()
+            && !digits.contains('.')
+        {
+            self.cursor += 1;
+            return decimal(digits, self.budget).map_err(|e| e.at(offset));
+        }
+        Err(Fault::unsupported("mixed-number components must be unsigned integers").at(offset))
+    }
+
+    fn mixed_number(&mut self, text: &str) -> Result<Value, Fault> {
+        let start = self.offset();
+        let sign = self.peek();
+        let signed = usize::from(matches!(sign, Kind::Plus | Kind::Minus));
+        let begins_mixed = matches!(self.tokens[signed].kind, Kind::Number(_))
+            && matches!(self.tokens[signed + 1].kind, Kind::Number(_) | Kind::Frac);
+        if !begins_mixed {
+            let value = self.sum(0)?.constant().map_err(|e| e.at(start))?;
+            self.end()?;
+            return Ok(Value::Rational(value));
+        }
+        if let Some(pos) = text.find(|c: char| c.is_whitespace() && !matches!(c, ' ' | '\t')) {
+            return Err(Fault::unsupported(
+                "write the mixed number on one line using spaces or tabs",
+            )
+            .at(start + pos));
+        }
+
+        self.cursor = signed;
+        let whole = self.unsigned_integer()?;
+        let frac_offset = self.offset();
+        let tex = self.take(Kind::Frac);
+        if signed + usize::from(tex) > self.budget.limits.depth {
+            return Err(Fault::limit("syntax depth exceeded").at(frac_offset));
+        }
+        if tex {
+            self.require(Kind::LBrace, "TeX argument requires braces")?;
+        }
+        let numerator_at = self.offset();
+        let numerator = self.unsigned_integer()?;
+        if tex {
+            self.require(Kind::RBrace, "expected closing argument brace")?;
+            self.require(Kind::LBrace, "TeX argument requires braces")?;
+        } else {
+            self.require(Kind::Div, "expected a slash in the mixed number")?;
+        }
+        let denominator_at = self.offset();
+        let denominator = self.unsigned_integer()?;
+        if tex {
+            self.require(Kind::RBrace, "expected closing argument brace")?;
+        }
+        self.end()?;
+        if denominator.is_zero() {
+            return Err(
+                Fault::new(crate::Status::Inconclusive, "division by zero").at(denominator_at)
+            );
+        }
+        if numerator.is_zero() || numerator >= denominator {
+            return Err(
+                Fault::unsupported("mixed numbers require a positive proper fraction")
+                    .at(numerator_at),
+            );
+        }
+        let value =
+            checked(whole + numerator / denominator, self.budget).map_err(|e| e.at(start))?;
+        Ok(Value::Rational(if sign == Kind::Minus {
+            -value
+        } else {
+            value
+        }))
     }
 
     fn ratio(&mut self) -> Result<Value, Fault> {
@@ -774,7 +850,11 @@ pub(crate) fn parse(
             missing_unit_at: None,
         });
     }
-    let value = parser.answer(answer_type)?;
+    let value = if answer_type == AnswerType::MixedNumber {
+        parser.mixed_number(text.trim())?
+    } else {
+        parser.answer(answer_type)?
+    };
     parser.budget.charge(0)?;
     if let Domain::Numeric { unit, .. } = domain {
         let magnitude = match value {

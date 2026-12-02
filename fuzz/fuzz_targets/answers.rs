@@ -132,13 +132,14 @@ fuzz_target!(|data: &[u8]| {
             assert_eq!(result.equivalent(), Some(a.abs_diff(*b) <= 1));
         }
     }
-    static TYPED: OnceLock<[Verifier; 4]> = OnceLock::new();
-    let [point, set, interval, ratio] = TYPED.get_or_init(|| {
+    static TYPED: OnceLock<[Verifier; 5]> = OnceLock::new();
+    let [point, set, interval, ratio, mixed] = TYPED.get_or_init(|| {
         [
             AnswerType::Tuple,
             AnswerType::Set,
             AnswerType::Interval,
             AnswerType::Ratio,
+            AnswerType::MixedNumber,
         ]
         .map(|kind| {
             Verifier::with_answer_type(
@@ -157,6 +158,7 @@ fuzz_target!(|data: &[u8]| {
         (set, "{0,1}"),
         (interval, "(0,1)"),
         (ratio, "0:2:3"),
+        (mixed, "-1 1/2"),
     ] {
         let _ = grader.verify(reference, s);
     }

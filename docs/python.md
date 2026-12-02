@@ -350,6 +350,25 @@ False
 
 Use `python -m verimath --answer-type set "{1,2}" "{2,1}"` for a single pair. Use `"answer_type":"tuple"` in a JSON Lines record for a coordinate question. Each tuple or finite set accepts up to 64 numeric entries. [Full grammar](semantics.md#declaring-the-answer-type) · [Model-answer evaluation](../benchmarks/answer-types.md)
 
+## Grading mixed numbers
+
+In RC34, set `answer_type="mixed_number"` when an answer key or a worksheet uses schoolbook fractions. A clock problem asks for the number of minutes before 16:00 and gives its key as a mixed number. The model can give an improper fraction or an exact arithmetic expression.
+
+~~~pycon
+>>> from verimath import Verifier
+>>> clock = Verifier(answer_type="mixed_number", completion=True)
+>>> key = clock.prepare(r"21\frac{9}{11}")
+>>> key.verify(r"Final answer: \boxed{\dfrac{240}{11}}").equivalent
+True
+>>> key.verify("21 8/11").equivalent
+False
+>>> clock.verify("-2 1/3", "-7/3").equivalent
+True
+
+~~~
+
+Use `python -m verimath --answer-type mixed_number "2 1/4" "9/4"` from the CLI. A JSONL record can set `"answer_type":"mixed_number"` for an individual question. [Grammar](semantics.md#mixed-numbers) · [Field evaluation](../benchmarks/mixed-numbers.md)
+
 ## Grading ordered ratios
 
 Use RC25 or newer when the question specifies relative amounts in a known order. For a recipe that lists flour, sugar and butter in that order, positive rescaling preserves the answer.
