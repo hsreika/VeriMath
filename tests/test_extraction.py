@@ -10,7 +10,10 @@ from verimath import Verifier, verify
 from verimath.trl import make_reward
 
 
-CASES = json.loads((Path(__file__).resolve().parents[1] / "fixtures/completions.json").read_bytes())
+FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
+CASES = json.loads((FIXTURES / "completions.json").read_bytes()) + json.loads(
+    (FIXTURES / "answer-headings.json").read_bytes()
+)
 
 
 @pytest.mark.parametrize("mode", ["completion", "final_line"])
@@ -38,6 +41,10 @@ def test_references_remain_strict_and_offsets_address_original_utf8():
     bold = "数学\n**Answer:** 1+)"
     failure = Verifier(completion=True).verify("1", bold)
     assert (failure.side, failure.offset) == ("actual", bold.encode().index(b")"))
+    for source, marker in [("数学\n### Final Answer\n\\[\n1+)\n\\]", b")"),
+                           ("数学\n~~~text\n## Answer: 3", b"~~~")]:
+        result = Verifier(completion=True).verify("3", source)
+        assert result.side == "actual" and result.offset == source.encode().index(marker)
     assert verify("3", "Final answer: 3").equivalent is None
     with pytest.raises(ValueError, match="extraction"):
         Verifier(extraction="unrecognized")

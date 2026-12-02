@@ -213,13 +213,17 @@ The verifier admits up to 4,096 pairs and 8 MiB total input per batch. One verif
 
 ## Grading Markdown answers
 
-Completion mode accepts one bold answer heading. A second declaration makes the completion ambiguous. For example, a training callback using the default reward policy skips the conflicting row.
+Completion mode accepts bold answer headings and hash headings such as `### Final Answer`. A second declaration makes the completion ambiguous. For example, a training callback using the default reward policy skips the conflicting row.
 
 ~~~pycon
 >>> from verimath import Verifier
 >>> grader = Verifier(completion=True, choices="ABCD")
 >>> grader.verify("A", "**Answer:** (A)").equivalent
 True
+>>> grader.verify("A", "### Final Answer\n(A)").equivalent
+True
+>>> grader.verify("A", "### Final Answer\nB\nFinal answer: A").status
+'inconclusive'
 >>> grader.verify("A", "**Answer:** B\nFinal answer: A").status
 'inconclusive'
 

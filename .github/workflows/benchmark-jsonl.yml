@@ -13,6 +13,9 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Reproduce the published RC28/RC29 comparison and its verdict hashes.
+          ref: 8bf9902e243d81a7a7d085da6abe9960688de1a0
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"

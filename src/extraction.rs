@@ -13,7 +13,15 @@ const ANSWER_LEADS: &[&str] = &[
 ];
 
 fn declaration(line: &str) -> Option<&str> {
-    let line = line.trim();
+    let trimmed = line.trim();
+    if trimmed.starts_with('#') {
+        let indent = &line[..line.len() - line.trim_start().len()];
+        if indent.len() > 3 || !indent.bytes().all(|c| c == b' ') {
+            return None;
+        }
+        return markdown_declaration(trimmed);
+    }
+    let line = trimmed;
     if line.starts_with("**") {
         return markdown_declaration(line);
     }
@@ -43,13 +51,40 @@ fn declaration(line: &str) -> Option<&str> {
     })
 }
 
-fn markdown_declaration(line: &str) -> Option<&str> {
-    let (heading, rest) = line.strip_prefix("**")?.split_once("**")?;
-    let title = heading.strip_suffix(':').unwrap_or(heading);
-    if !["answer", "final answer", "correct answer"]
+fn answer_title(title: &str) -> bool {
+    ["answer", "final answer", "correct answer"]
         .iter()
         .any(|name| title.eq_ignore_ascii_case(name))
-    {
+}
+
+fn without_closing_hashes(line: &str) -> &str {
+    let stem = line.trim_end_matches('#');
+    if stem.ends_with([' ', '\t']) {
+        stem.trim_end()
+    } else {
+        line
+    }
+}
+
+fn markdown_declaration(line: &str) -> Option<&str> {
+    let line = if line.starts_with('#') {
+        let title = line.trim_start_matches('#');
+        if line.len() - title.len() > 6 || !title.starts_with([' ', '\t']) {
+            return None;
+        }
+        let title = without_closing_hashes(title.trim_start());
+        if !title.starts_with("**") {
+            let (name, value) = title
+                .split_once(':')
+                .unwrap_or((title, &title[title.len()..]));
+            return answer_title(name).then(|| value.trim());
+        }
+        title
+    } else {
+        line
+    };
+    let (heading, rest) = line.strip_prefix("**")?.split_once("**")?;
+    if !answer_title(heading.strip_suffix(':').unwrap_or(heading)) {
         return None;
     }
     let value = if heading.ends_with(':') {
@@ -68,17 +103,11 @@ fn markdown_declaration(line: &str) -> Option<&str> {
 // not be overwritten by a later answer. Ignore a heading still awaiting its value.
 fn already_answered(context: &str) -> bool {
     let mut awaiting_value = false;
-    for line in context
-        .lines()
-        .map(str::trim)
-        .filter(|line| !line.is_empty())
-    {
-        if awaiting_value {
-            return true;
-        }
+    for line in context.lines().filter(|line| !line.trim().is_empty()) {
         match declaration(line) {
             Some("") => awaiting_value = true,
             Some(_) => return true,
+            None if awaiting_value => return true,
             None => {}
         }
     }
@@ -174,20 +203,42 @@ fn ends_in_single_letter(s: &str) -> bool {
 }
 
 fn without_reasoning(input: &str) -> Result<&str, Fault> {
-    let mut s = input.trim();
-    if let Some(thinking) = s.strip_prefix("<think>") {
-        let (body, final_text) = thinking
-            .split_once("</think>")
-            .ok_or_else(|| ambiguous("reasoning block has no final answer").at(pos(input, s)))?;
+    let mut s = input.trim_end();
+    if let Some(thinking) = s.trim_start().strip_prefix("<think>") {
+        let (body, final_text) = thinking.split_once("</think>").ok_or_else(|| {
+            ambiguous("reasoning block has no final answer").at(pos(input, s.trim_start()))
+        })?;
         if let Some(i) = body.find("<think>") {
             return Err(ambiguous("nested reasoning block").at(pos(input, body) + i));
         }
-        s = final_text.trim();
+        s = final_text.trim_end();
     }
     if let Some(i) = s.find("<think>").or_else(|| s.find("</think>")) {
         return Err(ambiguous("unexpected reasoning marker in final text").at(pos(input, s) + i));
     }
     Ok(s)
+}
+
+fn boxed_subject(line: &str) -> bool {
+    let line = line.trim();
+    if !line
+        .get(..4)
+        .is_some_and(|s| s.eq_ignore_ascii_case("the "))
+        || line.contains(['.', '!', '?', ';', ':'])
+    {
+        return false;
+    }
+    let mut words = line.split_ascii_whitespace().rev();
+    match words.next() {
+        Some("is" | "are") => {}
+        Some("be") if words.next() == Some("should") => {}
+        _ => return false,
+    }
+    !words.any(|word| {
+        ["is", "are", "was", "were", "equals", "but", "instead"]
+            .iter()
+            .any(|other| word.eq_ignore_ascii_case(other))
+    })
 }
 
 fn boxed_completion<'a>(
@@ -266,13 +317,16 @@ fn boxed_completion<'a>(
             ambiguous("boxed value is introduced as a qualified or rejected answer").at(box_offset),
         );
     }
-    let line = context.rsplit('\n').next().unwrap_or_default();
+    let (prior, line) = context.rsplit_once('\n').unwrap_or(("", context));
     if markdown_declaration(line.trim()).is_some_and(|payload| !payload.is_empty()) {
         return Err(
             ambiguous("expected a standalone box after the Markdown answer heading").at(box_offset),
         );
     }
-    if already_answered(context) {
+    // "The probability is" immediately before the box introduces this value.
+    // A completed line or an earlier assertion in the same sentence still counts.
+    let history = if boxed_subject(line) { prior } else { context };
+    if already_answered(history) {
         return Err(ambiguous("multiple final answer declarations").at(box_offset));
     }
     if matches!(domain, Domain::Choices(_))
@@ -317,6 +371,38 @@ fn boxed_completion<'a>(
     Ok(answer)
 }
 
+// A truncated fenced example can end in what looks like a real answer.
+fn unfinished_fence(s: &str) -> Option<usize> {
+    if !s.contains("```") && !s.contains("~~~") {
+        return None;
+    }
+    let mut open = None;
+    for line in s.lines() {
+        let fence = line.trim_start_matches(' ');
+        if line.len() - fence.len() > 3 {
+            continue;
+        }
+        let Some(mark @ (b'`' | b'~')) = fence.bytes().next() else {
+            continue;
+        };
+        let width = fence.bytes().take_while(|&c| c == mark).count();
+        if width < 3 {
+            continue;
+        }
+        let rest = &fence[width..];
+        match open {
+            Some((kind, n, _)) if kind == mark && width >= n && rest.trim().is_empty() => {
+                open = None;
+            }
+            None if mark == b'~' || !rest.contains('`') => {
+                open = Some((mark, width, pos(s, fence)))
+            }
+            _ => {}
+        }
+    }
+    open.map(|(_, _, offset)| offset)
+}
+
 fn marked_line(line: &str) -> Option<&str> {
     let (prefix, answer) = line.trim().split_at_checked("Final answer:".len())?;
     prefix
@@ -358,13 +444,43 @@ pub(crate) fn extract<'a>(
         }
         return strict(input, declared_value(answer, domain), units);
     }
+    if let Some(offset) = unfinished_fence(s) {
+        return Err(ambiguous("unfinished code fence in final text").at(pos(input, s) + offset));
+    }
     if let Some(i) = s.rfind(r"\boxed{") {
+        let s = if last.trim_start().starts_with('#') && declaration(last).is_some() {
+            without_closing_hashes(s)
+        } else {
+            s
+        };
         return boxed_completion(input, s, i, domain, units);
     }
-    let heading = previous.trim_end().lines().next_back().unwrap_or("").trim();
+    // A display introduced by a declaration may span several physical lines.
+    let opening = match last.trim() {
+        r"\]" => Some(r"\["),
+        r"\)" => Some(r"\("),
+        "$$" => Some("$$"),
+        _ => None,
+    };
+    if let Some(opening) = opening
+        && let Some(line) = previous.lines().rev().find(|line| line.trim() == opening)
+    {
+        let start = pos(s, line);
+        let lead = s[..start].trim_end();
+        if lead.lines().next_back().and_then(declaration) == Some("") {
+            if already_answered(lead) {
+                return Err(ambiguous("multiple final answer declarations").at(pos(input, line)));
+            }
+            return strict(input, s[start..].trim(), units);
+        }
+    }
+    let heading = previous.trim_end().lines().next_back().unwrap_or("");
     let declared =
         declaration(last).or_else(|| (declaration(heading) == Some("")).then(|| last.trim()));
     if let Some(answer) = declared {
+        if answer.is_empty() {
+            return Err(ambiguous("answer declaration has no value").at(pos(input, last.trim())));
+        }
         if already_answered(previous) {
             return Err(
                 ambiguous("multiple final answer declarations").at(pos(input, last.trim_start()))
@@ -372,7 +488,7 @@ pub(crate) fn extract<'a>(
         }
         return strict(input, declared_value(answer, domain), units);
     }
-    strict(input, s, units)
+    strict(input, s.trim(), units)
 }
 
 fn strict<'a>(input: &str, s: &'a str, units: &mut Suffix<'a>) -> Result<&'a str, Fault> {

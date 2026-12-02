@@ -41,6 +41,10 @@ Completion mode recognizes a leading `<think>…</think>` block and reads the fi
 
 Bold Markdown headings support `**Answer:**`, `**Final answer:**` and `**Correct answer:**`, case-insensitively. The colon can appear inside or directly after the bold text. A heading can also end without a colon. Put a single answer after the heading or on the next nonempty line. A box on the heading line must occupy the answer payload. An earlier filled heading counts as a declaration, including when the next declaration uses plain text. [Labelled cases and coverage](../benchmarks/markdown-answers.md)
 
+Completion mode also recognizes a line beginning with one to six hash marks, a space or tab, and the heading `Answer`, `Final Answer` or `Correct Answer`. Up to three leading spaces, bold heading text, and space-separated closing hashes are allowed. Use a colon for an inline value under a plain hash heading, or place the value on the next nonempty line. A declaration can introduce a multiline display with paired `\[…\]`, `\(...\)` or `$$…$$` delimiters on their own lines. An unfinished backtick or tilde code fence in the final text abstains.
+
+A completed line after a heading counts as answer content when the verifier encounters a later box. A lead such as “The probability is” immediately before the box can introduce the same answer. A section containing a table and then a separate boxed expectation abstains. This policy also abstains when a completed answer is repeated in a separate box. [Examples and field results](../benchmarks/answer-headings.md)
+
 Final-line mode reserves a single ASCII case-insensitive `Final answer:` marker at the start of the last nonempty line, after trimming whitespace. It consumes the whole payload as a strict expression, optionally followed by a sentence period. One closed leading reasoning block is skipped. Earlier boxes are allowed. Missing, empty or repeated marker lines abstain. In both candidate modes, stray or nested reasoning tags are inconclusive. References always use strict mode.
 
 ## Resource limits

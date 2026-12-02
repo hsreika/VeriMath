@@ -91,8 +91,8 @@ def replay(work, shard, ref, commands, sample):
                 candidate=after, input_sha256=ref["jsonl_sha256"], verdicts_sha256=digest(new))
 
 
-def controls(cmd, work):
-    rows = json.loads((HERE.parent / "fixtures/completions.json").read_bytes())
+def controls(cmd, work, files=("completions.json",)):
+    rows = [row for file in files for row in json.loads((HERE.parent / "fixtures" / file).read_bytes())]
     src, dest = work / "controls", work / "control-verdicts"
     src.write_bytes(b"".join(json.dumps({**row, "completion": True}).encode() + b"\n" for row in rows))
     grade(cmd, src, dest)

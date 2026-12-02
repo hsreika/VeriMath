@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-rc.30
+
+- Treat Markdown hash headings as answer declarations in completion grading. A second answer after a filled heading abstains. A single heading can introduce a plain value, a box or a multiline math display. [Grading rules](docs/semantics.md#extraction) · [Evaluation and recording](benchmarks/answer-headings.md)
+
 ## 0.1.0-rc.29
 
 - Use `batch --workers N` to decode and grade JSONL records concurrently. Output order, per-row limits, review groups and live-pipe output follow the serial interface. [CLI guide](docs/cli.md#grading-with-multiple-workers) · [Scaling benchmark](benchmarks/parallel-jsonl.md)

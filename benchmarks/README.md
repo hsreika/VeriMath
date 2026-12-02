@@ -6,6 +6,8 @@ The OpenR1 importer evaluation compares every verdict on two complete Parquet sh
 
 The Markdown extraction evaluation measures 33,770 responses and checks a reproduced full-credit error across conflicting declarations. [Field results and recording](markdown-answers.md)
 
+The hash-heading evaluation checks conflicting declarations against the installed RC29 wheel, reviews the decisions that changed on three complete OpenR1 shards and measures the CLI on 3,072 original responses. [Results and recording](answer-headings.md)
+
 The parallel JSONL benchmark compares one to sixteen workers on original model responses, with a separate four-row startup comparison and sampled resident memory. [Batch scaling results](parallel-jsonl.md)
 
 ## Time to first verdict
