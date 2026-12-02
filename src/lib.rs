@@ -10,6 +10,7 @@ mod extraction;
 mod parser;
 mod relation;
 mod term;
+mod tolerance;
 mod units;
 use units::Unit;
 
@@ -171,8 +172,8 @@ impl Default for Config {
 #[derive(Debug, PartialEq, Eq)]
 enum Value {
     Scalar(Poly),
-    Rational {
-        magnitude: algebra::Q,
+    Quantity {
+        magnitude: tolerance::Magnitude,
         missing_unit_at: Option<usize>,
     },
     Constant(constant::Constant),
@@ -341,16 +342,15 @@ impl Domain {
     }
 }
 
-fn compare(a: &Value, b: &Value, domain: &Domain) -> Verdict {
+fn compare(a: &Value, b: &Value, domain: &Domain, budget: &mut Budget) -> Verdict {
     match (a, b) {
         (
-            Value::Rational { magnitude: p, .. },
-            Value::Rational {
+            Value::Quantity { magnitude: p, .. },
+            Value::Quantity {
                 magnitude: q,
                 missing_unit_at,
             },
         ) => {
-            use num_traits::Signed;
             let Domain::Numeric {
                 tolerance,
                 require_unit,
@@ -377,10 +377,10 @@ fn compare(a: &Value, b: &Value, domain: &Domain) -> Verdict {
                     )
                 };
             };
-            if (p - q).abs() <= **limit {
-                Verdict::new(Status::Equivalent, "within absolute tolerance")
-            } else {
-                Verdict::new(Status::NotEquivalent, "outside absolute tolerance")
+            match p.within(q, limit, budget) {
+                Ok(true) => Verdict::new(Status::Equivalent, "within absolute tolerance"),
+                Ok(false) => Verdict::new(Status::NotEquivalent, "outside absolute tolerance"),
+                Err(fault) => fault.on("comparison"),
             }
         }
         (Value::Constant(p), Value::Constant(q)) if p == q => Verdict::new(
@@ -507,7 +507,7 @@ impl Verifier {
         Self::build(config, Domain::math(variable, answer_type)?)
     }
 
-    /// Accept rational numeric answers whose absolute difference is at most the
+    /// Accept supported real constants whose absolute difference is at most the
     /// given nonnegative decimal. The reference, candidate and bound are exact.
     ///
     /// ```
@@ -710,7 +710,8 @@ impl Prepared {
         let mut b = Budget::new(self.limits(), None);
         let cost = |value: &Value| match value {
             Value::Constant(r) => r.0.len(),
-            Value::Choice(_) | Value::Rational { .. } => 1,
+            Value::Choice(_) => 1,
+            Value::Quantity { magnitude, .. } => magnitude.size(),
             Value::Scalar(p) => p.0.len(),
             Value::Predicate(s) => s.size(),
             Value::Tuple(v) => v.iter().map(|r| 1 + r.0.len()).sum(),
@@ -719,7 +720,7 @@ impl Prepared {
         let result = b
             .charge(1 + cost(&self.reference).min(cost(&actual.reference)) as u64)
             .and_then(|()| {
-                let verdict = compare(&self.reference, &actual.reference, domain);
+                let verdict = compare(&self.reference, &actual.reference, domain, &mut b);
                 b.charge(0)?;
                 Ok(verdict)
             });
@@ -750,7 +751,7 @@ impl Prepared {
             &mut b,
         )
         .and_then(|value| {
-            let verdict = compare(&self.reference, &value, domain);
+            let verdict = compare(&self.reference, &value, domain, &mut b);
             b.charge(0)?;
             if verdict.status == Status::NotEquivalent
                 && let Some(slot) = witness

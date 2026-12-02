@@ -136,6 +136,21 @@ fuzz_target!(|data: &[u8]| {
             assert_eq!(permuted.equivalent(), Some(true));
         }
     }
+    // An integer square root brackets sqrt(n) within one unit of its floor.
+    if let [b'B', hi, lo, ..] = data {
+        static TOLERANCE: OnceLock<Verifier> = OnceLock::new();
+        let v = TOLERANCE
+            .get_or_init(|| Verifier::with_absolute_tolerance(Config::default(), "1").unwrap());
+        let n = u32::from(u16::from_be_bytes([*hi, *lo]));
+        let base = n.isqrt();
+        let candidate = format!("sqrt({n})-pi");
+        for (center, expected) in [(base, true), (base + 2, false)] {
+            let verdict = v.verify(&format!("{center}-pi"), &candidate);
+            if verdict.status != Status::Timeout {
+                assert_eq!(verdict.equivalent(), Some(expected));
+            }
+        }
+    }
     // The difference of squares holds exactly, even with a pi coefficient.
     if let [b'P', a, b, ..] = data {
         let (a, b) = (u32::from(*a), u32::from(*b));

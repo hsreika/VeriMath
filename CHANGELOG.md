@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-rc.20
+
+- Grade exact π and square-root expressions against an explicit absolute tolerance, including quantities with units. Ambiguous boundary comparisons refine within the configured budgets. [Examples](docs/python.md#grading-with-an-absolute-tolerance) · [Independent evaluation](benchmarks/certified-tolerance.md)
+
 ## 0.1.0-rc.19
 
 - Compare exact constants containing powers of π and square roots across Rust, Python, dataset grading and reward callbacks. [Examples](docs/python.md#grading-answers-with-π) · [Field evaluation](benchmarks/pi-constants.md)

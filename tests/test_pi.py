@@ -41,7 +41,7 @@ def test_pi_grammar_domains_and_public_routes():
     assert Verifier(degree=0).verify("1", "pi").status == "resource_limit_exceeded"
     assert Verifier(answer_type="set").verify("{pi/2,π/2,0}", "{0,pi/2}").equivalent is True
     assert Verifier(answer_type="tuple").verify("(π,1)", "(1,π)").equivalent is False
-    assert Verifier(abs_tol=".1").verify("3.14", "pi").equivalent is None
+    assert Verifier(abs_tol=".1").verify("3.14", "pi").equivalent is True
 
 
 def test_completion_preserves_the_whole_pi_expression():

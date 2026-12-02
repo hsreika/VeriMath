@@ -25,7 +25,7 @@ Supply one UTF-8 JSON object per line. The file is optional. With no file, or wi
 | `completion` | Optional boolean. Selects completion or strict mode. Supply only one extraction option per row. |
 | `variable` | One lowercase ASCII letter for a real variable. The default math domain uses `x`. |
 | `answer_type` | Selects `auto`, `interval`, `tuple` or `set` for a mathematical question. |
-| `abs_tol` | RC15 source build. Maximum absolute error as a decimal string for rational answers. |
+| `abs_tol` | Maximum absolute error as a decimal string. RC20 supports exact submissions containing π and square roots. |
 | `unit` | RC16 source build. Unit of the answer key and of bare numbers, such as `min` or `cm`. |
 | `require_unit` | RC16 source build. Set to `true` to require a unit on the submitted value. |
 | `choices` | Two or more distinct uppercase ASCII letters from the question's allowed labels, such as `"ABCD"`. |

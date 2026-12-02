@@ -4,6 +4,7 @@ use crate::constant::Constant;
 use crate::extraction::extract;
 use crate::relation::{Conjunction, IntervalUnion, Op};
 use crate::term::{Arithmetic, Term};
+use crate::tolerance::Magnitude;
 use crate::{AnswerType, Budget, Domain, Extraction, Fault, Value};
 
 const TEX_INFIX: &[(&str, Kind<'static>)] = &[
@@ -687,7 +688,10 @@ pub(crate) fn parse(
                 Fault::unsupported("group the magnitude before its unit").at(parser.offset())
             );
         }
-        let number = magnitude.constant().map_err(|e| e.at(offset))?;
+        let number = match magnitude {
+            Term::Constant(c) => Magnitude::Irrational(c),
+            other => Magnitude::Rational(other.constant().map_err(|e| e.at(offset))?),
+        };
         let converted = source
             .convert(
                 number,
@@ -697,7 +701,7 @@ pub(crate) fn parse(
             )
             .map_err(|e| e.at(position))?;
         parser.budget.charge(0)?;
-        return Ok(Value::Rational {
+        return Ok(Value::Quantity {
             magnitude: converted,
             missing_unit_at: None,
         });
@@ -705,20 +709,21 @@ pub(crate) fn parse(
     let value = parser.answer(answer_type)?;
     parser.budget.charge(0)?;
     if let Domain::Numeric { unit, .. } = domain {
-        if let Value::Scalar(mut p) = value
-            && p.0.len() <= 1
-        {
-            return Ok(Value::Rational {
-                magnitude: p.0.pop().unwrap_or_default(),
-                missing_unit_at: unit.map(|_| offset + s.len()),
-            });
-        }
-        return Err(Fault::unsupported(if unit.is_some() {
-            "a quantity requires a rational magnitude"
-        } else {
-            "absolute tolerance requires a rational number"
-        })
-        .at(offset));
+        let magnitude = match value {
+            Value::Scalar(mut p) if p.0.len() <= 1 => {
+                Magnitude::Rational(p.0.pop().unwrap_or_default())
+            }
+            Value::Constant(c) => Magnitude::Irrational(c),
+            _ => {
+                return Err(
+                    Fault::unsupported("a numerical rubric requires a real constant").at(offset),
+                );
+            }
+        };
+        return Ok(Value::Quantity {
+            magnitude,
+            missing_unit_at: unit.map(|_| offset + s.len()),
+        });
     }
     Ok(value)
 }

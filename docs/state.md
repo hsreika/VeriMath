@@ -2,6 +2,8 @@
 
 ## Current source build
 
+RC20 accepts explicit absolute-error rubrics for π and radical expressions. All five eligible rounded-key examples on two OpenR1 shards and 192 boundary controls agreed with independent Arb arithmetic. [Benchmark and recording](../benchmarks/certified-tolerance.md)
+
 RC19 grades exact constants involving π. The reviewed OpenR1 sample gained three matches. A 2,048-response replay retained all 910 prior decisions and added ten. One mathematically correct geometry answer rounded to its decimal key and received an exact mismatch. [Evaluation and recording](../benchmarks/pi-constants.md)
 
 The source distribution includes the editable quick start. CI installs the archive in a fresh environment and compares the notebook's displayed examples with their executed output. The public RC14 CLI reached a first verdict in 14.43 s median across three fresh Windows environments. [Reproduction and recording](../benchmarks/README.md#time-to-first-verdict)
@@ -60,10 +62,9 @@ RC3 corrects a completion-grading false positive found by checking the shipped R
 ## Prioritized backlog
 
 1. Confirm package registry naming and ownership before a registry release. GitHub private vulnerability reporting is enabled. [Security policy](../SECURITY.md)
-2. Evaluate a certified absolute-error comparison for exact π and radical submissions against rounded numerical keys. The circle-geometry key in the [π evaluation](../benchmarks/pi-constants.md) is a reproducible case.
-3. Obtain a second independent review of the natural disagreements in the rational and mixed-math evaluations. Prioritize units, rounded keys and questions where the key denotes a different quantity from the submitted number. [Rational review](../benchmarks/absolute-tolerance.md)
-4. Evaluate a TeXForm frontend if wider TeX coverage justifies a second grammar layer.
-5. Investigate a separate free-threaded Python build if downstream users need it.
-6. Validate the deployment-specific veRL reward manager if a training deployment is selected.
+2. Obtain a second independent review of the natural disagreements in the rational and mixed-math evaluations. Prioritize units, rounded keys and questions where the key denotes a different quantity from the submitted number. [Rational review](../benchmarks/absolute-tolerance.md)
+3. Evaluate a TeXForm frontend if wider TeX coverage justifies a second grammar layer.
+4. Investigate a separate free-threaded Python build if downstream users need it.
+5. Validate the deployment-specific veRL reward manager if a training deployment is selected.
 
 The source repository is public at [hsreika/VeriMath](https://github.com/hsreika/VeriMath). Registry publication remains a separate release decision.

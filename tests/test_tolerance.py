@@ -24,7 +24,7 @@ def test_numeric_policy_and_preparation():
     for other in (Verifier(), Verifier(abs_tol=".1")):
         assert p.compare(other.prepare("-1/3")).equivalent is None
     assert numeric.verify("sqrt(4)", "2").equivalent is True
-    for source in ("x-x", "x=1", "1=1", "sqrt(2)", "{1}", "[0,1]", "1/0"):
+    for source in ("x-x", "x=1", "1=1", "sqrt(-1)", "{1}", "[0,1]", "1/0"):
         got = numeric.verify("1", source)
         assert got.equivalent is None and got.side == "actual"
         with pytest.raises(VerificationError) as exc:

@@ -8,6 +8,8 @@ Run `python benchmarks/first_verdict.py --trials 3 --output first-verdict.json` 
 
 ## Grading workloads
 
+The [certified tolerance evaluation](certified-tolerance.md) compares five original exact submissions against rounded keys and tests 192 nearby decisions against Arb.
+
 The [π evaluation](pi-constants.md) checks ten additional exact decisions on two OpenR1 shards and reports the effect of a rounded answer key.
 
 The [membership witness evaluation](membership-witness.md) checks exact counterexamples against independent set membership on 102 original interval answers and 102 endpoint controls.

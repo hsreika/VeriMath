@@ -1,7 +1,4 @@
-use crate::{
-    Budget, Fault, Status,
-    algebra::{Q, checked},
-};
+use crate::{Budget, Fault, Status, algebra::Q, tolerance::Magnitude};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Dimension {
@@ -50,11 +47,11 @@ impl Unit {
 
     pub(crate) fn convert(
         self,
-        value: Q,
+        value: Magnitude,
         target: Self,
         reference: bool,
         budget: &mut Budget,
-    ) -> Result<Q, Fault> {
+    ) -> Result<Magnitude, Fault> {
         budget.charge(0)?;
         if self.dimension != target.dimension {
             let status = if reference {
@@ -70,10 +67,7 @@ impl Unit {
         if self == target {
             return Ok(value);
         }
-        checked(
-            value * Q::new(self.scale.into(), target.scale.into()),
-            budget,
-        )
+        value.scale(Q::new(self.scale.into(), target.scale.into()), budget)
     }
 }
 

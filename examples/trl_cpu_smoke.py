@@ -11,7 +11,7 @@ from trl import GRPOConfig, GRPOTrainer
 from verimath.trl import make_reward, make_reward_from_columns
 
 
-def main(*, choices=False, final_line=False, answer_type=None, tolerance=False, unit=False, mixed=False):
+def main(*, choices=False, final_line=False, answer_type=None, tolerance=False, unit=False, mixed=False, rounded_key=False):
     torch.manual_seed(43)
     torch.set_num_threads(1)
     if answer_type:
@@ -24,6 +24,9 @@ def main(*, choices=False, final_line=False, answer_type=None, tolerance=False, 
     elif unit or mixed:
         truth, answers = "45", ["3/4 h", "45 kg", "45"]
         reward = make_reward_from_columns() if mixed else make_reward(unit="min", require_unit=True)
+    elif rounded_key:
+        truth, answers = "0.0123", ["4-2sqrt(3)-pi/6", "4-2sqrt(3)-pi/5", "x"]
+        reward = make_reward(abs_tol="0.00005")
     elif tolerance:
         truth, answers = "0.6956", ["0.70", "0.71", "x"]
         reward = make_reward(abs_tol="0.01")
@@ -97,6 +100,7 @@ if __name__ == "__main__":
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--mixed", action="store_true", help="grade two question types in one trainer step")
     modes.add_argument("--unit", action="store_true", help="require a labelled duration")
+    modes.add_argument("--rounded-key", action="store_true", help="test exact constants against a rounded geometry key")
     modes.add_argument("--tolerance", action="store_true", help="test rational answers with an absolute error bound")
     modes.add_argument("--choices", action="store_true", help="test a single-choice rollout")
     modes.add_argument("--final-line", action="store_true", help="require a declared final answer")

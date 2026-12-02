@@ -2,7 +2,7 @@
 
 One free variable ranges over all real numbers. Its name defaults to lower-case x. Starting with RC8, callers can declare a single lower-case ASCII letter for the entire verifier. Both operands use that declaration. For example, with variable t, the expression t+1 denotes a polynomial in Q[t] and x+1 is unsupported. Choosing i or e explicitly makes it the real indeterminate. A variable declaration carries through preparations, batches and witnesses. Comparing prepared answers with different declarations returns inconclusive.
 
-Decimal literals are base-ten rationals. Coefficients use reduced arbitrary-precision fractions subject to a bit budget. The default uses exact arithmetic and preserves variable identity. Callers can select absolute-error grading for rational numerical questions in RC15. In the grammar below, x stands for the declared variable.
+Decimal literals are base-ten rationals. Coefficients use reduced arbitrary-precision fractions subject to a bit budget. The default uses exact arithmetic and preserves variable identity. Callers can select absolute-error grading for numerical questions. In the grammar below, x stands for the declared variable.
 
 ~~~ebnf
 answer    = sum, { rel, sum } | [ "x", membership ], interval, { union, interval } ;
@@ -68,9 +68,13 @@ Collection entries use commas. A tuple permits a trailing comma. Braces distingu
 
 ## Absolute error
 
-In the RC15 source build, `Verifier(abs_tol="0.01")` selects rational numerical grading. The question supplies a reference $r$ and a nonnegative tolerance $t$ in the same units as the submitted value $v$. The result is `equivalent` exactly when $|v-r| \le t$. In this mode that status means the answer met the rubric. For positive tolerances the acceptance relation need not be transitive. Both endpoints count, including when the reference is negative or zero. A zero tolerance requires equal rational values.
+`Verifier(abs_tol="0.01")` selects numerical grading with an explicit error bound. The question supplies a reference $r$ and a nonnegative tolerance $t$ in the same units as the submitted value $v$. The result is `equivalent` exactly when $|v-r| \le t$. In this mode that status means the answer met the rubric. For positive tolerances the acceptance relation need not be transitive. Both endpoints count, including when the reference is negative or zero. A zero tolerance requires exact equality.
 
-Bounds are ASCII decimal strings of at most 256 bytes. Digits may follow a decimal point, including in a leading-point form such as `.001`. A bound must fit the configured coefficient bit limit. Operands can use the numerical expression grammar, including fractions and arithmetic that reduces to a rational value. Variables, predicates, irrational final values and collections fall outside this mode. The grader evaluates the difference using rational arithmetic. Its temporary numerator and denominator have bounded sizes determined by the operand limits.
+Bounds are ASCII decimal strings of at most 256 bytes. Digits may follow a decimal point, including in a leading-point form such as `.001`. A bound must fit the configured coefficient bit limit.
+
+RC20 also accepts numerical expressions that reduce to supported exact constants with π or square roots. Variables, predicates and collections fall outside this mode. The verifier subtracts like symbolic terms before applying the bound. A rational difference uses an exact inclusive comparison, so common irrational terms cancel even on an endpoint.
+
+For a nonrational difference it encloses each monomial between integers on a grid with spacing $2^{-p}$. Integer square roots bound the radical. A certified binary prefix encloses π through 256 bits. Finer grids use Machin’s identity $π=16\arctan(1/5)-4\arctan(1/239)$ with alternating-series remainder bounds. Products, negative powers, signed coefficients and sums round their interval endpoints outward. A wholly contained interval passes. An interval disjoint from the closed tolerance band fails. A partial overlap triggers refinement, doubling the precision from at most 32 fractional bits up to the configured `bits` limit. Unresolved comparisons at that limit return `resource_limit_exceeded`. Each series term, symbolic term and power step checks the work and time budget. [Arctangent series](https://dlmf.nist.gov/4.24.E3) · [Field checks and boundary cases](../benchmarks/certified-tolerance.md)
 
 Supply the tolerance from the question or grading configuration. The engine compares against the supplied key and never infers a precision or unit from the number of printed digits. Rounding to a given number of decimal places and relative or percentage error use different acceptance rules. Prepared answers compare only when both specify the same numeric tolerance after normalization. [Python examples](python.md#grading-with-an-absolute-tolerance)
 
@@ -100,7 +104,7 @@ Completion mode also accepts an explicit final answer line, such as `Final answe
 
 ## Physical quantities
 
-Use a declared unit to grade a single rational magnitude. A bare key uses the declared unit. A submitted bare number uses it too unless the rubric sets `require_unit=True`. Conversion multiplies by the exact ratio of the source and target scales before comparison. The optional absolute error is expressed in the declared unit. For example, `0.01` minute permits exactly `0.6` second of error, including the boundary.
+Use a declared unit to grade a single supported numerical magnitude. A bare key uses the declared unit. A submitted bare number uses it too unless the rubric sets `require_unit=True`. Conversion multiplies by the exact ratio of the source and target scales before comparison. The optional absolute error is expressed in the declared unit. For example, `0.01` minute permits exactly `0.6` second of error, including the boundary.
 
 | Dimension | Accepted symbols | Scale relationships |
 | --- | --- | --- |

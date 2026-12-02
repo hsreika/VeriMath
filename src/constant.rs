@@ -10,8 +10,8 @@ use crate::{Budget, Fault, Status};
 // and square-free. Zero coefficients are always absent.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct Basis {
-    power: i32,
-    radicand: u64,
+    pub(crate) power: i32,
+    pub(crate) radicand: u64,
 }
 
 impl Basis {

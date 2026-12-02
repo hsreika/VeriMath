@@ -131,9 +131,22 @@ True
 True
 >>> numeric.verify("1", "1.0100000000000001").equivalent
 False
->>> numeric.verify("1", "sqrt(2)").equivalent is None
-True
+>>> numeric.verify("1", "sqrt(2)").equivalent
+False
 >>> numeric.prepare("1/3").compare(Verifier(abs_tol=".010").prepare("1/3 + 1/100")).equivalent
+True
+
+~~~
+
+With RC20, the reference and submission can also contain square roots and powers of π. Set the tolerance in the units of the question. With a unit suffix, put a compound magnitude in parentheses.
+
+~~~pycon
+>>> circle = "4-2sqrt(3)-pi/6"
+>>> Verifier(abs_tol=".00005").verify("0.0123", circle).equivalent
+True
+>>> Verifier(abs_tol=".0000001").verify("0.0123", circle).equivalent
+False
+>>> Verifier(unit="cm", abs_tol=".01").verify("314.16", "pi m").equivalent
 True
 
 ~~~
