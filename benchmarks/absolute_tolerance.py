@@ -98,7 +98,7 @@ def selected(shards):
                         if value is None or (key.denominator == value.denominator == 1):
                             continue
                         seen.add(problem)
-                        rows.append(dict(shard=i, index=index, generation=gen, id=row["uuid"],
+                        rows.append(dict(shard=i, index=index, generation=gen, id=row["uuid"], problem=row["problem"],
                                          expected=row["answer"], actual=text, key=str(key), value=str(value)))
                         break
     return rows
@@ -133,7 +133,7 @@ def check_reviewed_questions(differences):
     checks = {
         "fcf3ddd8": (f(connected, 64), "key", "enumerate the 64 equally likely four-vertex graphs"),
         "d69b0ebd": (4*win**3*(1-win), "key", "enumerate two distinct balls, then count exactly three wins in four draws"),
-        "ef89af98": (f(2, f(1,7)+f(1,13)), "key", "average approach rates and invert to get seconds between encounters"),
+        "ef89af98": (f(2, f(1,7)+f(1,13)), "key", "assuming the meteors overtake the ship, average the two relative rates and invert for the period of one stream"),
         "16055a8b": (arithmetic, "key", "evaluate the printed expression including both mixed numbers"),
         "b93e4dd0": (8-(f("7.14")/3-(2+f(2,9))/f("2.5"))+f(".1"), "value", "evaluate the mixed-number expression"),
         "4631ace0": (f(100,comb(45,6)), "value", "divide 100 distinct tickets by the number of six-number combinations"),

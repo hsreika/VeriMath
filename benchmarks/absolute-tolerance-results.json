@@ -331,7 +331,7 @@
       "submission": "76/5",
       "computed": "91/10",
       "agrees_with": "key",
-      "method": "average approach rates and invert to get seconds between encounters"
+      "method": "assuming the meteors overtake the ship, average the two relative rates and invert for the period of one stream"
     },
     {
       "id": "16055a8b-486d-53fb-a437-2064f9fe36e1",

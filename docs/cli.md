@@ -117,6 +117,8 @@ This prints three issues to stdout and the following summary to stderr. Each iss
 
 `ungraded_correct` and `ungraded_incorrect` count candidate or pair-level abstentions by label. `invalid_reference` identifies a key the grader could not use under its current rubric. `execution_failure` includes time and resource limits. `invalid_record` covers malformed input, invalid settings and missing or nonboolean labels. Categories with zero rows are omitted. Agreement with known labels measures the examples you supplied. [GSM8K and OpenR1 results](../benchmarks/check-labels.md)
 
+Try `python -m verimath check-labels examples/openr1-key-echoes.jsonl` to see three false accepts caused by erroneous keys. The command exits with status 1 and identifies all three rows. The source review also exports 15 labelled full responses and a separate question-only packet for independent annotation. [OpenR1 key review](../benchmarks/rational-key-review.md)
+
 ## Absolute error for a numerical question
 
 Pass `--abs-tol` for a common absolute-error bound or supply a decimal string in a row's `abs_tol` field. This example compares a reported trapezoidal approximation with a reference at the precision specified by the exercise.

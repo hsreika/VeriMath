@@ -1,5 +1,7 @@
 # VeriMath benchmarks
 
+A question-by-question review found eight correct submissions among 26 numerical disagreements with OpenR1 keys. Three constructed answers received credit for repeating defective keys. [Calculations, benchmark and recording](rational-key-review.md)
+
 The Node.js WebAssembly bundle and native Rust CLI returned identical diagnostics on 5,276 GSM8K submissions. The benchmark measures complete single-worker runs from process startup through the last output row. [Timings and recording](node-gsm8k.md)
 
 The angle review compares three unit conventions on 144 original OpenR1 responses, with 432 exact radian controls. [Degree and radian results](angle-units.md)

@@ -2,6 +2,8 @@
 
 ## Current source build
 
+A review of all 26 disagreements in the 500-question rational sample found eight correct final answers that exact agreement with the stored key would reject. Eleven questions remain outside binary scoring. [Calculations, reviewed cases and recording](../benchmarks/rational-key-review.md)
+
 Node RC44 ships typed question rubrics and an installable package. Its choice verdicts matched the native Python binding on 97,975 AQuA rationales. A malformed-Unicode completion that previously earned credit now returns a parse failure. [Results and recording](../benchmarks/node-rubrics.md)
 
 Node.js and TypeScript callers can use the Rust grader in-process through a portable WebAssembly bundle. It supports four extraction policies. Its ordered decisions and diagnostics matched the native CLI on all 5,276 published GSM8K responses. [Node quick start](node.md) · [Benchmark and recording](../benchmarks/node-gsm8k.md)
@@ -140,7 +142,7 @@ RC3 corrects a completion-grading false positive found by checking the shipped R
 ## Prioritized backlog
 
 1. Confirm package registry naming and ownership before a registry release. GitHub private vulnerability reporting is enabled. [Security policy](../SECURITY.md)
-2. Obtain a second independent review of the natural disagreements in the rational and mixed-math evaluations. Prioritize units, rounded keys and questions where the key denotes a different quantity from the submitted number. [Rational review](../benchmarks/absolute-tolerance.md)
+2. Obtain a second independent review of the natural disagreements in the rational and mixed-math evaluations. Prioritize units, rounded keys and questions where the key denotes a different quantity from the submitted number. [Question-only export and project review](../benchmarks/rational-key-review.md#reproduce-the-audit)
 3. Revisit a TeXForm syntax-tree adapter when a specific family of answers needs more than the native grammar can express. [Measured frontend comparison](../benchmarks/sized-parentheses.md)
 4. Validate multi-node placement, generated rollouts and an accelerator-backed veRL training worker when a training deployment is available. The CPU checks cover two local reward actors and a separate policy update using fixed responses. [Tested configurations](verl.md)
 
