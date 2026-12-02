@@ -1,6 +1,8 @@
 # Development state · 2 December 2026
 
-## Current source build
+## Current release
+
+RC33 is the public GitHub prerelease. All 18 hosted checks passed on the tagged commit. Anonymous downloads of the 12 wheels matched their CI checksums. Fresh public Windows installs on CPython 3.10, 3.14t, 3.15 and 3.15t each reproduced all 5,276 archived GSM8K verdicts and diagnostics. [Release, wheels and recording](https://github.com/hsreika/VeriMath/releases/tag/v0.1.0-rc.33) · [Tagged commit CI](https://github.com/hsreika/VeriMath/actions/runs/46905108789)
 
 RC33 adds wheels for free-threaded CPython 3.14 and 3.15. Tests cover concurrent list replacement, shared prepared keys, cache eviction, diagnostics and witness generation. [Compatibility checks, measurements and recording](../benchmarks/free-threaded.md)
 
@@ -8,11 +10,11 @@ RC32 exposes bounded streaming for Python datasets. The general iterator and bot
 
 RC31 adds opt-in GSM8K grading in Rust, Python, JSONL, TRL and Inspect AI. It matched 5,261 published final-answer labels, abstained on 15 malformed or unmarked submissions, and preserved RC30’s existing verdicts on 33,770 OpenR1 responses. [Independent checks, timings and recording](../benchmarks/gsm8k.md)
 
-## Current release
+## Earlier release candidates
 
 RC30 recognizes hash answer headings and abstains when a second declaration follows an answered heading. All 84 labelled completion controls passed. On 33,770 OpenR1 responses it recovered nine decisions and withdrew ten matches, including nine multipart submissions. [Field evaluation, timing and recording](../benchmarks/answer-headings.md)
 
-RC30 is the public GitHub prerelease. All ten checks passed on the tagged commit. Anonymous downloads of all four wheels matched their CI digests, and the public Windows wheel reproduced every recorded RC30 verdict on the three shards. [Release and recording](https://github.com/hsreika/VeriMath/releases/tag/v0.1.0-rc.30) · [Release CI](https://github.com/hsreika/VeriMath/actions/runs/46893467505)
+RC30 was published with four wheels. All ten checks passed on the tagged commit. Anonymous downloads of all four wheels matched their CI digests, and the public Windows wheel reproduced every recorded RC30 verdict on the three shards. [Release and recording](https://github.com/hsreika/VeriMath/releases/tag/v0.1.0-rc.30) · [Release CI](https://github.com/hsreika/VeriMath/actions/runs/46893467505)
 
 RC29 adds ordered parallel JSONL grading. On an 11,257-row OpenR1 shard, four workers took 381 ms at the median on Windows, compared with 693 ms for the public RC28 wheel. The same four-worker comparison took 164 vs. 314 ms on Linux x64 and 367 vs. 473 ms on Apple Silicon. All 33,770 verdicts and review reports matched across the three-shard replay on all three systems. [Usage](cli.md#grading-with-multiple-workers) · [Benchmark and recording](../benchmarks/parallel-jsonl.md)
 

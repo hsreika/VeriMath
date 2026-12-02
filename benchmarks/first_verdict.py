@@ -17,8 +17,8 @@ from urllib.request import urlopen
 
 
 RELEASE = "https://github.com/hsreika/VeriMath/releases"
-TAG = "v0.1.0-rc.30"
-VERSION = "0.1.0rc30"
+TAG = "v0.1.0-rc.33"
+VERSION = "0.1.0rc33"
 SAMPLE = "answers.jsonl"
 
 
@@ -50,6 +50,9 @@ def trial(work, sums, sample, links, version, cases):
     cli = [python, "-I", "-m", "verimath"]
     result, first = run([*cli, "1/2", "0.5"], work)
     assert json.loads(result.stdout)["status"] == "equivalent"
+    run([python, "-IWerror::RuntimeWarning", "-c",
+         "import sysconfig,sys; ft=bool(sysconfig.get_config_var('Py_GIL_DISABLED')); "
+         "from verimath import verify; assert getattr(sys, '_is_gil_enabled', lambda: True)() != ft"], work)
     installed, = json.loads((work / "install.json").read_bytes())["install"]
     assert installed["metadata"]["version"] == version
     info = installed["download_info"]

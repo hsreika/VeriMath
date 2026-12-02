@@ -14,17 +14,17 @@ When `equivalent` is `None`, read `status` to distinguish unsupported math, a ma
 
 ## Get your first verdict
 
-**Install the Python library and CLI** in your Python environment. The public RC30 wheels support GIL-enabled CPython 3.10+ on Windows x64, Apple Silicon macOS 11+, and Linux x86-64 or ARM64 with glibc 2.17+. [Release files](https://github.com/hsreika/VeriMath/releases/tag/v0.1.0-rc.30) · [Build options and supported features](#choose-a-build)
+**Install the Python library and CLI** in your Python environment. The public RC33 wheels support regular CPython 3.10+ and free-threaded CPython 3.14 and 3.15 on Windows x64, Apple Silicon macOS 11+, and Linux x86-64 or ARM64 with glibc 2.17+. [Release files](https://github.com/hsreika/VeriMath/releases/tag/v0.1.0-rc.33) · [Build options and supported features](#choose-a-build)
 
 ~~~sh
-python -m pip install --no-index -f https://github.com/hsreika/VeriMath/releases/expanded_assets/v0.1.0-rc.30 verimath==0.1.0rc30
+python -m pip install --no-index -f https://github.com/hsreika/VeriMath/releases/expanded_assets/v0.1.0-rc.33 verimath==0.1.0rc33
 python -m verimath "1/2" "0.5"
 ~~~
 
 **Try the CLI with uv.** If you already use uv on a supported platform, this one command runs the same public release in a cached environment.
 
 ~~~sh
-uvx --no-index -f https://github.com/hsreika/VeriMath/releases/expanded_assets/v0.1.0-rc.30 verimath@0.1.0rc30 "1/2" "0.5"
+uvx --no-index -f https://github.com/hsreika/VeriMath/releases/expanded_assets/v0.1.0-rc.33 verimath@0.1.0rc33 "1/2" "0.5"
 ~~~
 
 Both CLI invocations print the same verdict. For a single pair the exit code is **0** for a match, **1** for a difference and **2** for an ungraded answer or invalid invocation.
@@ -57,14 +57,14 @@ assert results[1].status == "inconclusive"
 
 ## Grade a dataset
 
-Download the [four-question example](https://github.com/hsreika/VeriMath/releases/download/v0.1.0-rc.30/answers.jsonl) into your working directory. Grade every row, then inspect the ambiguous choice on line four.
+Download the [four-question example](https://github.com/hsreika/VeriMath/releases/download/v0.1.0-rc.33/answers.jsonl) into your working directory. Grade every row, then inspect the ambiguous choice on line four.
 
 ~~~sh
 python -m verimath batch --completion answers.jsonl > verdicts.jsonl
 python -m verimath explain --completion --line 4 answers.jsonl
 ~~~
 
-The first command writes two matches, one mismatch and one ungraded answer, preserving each row’s ID and order. The second marks the ambiguous text (`A or C`) in the original submission and exits with code 2. [JSONL format and diagnostics](docs/cli.md) · [Watch RC30 grade Markdown answers](https://github.com/hsreika/VeriMath/releases/download/v0.1.0-rc.30/verimath-rc30-answer-headings.mp4)
+The first command writes two matches, one mismatch and one ungraded answer, preserving each row’s ID and order. The second marks the ambiguous text (`A or C`) in the original submission and exits with code 2. [JSONL format and diagnostics](docs/cli.md)
 
 Add `--review` to the batch command to rank mismatches, ungraded answers and row errors by reason. The report includes example line numbers you can open with `explain`. [Review a batch](docs/cli.md#review-a-batch)
 
@@ -72,13 +72,23 @@ Add `--workers 4` to grade buffered records on several CPU cores while preservin
 
 Have an OpenR1 Parquet shard? The optional OpenR1 importer preserves the original responses and uses the question’s declared options to grade letter keys. [Import, grade and inspect a shard](docs/openr1.md)
 
-For a Python dataset that exceeds memory or the single-batch limit, RC32’s `verify_iter` grades a generator of answer pairs and yields each verdict in order. [Stream a Python dataset](docs/python.md#grading-a-stream-of-pairs)
+Stream a Python dataset by passing an iterable of answer pairs to `verify_iter`. For GSM8K, pass the original marked answer key and each model response.
 
-Source and CI wheels from RC31 onward can grade original GSM8K keys and model solutions with `--gsm8k`. On 5,276 archived submissions, every one of its 5,261 decisions agreed with the published label. [Grading example](docs/python.md#grading-gsm8k-model-solutions) · [Benchmark and recording](benchmarks/gsm8k.md)
+~~~python
+from verimath import Verifier, verify_iter
+
+grader = Verifier(extraction="gsm8k", workers=4)
+key = "Four cases at 300 each.\n#### 1,200"
+responses = ["A: 1200.00", "A: 1250", "Still working."]
+results = verify_iter(((key, text) for text in responses), verifier=grader)
+assert [r.equivalent for r in results] == [True, False, None]
+~~~
+
+On 5,276 archived GSM8K responses, all 5,261 decisions agreed with the published label. The remaining 15 responses had a missing or malformed final answer. [Streaming guide](docs/python.md#grading-a-stream-of-pairs) · [Dataset benchmark](benchmarks/gsm8k.md)
 
 ## Choose a build
 
-| Capability | Earlier RC14 | Public RC30 |
+| Capability | Earlier RC14 | Public RC33 |
 | --- | --- | --- |
 | Fractions, exact square-root constants, single-variable polynomials and affine solution sets | Yes | Yes |
 | Question-declared tuples, sets, intervals, variables and multiple-choice labels | Yes | Yes |
@@ -87,19 +97,21 @@ Source and CI wheels from RC31 onward can grade original GSM8K keys and model so
 | Numeric coefficients such as `2x^2` or `3n` with a declared `n` | Write `2*x^2` or `3*n` | Yes |
 | Exact π expressions, absolute tolerances, units, percentages and solution-set counterexamples | — | Yes |
 | Ordered parallel JSONL grading and hash answer headings | — | Yes |
+| Streaming Python datasets and marked GSM8K answers | — | Yes |
+| Free-threaded CPython wheels | — | 3.14 and 3.15 |
 | Linux wheels | x86-64, glibc 2.34+ | x86-64 and ARM64, glibc 2.17+ |
 
-On free-threaded CPython, use an RC33 CI wheel. Choose `cp314-cp314t` for 3.14t or `cp315-abi3.abi3t` for 3.15t. [Installation and threading measurements](benchmarks/free-threaded.md)
+The pip command above selects the wheel for your interpreter. [Free-threaded installation and benchmark](benchmarks/free-threaded.md) · [Watch the 29-second recording](https://github.com/hsreika/VeriMath/releases/download/v0.1.0-rc.33/verimath-rc33-free-threaded.mp4)
 
-To build from source, install from a checkout with Rust and a native linker using `python -m pip install .`. For the standalone Rust CLI, use `cargo install --path . --locked`. To use a built wheel, open a successful main CI run, download the artifact for your platform and install the downloaded `.whl` file with pip. GitHub requires sign-in for CI downloads. [Main builds](https://github.com/hsreika/VeriMath/actions/workflows/ci.yml?query=branch%3Amain) · [Math semantics and limits](docs/semantics.md) · [Python API](docs/python.md)
+To build from source, install from a checkout with Rust and a native linker using `python -m pip install .`. For the standalone Rust CLI, use `cargo install --path . --locked`. For changes made after a public release, signed-in GitHub users can download wheels from successful main CI runs. [Main builds](https://github.com/hsreika/VeriMath/actions/workflows/ci.yml?query=branch%3Amain) · [Math semantics and limits](docs/semantics.md) · [Python API](docs/python.md)
 
 ## Use in evaluation and training
 
 | Tool | How to use it | Build |
 | --- | --- | --- |
-| TRL | Pass `make_reward()` to `GRPOTrainer`. Matches earn 1, differences earn 0, and ungraded submissions return `None` by default. [Reward policies](docs/python.md#using-trl) | RC30, including per-question rubric columns |
-| veRL | Load the example callback in the naive reward manager. Choose how to handle ungraded submissions. [Configuration and CPU test](docs/verl.md) | RC30 and the callback file |
-| Inspect AI | Add the `verimath/math_answer` scorer to a saved evaluation log. [Install and rescore](docs/inspect.md) | RC30 with the `inspect` extra |
+| TRL | Pass `make_reward()` to `GRPOTrainer`. Matches earn 1, differences earn 0, and ungraded submissions return `None` by default. [Reward policies](docs/python.md#using-trl) | RC33, including per-question rubric columns |
+| veRL | Load the example callback in the naive reward manager. Choose how to handle ungraded submissions. [Configuration and CPU test](docs/verl.md) | RC33 and the callback file |
+| Inspect AI | Add the `verimath/math_answer` scorer to a saved evaluation log. [Install and rescore](docs/inspect.md) | RC33 with the `inspect` extra |
 
 ## Field results
 

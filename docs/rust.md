@@ -1,9 +1,9 @@
 # Use VeriMath from Rust
 
-The Rust library grades on CPU and supports the same prepared keys, ordered batches and source diagnostics as the Python package. Add the Git dependency from your application directory. This command selects the native library on `main`. Commit your application's `Cargo.lock` to pin the revision that Cargo resolves.
+The Rust library grades on CPU and supports the same prepared keys, ordered batches and source diagnostics as the Python package. Add the Git dependency from your application directory. This command selects the public RC33 tag. Commit your application’s `Cargo.lock` to keep the resolved revision and dependencies.
 
 ~~~sh
-cargo add verimath --git https://github.com/hsreika/VeriMath.git --branch main --no-default-features
+cargo add verimath --git https://github.com/hsreika/VeriMath.git --tag v0.1.0-rc.33 --no-default-features
 ~~~
 
 Copy this into `src/main.rs` and run `cargo run --locked`.

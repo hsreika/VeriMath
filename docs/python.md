@@ -1,6 +1,6 @@
 # Python API
 
-Install the wheel with the [quick start](../README.md#get-your-first-verdict). The [interactive walkthrough](https://colab.research.google.com/github/hsreika/VeriMath/blob/main/examples/quickstart.ipynb) runs the released binary and lets you edit the inputs. Most examples below run on RC30. GSM8K requires RC31 and the streaming iterator requires RC32.
+Install the wheel with the [quick start](../README.md#get-your-first-verdict). The [interactive walkthrough](https://colab.research.google.com/github/hsreika/VeriMath/blob/main/examples/quickstart.ipynb) runs the released binary and lets you edit the inputs. All examples below run on the public RC33 wheel.
 
 ## Grading one answer
 
@@ -213,7 +213,7 @@ The verifier admits up to 4,096 pairs and 8 MiB total input per batch. One verif
 
 ## Grading a stream of pairs
 
-With the RC32 source or CI wheel, pass a generator, a list or another iterable of `(expected, actual)` pairs to `verify_iter`. This works with a file reader or a dataset that cannot fit in memory. Supply a reusable verifier to select extraction, limits and worker count.
+Pass a generator, a list or another iterable of `(expected, actual)` pairs to `verify_iter`. This works with a file reader or a dataset that cannot fit in memory. Supply a reusable verifier to select extraction, limits and worker count.
 
 ~~~pycon
 >>> from verimath import Verifier, verify_iter
@@ -258,7 +258,7 @@ True
 
 ## Grading GSM8K model solutions
 
-Install the RC31 source or CI wheel to use this format. Pass the original annotated answer string as the key. The public test set ends its answers with `####` and the accompanying archive of model solutions uses `A:`. The grader accepts both. The TRL reward callback can take the same annotated keys.
+Pass the original annotated answer string as the key. The public test set ends its answers with `####` and the accompanying archive of model solutions uses `A:`. The grader accepts both. The TRL reward callback can take the same annotated keys.
 
 ~~~pycon
 >>> from verimath import Verifier

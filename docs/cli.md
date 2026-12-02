@@ -1,6 +1,6 @@
 # Grading a JSON Lines file
 
-Install the RC30 wheel and download the example file into your working directory. From a repository checkout, the same file is at `examples/answers.jsonl`. The standalone Rust executable accepts the same arguments. [Installation](../README.md#get-your-first-verdict) · [Download the example](https://github.com/hsreika/VeriMath/releases/download/v0.1.0-rc.30/answers.jsonl)
+Install the RC33 wheel and download the example file into your working directory. From a repository checkout, the same file is at `examples/answers.jsonl`. The standalone Rust executable accepts the same arguments. [Installation](../README.md#get-your-first-verdict) · [Download the example](https://github.com/hsreika/VeriMath/releases/download/v0.1.0-rc.33/answers.jsonl)
 
 ~~~sh
 python -m verimath batch --completion answers.jsonl > verdicts.jsonl
@@ -32,7 +32,7 @@ Supply one UTF-8 JSON object per line. The file is optional. With no file, or wi
 
 A row can set either `variable` or `choices` to override the domain selected on the command line. For example, within a math dataset, set `"choices":"ABCD"` only on questions with those four options. Additional metadata fields are ignored. The reader accepts LF or CRLF, an initial UTF-8 BOM and a final line without a newline.
 
-On the RC31 source or CI build, use `python -m verimath batch --gsm8k --review answers.jsonl` to grade original GSM8K solution text. Put the reference answer in `expected` and the model response in `actual`. [Format and Python examples](python.md#grading-gsm8k-model-solutions)
+Use `python -m verimath batch --gsm8k --review answers.jsonl` to grade original GSM8K solution text. Put the reference answer in `expected` and the model response in `actual`. [Format and Python examples](python.md#grading-gsm8k-model-solutions)
 
 For runs prompted to end with exactly one `Final answer: <expression>` line, use `python -m verimath batch --final-line answers.jsonl`. A missing or duplicate marker produces an inconclusive verdict. [Prompt and Python examples](python.md#grading-a-final-answer-line)
 

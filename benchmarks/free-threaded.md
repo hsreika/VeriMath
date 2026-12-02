@@ -4,7 +4,7 @@ RC33 can load its Rust extension while the Python global interpreter lock (GIL) 
 
 ## Installing the wheel
 
-Download the wheel for your OS and architecture from a successful main CI run. Install it with the Python executable that will run your evaluation. GitHub requires sign-in for CI artifacts. [CI wheels](https://github.com/hsreika/VeriMath/actions/workflows/ci.yml?query=branch%3Amain)
+Run the command below with the interpreter that will grade the answers. Pip selects the compatible RC33 wheel for your platform. [Public release and checksums](https://github.com/hsreika/VeriMath/releases/tag/v0.1.0-rc.33)
 
 | Interpreter | RC33 wheel tag |
 | --- | --- |
@@ -13,7 +13,7 @@ Download the wheel for your OS and architecture from a successful main CI run. I
 | Regular or free-threaded CPython 3.15 | `cp315-abi3.abi3t` |
 
 ~~~sh
-python -m pip install path/to/downloaded.whl
+python -m pip install --no-index -f https://github.com/hsreika/VeriMath/releases/expanded_assets/v0.1.0-rc.33 verimath==0.1.0rc33
 python -c "import sys; print(sys._is_gil_enabled()); import verimath; print(sys._is_gil_enabled())"
 ~~~
 
@@ -33,7 +33,7 @@ Scalar verification, prepared keys and the reference cache can be shared across 
 
 Four Python callers sharing one verifier took 4.987 ms with the GIL disabled and 7.282 ms with it enabled on RC33. Both configurations beat the single caller here. Native grading releases the GIL in both builds. The four callers each processed one contiguous quarter of the file, sharing a 32-entry reference cache. The iterator submitted native batches of 128. Its medians were close across the two RC33 builds. These are measurements of complete interpreter and scheduling configurations on one machine.
 
-We ran the installed wheels on Windows 11 x64 with an AMD Ryzen 7 7840HS, CPython 3.15.2, maturin 1.16.0 and Rust 1.100.1 release builds. Each cell is a separate process with one warm-up and eleven timed sweeps over the same in-memory archived GSM8K responses. The driver checks the SHA-256 of the source archive and all 5,276 ordered diagnostic records against the RC32 scalar reference. Timing includes Python dispatch, reference-cache lookup, grading and collecting Python result objects. File decoding, process startup, initial worker creation and digest checks run outside the timer. The p95 is the slowest of the eleven sweeps. [Raw samples and tail times](free-threaded-results.json) · [GSM8K corpus and labels](gsm8k.md) · [Terminal recording](../examples/free-threaded.cast)
+We ran the installed wheels on Windows 11 x64 with an AMD Ryzen 7 7840HS, CPython 3.15.2, maturin 1.16.0 and Rust 1.100.1 release builds. Each cell is a separate process with one warm-up and eleven timed sweeps over the same in-memory archived GSM8K responses. The driver checks the SHA-256 of the source archive and all 5,276 ordered diagnostic records against the RC32 scalar reference. Timing includes Python dispatch, reference-cache lookup, grading and collecting Python result objects. File decoding, process startup, initial worker creation and digest checks run outside the timer. The p95 is the slowest of the eleven sweeps. [Raw samples and tail times](free-threaded-results.json) · [GSM8K corpus and labels](gsm8k.md) · [Terminal transcript](../examples/free-threaded.cast) · [Watch the recording](https://github.com/hsreika/VeriMath/releases/download/v0.1.0-rc.33/verimath-rc33-free-threaded.mp4)
 
 Use identical CPython patch versions for all three benchmark environments. Install the RC32 wheel into the first regular environment and the RC33 wheel into the other two. Download the [pinned model archive](https://raw.githubusercontent.com/openai/grade-school-math/3101c7d5072418e28b9008a6636bde82a006892c/grade_school_math/data/example_model_solutions.jsonl), then run the [driver](free_threaded.py).
 
