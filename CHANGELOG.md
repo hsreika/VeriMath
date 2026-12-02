@@ -2,6 +2,8 @@
 
 ## Main
 
+- RC49 grades JSON Lines rows with several accepted keys. Batch output, label audits and line explanations identify the reference that supplied the verdict. [CLI guide](docs/cli.md#grading-several-accepted-answers)
+
 - RC48 adds reusable lists of accepted answers to the Python API. A failed preparation identifies the rejected key, and each graded submission reports the selected position. [Python example](docs/python.md#reusing-several-accepted-answers) · [Dataset replay and benchmark](benchmarks/shared-candidate.md#reusing-a-questions-keys-in-rc48)
 
 - RC47 reads each submitted solution once when grading against several accepted keys in TRL or Inspect AI. Rust callers can reuse prepared keys with `Verifier::verify_prepared_any`. [Timings and replay](benchmarks/shared-candidate.md)

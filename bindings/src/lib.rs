@@ -3,12 +3,11 @@ use pyo3::prelude::*;
 use pyo3::types::{PyList, PyString, PyTuple};
 use std::time::Duration;
 use verimath::{
-    AnswerType, Config, Extraction, Limits, MAX_BATCH, MAX_BATCH_BYTES, MAX_INPUT_BYTES, Prepared,
-    Status, Verdict, Verifier,
+    AnswerType, Config, Extraction, Limits, MAX_BATCH, MAX_BATCH_BYTES, MAX_INPUT_BYTES,
+    MAX_REFERENCES, Prepared, Status, Verdict, Verifier,
 };
 
 pyo3::create_exception!(_native, VerificationError, PyException);
-const MAX_REFERENCES: usize = 64;
 
 /// A grading decision and its diagnostic. Inspect equivalent for True, False, or None.
 #[pyclass(name = "Result", module = "verimath", frozen)]

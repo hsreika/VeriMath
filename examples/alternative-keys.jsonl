@@ -1,0 +1,3 @@
+{"id":"box-area","expected":["22","94"],"unit":"cm²","actual":"0.0094 m²","is_correct":true}
+{"id":"nearby-area","expected":["22","94"],"unit":"cm²","actual":"95 cm²","is_correct":false}
+{"id":"field-goals","expected":["3","2"],"actual":"2","is_correct":false}

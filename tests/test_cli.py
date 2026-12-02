@@ -115,6 +115,45 @@ def test_batch_contract_and_quickstart(command, tmp_path):
         ("exam-18", "unsupported_expression")]
 
 
+def test_alternative_keys_across_cli_commands(command, tmp_path):
+    rows = [
+        dict(expected=["0", "3"], actual="Notes\nFinal answer: 3", extraction="final_line", is_correct=True),
+        dict(expected=["x<1", "x>2"], actual="x<=1", is_correct=False),
+        dict(expected=["0", "x<1"], actual="3", is_correct=True),
+        dict(expected=["3", "2 s"], actual="3", unit="cm", is_correct=True),
+        dict(expected=["3", "2"], actual="2", is_correct=False),
+        dict(expected=list(map(str, range(64))), actual="63", is_correct=True),
+        dict(expected=["3"], actual="3", is_correct=True),
+        dict(expected="3", actual="3", is_correct=True),
+    ]
+    rows.extend(dict(expected=k, actual="3", is_correct=False) for k in ([], ["3"]*65, ["3", 4]))
+    payload = "\n".join(json.dumps(row) for row in rows).encode()
+    def run(*args):
+        return subprocess.run([*command, *args], cwd=tmp_path, input=payload, capture_output=True, timeout=30)
+    one = run("batch", "--review")
+    four = run("batch", "--review", "--workers", "4")
+    assert (four.returncode, four.stdout, four.stderr) == (one.returncode, one.stdout, one.stderr)
+    assert one.returncode == 2 and json.loads(one.stderr)["invalid_records"] == 3
+    out = list(map(json.loads, one.stdout.splitlines()))
+    assert [row["reference_index"] for row in out[:7]] == [2, 1, 2, 2, 2, 64, 1]
+    assert "reference_index" not in out[7]
+    assert [row["result"]["status"] for row in out[:5]] == [
+        "equivalent", "not_equivalent", "inconclusive", "unsupported_expression", "equivalent"]
+    assert all(row["error"]["code"] == "invalid_record" for row in out[8:])
+    assert "reference 2" in out[-1]["error"]["message"]
+    inspected = run("explain", "--line", "2")
+    assert inspected.returncode == 1 and b"Reference 1 of 2" in inspected.stdout
+    assert b"x = 1" in inspected.stdout
+    bad_key = run("explain", "--line", "4")
+    assert bad_key.returncode == 2 and b"Reference 2 of 2" in bad_key.stdout
+    assert b"2 s" in bad_key.stdout and b"^" in bad_key.stdout
+    audit = run("check-labels")
+    assert audit.returncode == 2
+    issues = list(map(json.loads, audit.stdout.splitlines()))
+    assert [(r["finding"], r["reference_index"]) for r in issues[:3]] == [
+        ("ungraded_correct", 2), ("invalid_reference", 2), ("false_accept", 2)]
+
+
 def test_batch_recovers_from_invalid_rows_and_bounds_the_line(command, tmp_path):
     valid = b'{"expected":"1","actual":"1"}'
     exact = valid.ljust(1024 * 1024)

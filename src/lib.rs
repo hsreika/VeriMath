@@ -538,6 +538,8 @@ pub struct Prepared {
 
 /// Maximum number of pairs submitted to a single batch.
 pub const MAX_BATCH: usize = 4096;
+/// Maximum number of alternative keys accepted for a Python or JSON Lines question.
+pub const MAX_REFERENCES: usize = 64;
 pub const MAX_BATCH_BYTES: usize = 8 * 1024 * 1024;
 const MAX_WORKERS: usize = 16;
 

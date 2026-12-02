@@ -18,7 +18,7 @@ Supply one UTF-8 JSON object per line. The file is optional. With no file, or wi
 
 | Field | Meaning |
 | --- | --- |
-| `expected` | Required string. The answer key uses strict parsing. |
+| `expected` | Required answer key. Supply a string, or in RC49 an array of 1–64 strings if any one key is acceptable. Each key uses the rubric's reference parser. |
 | `actual` | Required string. Use JSON escapes for line breaks inside a model completion. |
 | `id` | Optional string or integer from −2⁶³ through 2⁶⁴−1. Missing or null IDs are omitted from the output. |
 | `extraction` | Optional string. Selects `strict`, `completion`, `final_line` or `gsm8k` for this row. The command defaults to strict. |
@@ -48,6 +48,22 @@ For a mixed worksheet, declare the question's type in each input record. With `p
 `--answer-type` sets the file default. A row can override the variable, the mathematical type or both. Providing `choices` switches that row to single-choice grading. A row with both `choices` and a mathematical setting yields `invalid_record`.
 
 ## Results and review
+
+### Grading several accepted answers
+
+In RC49 a row can use `"expected":["22","94"]` for a question with two valid surface areas. Each graded array row includes a one-based `reference_index`. With `"unit":"cm²"`, a submission of `"0.0094 m²"` matches key 2. Use a single set-valued key with `"answer_type":"set"` when the submission must contain every member.
+
+~~~sh
+python -m verimath batch examples/alternative-keys.jsonl
+python -m verimath explain --line 1 examples/alternative-keys.jsonl
+python -m verimath check-labels examples/alternative-keys.jsonl
+~~~
+
+The example's final row deliberately includes an incorrect field-goal count as an accepted key. The label check reports `false_accept` at reference 2 and exits with code 1. Removing that key makes all three reviewed grades agree. [Example input](../examples/alternative-keys.jsonl) · [Passage calculations](../benchmarks/accepted-answers.md#four-checks-against-the-passages)
+
+Keys are validated in order before the submission is graded. An invalid mathematical key returns an expected-side diagnostic at its index. During comparison a match or operational failure takes precedence. Otherwise the first undecided comparison precedes the first mismatch. A candidate parsing failure selects key 1. `explain --line` uses the selected key for source offsets and optional witnesses. [Timed replay and recording](../benchmarks/shared-candidate.md#grading-json-lines-files)
+
+### Reading the output
 
 Each stdout record contains the one-based physical line number and the supplied ID when available. A successfully decoded question produces a `result` with the same fields as Python's `Verifier.verify`. For example, the ambiguous selection in the sample has status `unsupported_expression`. Mathematical mismatches have status `not_equivalent`. When both answers fail, VeriMath checks the reference first.
 

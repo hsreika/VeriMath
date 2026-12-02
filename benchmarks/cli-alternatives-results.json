@@ -1,0 +1,125 @@
+{
+  "platform": "Windows-11-10.0.26200-SP0",
+  "processor": "AMD64 Family 25 Model 116 Stepping 1, AuthenticAMD",
+  "python": "3.12.16",
+  "baseline": "verimath 0.1.0-rc.48",
+  "candidate": "verimath 0.1.0-rc.49",
+  "drop_sha256": "f25f09a9e939e946dbb37799b3b3e2c2a9f7416e524017cc4a79780f2ba6edca",
+  "gsm8k_source_sha256": {
+    "test.jsonl": "3730d312f6e3440559ace48831e51066acaca737f6eabec99bccb9e4b3c39d14",
+    "example_model_solutions.jsonl": "4bc62db838f8418365d51c627bd66294cbdca9fb7f01519cb13f0dce8c51580b"
+  },
+  "drop": {
+    "rows": 5573,
+    "first_match_counts": {
+      "1": 4778,
+      "2": 213,
+      "3": 21,
+      "4": 5,
+      "5": 4,
+      "7": 1
+    },
+    "input_sha256": {
+      "scalar": "13269a8625aab33d020692a6454ecac3f47f11ad57473179a047caf7969fe511",
+      "many": "e0da50e6a16591d6346a307eba573155fc1360a9cea02b5d3b20fceda68ec6d3"
+    },
+    "output_sha256": {
+      "baseline_scalar": "7fb66d5caa55df19b787f1c5c81a78d5d582d92ef2a3584309f3907655d13587",
+      "candidate_scalar": "7fb66d5caa55df19b787f1c5c81a78d5d582d92ef2a3584309f3907655d13587",
+      "array_1_worker": "10f1ff577aa370b62fd32168403b32b177e0ce56eca6e26c43228bb1eab27a1f",
+      "array_4_workers": "10f1ff577aa370b62fd32168403b32b177e0ce56eca6e26c43228bb1eab27a1f"
+    },
+    "median_ms": {
+      "baseline_scalar": 83.05745,
+      "candidate_scalar": 83.90270000000001,
+      "array_1_worker": 85.7831,
+      "array_4_workers": 80.9223
+    },
+    "trials_ms": {
+      "baseline_scalar": [
+        83.0301,
+        86.6834,
+        87.0313,
+        82.4142,
+        82.7263,
+        83.0848,
+        85.2888,
+        82.3752
+      ],
+      "candidate_scalar": [
+        86.4283,
+        83.5872,
+        83.9649,
+        85.5781,
+        81.2942,
+        83.8405,
+        82.5028,
+        88.869
+      ],
+      "array_1_worker": [
+        85.1852,
+        90.0262,
+        82.1858,
+        85.455,
+        86.4745,
+        85.5049,
+        87.7528,
+        86.0613
+      ],
+      "array_4_workers": [
+        76.7967,
+        82.6218,
+        86.9278,
+        80.4755,
+        79.431,
+        82.4651,
+        78.0002,
+        81.3691
+      ]
+    }
+  },
+  "audit": {
+    "original": {
+      "rows": 8,
+      "counts": {
+        "correct_accept": 4,
+        "false_accept": 4
+      }
+    },
+    "repaired": {
+      "rows": 8,
+      "counts": {
+        "correct_accept": 4,
+        "correct_reject": 4
+      }
+    },
+    "wrong_keys": [
+      {
+        "id": "ac6ba235-3024-4f63-a6ab-730a14def4cb",
+        "reference_index": 2
+      },
+      {
+        "id": "121a8f57-7752-4373-a9ba-748b2c577cd2",
+        "reference_index": 2
+      },
+      {
+        "id": "bb086dd9-89ca-47bf-922b-4cc7ed497ac3",
+        "reference_index": 2
+      },
+      {
+        "id": "31569900-2592-4049-a45a-ae0786d993f5",
+        "reference_index": 1
+      }
+    ]
+  },
+  "gsm8k": {
+    "rows": 5276,
+    "verdict_sha256": "1b9c4f44752047df5cb01f1dad794ed4f2ac83b659da0ebdab630a533653b8c1",
+    "statuses": {
+      "not_equivalent": 3260,
+      "equivalent": 2001,
+      "inconclusive": 11,
+      "parse_failure": 4
+    }
+  }
+}

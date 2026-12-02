@@ -106,6 +106,7 @@ The public quick start installs RC33. It includes exact fractions, square roots 
 | Metric area conversion | RC45 | [Grade areas](docs/python.md#grading-areas) |
 | Several acceptable answers for a training question | RC46 | [Use a list of keys in TRL](docs/python.md#rewarding-any-of-several-accepted-answers) |
 | Reuse several accepted answers in a Python application | RC48 | [Prepare a question once](docs/python.md#reusing-several-accepted-answers) |
+| Grade or audit a file with several accepted answers per question | RC49 | [Use alternative keys in JSON Lines](docs/cli.md#grading-several-accepted-answers) |
 
 To install the source build, check out this repository and run `python -m pip install .` with Rust and a native linker available. For the standalone Rust CLI, use `cargo install --path . --locked`. Signed-in GitHub users can also download wheels from successful main CI runs. [Main builds](https://github.com/hsreika/VeriMath/actions/workflows/ci.yml?query=branch%3Amain)
 

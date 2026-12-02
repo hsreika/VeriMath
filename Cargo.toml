@@ -5,7 +5,7 @@ resolver = "2"
 
 [package]
 name = "verimath"
-version = "0.1.0-rc.48"
+version = "0.1.0-rc.49"
 edition = "2024"
 license = "Apache-2.0"
 description = "Rust-native mathematical answer verification for model evaluation and training, with exact grading and structured diagnostics"

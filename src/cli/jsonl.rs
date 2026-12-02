@@ -8,9 +8,11 @@ use serde::{Deserialize, Serialize};
 
 use super::Settings;
 use crate::diagnostic::visible;
-use crate::{Extraction, Rubric, Status, Verdict, Verifier};
+use crate::{Extraction, Rubric, Status, Verifier};
 
+mod answers;
 mod labels;
+use answers::{Expected, Graded};
 pub(super) use labels::check_labels;
 
 const MAX_RECORD_BYTES: usize = 1024 * 1024;
@@ -41,8 +43,8 @@ impl Id {
 #[derive(Deserialize)]
 struct Record<'a> {
     id: Option<Id>,
-    #[serde(borrow)]
-    expected: Cow<'a, str>,
+    #[serde(borrow, deserialize_with = "answers::deserialize")]
+    expected: Expected<'a>,
     #[serde(borrow)]
     actual: Cow<'a, str>,
     variable: Option<char>,
@@ -77,10 +79,10 @@ impl Record<'_> {
 }
 
 #[derive(Serialize)]
-#[serde(rename_all = "snake_case")]
+#[serde(untagged)]
 enum Outcome {
-    Result(Verdict),
-    Error(RecordError),
+    Result(Graded),
+    Error { error: RecordError },
 }
 
 #[derive(Serialize)]
@@ -123,13 +125,13 @@ enum Reason {
 impl Outcome {
     fn review_reason(&self) -> Option<Reason> {
         match self {
-            Self::Result(v) if v.status == Status::Equivalent => None,
-            Self::Result(v) => Some(Reason::Verdict {
+            Self::Result(Graded { result: v, .. }) if v.status == Status::Equivalent => None,
+            Self::Result(Graded { result: v, .. }) => Some(Reason::Verdict {
                 status: v.status.as_str(),
                 side: v.side,
                 message: v.message,
             }),
-            Self::Error(e) => Some(Reason::Record { error: e.code }),
+            Self::Error { error } => Some(Reason::Record { error: error.code }),
         }
     }
 }
@@ -190,7 +192,7 @@ fn record_text(bytes: &[u8], first: bool) -> Result<&str, RecordError> {
     // field names so an accidentally reversed pair cannot silently be graded.
     if !text.trim_ascii_start().starts_with('{') {
         return Err(RecordError::invalid(
-            "expected a JSON object with expected and actual strings",
+            "expected a JSON object with expected and actual fields",
         ));
     }
     Ok(text)
@@ -207,13 +209,17 @@ impl Graders {
     fn verify(&mut self, row: &Record<'_>, default: &Settings) -> Outcome {
         let settings = match row.settings(default) {
             Ok(settings) => settings,
-            Err(message) => return Outcome::Error(RecordError::invalid(message)),
+            Err(message) => {
+                return Outcome::Error {
+                    error: RecordError::invalid(message),
+                };
+            }
         };
         if let Some((_, verifier)) = self.0.iter().find(|(key, _)| *key == settings) {
-            return Outcome::Result(verifier.verify(&row.expected, &row.actual));
+            return Outcome::Result(row.expected.grade(verifier, &row.actual));
         }
         let verifier = settings.verifier();
-        let result = verifier.verify(&row.expected, &row.actual);
+        let result = row.expected.grade(&verifier, &row.actual);
         if self.0.len() == MAX_GRADERS {
             self.0.pop_front();
         }
@@ -281,9 +287,9 @@ pub(super) fn explain_line(
         Ok((settings, row))
     });
     match outcome {
-        Ok((settings, row)) => {
-            super::write_inspection(writer, &settings.verifier(), &row.expected, &row.actual)
-        }
+        Ok((settings, row)) => row
+            .expected
+            .explain(writer, &settings.verifier(), &row.actual),
         Err(e) => {
             writeln!(writer, "[{}] {}", e.code, visible(&e.message))?;
             Ok(2)
@@ -302,7 +308,7 @@ fn evaluate(
             let outcome = graders.verify(&row, default);
             (row.id, outcome)
         }
-        Err(error) => (None, Outcome::Error(error)),
+        Err(error) => (None, Outcome::Error { error }),
     };
     Output { line, id, outcome }
 }
@@ -427,8 +433,13 @@ pub(super) fn grade_input(
             summary.rows += 1;
             let outcome = &row.outcome;
             match outcome {
-                Outcome::Result(v) => *summary.statuses.entry(v.status.as_str()).or_default() += 1,
-                Outcome::Error(_) => summary.invalid_records += 1,
+                Outcome::Result(graded) => {
+                    *summary
+                        .statuses
+                        .entry(graded.result.status.as_str())
+                        .or_default() += 1
+                }
+                Outcome::Error { .. } => summary.invalid_records += 1,
             }
             if let Some(groups) = &mut reasons
                 && let Some(reason) = outcome.review_reason()

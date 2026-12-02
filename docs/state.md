@@ -2,6 +2,8 @@
 
 ## Current source build
 
+RC49 accepts JSON Lines arrays of alternative keys in batch grading, explanations and label checks. On eight reviewed submissions, the label checker identified the reference responsible for each of four incorrect rewards. [CLI guide](cli.md#grading-several-accepted-answers) · [Replay and recording](../benchmarks/shared-candidate.md#grading-json-lines-files)
+
 RC48 adds `Verifier.prepare_any` to Python and reuses prepared answers within training batches. The public API preserved all 5,276 GSM8K verdicts and identified the first matching numerical annotation on 5,573 DROP rows, including 244 later-key matches. [Python guide](python.md#reusing-several-accepted-answers) · [Benchmark and recording](../benchmarks/shared-candidate.md#reusing-a-questions-keys-in-rc48)
 
 RC47 reuses a parsed submission across alternative references. On two long OpenR1 solutions, the median time with the two reviewed answers fell from 16.17 to 10.97 µs per response. A replay of 5,276 GSM8K responses preserved every selected index and diagnostic. [Measurements and recording](../benchmarks/shared-candidate.md)

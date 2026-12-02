@@ -26,13 +26,14 @@ or 'verimath check-labels --help' to compare grades with independent correctness
 const BATCH_HELP: &str =
     "Usage: verimath batch [--workers N] [--review] [--completion | --final-line | --gsm8k] [[--variable LETTER] [--answer-type TYPE] | --choices LABELS | --unit UNIT [--require-unit] [--abs-tol DECIMAL] [--answer-type mixed_number] | --abs-tol DECIMAL [--answer-type mixed_number]] [FILE|-]
 
-Read one JSON object per line from FILE or standard input. Each object must have
-string fields expected and actual. Optional fields are id (string or integer),
+Read one JSON object per line from FILE or standard input. Required fields are expected and actual.
+Use a string or an array of 1 to 64 keys for expected and a string for actual. Optional fields are id (string or integer),
 completion (boolean) or extraction (strict, completion, final_line, gsm8k), and either
 math fields (variable, answer_type), choices, or numeric fields (unit and abs_tol as strings,\nrequire_unit as a boolean). Numeric settings also accept answer_type mixed_number. Row settings override flags.
 
 Write one ordered JSON object per input line to stdout, with line, optional id,
-and either result or error. A final JSON summary goes to stderr.
+and either result or error. Graded arrays also report the one-based reference_index.
+A final JSON summary goes to stderr.
 Use --workers N (1-16, default 1) to decode and grade buffered rows in parallel.
 Use --review to list reasons for differences, abstentions and row errors, with up to three line numbers each.
 Exit 0 when processing completes, including mathematical mismatches and abstentions.
@@ -254,11 +255,21 @@ fn write_inspection(
     actual: &str,
 ) -> io::Result<u8> {
     let (verdict, witness) = verifier.inspect(expected, actual);
+    write_diagnostic(out, &verdict, expected, actual, witness)
+}
+
+fn write_diagnostic(
+    out: &mut impl Write,
+    verdict: &crate::Verdict,
+    expected: &str,
+    actual: &str,
+    witness: Option<crate::MembershipWitness>,
+) -> io::Result<u8> {
     writeln!(out, "{}", verdict.explain(Some(expected), Some(actual)))?;
     if let Some(point) = witness {
         writeln!(out, "  {point}")?;
     }
-    Ok(exit_code(&verdict))
+    Ok(exit_code(verdict))
 }
 
 fn explain(args: &[String]) -> io::Result<u8> {

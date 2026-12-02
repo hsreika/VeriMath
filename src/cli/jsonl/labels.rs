@@ -29,9 +29,10 @@ enum Finding {
 
 impl Finding {
     fn classify(outcome: &Outcome, label: bool) -> Self {
-        let Outcome::Result(verdict) = outcome else {
+        let Outcome::Result(graded) = outcome else {
             return Self::InvalidRecord;
         };
+        let verdict = &graded.result;
         match (verdict.equivalent(), label) {
             (Some(true), true) => Self::CorrectAccept,
             (Some(false), false) => Self::CorrectReject,
@@ -120,8 +121,13 @@ pub(in crate::cli) fn check_labels(
             Ok(LabeledRecord {
                 row,
                 label: Err(error),
-            }) => (row.id, None, Outcome::Error(error), Finding::InvalidRecord),
-            Err(error) => (None, None, Outcome::Error(error), Finding::InvalidRecord),
+            }) => (
+                row.id,
+                None,
+                Outcome::Error { error },
+                Finding::InvalidRecord,
+            ),
+            Err(error) => (None, None, Outcome::Error { error }, Finding::InvalidRecord),
         };
         *summary.counts.entry(finding).or_default() += 1;
         if !matches!(finding, Finding::CorrectAccept | Finding::CorrectReject) {

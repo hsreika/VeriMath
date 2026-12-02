@@ -43,3 +43,22 @@ python benchmarks/shared_candidate.py drop_dataset_dev.json shard-0.parquet gsm8
 ~~~
 
 The recording used Windows 11, a Ryzen 7 7840HS, CPython 3.12.16 and one native worker. Each wheel ran in two fresh processes, in RC46 / RC47 / RC47 / RC46 order. Each process warmed every workload once and then measured it four times, alternating workload order. The table reports medians across the eight measured batches per wheel. Timing includes the TRL callback, key preparation, grading and reward-list construction. Dataset loading and independent checks took place outside the timed interval. [Benchmark driver](shared_candidate.py) · [Terminal recording](../examples/shared-candidate.cast)
+
+## Grading JSON Lines files
+
+The RC49 CLI graded 5,573 DROP rows with their earlier numerical annotations as accepted keys. Every verdict and selected key agreed with an independent exact fraction check. RC48 and RC49 emitted byte-identical output and summaries on the single-key version of the file. RC49 also produced byte-identical results with one and four workers on the array version.
+
+| Installed command | Median ms per 5,573 rows |
+| --- | ---: |
+| RC48, primary key | 83.06 |
+| RC49, primary key | 83.90 |
+| RC49, earlier annotations, one worker | 85.78 |
+| RC49, earlier annotations, four workers | 80.92 |
+
+On four previously reviewed DROP questions, `check-labels` identified the key responsible for each of four incorrect rewards. Using the passage-derived keys gave four correct accepts and four correct rejects. On a separate 5,276-row GSM8K replay, the four-worker CLI matched the RC48 Python API on the index and all diagnostic fields using the fixed incorrect key and original reference described above. [Passage review](accepted-answers.md#four-checks-against-the-passages) · [Raw results](cli-alternatives-results.json) · [Recording](../examples/cli-alternatives.cast)
+
+To repeat the CLI timings, run the following from RC49 with an RC48 Python environment for the baseline. Timing includes a fresh Python process, importing the installed wheel, reading the input file, and capturing both output streams. Each configuration ran once before eight measured passes. The four configurations rotated through all four positions on Windows 11 with a Ryzen 7 7840HS and CPython 3.12.16. [Driver](cli_alternatives.py)
+
+~~~sh
+python benchmarks/cli_alternatives.py drop_dataset_dev.json gsm8k --baseline-python /path/to/rc48/python --output results.json
+~~~
