@@ -13,6 +13,17 @@ The RC29 wheel graded an 11,257-row OpenR1 shard in **381 ms with four workers**
 
 The last eight workers saved about **3 ms** at the median and added **7.8 MiB** of sampled resident memory. Small files showed little separation. The four-row quick start took 76.21 ms for RC28, 72.96 ms for RC29 at the default, and 70.84 ms with four workers. Those times include Python startup.
 
+## Hosted runners
+
+Both runners reproduced the Windows verdict and review hashes for all three shards at every worker count. The table shows median elapsed time for the 11,257-row shard. Each host used clean RC28 and RC29 environments with the same interpreter on that host. [Hosted run](https://github.com/hsreika/VeriMath/actions/runs/46888098000) · [Raw samples, p95 and memory measurements](parallel-jsonl-hosted.json)
+
+| Runner | RC28 | RC29 default | 2 workers | 4 workers | 8 workers | 16 workers |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Linux x64, AMD EPYC 9V45, 4 logical CPUs | 314.35 ms | 314.31 ms | 214.16 ms | **164.14 ms** | 214.33 ms | 214.42 ms |
+| macOS ARM64, virtual Apple M1, 3 logical CPUs | 472.87 ms | 463.93 ms | 369.62 ms | 366.92 ms | 335.12 ms | **323.02 ms** |
+
+Four workers delivered 1.92× the RC28 throughput on Linux and 1.29× on macOS. Increasing the worker count beyond four cost about 50 ms on the Linux runner. The four-row demo took 15.53 ms at the RC29 default and 15.56 ms with four workers on Linux. On macOS it took 33.46 ms and 33.51 ms respectively. These measurements describe the two virtual machines during this run.
+
 ## What changed
 
 An instrumented RC28 native build on the first shard spent about 116 ms reading physical records, 31 ms validating UTF-8 and 261 ms decoding JSON. Mathematical grading took 159 ms. The implementation now lets a caller decode and grade complete records concurrently within one bounded read. Physical line numbers still determine verdict order and review examples. The CLI tests exercise split UTF-8 characters, a 1 MiB record, oversized rows, invalid JSON, duplicate IDs, a final line without LF and a producer that waits for output before sending the remainder of its input. [Regression tests](../tests/test_cli.py)

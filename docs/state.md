@@ -2,7 +2,7 @@
 
 ## Current source build
 
-RC29 adds ordered parallel JSONL grading. On an 11,257-row OpenR1 shard, four workers took 381 ms at the median on Windows, compared with 693 ms for the public RC28 wheel. All 33,770 verdicts and review reports matched across the three-shard replay. [Usage](cli.md#grading-with-multiple-workers) · [Benchmark and recording](../benchmarks/parallel-jsonl.md)
+RC29 adds ordered parallel JSONL grading. On an 11,257-row OpenR1 shard, four workers took 381 ms at the median on Windows, compared with 693 ms for the public RC28 wheel. The same four-worker comparison took 164 vs. 314 ms on Linux x64 and 367 vs. 473 ms on Apple Silicon. All 33,770 verdicts and review reports matched across the three-shard replay on all three systems. [Usage](cli.md#grading-with-multiple-workers) · [Benchmark and recording](../benchmarks/parallel-jsonl.md)
 
 RC28 is the public GitHub prerelease. All ten release CI jobs passed on its tagged commit. Anonymous downloads of all four platform wheels matched the CI checksums. A clean install of the published Windows wheel reproduced all 33,770 benchmark verdicts byte for byte and returned the expected TRL rewards on the conflicting-answer regression. [Release files and recording](https://github.com/hsreika/VeriMath/releases/tag/v0.1.0-rc.28) · [CI](https://github.com/hsreika/VeriMath/actions/runs/46882049803)
 
