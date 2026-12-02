@@ -1,5 +1,9 @@
 # Development state · 2 December 2026
 
+## Current source build
+
+RC15 adds an opt-in absolute tolerance for rational numerical answers. On 500 distinct OpenR1 questions, all 495 decisions agreed with an independent rational calculation under both exact and fixed-tolerance grading. Six selected natural key disagreements have independent recalculations. In a CPU GRPO optimizer step, an accepted approximation, outside value and unsupported answer received advantages of +0.5, −0.5 and 0, and the model weights changed. AddressSanitizer exercised 50,000 inputs with seed 109. [Benchmark and recording](../benchmarks/absolute-tolerance.md) · [User guide](python.md#grading-with-an-absolute-tolerance)
+
 ## Public release candidate
 
 RC14 packages answer types and adds source diagnostics. Across 2,048 model responses the engine located 1,130 of 1,138 ungraded results. All 910 grading decisions and all 834 prior source locations agreed with RC13. The Windows release build passed 77 Python tests, 60 Python documentation examples, 12 Rust tests and the Rust documentation example. AddressSanitizer completed 50,000 fuzz inputs with seed 103. [Field audit and recording](../benchmarks/diagnostics.md) · [Release files](https://github.com/hsreika/VeriMath/releases/tag/v0.1.0-rc.14)
@@ -46,7 +50,7 @@ RC3 corrects a completion-grading false positive found by checking the shipped R
 ## Prioritized backlog
 
 1. Confirm package registry naming and ownership before a registry release. GitHub private vulnerability reporting is enabled. [Security policy](../SECURITY.md)
-2. Extend the mismatch-enriched evaluation beyond integers and obtain a second independent review for ambiguous rows. The balanced integer sample and the stratified field review measure different populations.
+2. Obtain a second independent review of the natural disagreements in the rational and mixed-math evaluations. Prioritize units, rounded keys and questions where the key denotes a different quantity from the submitted number. [Rational review](../benchmarks/absolute-tolerance.md)
 3. Evaluate a TeXForm frontend if wider TeX coverage justifies a second grammar layer.
 4. Investigate a separate free-threaded Python build if downstream users need it.
 5. Validate the deployment-specific veRL reward manager if a training deployment is selected.

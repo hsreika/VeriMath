@@ -2,7 +2,7 @@
 
 One free variable ranges over all real numbers. Its name defaults to lower-case x. Starting with RC8, callers can declare a single lower-case ASCII letter for the entire verifier. Both operands use that declaration. For example, with variable t, the expression t+1 denotes a polynomial in Q[t] and x+1 is unsupported. Choosing i or e explicitly makes it the real indeterminate. A variable declaration carries through preparations, batches and witnesses. Comparing prepared answers with different declarations returns inconclusive.
 
-Decimal literals are base-ten rationals. Coefficients use reduced arbitrary-precision fractions subject to a bit budget. There is no floating point, tolerance, rounding, sampling, variable renaming, or implicit assumption about positivity. Applications requiring approximate answers must select another policy outside this verifier. In the grammar below, x stands for the declared variable.
+Decimal literals are base-ten rationals. Coefficients use reduced arbitrary-precision fractions subject to a bit budget. The default uses exact arithmetic and preserves variable identity. Callers can select absolute-error grading for rational numerical questions in RC15. In the grammar below, x stands for the declared variable.
 
 ~~~ebnf
 answer    = sum, { rel, sum } | [ "x", membership ], interval, { union, interval } ;
@@ -65,6 +65,14 @@ By default, `(0,1)` can mean an open interval or an ordered pair. Set `answer_ty
 Intervals use the existing rational-endpoint grammar and may use a declared variable in predicates. In tuples and finite sets each entry is a real constant in the rational and square-root grammar. Each value has a unique square-free coefficient representation. Tuple comparison uses that representation component by component. A finite set stores each distinct representation once. Its internal sort order has no mathematical significance.
 
 Collection entries use commas. A tuple permits a trailing comma. Braces distinguish singleton sets from scalars. Parenthesized tuples and escaped set braces accept matched TeX sizing delimiters. Nested collections, variables within entries, bare comma lists and set-builder expressions are outside this fragment. Each input may contain at most 64 entries before duplicate removal. The entire operand shares its token, work, depth and byte budgets. An undefined entry leaves the entire answer ungraded. [Usage examples](python.md#declaring-the-answer-type)
+
+## Absolute error
+
+In the RC15 source build, `Verifier(abs_tol="0.01")` selects rational numerical grading. The question supplies a reference $r$ and a nonnegative tolerance $t$ in the same units as the submitted value $v$. The result is `equivalent` exactly when $|v-r| \le t$. In this mode that status means the answer met the rubric. For positive tolerances the acceptance relation need not be transitive. Both endpoints count, including when the reference is negative or zero. A zero tolerance requires equal rational values.
+
+Bounds are ASCII decimal strings of at most 256 bytes. Digits may follow a decimal point, including in a leading-point form such as `.001`. A bound must fit the configured coefficient bit limit. Operands can use the numerical expression grammar, including fractions and arithmetic that reduces to a rational value. Variables, predicates, irrational final values and collections fall outside this mode. The grader evaluates the difference using rational arithmetic. Its temporary numerator and denominator have bounded sizes determined by the operand limits.
+
+Supply the tolerance from the question or grading configuration. The engine compares against the supplied key and never infers a precision or unit from the number of printed digits. Rounding to a given number of decimal places and relative or percentage error use different acceptance rules. Prepared answers compare only when both specify the same numeric tolerance after normalization. [Python examples](python.md#grading-with-an-absolute-tolerance)
 
 ## Exact square-root constants
 

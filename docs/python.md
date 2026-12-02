@@ -73,6 +73,28 @@ Use `Result.explain` to display a verdict. Pass the original strings when you wa
 
 For a reference failure, pass `expected=reference`. When both original strings are available, `result.explain(expected, actual)` selects the relevant one. Rendering uses up to 32 source characters on each side of the location and escapes control characters. An operand-size failure has no individual offending token. A scalar/predicate comparison can fail at the level of the whole pair. In those cases the explanation shows the information the engine has. [Inspect an original JSONL row in the CLI](cli.md#inspect-one-row)
 
+## Grading with an absolute tolerance
+
+To use RC15 from a checkout, install the Rust toolchain and run `python -m pip install .` from the repository root. Set `abs_tol` when the question specifies a maximum absolute error. Pass the bound as a decimal string, and supply the reference and submission in the same units. The default verifier uses exact equality.
+
+~~~pycon
+>>> from verimath import Verifier
+>>> numeric = Verifier(abs_tol="0.01")
+>>> numeric.verify("0.6956", "0.70").equivalent
+True
+>>> numeric.verify("1", "1.01").equivalent
+True
+>>> numeric.verify("1", "1.0100000000000001").equivalent
+False
+>>> numeric.verify("1", "sqrt(2)").equivalent is None
+True
+>>> numeric.prepare("1/3").compare(Verifier(abs_tol=".010").prepare("1/3 + 1/100")).equivalent
+True
+
+~~~
+
+Use `make_reward(abs_tol="0.01")` for a TRL rollout that shares a bound. For a dataset with different policies per question, supply `abs_tol` in the relevant JSONL rows. [CLI examples](cli.md#absolute-error-for-a-numerical-question) · [Supported operands and boundaries](semantics.md#absolute-error)
+
 ## Reusing references
 
 Use `Verifier(completion=True)` when the candidate is model output containing a terminal box. The expected answer always uses strict mode. A prepared reference holds the configuration with which it was created.

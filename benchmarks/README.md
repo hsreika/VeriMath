@@ -1,5 +1,7 @@
 # Benchmark record · RC2 · 2 December 2026
 
+The [absolute tolerance evaluation](absolute-tolerance.md) checks 500 distinct questions and compares three methods on 256 exact boundary cases.
+
 The [source diagnostics report](diagnostics.md) checks original UTF-8 positions on 2,048 real responses and times a single-row inspection against a short Python script.
 
 The [answer-type report](answer-types.md) compares tuple, set and interval grading on independently reviewed submissions, reassigned model answers and one-change controls.

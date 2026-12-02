@@ -11,7 +11,7 @@ from trl import GRPOConfig, GRPOTrainer
 from verimath.trl import make_reward
 
 
-def main(*, choices=False, final_line=False, answer_type=None):
+def main(*, choices=False, final_line=False, answer_type=None, tolerance=False):
     torch.manual_seed(43)
     torch.set_num_threads(1)
     if answer_type:
@@ -21,6 +21,9 @@ def main(*, choices=False, final_line=False, answer_type=None):
             "interval": ("(0,1)", ["0<x<1", "[0,1)", "1"]),
         }[answer_type]
         reward = make_reward(answer_type=answer_type)
+    elif tolerance:
+        truth, answers = "0.6956", ["0.70", "0.71", "x"]
+        reward = make_reward(abs_tol="0.01")
     elif final_line:
         truth = "1"
         answers = ["Trying 2.\nFinal answer: 1", "Final answer: 2", r"Do not submit \boxed{1}."]
@@ -80,6 +83,7 @@ if __name__ == "__main__":
     import argparse
     parser = argparse.ArgumentParser(description=__doc__)
     modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--tolerance", action="store_true", help="test rational answers with an absolute error bound")
     modes.add_argument("--choices", action="store_true", help="test a single-choice rollout")
     modes.add_argument("--final-line", action="store_true", help="require a declared final answer")
     modes.add_argument("--answer-type", choices=("tuple", "set", "interval"), help="test typed mathematical answers")

@@ -66,7 +66,7 @@ struct Token<'a> {
 fn lex<'a>(
     mut s: &'a str,
     mut offset: usize,
-    variable: char,
+    variable: Option<char>,
     answer_type: AnswerType,
     b: &mut Budget,
 ) -> Result<Vec<Token<'a>>, Fault> {
@@ -118,7 +118,7 @@ fn lex<'a>(
                 (
                     match &s[..len] {
                         _ if len == 1
-                            && bytes[0] == variable as u8
+                            && variable == Some(bytes[0] as char)
                             && !matches!(answer_type, AnswerType::Set | AnswerType::Tuple) =>
                         {
                             Variable
@@ -601,7 +601,7 @@ impl<'a> Parser<'a, '_, '_> {
 pub(crate) fn parse(
     input: &str,
     mode: Extraction,
-    domain: Domain,
+    domain: &Domain,
     budget: &mut Budget,
 ) -> Result<Value, Fault> {
     if input.len() > budget.limits.input_bytes {
@@ -610,8 +610,9 @@ pub(crate) fn parse(
     budget.charge(1 + input.len() as u64)?;
     let s = extract(input, mode, domain)?;
     let (variable, answer_type) = match domain {
-        Domain::Choices(labels) => return choice::parse(input, s, labels, budget),
-        Domain::Math(variable, answer_type) => (variable, answer_type),
+        Domain::Choices(labels) => return choice::parse(input, s, *labels, budget),
+        Domain::Math(variable, answer_type) => (Some(*variable), *answer_type),
+        Domain::AbsoluteTolerance(_) => (None, AnswerType::Auto),
     };
     let offset = s.as_ptr() as usize - input.as_ptr() as usize;
     let tokens = lex(s, offset, variable, answer_type, budget)?;
@@ -622,5 +623,13 @@ pub(crate) fn parse(
     }
     .answer(answer_type)?;
     budget.charge(0)?;
+    if matches!(domain, Domain::AbsoluteTolerance(_)) {
+        if let Value::Scalar(mut p) = value
+            && p.0.len() <= 1
+        {
+            return Ok(Value::Rational(p.0.pop().unwrap_or_default()));
+        }
+        return Err(Fault::unsupported("absolute tolerance requires a rational number").at(offset));
+    }
     Ok(value)
 }

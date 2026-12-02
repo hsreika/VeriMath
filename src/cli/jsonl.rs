@@ -43,16 +43,18 @@ struct Record<'a> {
     variable: Option<char>,
     choices: Option<String>,
     answer_type: Option<String>,
+    abs_tol: Option<String>,
     completion: Option<bool>,
     extraction: Option<String>,
 }
 
 impl Record<'_> {
-    fn settings(&self, default: Settings) -> Result<Settings, &'static str> {
+    fn settings(&self, default: &Settings) -> Result<Settings, &'static str> {
         let domain = default.domain.with_options(
             self.variable,
             self.choices.as_deref(),
             self.answer_type.as_deref(),
+            self.abs_tol.as_deref(),
         )?;
         let extraction = match (self.completion, self.extraction.as_deref()) {
             (Some(_), Some(_)) => return Err("choose either completion or extraction"),
@@ -140,7 +142,7 @@ fn parse_record(bytes: &[u8]) -> Result<Record<'_>, RecordError> {
 struct Graders(VecDeque<(Settings, Verifier)>);
 
 impl Graders {
-    fn verify(&mut self, row: &Record<'_>, default: Settings) -> Outcome {
+    fn verify(&mut self, row: &Record<'_>, default: &Settings) -> Outcome {
         let settings = match row.settings(default) {
             Ok(settings) => settings,
             Err(message) => return Outcome::Error(RecordError::invalid(message)),
@@ -217,7 +219,7 @@ pub(super) fn explain_line(
     }
     writeln!(writer)?;
     let outcome = parsed.and_then(|row| {
-        let settings = row.settings(default).map_err(RecordError::invalid)?;
+        let settings = row.settings(&default).map_err(RecordError::invalid)?;
         let result = settings.verifier().verify(&row.expected, &row.actual);
         let text = result.explain(Some(&row.expected), Some(&row.actual));
         Ok((text, super::exit_code(&result)))
@@ -248,7 +250,7 @@ pub(super) fn grade(
         let (id, outcome) = match parsed {
             Err(error) => (None, Outcome::Error(error)),
             Ok(row) => {
-                let outcome = graders.verify(&row, default);
+                let outcome = graders.verify(&row, &default);
                 (row.id, outcome)
             }
         };

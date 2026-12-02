@@ -6,47 +6,47 @@ use crate::{AnswerType, Config, Domain, Extraction, Verifier};
 mod jsonl;
 
 const USAGE: &str =
-    "Usage: verimath [--completion | --final-line] [[--variable LETTER] [--answer-type TYPE] | --choices LABELS] EXPECTED ACTUAL
-       verimath explain [OPTIONS] EXPECTED ACTUAL\n       verimath explain --line N [OPTIONS] [FILE|-]\n       verimath batch [--completion | --final-line] [[--variable LETTER] [--answer-type TYPE] | --choices LABELS] [FILE|-]";
+    "Usage: verimath [--completion | --final-line] [[--variable LETTER] [--answer-type TYPE] | --choices LABELS | --abs-tol DECIMAL] EXPECTED ACTUAL
+       verimath explain [OPTIONS] EXPECTED ACTUAL\n       verimath explain --line N [OPTIONS] [FILE|-]\n       verimath batch [--completion | --final-line] [[--variable LETTER] [--answer-type TYPE] | --choices LABELS | --abs-tol DECIMAL] [FILE|-]";
 const HELP: &str = "Compare mathematical answers and print JSON verdicts.
 
   --completion  Read a final boxed or declared answer from the candidate.
   --final-line  Require a final line starting with 'Final answer:'.
   --variable    Declare the single real variable (a-z, default x).
   --answer-type  Interpret mathematical answers as auto, interval, tuple or set.
-  --choices     Grade one option from the given uppercase labels, e.g. ABCD.
+  --abs-tol     Grade rational numbers within a nonnegative absolute error bound.\n  --choices     Grade one option from the given uppercase labels, e.g. ABCD.
   --version     Print the version.
 
 Example: verimath \"|2*x-1| <= 3\" \"-1 <= x <= 2\"
 Exit 0 for equivalent, 1 for different, or 2 for an ungraded answer or invalid invocation.
 Run 'verimath explain --help' to inspect a verdict or 'verimath batch --help' to grade a dataset.";
 const BATCH_HELP: &str =
-    "Usage: verimath batch [--completion | --final-line] [[--variable LETTER] [--answer-type TYPE] | --choices LABELS] [FILE|-]
+    "Usage: verimath batch [--completion | --final-line] [[--variable LETTER] [--answer-type TYPE] | --choices LABELS | --abs-tol DECIMAL] [FILE|-]
 
 Read one JSON object per line from FILE or standard input. Each object must have
 string fields expected and actual. Optional fields are id (string or integer),
 completion (boolean) or extraction (strict, completion, final_line), and either
-math fields (variable, answer_type) or choices. Row settings override flags.
+math fields (variable, answer_type), choices, or abs_tol (a decimal string). Row settings override flags.
 
 Write one ordered JSON object per input line to stdout, with line, optional id,
 and either result or error. A final JSON summary goes to stderr.
 Exit 0 when processing completes, including mathematical mismatches and abstentions.
 Exit 2 for a malformed record, resource or execution failure, or I/O error.";
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 struct Settings {
     domain: Domain,
     extraction: Extraction,
 }
 
 impl Settings {
-    fn verifier(self) -> Verifier {
+    fn verifier(&self) -> Verifier {
         Verifier::build(
             Config {
                 extraction: self.extraction,
                 ..Config::default()
             },
-            self.domain,
+            self.domain.clone(),
         )
         .expect("validated domain and default limits")
     }
@@ -55,7 +55,7 @@ impl Settings {
 fn options(mut args: &[String]) -> Result<(Settings, Option<u64>, &[String]), &'static str> {
     let mut line = None;
     let mut extraction = Extraction::Strict;
-    let (mut variable, mut choices, mut answer_type) = (None, None, None);
+    let (mut variable, mut choices, mut answer_type, mut abs_tol) = (None, None, None, None);
     while let Some((flag, rest)) = args.split_first() {
         match flag.as_str() {
             "--" => {
@@ -83,7 +83,7 @@ fn options(mut args: &[String]) -> Result<(Settings, Option<u64>, &[String]), &'
                 );
                 args = tail;
             }
-            "--variable" | "--choices" | "--answer-type" => {
+            "--variable" | "--choices" | "--answer-type" | "--abs-tol" => {
                 let (value, tail) = rest.split_first().ok_or(USAGE)?;
                 match flag.as_str() {
                     "--variable" if variable.is_none() => {
@@ -94,6 +94,7 @@ fn options(mut args: &[String]) -> Result<(Settings, Option<u64>, &[String]), &'
                         )
                     }
                     "--choices" if choices.is_none() => choices = Some(value.as_str()),
+                    "--abs-tol" if abs_tol.is_none() => abs_tol = Some(value.as_str()),
                     "--answer-type" if answer_type.is_none() => answer_type = Some(value.as_str()),
                     _ => return Err(USAGE),
                 }
@@ -110,6 +111,7 @@ fn options(mut args: &[String]) -> Result<(Settings, Option<u64>, &[String]), &'
                 variable,
                 choices,
                 answer_type,
+                abs_tol,
             )?,
         },
         line,
@@ -165,7 +167,7 @@ const EXPLAIN_HELP: &str = "Usage: verimath explain [OPTIONS] EXPECTED ACTUAL
 Display the verdict and the relevant source excerpt when a location is available.
 Use --line to read a one-based physical line from the original JSON Lines input.
 Omit FILE or use - to read from stdin. Row settings override command options.
-Options: --completion, --final-line, --answer-type TYPE, --variable LETTER, --choices LABELS.
+Options: --completion, --final-line, --answer-type TYPE, --variable LETTER, --choices LABELS, --abs-tol DECIMAL.
 Exit 0 for a match, 1 for a mismatch and 2 for an ungraded result or an error.";
 
 fn explain(args: &[String]) -> io::Result<u8> {

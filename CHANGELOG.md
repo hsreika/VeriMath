@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-rc.15 (in development)
+
+- Grade rational numerical submissions against an inclusive absolute-error bound from the question. Rust, Python, TRL and the CLI support the policy. [Examples](docs/python.md#grading-with-an-absolute-tolerance) · [Independent checks](benchmarks/absolute-tolerance.md)
+
 ## 0.1.0-rc.14
 
 - Inspect a single pair or an original dataset row with `verimath explain`. Read the same source excerpt from Python and Rust verdicts. [CLI guide](docs/cli.md#inspect-one-row)

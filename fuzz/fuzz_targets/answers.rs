@@ -58,6 +58,18 @@ fuzz_target!(|data: &[u8]| {
             Status::Equivalent | Status::Timeout
         ));
     }
+    static NUMERIC: OnceLock<Verifier> = OnceLock::new();
+    let numeric = NUMERIC
+        .get_or_init(|| Verifier::with_absolute_tolerance(Config::default(), "0.01").unwrap());
+    let _ = numeric.verify("0", s);
+    if let [b'T', a, b, ..] = data {
+        let reference = format!("{a}/100");
+        let submission = format!("{b}/100");
+        let result = numeric.verify(&reference, &submission);
+        if result.status != Status::Timeout {
+            assert_eq!(result.equivalent(), Some(a.abs_diff(*b) <= 1));
+        }
+    }
     static TYPED: OnceLock<[Verifier; 3]> = OnceLock::new();
     let [point, set, interval] = TYPED.get_or_init(|| {
         [AnswerType::Tuple, AnswerType::Set, AnswerType::Interval].map(|kind| {

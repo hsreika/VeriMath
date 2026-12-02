@@ -182,7 +182,7 @@ fn boxed_completion<'a>(
     input: &str,
     s: &'a str,
     i: usize,
-    domain: Domain,
+    domain: &Domain,
 ) -> Result<&'a str, Fault> {
     let box_offset = pos(input, s) + i;
     let (answer, tail) = unbox(input, &s[i..])?;
@@ -287,18 +287,22 @@ fn marked_line(line: &str) -> Option<&str> {
         .then(|| answer.trim())
 }
 
-fn declared_value(answer: &str, domain: Domain) -> &str {
+fn declared_value<'a>(answer: &'a str, domain: &Domain) -> &'a str {
     // A bare choice already handles its own optional period.
     answer
         .strip_suffix('.')
         .filter(|inner| {
-            matches!(domain, Domain::Math(..)) || inner.trim_end().ends_with(['$', ')', ']'])
+            !matches!(domain, Domain::Choices(_)) || inner.trim_end().ends_with(['$', ')', ']'])
         })
         .unwrap_or(answer)
         .trim_end()
 }
 
-pub(crate) fn extract(input: &str, mode: Extraction, domain: Domain) -> Result<&str, Fault> {
+pub(crate) fn extract<'a>(
+    input: &'a str,
+    mode: Extraction,
+    domain: &Domain,
+) -> Result<&'a str, Fault> {
     if mode == Extraction::Strict {
         return strict(input, input.trim());
     }

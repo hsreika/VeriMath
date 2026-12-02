@@ -168,6 +168,7 @@ impl Default for Config {
 #[derive(Debug, PartialEq, Eq)]
 enum Value {
     Scalar(Poly),
+    Rational(algebra::Q),
     Radical(radical::Radical),
     Predicate(Solution),
     Choice(u8),
@@ -199,10 +200,11 @@ impl std::str::FromStr for AnswerType {
     }
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 enum Domain {
     Math(char, AnswerType),
     Choices(u32),
+    AbsoluteTolerance(Arc<algebra::Q>),
 }
 
 impl Domain {
@@ -215,11 +217,18 @@ impl Domain {
     }
 
     fn with_options(
-        self,
+        &self,
         variable: Option<char>,
         choices: Option<&str>,
         answer_type: Option<&str>,
+        abs_tol: Option<&str>,
     ) -> Result<Self, &'static str> {
+        if let Some(text) = abs_tol {
+            if choices.is_some() || variable.is_some() || answer_type.is_some() {
+                return Err("use abs_tol alone to grade rational numbers");
+            }
+            return Self::tolerance(text);
+        }
         if let Some(labels) = choices {
             if variable.is_some() || answer_type.is_some() {
                 return Err("choose either choices or a mathematical answer type and variable");
@@ -227,16 +236,35 @@ impl Domain {
             return Self::choices(labels);
         }
         if variable.is_none() && answer_type.is_none() {
-            return Ok(self);
+            return Ok(self.clone());
         }
         let (letter, format) = match self {
-            Self::Math(letter, format) => (letter, format),
-            Self::Choices(_) => ('x', AnswerType::Auto),
+            Self::Math(letter, format) => (*letter, *format),
+            Self::Choices(_) | Self::AbsoluteTolerance(_) => ('x', AnswerType::Auto),
         };
         Self::math(
             variable.unwrap_or(letter),
             answer_type.map(str::parse).transpose()?.unwrap_or(format),
         )
+    }
+
+    fn tolerance(text: &str) -> Result<Self, &'static str> {
+        const INVALID: &str = "abs_tol must be a nonnegative decimal string of at most 256 bytes";
+        if text.is_empty() || text.len() > 256 {
+            return Err(INVALID);
+        }
+        let (whole, fraction) = text.split_once('.').unwrap_or((text, ""));
+        if text.ends_with('.')
+            || !whole
+                .bytes()
+                .chain(fraction.bytes())
+                .all(|b| b.is_ascii_digit())
+        {
+            return Err(INVALID);
+        }
+        let limits = Limits::default();
+        let value = algebra::decimal(text, &mut Budget::new(&limits, None)).map_err(|_| INVALID)?;
+        Ok(Self::AbsoluteTolerance(Arc::new(value)))
     }
 
     fn choices(labels: &str) -> Result<Self, &'static str> {
@@ -259,8 +287,19 @@ impl Domain {
     }
 }
 
-fn compare(a: &Value, b: &Value, domain: Domain) -> Verdict {
+fn compare(a: &Value, b: &Value, domain: &Domain) -> Verdict {
     match (a, b) {
+        (Value::Rational(p), Value::Rational(q)) => {
+            use num_traits::Signed;
+            let Domain::AbsoluteTolerance(limit) = domain else {
+                unreachable!()
+            };
+            if (p - q).abs() <= **limit {
+                Verdict::new(Status::Equivalent, "within absolute tolerance")
+            } else {
+                Verdict::new(Status::NotEquivalent, "outside absolute tolerance")
+            }
+        }
         (Value::Radical(p), Value::Radical(q)) if p == q => {
             Verdict::new(Status::Equivalent, "identical square-root coefficients")
         }
@@ -281,7 +320,7 @@ fn compare(a: &Value, b: &Value, domain: Domain) -> Verdict {
                     "q = 0", "r = 0", "s = 0", "t = 0", "u = 0", "v = 0", "w = 0", "x = 0",
                     "y = 0", "z = 0",
                 ];
-                result.witness = Some(AT_ZERO[(variable as u8 - b'a') as usize]);
+                result.witness = Some(AT_ZERO[(*variable as u8 - b'a') as usize]);
             }
             result
         }
@@ -380,6 +419,20 @@ impl Verifier {
         Self::build(config, Domain::math(variable, answer_type)?)
     }
 
+    /// Accept rational numeric answers whose absolute difference is at most the
+    /// given nonnegative decimal. The reference, candidate and bound are exact.
+    ///
+    /// ```
+    /// use verimath::{Config, Verifier};
+    /// let grader = Verifier::with_absolute_tolerance(Config::default(), "0.01")?;
+    /// assert_eq!(grader.verify("0.6956", "0.70").equivalent(), Some(true));
+    /// assert_eq!(grader.verify("1", "1.01001").equivalent(), Some(false));
+    /// # Ok::<(), &'static str>(())
+    /// ```
+    pub fn with_absolute_tolerance(config: Config, abs_tol: &str) -> Result<Self, &'static str> {
+        Self::build(config, Domain::tolerance(abs_tol)?)
+    }
+
     /// Grade one selection from the question's distinct uppercase ASCII labels.
     pub fn with_choices(config: Config, labels: &str) -> Result<Self, &'static str> {
         Self::build(config, Domain::choices(labels)?)
@@ -387,6 +440,11 @@ impl Verifier {
 
     fn build(config: Config, domain: Domain) -> Result<Self, &'static str> {
         config.limits.validate()?;
+        if let Domain::AbsoluteTolerance(t) = &domain
+            && t.numer().bits().max(t.denom().bits()) > config.limits.bits
+        {
+            return Err("abs_tol exceeds the configured coefficient bit limit");
+        }
         if config.cache_size > 64 || !(1..=16).contains(&config.workers) {
             return Err("cache_size must be at most 64 and workers must be in 1..=16");
         }
@@ -430,7 +488,7 @@ impl Verifier {
             Some(v) => v,
             None => {
                 let value = Arc::new(
-                    parser::parse(expected, Extraction::Strict, self.0.domain, &mut b)
+                    parser::parse(expected, Extraction::Strict, &self.0.domain, &mut b)
                         .map_err(|e| e.on("expected"))?,
                 );
                 if config.cache_size != 0 {
@@ -513,8 +571,8 @@ impl Prepared {
 
     /// Compare independently prepared answers under the same exact semantics.
     pub fn compare(&self, actual: &Prepared) -> Verdict {
-        let domain = self.verifier.0.domain;
-        if domain != actual.verifier.0.domain {
+        let domain = &self.verifier.0.domain;
+        if domain != &actual.verifier.0.domain {
             return Verdict::new(
                 Status::Inconclusive,
                 "prepared answers use different grading domains",
@@ -523,7 +581,7 @@ impl Prepared {
         let mut b = Budget::new(self.limits(), None);
         let cost = |value: &Value| match value {
             Value::Radical(r) => r.0.len(),
-            Value::Choice(_) => 1,
+            Value::Choice(_) | Value::Rational(_) => 1,
             Value::Scalar(p) => p.0.len(),
             Value::Predicate(s) => s.size(),
             Value::Tuple(v) => v.iter().map(|r| 1 + r.0.len()).sum(),
@@ -544,7 +602,7 @@ impl Prepared {
     fn verify_inner(&self, actual: &str, cancel: Option<&AtomicBool>) -> Verdict {
         let config = &self.verifier.0.config;
         let mut b = Budget::new(&config.limits, cancel);
-        let domain = self.verifier.0.domain;
+        let domain = &self.verifier.0.domain;
         let result = parser::parse(actual, config.extraction, domain, &mut b).and_then(|value| {
             let verdict = compare(&self.reference, &value, domain);
             b.charge(0)?;

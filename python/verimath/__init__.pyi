@@ -33,7 +33,7 @@ class Verifier:
     def __init__(self, *, completion: bool = ..., cache_size: int = ..., workers: int | None = ...,
                  input_bytes: int = ..., depth: int = ..., tokens: int = ..., bits: int = ...,
                  degree: int = ..., work: int = ..., timeout_ms: int = ..., variable: str | None = ...,
-                 choices: str | None = ...,
+                 choices: str | None = ..., abs_tol: str | None = ...,
                  answer_type: Literal["auto", "interval", "tuple", "set"] | None = ...,
                  extraction: Literal["strict", "completion", "final_line"] | None = ...) -> None: ...
     def verify(self, expected: str, actual: str) -> Result: ...

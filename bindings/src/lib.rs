@@ -176,6 +176,7 @@ impl PyPrepared {
 /// Use extraction="final_line" to require a final line beginning "Final answer:".
 /// Set variable to the problem's single real variable (default 'x').
 /// Set answer_type to interval, tuple or set when the question specifies its answer format.
+/// Set abs_tol="0.01" for an inclusive absolute-error bound on rational numbers.
 /// For a single-choice question, pass choices="ABCD" with its allowed labels.
 #[pyclass(name = "Verifier", module = "verimath", frozen)]
 struct PyVerifier(Verifier);
@@ -184,7 +185,7 @@ struct PyVerifier(Verifier);
 impl PyVerifier {
     #[new]
     #[pyo3(signature = (*, completion=None, cache_size=32, workers=None, input_bytes=65536,
-        depth=24, tokens=2048, bits=1024, degree=32, work=100000, timeout_ms=250, variable=None, choices=None, extraction=None, answer_type=None))]
+        depth=24, tokens=2048, bits=1024, degree=32, work=100000, timeout_ms=250, variable=None, choices=None, extraction=None, answer_type=None, abs_tol=None))]
     #[allow(clippy::too_many_arguments)]
     fn new(
         completion: Option<bool>,
@@ -201,6 +202,7 @@ impl PyVerifier {
         choices: Option<&str>,
         extraction: Option<&str>,
         answer_type: Option<&str>,
+        abs_tol: Option<&Bound<'_, PyString>>,
     ) -> PyResult<Self> {
         let extraction = match (completion, extraction) {
             (Some(_), Some(_)) => {
@@ -226,6 +228,19 @@ impl PyVerifier {
             cache_size,
             workers: workers.unwrap_or_else(|| Config::default().workers),
         };
+        if let Some(tolerance) = abs_tol {
+            if choices.is_some() || variable.is_some() || answer_type.is_some() {
+                return Err(PyValueError::new_err(
+                    "use abs_tol alone to grade rational numbers",
+                ));
+            }
+            if tolerance.len()? > 256 {
+                return Err(PyValueError::new_err("abs_tol exceeds 256 bytes"));
+            }
+            return Verifier::with_absolute_tolerance(config, tolerance.to_str()?)
+                .map(Self)
+                .map_err(PyValueError::new_err);
+        }
         match (choices, variable, answer_type) {
             (Some(_), Some(_), _) | (Some(_), _, Some(_)) => {
                 Err("choose either choices or a mathematical answer type and variable")

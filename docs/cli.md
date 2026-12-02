@@ -25,6 +25,7 @@ Supply one UTF-8 JSON object per line. The file is optional. With no file, or wi
 | `completion` | Optional boolean. Selects completion or strict mode. Supply only one extraction option per row. |
 | `variable` | One lowercase ASCII letter for a real variable. The default math domain uses `x`. |
 | `answer_type` | Selects `auto`, `interval`, `tuple` or `set` for a mathematical question. |
+| `abs_tol` | RC15 source build. Maximum absolute error as a decimal string for rational answers. |
 | `choices` | Two or more distinct uppercase ASCII letters from the question's allowed labels, such as `"ABCD"`. |
 
 A row can set either `variable` or `choices` to override the domain selected on the command line. For example, within a math dataset, set `"choices":"ABCD"` only on questions with those four options. Additional metadata fields are ignored. The reader accepts LF or CRLF, an initial UTF-8 BOM and a final line without a newline.
@@ -54,6 +55,25 @@ jq -c 'select(.error or (.result.status != "equivalent" and .result.status != "n
 ~~~
 
 After consuming the input, the CLI writes the row count, invalid-record count and status counts to stderr. Exit **0** means the run completed with ordinary decisions or abstentions. Exit **2** flags malformed records, resource exhaustion, cancellation, timeout, engine failure or an I/O error. Inspect the row results even after an exit of 2. On a file or pipe failure, an error message can replace the final summary. Single-pair mode still returns **1** for a mathematical mismatch.
+
+## Absolute error for a numerical question
+
+With the RC15 source build, pass `--abs-tol` for a common absolute-error bound or supply a decimal string in a row's `abs_tol` field. This example compares a reported trapezoidal approximation with a reference at the precision specified by the exercise.
+
+~~~sh
+python -m verimath explain --abs-tol 0.01 0.6956 0.70
+~~~
+
+~~~text
+[equivalent] within absolute tolerance
+~~~
+
+~~~jsonl
+{"id":"approximation","expected":"0.6956","actual":"0.70","abs_tol":"0.01"}
+{"id":"exact-fraction","expected":"1/3","actual":"0.33","answer_type":"auto"}
+~~~
+
+In a mixed file, each line inherits the command's default unless it supplies a grading domain. A row may choose `abs_tol`, `choices`, or the mathematical settings `answer_type` and `variable`. [Python API](python.md#grading-with-an-absolute-tolerance)
 
 ## Inspect one row
 
