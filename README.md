@@ -22,7 +22,7 @@ cargo install --path . --locked
 verimath "x+1" "x-1"
 ~~~
 
-The CLI prints a JSON verdict. Exit code 0 means equivalent, 1 means different, and 2 indicates an undecided result or invalid invocation. Local binary wheels are available for Windows x64 and x86_64 musl Linux. The working name is provisional.
+The CLI prints a JSON verdict. Exit code 0 means equivalent, 1 means different, and 2 indicates an undecided result or invalid invocation. Local x86_64 wheels cover Windows and Linux. On Linux, use the manylinux wheel for glibc or the musllinux wheel for musl. The working name is provisional.
 
 ## Repeated grading
 
