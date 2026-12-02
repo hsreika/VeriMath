@@ -64,11 +64,12 @@ The first command writes two matches, one mismatch and one ungraded answer, pres
 
 ## Choose a build
 
-| Capability | Public RC14 | Current main (RC22) |
+| Capability | Public RC14 | Current main (RC23) |
 | --- | --- | --- |
 | Fractions, exact square-root constants, single-variable polynomials and affine solution sets | Yes | Yes |
 | Question-declared tuples, sets, intervals, variables and multiple-choice labels | Yes | Yes |
 | Prepared keys, ordered batches, source diagnostics and final-answer extraction | Yes | Yes |
+| Numeric coefficients such as `2x^2` or `3n` with a declared `n` | Write `2*x^2` or `3*n` | Yes |
 | Exact π expressions, absolute tolerances, units, percentages and solution-set counterexamples | — | Yes |
 | Linux wheels | x86-64, glibc 2.34+ | x86-64 and ARM64, glibc 2.17+ |
 

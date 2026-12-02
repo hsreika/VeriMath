@@ -548,8 +548,8 @@
   {
     "expected": "1",
     "actual": "2x",
-    "status": "unsupported_expression",
-    "reason": "implicit product",
+    "status": "not_equivalent",
+    "reason": "the linear polynomial 2*x and the constant 1 differ",
     "completion": false
   },
   {

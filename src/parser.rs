@@ -23,7 +23,7 @@ const TEX_INFIX: &[(&str, Kind<'static>)] = &[
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Kind<'a> {
     Number(&'a str),
-    Variable,
+    Variable(char),
     Plus,
     Minus,
     Mul,
@@ -123,7 +123,7 @@ fn lex<'a>(
                             && variable == Some(bytes[0] as char)
                             && !matches!(answer_type, AnswerType::Set | AnswerType::Tuple) =>
                         {
-                            Variable
+                            Variable(bytes[0] as char)
                         }
                         r"\emptyset" | r"\varnothing"
                             if matches!(answer_type, AnswerType::Set | AnswerType::Interval) =>
@@ -261,7 +261,7 @@ impl<'a> Parser<'a, '_, '_> {
                 IntervalUnion::default().finish(self.budget)?,
             ));
         }
-        if self.peek() == Kind::Variable && self.tokens[1].kind == Kind::In {
+        if matches!(self.peek(), Kind::Variable(_)) && self.tokens[1].kind == Kind::In {
             self.cursor += 2;
             return self.interval_union();
         }
@@ -436,7 +436,7 @@ impl<'a> Parser<'a, '_, '_> {
             Kind::Comma | Kind::Semicolon => {
                 Err(Fault::unsupported("a sequence of answers is ambiguous").at(self.offset()))
             }
-            Kind::Variable | Kind::Number(_) | Kind::LParen | Kind::Frac => Err(
+            Kind::Variable(_) | Kind::Number(_) | Kind::LParen | Kind::Frac => Err(
                 Fault::unsupported("adjacent terms require an explicit operator").at(self.offset()),
             ),
             _ => Err(Fault::parse("unexpected trailing token").at(self.offset())),
@@ -471,7 +471,10 @@ impl<'a> Parser<'a, '_, '_> {
             } else if self.take(Kind::Div) {
                 saw_slash = true;
                 Arithmetic::Divide
-            } else if matches!(self.peek(), Kind::Root | Kind::TexRoot | Kind::Pi) {
+            } else if matches!(
+                self.peek(),
+                Kind::Variable(_) | Kind::Root | Kind::TexRoot | Kind::Pi
+            ) {
                 let factor = &self.tokens[start..self.cursor];
                 let mut primary = factor
                     .iter()
@@ -480,6 +483,12 @@ impl<'a> Parser<'a, '_, '_> {
                 let first = primary.next();
                 let literal_number =
                     matches!(first, Some(Kind::Number(_))) && primary.next().is_none();
+                // Keep scientific notation ambiguous even when e is the declared variable.
+                if let Kind::Variable(name) = self.peek()
+                    && (name == 'e' || !literal_number)
+                {
+                    break;
+                }
                 let pi_product = first == Some(Kind::Pi)
                     || (self.peek() == Kind::Pi
                         && matches!(
@@ -533,7 +542,7 @@ impl<'a> Parser<'a, '_, '_> {
                 self.cursor += 1;
                 Term::Constant(Constant::pi(self.budget).map_err(|e| e.at(offset))?)
             }
-            Kind::Variable => {
+            Kind::Variable(_) => {
                 self.cursor += 1;
                 Term::Polynomial(Poly::variable(self.budget).map_err(|e| e.at(offset))?)
             }

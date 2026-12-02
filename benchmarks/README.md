@@ -38,6 +38,8 @@ Each table entry is a median of three fresh environments on one GitHub-hosted ru
 
 ## Grading workloads
 
+The [polynomial coefficient evaluation](literal-coefficients.md) checks 30 full model responses containing ordinary coefficient notation such as `2n`. It includes independent checks of both natural disagreements.
+
 The [certified tolerance evaluation](certified-tolerance.md) compares five original exact submissions against rounded keys and tests 192 nearby decisions against Arb.
 
 The [π evaluation](pi-constants.md) checks ten additional exact decisions on two OpenR1 shards and reports the effect of a rounded answer key.

@@ -247,6 +247,19 @@ False
 
 ~~~
 
+Starting with RC23, an integer or decimal coefficient can sit directly before the declared variable. Powers apply to the variable first. A slash earlier in the same product requires explicit multiplication. Use an explicit `*` with a variable named e. The public RC14 wheel uses explicit multiplication for all variable coefficients.
+
+~~~pycon
+>>> grader = Verifier(variable="n")
+>>> grader.verify("(n+1)^2", "n^2+2n+1").equivalent
+True
+>>> grader.verify("0.5*n", ".5n").equivalent
+True
+>>> grader.verify("0.5*n", "1/2n").status
+'unsupported_expression'
+
+~~~
+
 ## Declaring the answer type
 
 The verifier accepts `answer_type`. Obtain the type from the question. Coordinates use ordered tuples, finite lists of distinct solutions use sets, and ranges of real values use intervals. A single response can be valid under more than one interpretation.

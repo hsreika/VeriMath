@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-rc.23
+
+- Grade integer and decimal coefficients written next to the declared real variable, including `2x^2` and `.5n`. Ambiguous division still requires an explicit operator. [Python examples](docs/python.md#declaring-the-problems-variable) · [Field evaluation](benchmarks/literal-coefficients.md)
+
 ## 0.1.0-rc.22
 
 - Grade percentage and ratio answers on the scale declared by each question. Percent signs in plain text, TeX and fullwidth Unicode convert exactly. [Examples](docs/python.md#grading-percentages-and-ratios) · [Evaluation](benchmarks/percentages.md)

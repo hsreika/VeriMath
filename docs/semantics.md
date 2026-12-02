@@ -10,7 +10,8 @@ interval  = ("[" | "("), endpoint, ("," | ";"), endpoint, ("]" | ")") ;
 endpoint  = sum | [ "+" | "-" ], infinity ;
 sum       = product, { ("+" | "-"), product } ;
 product   = signed, { ("*" | "/"), signed } ;
-signed    = ("+" | "-"), signed | power ;
+signed    = ("+" | "-"), signed | coefficient_product | power ;
+coefficient_product = decimal, "x", [ "^", exponent ] ;
 power     = atom, [ "^", exponent ] ;
 atom      = decimal | "pi" | "π" | "\pi" | "x" | "(", sum, ")"
           | "|", sum, "|" | "abs", "(", sum, ")"
@@ -22,7 +23,7 @@ uint      = digit, { digit } ;
 rel       = "=" | "!=" | "<" | "<=" | ">" | ">=" ;
 ~~~
 
-Whitespace separates tokens. Multiplication uses an explicit operator, with the literal-coefficient shortcut for square roots described below. Exponents fit an unsigned 32-bit integer. Nested powers need parentheses. Unary minus binds outside powers. For rational polynomials, division requires a normalized nonzero constant denominator. A zero denominator yields inconclusive. A variable denominator yields unsupported, even if factors could cancel. Powers use polynomial-ring semantics, including the empty product p^0 = 1. Every operand must be defined before an operation can simplify it. The display and text fraction commands \dfrac and \tfrac have the same meaning as \frac. Accepted TeX operator aliases are \cdot, \times, \le, \leq, \ge, \geq, \ne and \neq. Unicode ≤, ≥, ≠, × and − are aliases.
+Whitespace separates tokens. Multiplication accepts an explicit operator. Starting with RC23, a literal integer or decimal coefficient can also precede the declared variable. For example, `-2x^2` means `-2*(x^2)`. Whitespace between coefficient and variable is optional. A slash earlier in the same product makes juxtaposition ambiguous, so write `(1/2)*x` for half of x. The alternative `1/(2*x)` has a variable denominator and stays unsupported. For a variable named e, use `2*e` to distinguish the product from scientific notation. Shortcuts for roots and π are specified below. Exponents fit an unsigned 32-bit integer. Nested powers need parentheses. Unary minus binds outside powers. For rational polynomials, division requires a normalized nonzero constant denominator. A zero denominator yields inconclusive. A variable denominator yields unsupported, even if factors could cancel. Powers use polynomial-ring semantics, including the empty product p^0 = 1. Every operand must be defined before an operation can simplify it. The display and text fraction commands \dfrac and \tfrac have the same meaning as \frac. Accepted TeX operator aliases are \cdot, \times, \le, \leq, \ge, \geq, \ne and \neq. Unicode ≤, ≥, ≠, × and − are aliases.
 
 Two rational polynomials are equivalent exactly when their reduced coefficient vectors are equal. This is sufficient by evaluation and necessary because a nonzero polynomial over the reals has finitely many roots. Comparing a scalar with a predicate is inconclusive. Other variables, general functions, scientific notation, general set expressions and nested collections are outside the grammar. Interval support starts with RC7.
 

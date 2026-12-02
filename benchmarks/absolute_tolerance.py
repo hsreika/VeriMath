@@ -42,7 +42,7 @@ def rational(text):
     return None
 
 
-def submission(completion):
+def terminal_box(completion):
     text = completion.strip()
     if text.startswith("<think>"):
         thinking, close, text = text[7:].partition("</think>")
@@ -67,8 +67,13 @@ def submission(completion):
             continue
         last = before.rsplit("\n", 1)[-1].strip()
         if not last or LEAD.fullmatch(last):
-            return rational(match[1])
+            return match[1]
     return None
+
+
+def submission(completion):
+    box = terminal_box(completion)
+    return rational(box) if box is not None else None
 
 
 def selected(shards):
