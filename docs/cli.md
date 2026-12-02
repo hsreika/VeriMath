@@ -1,6 +1,6 @@
 # Grading a JSON Lines file
 
-Install the RC28 wheel and download the example file into your working directory. From a repository checkout, the same file is at `examples/answers.jsonl`. The standalone Rust executable accepts the same arguments. [Installation](../README.md#get-your-first-verdict) · [Download the example](https://github.com/hsreika/VeriMath/releases/download/v0.1.0-rc.28/answers.jsonl)
+Install the RC30 wheel and download the example file into your working directory. From a repository checkout, the same file is at `examples/answers.jsonl`. The standalone Rust executable accepts the same arguments. [Installation](../README.md#get-your-first-verdict) · [Download the example](https://github.com/hsreika/VeriMath/releases/download/v0.1.0-rc.30/answers.jsonl)
 
 ~~~sh
 python -m verimath batch --completion answers.jsonl > verdicts.jsonl
@@ -61,7 +61,7 @@ After consuming the input, the CLI writes the row count, invalid-record count an
 
 ## Grading with multiple workers
 
-On the RC29 source or CI build, use several CPU cores for a large file. The worker setting applies to the entire command. Each row still uses its own declared grading options.
+Use several CPU cores for a large file. The worker setting applies to the entire command. Each row still uses its own declared grading options.
 
 ~~~sh
 python -m verimath batch --workers 4 --review answers.jsonl > verdicts.jsonl 2> review.json

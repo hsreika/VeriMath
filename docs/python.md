@@ -1,6 +1,6 @@
 # Python API
 
-Install the wheel with the [quick start](../README.md#get-your-first-verdict). The [interactive walkthrough](https://colab.research.google.com/github/hsreika/VeriMath/blob/main/examples/quickstart.ipynb) runs the released binary and lets you edit the inputs. The examples below work with RC28.
+Install the wheel with the [quick start](../README.md#get-your-first-verdict). The [interactive walkthrough](https://colab.research.google.com/github/hsreika/VeriMath/blob/main/examples/quickstart.ipynb) runs the released binary and lets you edit the inputs. The examples below work with RC30.
 
 ## Grading one answer
 

@@ -8,7 +8,7 @@ With 3 as the key, the public RC28 wheel and RC29 CI wheel both gave full credit
 Final answer: 3
 ~~~
 
-RC30 returns `inconclusive`. The default TRL callback skips the reward. A single heading followed by a value still grades normally. RC30 agreed with all 84 labelled completion examples. RC29 disagreed with eleven, giving full credit to five ambiguous responses. The policy tests exercise scalar verification, prepared references, ordered batches and TRL rewards under both completion and final-line extraction. [New controls](../fixtures/answer-headings.json) · [Grading rules](../docs/semantics.md#extraction) · [Terminal recording](../examples/answer-headings.cast)
+RC30 returns `inconclusive`. The default TRL callback skips the reward. A single heading followed by a value still grades normally. RC30 agreed with all 84 labelled completion examples. RC29 disagreed with eleven, giving full credit to five ambiguous responses. The policy tests exercise scalar verification, prepared references, ordered batches and TRL rewards under both completion and final-line extraction. [New controls](../fixtures/answer-headings.json) · [Grading rules](../docs/semantics.md#extraction) · [Terminal transcript](../examples/answer-headings.cast) · [Watch the recording](https://github.com/hsreika/VeriMath/releases/download/v0.1.0-rc.30/verimath-rc30-answer-headings.mp4)
 
 ## Original model responses
 
