@@ -97,6 +97,33 @@ def test_all_scale_pairs_against_rational_factors():
                     assert g.verify(key, f"{n + 1} {name}").equivalent is False
 
 
+def test_angle_conversion_and_label_policy():
+    angle = Verifier(unit="degrees", completion=True)
+    for degrees in (Fraction(-45), Fraction(0), Fraction(1, 7), Fraction(90), Fraction(720)):
+        radians = f"({degrees / 180}*pi) rad"
+        for target in ("deg", "rad"):
+            grade = Verifier(unit=target).prepare(f"{degrees} deg")
+            assert grade.verify(radians).equivalent is True
+            assert grade.verify(f"({degrees / 180 + 2}*pi) rad").equivalent is False
+    for actual in ("90°", r"90^\circ", r"90^{\circ}", r"\boxed{90}\,\mathrm{degrees}",
+                   r"Final answer: $\boxed{\frac{\pi}{2}}$ radians.", r"\boxed{90^\circ}"):
+        assert angle.verify("90", actual).equivalent is True, actual
+    assert Verifier(unit="rad").verify("1 rad", "(180/pi) deg").equivalent is True
+    assert Verifier(unit="deg").verify("sqrt(2) deg", "(pi*sqrt(2)/180) rad").equivalent is True
+    assert Verifier(unit="deg").verify("180", "3.14159 rad").equivalent is False
+    assert Verifier(unit="deg", abs_tol="0.001").verify("180", "3.14159 rad").equivalent is True
+    assert Verifier(unit="deg", abs_tol="1").verify("90", "(91*pi/180) rad").equivalent is True
+    assert Verifier(unit="rad", require_unit=True).verify("pi", "pi").equivalent is None
+    for malformed in ("90°C", "90°F", r"90\circ", r"90^\circ rad", "90° + 1°", "90 rad/s"):
+        assert angle.verify("90", malformed).equivalent is None, malformed
+    assert verify("90", "90°").equivalent is None
+    text = "解答\n" + r"Final answer: $\boxed{45^{\circ}}$."
+    wrong_dimension = Verifier(unit="min", completion=True).verify("45", text)
+    assert (wrong_dimension.equivalent, wrong_dimension.side, wrong_dimension.offset) == (
+        False, "actual", text.encode().index(b"^"))
+    assert Verifier(unit="deg", degree=1).verify("1", "(1/pi) rad").status == "resource_limit_exceeded"
+
+
 def test_batch_unit_metadata_and_training():
     records = [
         {"expected": "1", "actual": "60 s"},

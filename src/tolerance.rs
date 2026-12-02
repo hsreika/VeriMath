@@ -15,6 +15,25 @@ pub(crate) enum Magnitude {
 }
 
 impl Magnitude {
+    pub fn convert_angle(self, to_radians: bool, b: &mut Budget) -> Result<Self, Fault> {
+        let value = match self {
+            Self::Rational(q) => Constant::rational(q),
+            Self::Irrational(c) => c,
+        };
+        // One degree equals pi/180 radians. Multiplying by a single basis
+        // term also cancels pi exactly when the result is a rational angle.
+        let (power, factor) = if to_radians {
+            (1, Q::new(1.into(), 180.into()))
+        } else {
+            (-1, Q::from_integer(180.into()))
+        };
+        let scale = Constant([(Basis { power, radicand: 1 }, factor)].into());
+        Ok(match value.mul(&scale, b)?.into_rational() {
+            Ok(q) => Self::Rational(q),
+            Err(c) => Self::Irrational(c),
+        })
+    }
+
     pub fn scale(self, factor: Q, b: &mut Budget) -> Result<Self, Fault> {
         match self {
             Self::Rational(q) => Ok(Self::Rational(checked(q * factor, b)?)),

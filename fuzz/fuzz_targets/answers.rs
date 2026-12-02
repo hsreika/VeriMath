@@ -94,6 +94,21 @@ fuzz_target!(|data: &[u8]| {
             }
         }
     }
+    if let [b'G', n, d, ..] = data {
+        static ANGLE: OnceLock<Verifier> = OnceLock::new();
+        let grade = ANGLE
+            .get_or_init(|| Verifier::with_unit(Config::default(), "deg", None, true).unwrap());
+        let degrees = i32::from(*n as i8);
+        let denom = i32::from(*d) + 1;
+        let key = format!("{degrees}/{denom}");
+        for (value, equal) in [(degrees, true), (degrees + 1, false)] {
+            let radians = format!("({value}*pi/{}) rad", 180 * denom);
+            let result = grade.verify(&key, &radians);
+            if result.status != Status::Timeout {
+                assert_eq!(result.equivalent(), Some(equal));
+            }
+        }
+    }
     static DURATION: OnceLock<Verifier> = OnceLock::new();
     let duration = DURATION.get_or_init(|| {
         Verifier::with_unit(

@@ -77,6 +77,14 @@ impl Constant {
         }
     }
 
+    pub fn into_rational(mut self) -> Result<Q, Self> {
+        if self.0.keys().all(|key| *key == Basis::ONE) {
+            Ok(self.0.remove(&Basis::ONE).unwrap_or_default())
+        } else {
+            Err(self)
+        }
+    }
+
     pub fn root(q: Q, b: &mut Budget) -> Result<Self, Fault> {
         if q.is_negative() {
             return Err(Fault::new(

@@ -2,6 +2,8 @@
 
 ## Current source build
 
+RC43 compares degree and radian measures using exact π conversion. Requiring an explicit unit graded 83 of 144 degree-keyed OpenR1 responses. Four bare fractions of π illustrate the effect of the declared unit. [Field results, benchmark and recording](../benchmarks/angle-units.md)
+
 A Polars example works with the public RC33 wheel to find repeated questions with conflicting reference values. The full AQuA scan surfaced nine groups. Independent review resolved eight groups, including eight incorrect source keys. [Runnable example, benchmark and recording](../benchmarks/choice-key-review.md)
 
 RC42 grades 197 of 254 AQuA test rationales and 192 of 254 validation rationales. It fixes a false reward for conflicting choice lines and identifies 66,580 readable choices across the training split. An independent check of nine label disagreements found two incorrect source keys. [Cases, timing and recording](../benchmarks/choice-records.md)

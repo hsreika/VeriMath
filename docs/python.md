@@ -145,6 +145,22 @@ True
 
 When the question allows any unit, keep the unit of the reference in the rubric and set `require_unit=True`. The submitted value then needs its own label. This also works with `completion=True` and `extraction="final_line"`. [Unit vocabulary and grammar](semantics.md#physical-quantities) · [Field evaluation and recording](../benchmarks/units.md)
 
+## Grading angles
+
+RC43 accepts degree and radian measures. When a geometry question allows either unit, require a label on the final answer. The reference can still use the unit declared by the question.
+
+~~~pycon
+>>> from verimath import Verifier
+>>> angle = Verifier(unit="deg", require_unit=True).prepare("60°")
+>>> [angle.verify(answer).status for answer in ["(pi/3) rad", "60 degrees", "420°", "pi/3"]]
+['equivalent', 'equivalent', 'not_equivalent', 'inconclusive']
+>>> Verifier(unit="rad").verify("60°", "pi/3").equivalent
+True
+
+~~~
+
+If the question specifies a unit for bare numbers, declare it and omit `require_unit`. A bare `pi/3` then denotes π/3 in that unit. Angles are measured on the real line, so an extra full turn changes the answer. [Mixed conventions in real responses](../benchmarks/angle-units.md)
+
 ## Grading with an absolute tolerance
 
 Set `abs_tol` when the question specifies a maximum absolute error. Pass the bound as a decimal string, and supply the reference and submission in the same units. The default verifier uses exact equality.

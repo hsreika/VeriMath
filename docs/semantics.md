@@ -165,6 +165,9 @@ Use a declared unit to grade a single supported numerical magnitude. A bare key 
 | Length | `µm` or `μm`, `mm`, `cm`, `m`, `km` | 1 mm = 1000 µm, 1 cm = 10 mm, 1 m = 100 cm, 1 km = 1000 m |
 | Mass | `mg`, `g`, `kg` | 1 g = 1000 mg, 1 kg = 1000 g |
 | Volume | `mL` or `ml`, `L` or `l` | 1 L = 1000 mL |
+| Plane angle (RC43) | `deg`, `°`, `rad` | 180° = π rad |
+
+Degree labels include `degree`, `degrees`, `^\circ` and `^{\circ}`. Radian labels include `radian` and `radians`. Conversion multiplies a degree value by π/180 or a radian value by 180/π, using exact constant arithmetic and the existing degree, coefficient and work budgets. Angle measures keep their sign and winding. A difference of 360° is one full turn. An absolute tolerance uses the configured angle unit. [NIST definition of the degree](https://www.nist.gov/pml/special-publication-330/sp-330-section-4) · [Examples](python.md#grading-angles)
 
 Lowercase singular and plural English names work, including *metre* and *litre* spellings. Unit symbols are case sensitive. [NIST metric prefixes](https://www.nist.gov/pml/owm/metric-si-prefixes) · [NIST units accepted for use with SI](https://www.nist.gov/pml/special-publication-330/sp-330-section-4)
 

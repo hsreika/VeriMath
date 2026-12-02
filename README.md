@@ -90,6 +90,8 @@ On 5,276 archived GSM8K responses, all 5,261 decisions agreed with the published
 
 ## Choose a build
 
+The RC43 source build adds degree and radian grading. For example, `Verifier(unit="deg", require_unit=True)` accepts `(pi/3) rad` for `60°` and sends a bare `pi/3` to review. [Angle examples and benchmark](benchmarks/angle-units.md)
+
 | Capability | Earlier RC14 | Public RC33 |
 | --- | --- | --- |
 | Fractions, exact square-root constants, single-variable polynomials and affine solution sets | Yes | Yes |

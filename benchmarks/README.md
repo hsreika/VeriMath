@@ -1,5 +1,7 @@
 # VeriMath benchmarks
 
+The angle review compares three unit conventions on 144 original OpenR1 responses, with 432 exact radian controls. [Degree and radian results](angle-units.md)
+
 Comparing the contents of shuffled options exposed eight wrong AQuA keys in independently resolved rows. Grading three original rationales against the reviewed keys removed their incorrect rewards. [Review workflow and timings](choice-key-review.md)
 
 RC42 recognized 92 additional final choices on net across the 254 AQuA test rationales. The comparison includes a separate validation split, all 97,467 training rationales, nine reviewed label disagreements and three full OpenR1 generation shards. [Choice extraction and timings](choice-records.md)

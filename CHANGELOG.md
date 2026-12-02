@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-rc.43
+
+- Grade angle measures in degrees and radians with exact π conversion, optional unit labels and a tolerance expressed in the declared unit. [Python examples](docs/python.md#grading-angles) · [Original responses and timing](benchmarks/angle-units.md)
+
 ## 0.1.0-rc.42
 
 - Read marked final choices such as `Answer B` and `Answer: Option B`. Choice grading now abstains if an earlier marked choice conflicts with a later declaration, or a preceding directive introduces the choice as an example. [Grammar](docs/semantics.md#single-choice-answers) · [Coverage and benchmarks](benchmarks/choice-records.md)

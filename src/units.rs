@@ -1,7 +1,7 @@
 use crate::{Budget, Fault, Status, algebra::Q, tolerance::Magnitude};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum Dimension {
+pub(crate) enum Dimension {
     Time,
     Length,
     Mass,
@@ -9,11 +9,12 @@ enum Dimension {
     Dimensionless,
 }
 
-/// Scale in the smallest supported unit of the dimension (percent for dimensionless values).
 #[derive(Clone, Copy, PartialEq, Eq)]
-pub(crate) struct Unit {
-    dimension: Dimension,
-    scale: u32,
+pub(crate) enum Unit {
+    /// Scale in the smallest supported unit (percent for dimensionless values).
+    Scaled(Dimension, u32),
+    Degrees,
+    Radians,
 }
 
 impl Unit {
@@ -43,9 +44,13 @@ impl Unit {
             "L" | "l" | "liter" | "liters" | "litre" | "litres" => (Volume, 1_000),
             "%" | r"\%" | "％" | "percent" => (Dimensionless, 1),
             "ratio" => (Dimensionless, 100),
+            "deg" | "degree" | "degrees" | "°" | r"^\circ" | r"^{\circ}" => {
+                return Some(Self::Degrees);
+            }
+            "rad" | "radian" | "radians" => return Some(Self::Radians),
             _ => return None,
         };
-        Some(Self { dimension, scale })
+        Some(Self::Scaled(dimension, scale))
     }
 
     pub(crate) fn convert(
@@ -56,21 +61,22 @@ impl Unit {
         budget: &mut Budget,
     ) -> Result<Magnitude, Fault> {
         budget.charge(0)?;
-        if self.dimension != target.dimension {
-            let status = if reference {
-                Status::UnsupportedExpression
-            } else {
-                Status::NotEquivalent
-            };
-            return Err(Fault::new(
-                status,
+        match (self, target) {
+            _ if self == target => Ok(value),
+            (Self::Scaled(a, from), Self::Scaled(b, to)) if a == b => {
+                value.scale(Q::new(from.into(), to.into()), budget)
+            }
+            (Self::Degrees, Self::Radians) => value.convert_angle(true, budget),
+            (Self::Radians, Self::Degrees) => value.convert_angle(false, budget),
+            _ => Err(Fault::new(
+                if reference {
+                    Status::UnsupportedExpression
+                } else {
+                    Status::NotEquivalent
+                },
                 "unit has a different physical dimension from the declared unit",
-            ));
+            )),
         }
-        if self == target {
-            return Ok(value);
-        }
-        value.scale(Q::new(self.scale.into(), target.scale.into()), budget)
     }
 }
 
@@ -96,7 +102,13 @@ impl<'a> Suffix<'a> {
             return Ok(text);
         }
         let s = text.trim_end();
-        let (before, word) = if let Some(end) = s.strip_suffix('}') {
+        let (before, word) = if let Some(before) = s
+            .strip_suffix(r"^{\circ}")
+            .or_else(|| s.strip_suffix(r"^\circ"))
+            .or_else(|| s.strip_suffix('°'))
+        {
+            (before, &s[before.len()..])
+        } else if let Some(end) = s.strip_suffix('}') {
             let Some((command, body)) = end.rsplit_once('{') else {
                 return Ok(text);
             };

@@ -1,7 +1,7 @@
 use num_traits::Signed;
 
 use crate::algebra::{Poly, Q};
-use crate::constant::{Basis, Constant};
+use crate::constant::Constant;
 use crate::{Budget, Fault, Value};
 
 pub(crate) enum Arithmetic {
@@ -50,11 +50,10 @@ impl Term {
         }
     }
 
-    pub fn from_constant(mut r: Constant) -> Self {
-        if r.0.keys().all(|key| *key == Basis::ONE) {
-            Self::Polynomial(Poly::constant(r.0.remove(&Basis::ONE).unwrap_or_default()))
-        } else {
-            Self::Constant(r)
+    pub fn from_constant(r: Constant) -> Self {
+        match r.into_rational() {
+            Ok(q) => Self::Polynomial(Poly::constant(q)),
+            Err(c) => Self::Constant(c),
         }
     }
 
