@@ -89,7 +89,7 @@ def main():
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     candidate = [sys.executable, "-Im", "verimath"]
-    baseline = [str(args.baseline_python.resolve()), "-Im", "verimath"]
+    baseline = [str(args.baseline_python.absolute()), "-Im", "verimath"]
     for cmd, ver in ((candidate, "0.1.0-rc.26"), (baseline, "0.1.0-rc.25")):
         assert subprocess.check_output([*cmd, "--version"], text=True).strip() == f"verimath {ver}"
     with TemporaryDirectory() as tmp:

@@ -27,7 +27,7 @@ def compare():
     parser.add_argument("--baseline-python", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path)
     args = parser.parse_args()
-    paths = [("baseline", str(args.baseline_python.resolve())), ("candidate", sys.executable)]
+    paths = [("baseline", str(args.baseline_python.absolute())), ("candidate", sys.executable)]
     runs = {name: [] for name, _ in paths}
     for i in range(8):
         for name, python in (paths if i % 2 == 0 else reversed(paths)):

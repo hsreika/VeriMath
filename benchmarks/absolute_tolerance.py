@@ -229,7 +229,7 @@ def main():
                 cases.append((r,str(v),tol))
     raw = json.dumps(cases).encode()
     timings = {}
-    for worker, interpreter in (("rc14_predicate",args.baseline_python.resolve()),("rc15_abs_tol",sys.executable),("python_fraction",sys.executable)):
+    for worker, interpreter in (("rc14_predicate",args.baseline_python.absolute()),("rc15_abs_tol",sys.executable),("python_fraction",sys.executable)):
         proc = subprocess.run([str(interpreter),__file__,"--worker",worker],input=raw,capture_output=True,check=True)
         timings[worker] = json.loads(proc.stdout)
     assert (timings["rc14_predicate"]["version"],timings["rc15_abs_tol"]["version"]) == ("0.1.0rc14","0.1.0rc15")

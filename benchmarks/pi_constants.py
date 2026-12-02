@@ -102,7 +102,7 @@ def main():
     parser.add_argument("--baseline-python", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path)
     args = parser.parse_args()
-    reports = [field(path, i, str(args.baseline_python.resolve())) for i, path in enumerate(args.shards)]
+    reports = [field(path, i, str(args.baseline_python.absolute())) for i, path in enumerate(args.shards)]
     report = dict(dataset=DATASET, revision=REVISION, shard_sha256=SHARDS, shards=reports,
                   python=platform.python_version(), os=platform.platform(), verimath=version("verimath"),
                   sympy=sp.__version__, scalar=scalar())

@@ -86,9 +86,13 @@ def main():
     runtimes = []
     cmds = {}
     for name, python, rev in [("rc28", args.baseline_python, 28), ("rc29", args.candidate_python, 29)]:
-        cmd = [str(python.resolve()), "-Im", "verimath"]
-        assert subprocess.check_output([*cmd, "--version"], text=True).strip() == f"verimath 0.1.0-rc.{rev}"
-        runtimes.append(subprocess.check_output([str(python.resolve()), "-V"], text=True).strip())
+        # Resolving a venv symlink on Unix would launch the base interpreter.
+        python = python.absolute()
+        cmd = [str(python), "-Im", "verimath"]
+        actual = subprocess.check_output([*cmd, "--version"], text=True).strip()
+        if actual != f"verimath 0.1.0-rc.{rev}":
+            raise ValueError(f"{python} must have RC{rev} installed, found {actual}")
+        runtimes.append(subprocess.check_output([str(python), "-V"], text=True).strip())
         cmds[name] = [*cmd, "batch", "--completion", "--review"]
     assert runtimes[0] == runtimes[1]
     commands = {"rc28": cmds["rc28"], "rc29_default": cmds["rc29"]}

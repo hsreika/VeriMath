@@ -103,7 +103,7 @@ def main():
     args = parser.parse_args()
     if version("verimath") != "0.1.0rc12":
         raise ValueError("expected the RC12 candidate wheel")
-    baseline = str(args.baseline_python.resolve())
+    baseline = str(args.baseline_python.absolute())
     old_version = subprocess.check_output([baseline, "-Ic",
         "from importlib.metadata import version; print(version('verimath'))"], text=True).strip()
     if old_version != "0.1.0rc11":

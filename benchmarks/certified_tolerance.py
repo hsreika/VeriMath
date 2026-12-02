@@ -146,7 +146,7 @@ def main():
     parser.add_argument("--output", required=True, type=Path)
     args = parser.parse_args()
     ctx.prec = 640
-    reports = [field(path, i, args.baseline_python.resolve()) for i, path in enumerate(args.shards)]
+    reports = [field(path, i, args.baseline_python.absolute()) for i, path in enumerate(args.shards)]
     result = dict(dataset=DATASET, revision=REVISION, shards=SHARDS, field=reports,
                   controls=controls(), python=platform.python_version(), system=platform.platform(),
                   verimath=version("verimath"), python_flint=version("python-flint"), oracle_bits=ctx.prec)

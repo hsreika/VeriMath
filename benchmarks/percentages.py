@@ -142,7 +142,7 @@ def main():
         results = [json.loads(line) for line in run.stdout.splitlines()]
         assert [r["id"] for r in results] == list(range(len(fields)))
         return [r["result"] for r in results]
-    previous = plain(str(args.baseline_python.resolve()))
+    previous = plain(str(args.baseline_python.absolute()))
     assert plain(sys.executable) == previous
     for row, old in zip(rows, previous, strict=True):
         row["default_status"] = old["status"]
@@ -170,7 +170,7 @@ def main():
     assert round(remaining, 3) == Fraction("81.840")
     assert all(remaining != Fraction(by_location["1/3680"][k]) for k in ("key", "submitted"))
     baseline_version = subprocess.check_output(
-                  [str(args.baseline_python.resolve()), "-Ic", "from importlib.metadata import version; print(version('verimath'))"],
+                  [str(args.baseline_python.absolute()), "-Ic", "from importlib.metadata import version; print(version('verimath'))"],
                   text=True).strip()
     report = {"verimath": version("verimath"), "baseline": baseline_version,
               "platform": platform.platform(), "python": platform.python_version(),

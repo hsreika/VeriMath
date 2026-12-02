@@ -111,7 +111,7 @@ def main():
     parser.add_argument("--baseline-python", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
-    interpreters = {"rc27": str(args.baseline_python.resolve()), "rc28": sys.executable}
+    interpreters = {"rc27": str(args.baseline_python.absolute()), "rc28": sys.executable}
     commands = {}
     for name, python in interpreters.items():
         cmd = [python, "-Im", "verimath"]

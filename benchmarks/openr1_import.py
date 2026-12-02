@@ -136,7 +136,7 @@ def main():
     args = parser.parse_args()
     if len(args.shards) != (1 if args.holdout else 2):
         parser.error("supply shard 19 with --holdout, or shards 0 and 1 for the timed comparison")
-    baseline = [str(args.baseline_python.resolve()), "-Im", "verimath"]
+    baseline = [str(args.baseline_python.absolute()), "-Im", "verimath"]
     assert subprocess.check_output([*baseline, "--version"], text=True).strip() == "verimath 0.1.0-rc.26"
     assert version("verimath") == "0.1.0rc27"
     with TemporaryDirectory() as tmp:

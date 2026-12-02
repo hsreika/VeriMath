@@ -186,7 +186,7 @@ def main():
     parser.add_argument("--baseline-python", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
-    baseline = args.baseline_python.resolve()
+    baseline = args.baseline_python.absolute()
     baseline_version = subprocess.check_output([str(baseline), "-I", "-c",
         "from importlib.metadata import version;print(version('verimath'))"], text=True).strip()
     if baseline_version != "0.1.0rc10":

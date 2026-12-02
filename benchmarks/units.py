@@ -160,7 +160,7 @@ def main():
     parser.add_argument("--baseline-python", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
-    baseline = args.baseline_python.resolve()
+    baseline = args.baseline_python.absolute()
     old_version = subprocess.check_output(
         [str(baseline), "-Ic", "from importlib.metadata import version; print(version('verimath'))"],
         text=True,

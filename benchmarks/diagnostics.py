@@ -67,8 +67,8 @@ def main():
     parser.add_argument("--candidate-python", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
-    base = str(args.baseline_python.resolve())
-    candidate = str(args.candidate_python.resolve())
+    base = str(args.baseline_python.absolute())
+    candidate = str(args.candidate_python.absolute())
     def wheel_version(interpreter):
         return subprocess.check_output([interpreter, "-Ic", "from importlib.metadata import version;print(version('verimath'))"], text=True).strip()
     base_version, candidate_version = map(wheel_version, (base, candidate))
