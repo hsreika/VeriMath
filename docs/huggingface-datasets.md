@@ -30,6 +30,8 @@ print(graded[1]["verdict"]["status"])  # equivalent
 graded.save_to_disk("graded-aqua")
 ~~~
 
+Using this example, RC42 decides 197 of 254 test rationales. RC33 with the standalone adapter decides 105. The later engine also recognizes endings such as `Answer D` and `The correct option is C.`. [Comparison and coverage](../benchmarks/choice-records.md)
+
 By default the inputs are `expected` and `actual`, and the new column is `verdict`. Use `column="grade"` to choose another unused name. Each verdict contains `status`, `equivalent`, `message`, `side`, `offset` and `witness`. A match gives `True`, a difference gives `False`, and a row needing review gives `None`. Check the status and diagnostic before assigning a reward. A missing input column raises an error with its name. A null or non-text value identifies the operand and its zero-based row index. [Verdict statuses and grader settings](python.md) · [Dataset card](https://huggingface.co/datasets/deepmind/aqua_rat)
 
 ## Reuse a graded split

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-rc.42
+
+- Read marked final choices such as `Answer B` and `Answer: Option B`. Choice grading now abstains if an earlier marked choice conflicts with a later declaration, or a preceding directive introduces the choice as an example. [Grammar](docs/semantics.md#single-choice-answers) · [Coverage and benchmarks](benchmarks/choice-records.md)
+
 ## 0.1.0-rc.41
 
 - Add `grade_dataset` for Hugging Face Datasets. It keeps typed verdicts alongside source rows and coordinates concurrent writes to the same local cache. Changing the engine version or rubric computes a fresh result. [Usage](docs/huggingface-datasets.md) · [Field results and timings](benchmarks/dataset-map.md)

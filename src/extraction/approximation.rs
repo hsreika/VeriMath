@@ -140,7 +140,7 @@ pub(super) fn completion_declaration<'a>(
     domain: &Domain,
 ) -> Option<(&'a str, bool)> {
     let allow = allows_approximation(domain);
-    if let Some(value) = declaration(line) {
+    if let Some(value) = declaration(line, domain) {
         if allow && let Some(value) = after_approximately(value) {
             return Some((value, true));
         }
@@ -175,6 +175,7 @@ pub(super) fn approximate_box_history<'a>(context: &'a str, domain: &Domain) -> 
     }
     let context = context.trim_end();
     let (prior, line) = context.rsplit_once('\n').unwrap_or(("", context));
-    (completion_declaration(line, domain) == Some(("", true)) && may_introduce_answer(prior))
-        .then_some(prior)
+    (completion_declaration(line, domain) == Some(("", true))
+        && may_introduce_answer(prior, domain))
+    .then_some(prior)
 }

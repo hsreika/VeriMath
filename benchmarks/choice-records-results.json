@@ -1,0 +1,415 @@
+{
+  "aqua_revision": "33301c6a050c96af81f63cad5562cb5363e88971",
+  "aqua_sha256": {
+    "test": "3bb85756cac23fe0b0aba0b9fd0567a73f075d5aa5511b8bd7499d1cd8dbb4d1",
+    "validation": "99605f7d8e5b322445e6585cf6f1d0144f7e8e6f1e2f99672d40dc53fd3e61f5",
+    "train": "b9e0ee4d72661e3d00002553fb210938f50528b42cc72809fde18b8119c96778"
+  },
+  "platform": "Windows-11-10.0.26200-SP0",
+  "pyarrow": "26.0.1",
+  "engines": {
+    "baseline": {
+      "version": "0.1.0rc41",
+      "python": "3.12.16",
+      "splits": {
+        "test": {
+          "rows": 254,
+          "statuses": {
+            "unsupported_expression": 147,
+            "equivalent": 105,
+            "parse_failure": 2
+          },
+          "mismatches": [],
+          "controlled_rows": 0,
+          "samples_ns": [
+            324400,
+            303200,
+            271200,
+            272400,
+            255700,
+            254500,
+            256400,
+            252700,
+            245200,
+            243000,
+            240700,
+            244300,
+            238500,
+            238200,
+            240200,
+            236400,
+            237900,
+            234900,
+            232200,
+            235400,
+            233400
+          ],
+          "median_ms": 0.243,
+          "p95_ms": 0.3032
+        },
+        "validation": {
+          "rows": 254,
+          "statuses": {
+            "unsupported_expression": 143,
+            "equivalent": 107,
+            "parse_failure": 3,
+            "inconclusive": 1
+          },
+          "mismatches": [],
+          "controlled_rows": 0,
+          "samples_ns": [
+            303400,
+            294700,
+            270000,
+            260300,
+            252700,
+            249200,
+            251100,
+            250700,
+            246400,
+            247500,
+            240500,
+            238800,
+            236800,
+            235200,
+            233700,
+            255200,
+            236200,
+            238800,
+            232900,
+            233000,
+            232600
+          ],
+          "median_ms": 0.2464,
+          "p95_ms": 0.2947
+        },
+        "train": {
+          "rows": 97467,
+          "statuses": {
+            "equivalent": 40903,
+            "unsupported_expression": 55397,
+            "parse_failure": 973,
+            "inconclusive": 185,
+            "not_equivalent": 9
+          },
+          "mismatches": [
+            {
+              "index": 5780,
+              "key": "D",
+              "submitted": "C"
+            },
+            {
+              "index": 19119,
+              "key": "D",
+              "submitted": "C"
+            },
+            {
+              "index": 20946,
+              "key": "C",
+              "submitted": "E"
+            },
+            {
+              "index": 22588,
+              "key": "D",
+              "submitted": "E"
+            },
+            {
+              "index": 42001,
+              "key": "E",
+              "submitted": "D"
+            },
+            {
+              "index": 42167,
+              "key": "D",
+              "submitted": "C"
+            },
+            {
+              "index": 48453,
+              "key": "C",
+              "submitted": "D"
+            },
+            {
+              "index": 52360,
+              "key": "B",
+              "submitted": "C"
+            },
+            {
+              "index": 52973,
+              "key": "E",
+              "submitted": "D"
+            }
+          ],
+          "controlled_rows": 0
+        }
+      }
+    },
+    "candidate": {
+      "version": "0.1.0rc42",
+      "python": "3.12.16",
+      "splits": {
+        "test": {
+          "rows": 254,
+          "statuses": {
+            "equivalent": 197,
+            "unsupported_expression": 55,
+            "inconclusive": 2
+          },
+          "mismatches": [],
+          "controlled_rows": 197,
+          "samples_ns": [
+            422400,
+            415900,
+            405800,
+            384700,
+            376900,
+            377500,
+            373400,
+            369100,
+            366500,
+            417000,
+            370800,
+            387700,
+            373800,
+            369400,
+            372600,
+            364600,
+            368200,
+            374900,
+            371900,
+            368100,
+            363000
+          ],
+          "median_ms": 0.3734,
+          "p95_ms": 0.417,
+          "decision_changes": {
+            "abstain -> equivalent": 94,
+            "equivalent -> abstain": 2
+          }
+        },
+        "validation": {
+          "rows": 254,
+          "statuses": {
+            "unsupported_expression": 60,
+            "equivalent": 192,
+            "inconclusive": 1,
+            "parse_failure": 1
+          },
+          "mismatches": [],
+          "controlled_rows": 192,
+          "samples_ns": [
+            409500,
+            395600,
+            379200,
+            379300,
+            367300,
+            365000,
+            361400,
+            360600,
+            357900,
+            361600,
+            356200,
+            356100,
+            354900,
+            359600,
+            354800,
+            354100,
+            353700,
+            353500,
+            352500,
+            356400,
+            352800
+          ],
+          "median_ms": 0.3579,
+          "p95_ms": 0.3956,
+          "decision_changes": {
+            "abstain -> equivalent": 85
+          }
+        },
+        "train": {
+          "rows": 97467,
+          "statuses": {
+            "equivalent": 66571,
+            "unsupported_expression": 29670,
+            "parse_failure": 548,
+            "inconclusive": 669,
+            "not_equivalent": 9
+          },
+          "mismatches": [
+            {
+              "index": 5780,
+              "key": "D",
+              "submitted": "C"
+            },
+            {
+              "index": 19119,
+              "key": "D",
+              "submitted": "C"
+            },
+            {
+              "index": 20946,
+              "key": "C",
+              "submitted": "E"
+            },
+            {
+              "index": 22588,
+              "key": "D",
+              "submitted": "E"
+            },
+            {
+              "index": 42001,
+              "key": "E",
+              "submitted": "D"
+            },
+            {
+              "index": 42167,
+              "key": "D",
+              "submitted": "C"
+            },
+            {
+              "index": 48453,
+              "key": "C",
+              "submitted": "D"
+            },
+            {
+              "index": 52360,
+              "key": "B",
+              "submitted": "C"
+            },
+            {
+              "index": 52973,
+              "key": "E",
+              "submitted": "D"
+            }
+          ],
+          "controlled_rows": 66580,
+          "decision_changes": {
+            "abstain -> equivalent": 25835,
+            "equivalent -> abstain": 167
+          }
+        }
+      }
+    },
+    "math-verify": {
+      "version": "0.9.0",
+      "python": "3.12.16",
+      "splits": {
+        "test": {
+          "rows": 254,
+          "terminal_letter_check": {
+            "agreed": 162,
+            "decided_without_readable_letter": 6,
+            "abstained": 80,
+            "disagreed": 6
+          },
+          "version": "0.9.0",
+          "samples_ns": [
+            3667800,
+            4026900,
+            3630800,
+            4184700,
+            4011200
+          ],
+          "median_ms": 4.0112,
+          "p95_ms": 4.1847
+        },
+        "validation": {
+          "rows": 254,
+          "terminal_letter_check": {
+            "agreed": 157,
+            "abstained": 78,
+            "disagreed": 8,
+            "decided_without_readable_letter": 11
+          },
+          "version": "0.9.0",
+          "samples_ns": [
+            3527000,
+            3546800,
+            3572900,
+            3592300,
+            3629200
+          ],
+          "median_ms": 3.5729,
+          "p95_ms": 3.6292
+        }
+      }
+    }
+  },
+  "openr1": {
+    "dataset": "open-r1/OpenR1-Math-220k",
+    "revision": "e4e141ec9dea9f8326f4d347be56105859b2bd68",
+    "field": [
+      {
+        "shard": 0,
+        "rows": 11257,
+        "input_sha256": "fcdb5ea28f43290455982362d1dabafa0dda15856dfb0ec835651572f5ef3b27",
+        "output_sha256": [
+          "71c2a20c76246a50c696286bb38d2d91cd2d1a7d7120a96664597d0827b65b87",
+          "71c2a20c76246a50c696286bb38d2d91cd2d1a7d7120a96664597d0827b65b87"
+        ],
+        "changed": []
+      },
+      {
+        "shard": 1,
+        "rows": 11257,
+        "input_sha256": "ec5e14f0e61a77841a06238000844115bc6a2bb65a2c6ba328e5e067863b405f",
+        "output_sha256": [
+          "f343665084bde831b63389689898e8350264a929b74d6c430056e40dc0c68044",
+          "77847ea7dd9c0cc05acc542c71541de98cccdd215e08cfeb1303eabf46bd9f81"
+        ],
+        "changed": [
+          {
+            "line": 3813,
+            "before": "inconclusive",
+            "after": "equivalent",
+            "key": "D",
+            "submitted": "D",
+            "message": "same option label"
+          },
+          {
+            "line": 7821,
+            "before": "inconclusive",
+            "after": "equivalent",
+            "key": "D",
+            "submitted": "D",
+            "message": "same option label"
+          },
+          {
+            "line": 10238,
+            "before": "inconclusive",
+            "after": "equivalent",
+            "key": "C",
+            "submitted": "C",
+            "message": "same option label"
+          },
+          {
+            "line": 11031,
+            "before": "equivalent",
+            "after": "inconclusive",
+            "key": "B",
+            "submitted": "B",
+            "message": "multiple final answer declarations"
+          }
+        ]
+      },
+      {
+        "shard": 19,
+        "rows": 11256,
+        "input_sha256": "127ccd06bd0407020d525702898217284aa3944308e1ff1f35c9b5e8c1463ec1",
+        "output_sha256": [
+          "8347d1b4193ac2af19fedc5ade22e465ac2bb39abe4edf7aafffb2a34160e41c",
+          "ee73077d00db140f408ccba1cdfc764ad09efe3fc9fa9f2802d81fa82933be76"
+        ],
+        "changed": [
+          {
+            "line": 4487,
+            "before": "inconclusive",
+            "after": "equivalent",
+            "key": "C",
+            "submitted": "C",
+            "message": "same option label"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,4 +1,5 @@
 mod approximation;
+mod choices;
 
 use crate::units::Suffix;
 use crate::{Domain, Extraction, Fault, Status};
@@ -15,7 +16,7 @@ const ANSWER_LEADS: &[&str] = &[
     "my answer is",
 ];
 
-fn declaration(line: &str) -> Option<&str> {
+fn declaration<'a>(line: &'a str, domain: &Domain) -> Option<&'a str> {
     let trimmed = line.trim();
     if trimmed.starts_with('#') {
         let indent = &line[..line.len() - line.trim_start().len()];
@@ -28,11 +29,11 @@ fn declaration(line: &str) -> Option<&str> {
     if line.starts_with("**") {
         return markdown_declaration(line);
     }
-    plain_declaration(without_connector(line))
+    plain_declaration(without_connector(line), domain)
 }
 
-fn plain_declaration(line: &str) -> Option<&str> {
-    ANSWER_LEADS.iter().find_map(|lead| {
+fn plain_declaration<'a>(line: &'a str, domain: &Domain) -> Option<&'a str> {
+    let value = ANSWER_LEADS.iter().find_map(|lead| {
         let (head, rest) = line.split_at_checked(lead.len())?;
         if !head.eq_ignore_ascii_case(lead) {
             return None;
@@ -45,7 +46,11 @@ fn plain_declaration(line: &str) -> Option<&str> {
             return Some(rest.strip_prefix(':').unwrap_or(rest).trim());
         }
         None
-    })
+    });
+    match (value, domain) {
+        (None, Domain::Choices(_)) => choices::record(line),
+        _ => value,
+    }
 }
 
 fn without_connector(line: &str) -> &str {
@@ -79,7 +84,7 @@ fn inline_choice<'a>(text: &'a str, line: &'a str, domain: &Domain) -> Option<(&
     if intro.len() == sentence.len() {
         return None;
     }
-    let value = plain_declaration(intro)?;
+    let value = plain_declaration(intro, domain)?;
     // The connector must follow a completed calculation. A second selection,
     // quotation or example on the same line is not evidence for a new choice.
     let result = before.strip_suffix('.')?.trim_end();
@@ -105,7 +110,7 @@ fn inline_choice<'a>(text: &'a str, line: &'a str, domain: &Domain) -> Option<(&
     }
     let start = pos(text, before);
     let history = &text[..start + before.len()];
-    (may_introduce_answer(history) && may_introduce_answer(&text[..start]))
+    (may_introduce_answer(history, domain) && may_introduce_answer(&text[..start], domain))
         .then_some((value, history))
 }
 
@@ -172,7 +177,7 @@ fn already_answered(context: &str, domain: &Domain) -> bool {
                 if tail.starts_with("**") {
                     markdown_declaration(tail)
                 } else {
-                    plain_declaration(tail)
+                    plain_declaration(tail, domain)
                 }
             })
         });
@@ -216,12 +221,12 @@ fn disclaims_answer(word: &str) -> bool {
 
 // A new answer sentence cannot complete a request to withhold, guess or illustrate
 // the next value. Read past a pending answer heading to check the preceding line.
-fn may_introduce_answer(prior: &str) -> bool {
+fn may_introduce_answer(prior: &str, domain: &Domain) -> bool {
     let last = prior
         .lines()
         .rev()
         .map(str::trim)
-        .find(|line| !line.is_empty() && declaration(line) != Some(""));
+        .find(|line| !line.is_empty() && declaration(line, domain) != Some(""));
     last.is_none_or(|line| {
         if matches!(line, r"\]" | r"\)" | "$$") {
             return true;
@@ -295,6 +300,16 @@ fn qualified_intro(context: &str) -> bool {
 
 fn ambiguous(message: &'static str) -> Fault {
     Fault::new(Status::Inconclusive, message)
+}
+
+fn check_answer_history(prior: &str, domain: &Domain, at: usize) -> Result<(), Fault> {
+    if already_answered(prior, domain) {
+        return Err(ambiguous("multiple final answer declarations").at(at));
+    }
+    if matches!(domain, Domain::Choices(_)) && choices::qualified_history(prior, domain) {
+        return Err(ambiguous("choice follows a qualified introduction").at(at));
+    }
+    Ok(())
 }
 
 fn pos(input: &str, slice: &str) -> usize {
@@ -444,9 +459,12 @@ fn boxed_completion<'a>(
         );
     }
     let (prior, line) = context.rsplit_once('\n').unwrap_or(("", context));
+    let choice_heading = matches!(domain, Domain::Choices(_))
+        && declaration(line, domain).is_some_and(|value| choices::payload(value).is_empty());
     let inline = inline_choice(context, line, domain)
         .and_then(|(value, history)| value.is_empty().then_some(history));
     if approximate_history.is_none()
+        && !choice_heading
         && markdown_declaration(line.trim()).is_some_and(|payload| !payload.is_empty())
     {
         return Err(
@@ -455,15 +473,17 @@ fn boxed_completion<'a>(
     }
     // "The probability is" immediately before the box introduces this value.
     // A completed line or an earlier assertion in the same sentence still counts.
-    let history = approximate_history
-        .or(inline)
-        .unwrap_or_else(|| if boxed_subject(line) { prior } else { context });
-    if already_answered(history, domain) {
-        return Err(ambiguous("multiple final answer declarations").at(box_offset));
-    }
+    let history = approximate_history.or(inline).unwrap_or_else(|| {
+        if choice_heading || boxed_subject(line) {
+            prior
+        } else {
+            context
+        }
+    });
+    check_answer_history(history, domain, box_offset)?;
     if matches!(domain, Domain::Choices(_))
         && inline.is_none()
-        && !(line.trim().is_empty() || declaration(line) == Some(""))
+        && !(line.trim().is_empty() || choice_heading)
     {
         return Err(
             ambiguous("expected a single final choice on its own answer line").at(box_offset),
@@ -476,7 +496,7 @@ fn boxed_completion<'a>(
         .next_back()
         .unwrap_or("")
         .trim_start();
-    if markdown_declaration(intro) == Some("") {
+    if markdown_declaration(intro) == Some("") || choice_heading {
         return Ok(answer);
     }
     let before = before.trim_end();
@@ -648,7 +668,7 @@ pub(crate) fn extract<'a>(
         return Err(ambiguous("unfinished code fence in final text").at(pos(input, s) + offset));
     }
     if let Some(i) = s.rfind(r"\boxed{") {
-        let s = if last.trim_start().starts_with('#') && declaration(last).is_some() {
+        let s = if last.trim_start().starts_with('#') && declaration(last, domain).is_some() {
             without_closing_hashes(s)
         } else {
             s
@@ -669,10 +689,8 @@ pub(crate) fn extract<'a>(
         let lead = s[..start].trim_end();
         let (prior, intro) = lead.rsplit_once('\n').unwrap_or(("", lead));
         if let Some(("", approximate)) = completion_declaration(intro, domain) {
-            if already_answered(prior, domain) {
-                return Err(ambiguous("multiple final answer declarations").at(pos(input, line)));
-            }
-            if approximate && !may_introduce_answer(prior) {
+            check_answer_history(prior, domain, pos(input, line))?;
+            if approximate && !may_introduce_answer(prior, domain) {
                 return Err(
                     ambiguous("approximate answer follows a qualified introduction")
                         .at(pos(input, line)),
@@ -702,17 +720,18 @@ pub(crate) fn extract<'a>(
         if answer.is_empty() {
             return Err(ambiguous("answer declaration has no value").at(pos(input, last.trim())));
         }
-        if already_answered(prior, domain) {
-            return Err(
-                ambiguous("multiple final answer declarations").at(pos(input, last.trim_start()))
-            );
-        }
-        if approximate && !may_introduce_answer(prior) {
+        check_answer_history(prior, domain, pos(input, last.trim_start()))?;
+        if approximate && !may_introduce_answer(prior, domain) {
             return Err(
                 ambiguous("approximate answer follows a qualified introduction")
                     .at(pos(input, answer)),
             );
         }
+        let answer = if matches!(domain, Domain::Choices(_)) {
+            choices::payload(answer)
+        } else {
+            answer
+        };
         return strict(input, declared_value(answer, domain), units);
     }
     strict(input, s.trim(), units)

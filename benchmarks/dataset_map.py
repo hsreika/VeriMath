@@ -100,7 +100,7 @@ def aqua(path, work):
     rotate = str.maketrans("ABCDE", "BCDEA")
     changed = source.add_column("rotated", [k.translate(rotate) for k in source["correct"]])
     controls = grade_dataset(changed, **{**options, "expected": "rotated"})
-    marker = re.compile(r"(?i:\banswer(?:\s+is)?\s*:?\s*)\(?([A-E])\)?\.?\s*$")
+    marker = re.compile(r"(?<!\w)([A-E])\)?\.?\s*\Z")
     for original, control in zip(graded, controls, strict=True):
         verdict = original["verdict"]
         if verdict["equivalent"] is None:

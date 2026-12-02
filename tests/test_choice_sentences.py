@@ -60,3 +60,38 @@ def test_sentence_boundaries_leave_source_offsets_and_input_limits_intact():
     many = ("v. " * 12000) + "We obtain 2. Therefore, the answer is B."
     assert Verifier(completion=True, choices="AB").verify("B", many).equivalent
     assert Verifier(completion=True, choices="AB", input_bytes=1000).verify("B", many).status == "resource_limit_exceeded"
+
+
+def test_marked_choice_records_preserve_the_submitted_label():
+    grader = Verifier(choices="ABCDE", completion=True)
+    answers = ["ANSWER B", "Answer is (B).", "Answer :B", "Answer = B", "Answer: Option B",
+               "correct choice is B", "Correct Answer B", r"The correct option is \(\boxed{B}\).",
+               r"Answer: Option \boxed{B}", "Answer choice B", "Therefore, correct option: B"]
+    for text in answers:
+        actual = "24 ÷ 3 = 8\n" + text
+        assert grader.verify("B", actual).equivalent is True
+        assert grader.prepare("A").verify(actual).equivalent is False
+        assert grader.verify(text, "B").side == "expected"
+    bad = "résultat = 2\nCorrect option is Z."
+    failure = grader.verify("B", bad)
+    assert (failure.status, failure.side, failure.offset) == ("unsupported_expression", "actual", bad.encode().index(b"Z"))
+    assert Verifier(completion=True).verify("2", "Answer = 2").equivalent is None
+    assert Verifier(extraction="final_line", choices="ABC").verify("B", "Answer B").equivalent is None
+
+
+def test_choice_records_cannot_override_a_prior_answer_or_a_directive():
+    grader = Verifier(choices="ABCD", completion=True)
+    last_lines = ["Answer is B", "Final answer: Option B", r"The correct option is \boxed{B}",
+                  "### Final Answer\nB", "Answer:\n\\[\nB\n\\]"]
+    for prior in ["Answer A", "I checked. Correct option is A.", "Answer = A or C", "Answer choice B",
+                  "For example:", "Do not use the next answer.", "Here is a hypothetical example:"]:
+        for last in last_lines:
+            result = grader.verify("B", prior + "\n" + last)
+            assert (result.status, result.side) == ("inconclusive", "actual"), (prior, last, result)
+    rows = ["Answer AB", "Answer B or C", "Answer B if X holds", "Answering B",
+            "Option B", "Working.\nB", "~~~text\nAnswer B", "Answer = B + C"]
+    assert make_reward(choices="ABCD")(rows, ["B"] * len(rows)) == [None] * len(rows)
+    for prior in ["Answer all questions.", "D is incorrect.", "The temperature is below freezing.",
+                  "21 minutes approximately", "For example, 2 × 4 is 8."]:
+        assert grader.verify("B", prior + "\nThe correct choice is B.").equivalent is True
+    assert grader.verify("B", "<think>Answer A</think>\nAnswer B").equivalent is True

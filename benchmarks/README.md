@@ -1,5 +1,7 @@
 # VeriMath benchmarks
 
+RC42 recognized 92 additional final choices on net across the 254 AQuA test rationales. The comparison includes a separate validation split, all 97,467 training rationales, nine reviewed label disagreements and three full OpenR1 generation shards. [Choice extraction and timings](choice-records.md)
+
 Mapping a disk-backed Hugging Face Dataset took 62.25 ms for 5,276 GSM8K responses in one-worker batches and 179.81 ms row by row. The same adapter was checked on all 254 annotated AQuA test rationales. [Timings, coverage and cache checks](dataset-map.md)
 
 Checking supplied correctness labels found 85 false rewards when a one-unit tolerance was applied across the archived GSM8K responses. The same command located two incorrect penalties under previously reviewed OpenR1 keys. [Comparison and recording](check-labels.md)
