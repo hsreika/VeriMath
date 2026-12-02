@@ -2,6 +2,8 @@
 
 ## Current source build
 
+RC45 grades metric areas. On 58 OpenR1 responses to questions that specified the unit, it made 53 exact comparisons with the supplied keys. One stored key omits a second area compatible with the written dimensions. [Evaluation, calculations and recording](../benchmarks/metric-area.md)
+
 The standalone HTML checker and browser module run the Rust engine in Chromium, Firefox and WebKit. Each engine matched all verdicts and diagnostics from the native CLI on 5,276 archived responses. [Browser quick start](browser.md) · [Timings and recording](../benchmarks/browser-grading.md)
 
 A review of all 26 disagreements in the 500-question rational sample found eight correct final answers that exact agreement with the stored key would reject. Eleven questions remain outside binary scoring. [Calculations, reviewed cases and recording](../benchmarks/rational-key-review.md)

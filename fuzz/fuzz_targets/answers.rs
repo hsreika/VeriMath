@@ -36,7 +36,16 @@ fuzz_target!(|data: &[u8]| {
             gsm8k,
         )
     });
-    for grader in [completion, final_line, gsm8k] {
+    static AREA: OnceLock<Verifier> = OnceLock::new();
+    let area = AREA.get_or_init(|| {
+        let config = Config {
+            extraction: Extraction::Completion,
+            cache_size: 0,
+            ..Config::default()
+        };
+        Verifier::with_unit(config, "cm²", None, true).unwrap()
+    });
+    for grader in [completion, final_line, gsm8k, area] {
         let result = grader.verify("1", s);
         if let Some(offset) = result.offset {
             assert_eq!(result.side, Some("actual"));

@@ -4,6 +4,7 @@ use crate::{Budget, Fault, Status, algebra::Q, tolerance::Magnitude};
 pub(crate) enum Dimension {
     Time,
     Length,
+    Area,
     Mass,
     Volume,
     Dimensionless,
@@ -12,13 +13,38 @@ pub(crate) enum Dimension {
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Unit {
     /// Scale in the smallest supported unit (percent for dimensionless values).
-    Scaled(Dimension, u32),
+    Scaled(Dimension, u64),
     Degrees,
     Radians,
 }
 
+fn strip_square_power(text: &str) -> Option<&str> {
+    text.strip_suffix('²')
+        .or_else(|| text.strip_suffix("^2"))
+        .or_else(|| text.strip_suffix("^{2}"))
+}
+
 impl Unit {
+    fn squared(self) -> Option<Self> {
+        match self {
+            Self::Scaled(Dimension::Length, scale) => {
+                Some(Self::Scaled(Dimension::Area, scale * scale))
+            }
+            _ => None,
+        }
+    }
+
     pub(crate) fn parse(name: &str) -> Option<Self> {
+        if let Some(length) = name
+            .strip_prefix("square ")
+            .or_else(|| strip_square_power(name))
+        {
+            return Self::simple(length)?.squared();
+        }
+        Self::simple(name)
+    }
+
+    fn simple(name: &str) -> Option<Self> {
         use Dimension::*;
         let (dimension, scale) = match name {
             "ms" | "millisecond" | "milliseconds" => (Time, 1),
@@ -102,13 +128,16 @@ impl<'a> Suffix<'a> {
             return Ok(text);
         }
         let s = text.trim_end();
-        let (before, word) = if let Some(before) = s
+        // TeX can place the exponent outside the unit command, as in \mathrm{cm}^{2}.
+        let stem = strip_square_power(s);
+        let label = stem.unwrap_or(s).trim_end();
+        let (before, word) = if let Some(before) = label
             .strip_suffix(r"^{\circ}")
-            .or_else(|| s.strip_suffix(r"^\circ"))
-            .or_else(|| s.strip_suffix('°'))
+            .or_else(|| label.strip_suffix(r"^\circ"))
+            .or_else(|| label.strip_suffix('°'))
         {
-            (before, &s[before.len()..])
-        } else if let Some(end) = s.strip_suffix('}') {
+            (before, &label[before.len()..])
+        } else if let Some(end) = label.strip_suffix('}') {
             let Some((command, body)) = end.rsplit_once('{') else {
                 return Ok(text);
             };
@@ -119,17 +148,23 @@ impl<'a> Suffix<'a> {
                 return Ok(text);
             };
             (before, body.trim().trim_start_matches('~').trim_start())
-        } else if let Some(before) = s
+        } else if let Some(before) = label
             .strip_suffix(r"\%")
-            .or_else(|| s.strip_suffix(['%', '％']))
+            .or_else(|| label.strip_suffix(['%', '％']))
         {
-            (before, &s[before.len()..])
+            (before, &label[before.len()..])
         } else {
-            let before =
-                s.trim_end_matches(|c: char| c.is_ascii_alphabetic() || matches!(c, 'µ' | 'μ'));
-            (before, &s[before.len()..])
+            let prefix =
+                label.trim_end_matches(|c: char| c.is_ascii_alphabetic() || matches!(c, 'µ' | 'μ'));
+            let before = prefix.strip_suffix("square ").unwrap_or(prefix);
+            (before, &label[before.len()..])
         };
-        let Some(unit) = Unit::parse(word) else {
+        let unit = if stem.is_some() {
+            Unit::simple(word).and_then(Unit::squared)
+        } else {
+            Unit::parse(word)
+        };
+        let Some(unit) = unit else {
             return Ok(text);
         };
         let offset = word.as_ptr() as usize - self.input.as_ptr() as usize;

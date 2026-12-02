@@ -66,9 +66,10 @@ def test_unit_binding_and_original_offsets():
         r"$2 \times \boxed{45} \text{min}$",
         r"\boxed{45} or \boxed{1} hours",
         r"\boxed{45}\text{oops} min",
-        "45 m²",
+        "45 m³",
     ]:
         assert g.verify("45", invalid).equivalent is None, invalid
+    assert g.verify("45", "45 m²").equivalent is False
     for ctor in (
         {"unit": "ounces"},
         {"unit": "KM"},
@@ -85,6 +86,7 @@ def test_all_scale_pairs_against_rational_factors():
     for factors in (
         {"ms": Fraction(1, 1000), "s": 1, "min": 60, "h": 3600, "d": 86400},
         {"µm": Fraction(1, 10**6), "mm": Fraction(1, 1000), "cm": Fraction(1, 100), "m": 1, "km": 1000},
+        {"μm²": Fraction(1, 10**12), "mm²": Fraction(1, 10**6), "cm²": Fraction(1, 10**4), "m²": 1, "km²": 10**6},
         {"mg": Fraction(1, 1000), "g": 1, "kg": 1000},
         {"mL": Fraction(1, 1000), "L": 1},
     ):
@@ -95,6 +97,32 @@ def test_all_scale_pairs_against_rational_factors():
                     key = str(Fraction(n) * scale / basis)
                     assert g.verify(key, f"{n} {name}").equivalent is True
                     assert g.verify(key, f"{n + 1} {name}").equivalent is False
+
+
+def test_metric_area_spelling_dimensions_and_offsets():
+    grade = Verifier(unit="square centimeters", completion=True, require_unit=True).prepare("1")
+    for candidate in [
+        "100 mm²", "100 square millimetres", r"100 \mathrm{mm}^{2}",
+        r"100 \text{mm^2}", r"Thus \(\boxed{.0001}\) square meters.",
+        r"Final answer: $\boxed{.0001}\,\text{ m}^2$",
+    ]:
+        assert grade.verify(candidate).equivalent is True, candidate
+    assert grade.verify("1 mm²").equivalent is False
+    assert grade.verify("1").equivalent is None
+    actual = "答\n" + r"Final answer: $\boxed{1}\,\mathrm{cm}$"
+    result = grade.verify(actual)
+    assert (result.equivalent, result.side, result.offset) == (False, "actual", actual.encode().index(b"cm"))
+    for invalid in ["1 cm^3", "1 cm²/s", "1 cm²²", "1 square square meters", "1 square kg",
+                    r"\boxed{1 cm²} m²", r"do not submit \boxed{1} square centimeters.",
+                    r"\boxed{1} yuan per square meter.", "1/0 cm", "1+2 cm²"]:
+        assert grade.verify(invalid).equivalent is None, invalid
+    for label in ["s²", "square kg", "m^3", "cm²²"]:
+        with pytest.raises(ValueError):
+            Verifier(unit=label)
+    assert Verifier(unit="cm²", abs_tol=".01").verify("1", "101 mm²").equivalent is True
+    assert Verifier(unit="cm²", abs_tol=".01").verify("1", "101.00001 mm²").equivalent is False
+    assert Verifier(unit="µm²", bits=16).verify("1", "1 km²").status == "resource_limit_exceeded"
+    assert Verifier(variable="m").verify("m^2", "m*m").equivalent is True
 
 
 def test_angle_conversion_and_label_policy():

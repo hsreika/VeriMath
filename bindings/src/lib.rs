@@ -290,7 +290,7 @@ impl PyVerifier {
                 .transpose()?;
             let unit = unit
                 .map(|s| {
-                    if s.len()? > 16 {
+                    if s.len()? > 32 {
                         return Err(PyValueError::new_err("unknown declared unit"));
                     }
                     s.to_str()

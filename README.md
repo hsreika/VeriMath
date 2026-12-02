@@ -103,6 +103,7 @@ The public quick start installs RC33. It includes exact fractions, square roots 
 | Factored polynomial products and TeX-sized parentheses | RC38 for products, RC39 for sized groups | [Compare factored forms](docs/semantics.md#factored-polynomials) |
 | Validate rewards against independent labels | RC40 | [Check a grader](docs/cli.md#check-a-grader-against-reviewed-answers) |
 | Degree and radian conversion | RC43 | [Grade angles](docs/python.md#grading-angles) |
+| Metric area conversion | RC45 | [Grade areas](docs/python.md#grading-areas) |
 
 To install the source build, check out this repository and run `python -m pip install .` with Rust and a native linker available. For the standalone Rust CLI, use `cargo install --path . --locked`. Signed-in GitHub users can also download wheels from successful main CI runs. [Main builds](https://github.com/hsreika/VeriMath/actions/workflows/ci.yml?query=branch%3Amain)
 

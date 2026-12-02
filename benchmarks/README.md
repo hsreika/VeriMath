@@ -1,5 +1,7 @@
 # VeriMath benchmarks
 
+An area rubric graded 53 of 58 original geometry responses, including 38 with explicit area labels that the default parser left ungraded. One box problem admits two different surface areas under its written equations. [Results, calculations and timing](metric-area.md)
+
 The offline browser checker returned its first verdict in 20–110 ms across three desktop engines. All three matched the native CLI on 5,276 GSM8K responses. [Browser measurements and recording](browser-grading.md)
 
 A question-by-question review found eight correct submissions among 26 numerical disagreements with OpenR1 keys. Three constructed answers received credit for repeating defective keys. [Calculations, benchmark and recording](rational-key-review.md)

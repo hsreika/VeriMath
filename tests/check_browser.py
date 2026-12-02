@@ -57,6 +57,11 @@ def check_file(browser, checker):
         verdict = page.locator("#verdict")
         expect(verdict).to_have_text("Equivalent")
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        page.get_by_label("Load an example").select_option("area")
+        expect(verdict).to_have_text("Equivalent")
+        page.get_by_label("Submitted answer").fill("10000 cm")
+        page.get_by_role("button", name="Check answer").click()
+        expect(verdict).to_have_text("Different")
         for example, title in [("choice", "Different"), ("conflict", "Needs review"), ("angle", "Equivalent")]:
             page.get_by_label("Load an example").select_option(example)
             expect(verdict).to_have_text(title)

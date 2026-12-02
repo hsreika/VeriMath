@@ -61,7 +61,7 @@
   <main>
     <div class="intro"><h1>Answer checker</h1>
       <div><label for="example">Load an example</label>
-        <select id="example"><option value="fraction">Equivalent fractions</option><option value="angle">Angle conversion</option><option value="choice">A different choice</option><option value="conflict">Conflicting answers</option><option value="custom" hidden>Custom input</option></select>
+        <select id="example"><option value="fraction">Equivalent fractions</option><option value="angle">Angle conversion</option><option value="area">Area conversion</option><option value="choice">A different choice</option><option value="conflict">Conflicting answers</option><option value="custom" hidden>Custom input</option></select>
       </div>
     </div>
     <div class="workspace">
@@ -96,7 +96,8 @@ const element = id => document.getElementById(id);
 const form = element("checker");
 const examples = {
     fraction: ["1/2", "0.5", "auto", "strict"],
-    angle: ["60°", "(pi/3) rad", "unit", "strict"],
+    angle: ["60°", "(pi/3) rad", "unit", "strict", "deg"],
+    area: ["1 m²", "10000 cm²", "unit", "strict", "m²"],
     choice: ["B", "The correct answer is C", "choices", "completion"],
     conflict: ["3", "Final answer: 2\nFinal answer: 3", "auto", "completion"],
 };
@@ -156,7 +157,7 @@ try {
         const example = examples[event.target.value];
         if (!example) return;
         [element("expected").value, element("actual").value, element("kind").value, element("extraction").value] = example;
-        element("unit").value = "deg";
+        element("unit").value = example[4] ?? "deg";
         element("requiredUnit").checked = true;
         element("tolerance").value = "";
         element("choices").value = "ABCDE";

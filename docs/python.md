@@ -591,3 +591,19 @@ True
 ~~~
 
 If the question specifies a unit for bare numbers, declare it and omit `require_unit`. A bare `pi/3` then denotes π/3 in that unit. Angles are measured on the real line, so an extra full turn changes the answer. [Mixed conventions in real responses](../benchmarks/angle-units.md)
+
+### Grading areas
+
+In RC45, choose the area unit requested by the question. One square meter contains 10,000 square centimeters. An answer in centimeters alone has the wrong dimension. With a required label, a bare number needs review.
+
+~~~pycon
+>>> from verimath import Verifier
+>>> area = Verifier(unit="square meters", require_unit=True).prepare("1")
+>>> [area.verify(value).status for value in ("10000 cm²", "100 cm²", "10000 cm", "1")]
+['equivalent', 'not_equivalent', 'not_equivalent', 'inconclusive']
+>>> Verifier(unit="cm²", completion=True).verify("22", r"Thus \(\boxed{22}\) square centimeters.").equivalent
+True
+
+~~~
+
+Use `abs_tol` when the question allows an absolute error. A tolerance of `".01"` with `unit="m²"` permits a difference of exactly 100 cm². [Area grammar](semantics.md#physical-quantities) · [Measured coverage](../benchmarks/metric-area.md)

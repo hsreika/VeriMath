@@ -163,6 +163,7 @@ Use a declared unit to grade a single supported numerical magnitude. A bare key 
 | --- | --- | --- |
 | Time | `ms`, `s`, `min`, `h`, `d` | 1 s = 1000 ms, 1 min = 60 s, 1 h = 60 min, 1 d = 24 h |
 | Length | `µm` or `μm`, `mm`, `cm`, `m`, `km` | 1 mm = 1000 µm, 1 cm = 10 mm, 1 m = 100 cm, 1 km = 1000 m |
+| Area (RC45) | `µm²` or `μm²`, `mm²`, `cm²`, `m²`, `km²` | 1 cm² = 100 mm², 1 m² = 10,000 cm², 1 km² = 1,000,000 m² |
 | Mass | `mg`, `g`, `kg` | 1 g = 1000 mg, 1 kg = 1000 g |
 | Volume | `mL` or `ml`, `L` or `l` | 1 L = 1000 mL |
 | Plane angle (RC43) | `deg`, `°`, `rad` | 180° = π rad |
@@ -171,7 +172,9 @@ Degree labels include `degree`, `degrees`, `^\circ` and `^{\circ}`. Radian label
 
 Lowercase singular and plural English names work, including *metre* and *litre* spellings. Unit symbols are case sensitive. [NIST metric prefixes](https://www.nist.gov/pml/owm/metric-si-prefixes) · [NIST units accepted for use with SI](https://www.nist.gov/pml/special-publication-330/sp-330-section-4)
 
-Put one label after the magnitude, inside the final box or directly after it. A label may be plain text or enclosed in `\text{...}` or `\mathrm{...}`. Write a space in a slash fraction such as `3/4 h`, or use `\frac{3}{4}\,\mathrm{h}`. Group arithmetic before appending a unit, as in `(1 - 1/4) h`. Multiple-unit quantities such as `1 h 30 min`, compound units, powers of units and unknown labels are outside this grammar. The parser reads units only in the explicitly selected quantity domain.
+Area labels accept a supported metric length with `²`, `^2` or `^{2}`, or a name such as `square centimeters`. TeX may put the exponent after the unit command, as in `\mathrm{cm}^{2}`. Squaring the exact linear scale gives the conversion factor. With ordinary algebra and the variable `m`, `m^2` still denotes a polynomial. [NIST area units](https://www.nist.gov/pml/owm/metric-si/si-units-area)
+
+Put one label after the magnitude, inside the final box or directly after it. A label may be plain text or enclosed in `\text{...}` or `\mathrm{...}`. Write a space in a slash fraction such as `3/4 h`, or use `\frac{3}{4}\,\mathrm{h}`. Group arithmetic before appending a unit, as in `(1 - 1/4) h`. Multiple-unit quantities such as `1 h 30 min`, compound rates, other unit powers and unknown labels are outside this grammar. The parser reads units only in the explicitly selected quantity domain.
 
 RC22 also supports two scales for dimensionless answers. With `unit="ratio"`, an unlabelled number is a ratio. With `unit="percent"` or `unit="%"`, an unlabelled number counts hundredths. The labels `%`, `\%`, `％` and `percent` all denote one hundredth, and `ratio` denotes one. The same scale applies to a bare key, a bare submission and the absolute tolerance. The quantity grammar accepts a single suffix on a magnitude and uses exact rational conversion before comparison. A bare number's size carries no information about its scale. A percent increase, a relative-error tolerance and an absolute difference in percentage points are distinct rubrics. [Examples](python.md#grading-percentages-and-ratios)
 
