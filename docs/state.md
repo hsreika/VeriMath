@@ -2,6 +2,8 @@
 
 ## Current source build
 
+The veRL 0.9.1 reward example runs with the public RC14 wheel. It checks terminal token scores and diagnostics through the configured CPU reward manager. [Setup](verl.md) · [OpenR1 results](../benchmarks/verl-rewards.md)
+
 RC22 CI produces Linux wheels for x86-64 and ARM64 with a glibc 2.17 minimum. The native runners installed each wheel offline on CPython 3.10 through 3.15 and checked all 92 labelled corpus rows on every interpreter. [Measured installation times and recording](../benchmarks/README.md#offline-installation-on-linux)
 
 RC22 grades percentages and ratios using the scale from each question. It decided 24 of 25 reviewed answers and rejected 48 of 50 constructed scale errors. The remaining responses stayed ungraded. Both default CLIs gave byte-identical output on 3,048 earlier rows, and the updated native target completed 50,000 AddressSanitizer fuzz inputs. [Reproduction, timings and recording](../benchmarks/percentages.md)
@@ -71,6 +73,6 @@ RC3 corrects a completion-grading false positive found by checking the shipped R
 2. Obtain a second independent review of the natural disagreements in the rational and mixed-math evaluations. Prioritize units, rounded keys and questions where the key denotes a different quantity from the submitted number. [Rational review](../benchmarks/absolute-tolerance.md)
 3. Evaluate a TeXForm frontend if wider TeX coverage justifies a second grammar layer.
 4. Investigate a separate free-threaded Python build if downstream users need it.
-5. Validate the deployment-specific veRL reward manager if a training deployment is selected.
+5. Validate distributed veRL reward workers and training behavior when a deployment is selected. The in-process CPU reward manager has a reproducible integration check. [Tested configuration](verl.md)
 
 The source repository is public at [hsreika/VeriMath](https://github.com/hsreika/VeriMath). Registry publication remains a separate release decision.

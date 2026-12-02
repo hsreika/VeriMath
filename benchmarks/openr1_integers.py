@@ -73,6 +73,34 @@ def select(shard):
     raise RuntimeError(f"insufficient eligible integer answers: {counts}")
 
 
+def reviewed_predictions(shard):
+    """Read the 24 reviewed single-answer completions and verify their provenance."""
+    with shard.open("rb") as source:
+        digest = hashlib.sha256()
+        for chunk in iter(lambda: source.read(1024 * 1024), b""):
+            digest.update(chunk)
+    if digest.hexdigest() != SHARD_SHA256:
+        raise ValueError("unexpected source shard")
+    manifest = json.loads((HERE / "openr1-integers.json").read_text())
+    needed = {r["index"]: r for r in manifest["rows"] if not r["withheld"]}
+    reviewed = []
+    for index, row in enumerate(shard_rows(shard)):
+        saved = needed.pop(index, None)
+        if saved is None:
+            continue
+        gen = saved["generation"]
+        answer = row["generations"][gen]
+        values = integers(row["answer"], answer)
+        if values is None or describe(index, row, gen, values) != saved:
+            raise ValueError(f"row {index} differs from the reviewed pair")
+        reviewed.append((saved["uuid"], row["answer"], answer, values[0] == values[1]))
+        if not needed:
+            break
+    if needed or len(reviewed) != 24 or sum(row[3] for row in reviewed) != 12:
+        raise ValueError("expected 12 reviewed matches and 12 reviewed mismatches")
+    return reviewed
+
+
 def replay(manifest, shard):
     from verimath import Verifier
     if (manifest["dataset"], manifest["revision"], manifest["split"]) != (DATASET, REVISION, "all/train"):

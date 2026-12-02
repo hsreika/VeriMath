@@ -133,13 +133,21 @@ The released wheel also accepts the answer type supplied by a question. `Verifie
 
 ## Use in evaluation
 
-With the RC21 source build, add math grades to an existing Inspect AI log in one command. Incorrect answers count toward accuracy. Unsupported submissions stay visible as unscored samples.
+### veRL
+
+With veRL 0.9.1, point the reward manager at the example callback to grade rollouts with the public RC14 wheel. Each score carries its verdict, including whether an explicit fallback supplied the reward. [Configure veRL and run the CPU check](docs/verl.md)
+
+### Inspect AI
+
+With a source build from RC21 or later, add math grades to an existing Inspect AI log in one command. Incorrect answers count toward accuracy. Unsupported submissions stay visible as unscored samples.
 
 ~~~sh
 inspect score original.eval --scorer verimath/math_answer --model mockllm/model --action append --output-file graded.eval
 ~~~
 
 [Install the optional scorer and try a three-answer log](docs/inspect.md) · [Timings on 24 reviewed OpenR1 answers](benchmarks/inspect-saved-eval.md)
+
+### TRL
 
 The wheel includes a reward function for TRL. Pass it to `GRPOTrainer(reward_funcs=...)` and add a `ground_truth` column to your dataset. Try the callback directly with the same inputs the trainer supplies.
 
@@ -153,6 +161,8 @@ assert reward(completions=["0.5", "2", "x/x"], ground_truth=["1/2"] * 3) == [1.0
 The callback accepts text and conversational completions, preserves rollout order, and splits large batches within the verifier's byte and pair limits. The default policy raises on invalid references and operational failures. Supply `on_ungraded` to choose another mapping. [Reward example](examples/trl_reward.py)
 
 In a one-step CPU run with TRL 1.19.0, a single reward function and group centering, the correct and incorrect answers received advantages of +0.5 and −0.5. The undefined answer received zero advantage. The smoke test builds a tiny model locally and supplies fixed completions to exercise reward handling and the optimizer. [Runnable trainer example](examples/trl_cpu_smoke.py) · [Reproduction commands](CONTRIBUTING.md)
+
+## Field results
 
 On 64 first-generation OpenR1 responses sampled across the default training split, both the released RC14 wheel and the RC18 build decided 25. All 25 decisions agreed with the prior review, including its one labelled mismatch. The other 39 comprised 11 known matches and 28 pairs without a correctness label. The verifier used option labels when the question supplied them. [Results and sampling limits](benchmarks/README.md#stratified-openr1-review)
 

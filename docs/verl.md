@@ -1,0 +1,46 @@
+# Grade a veRL rollout
+
+Use VeriMath as a file-based reward function for veRL 0.9.1’s `naive` reward manager. Each model response goes through completion extraction. The answer key uses strict parsing. The example works with the public RC14 wheel. [Reward callback](../examples/verl_reward.py) · [veRL reward function configuration](https://verl.readthedocs.io/en/latest/preparation/reward_function.html)
+
+## Connect an existing run
+
+Install VeriMath in the Python environment on each reward worker. Save `examples/verl_reward.py` at a path every worker can read. Add these overrides to your veRL training command, replacing the example path with yours.
+
+~~~sh
+reward.reward_manager.name=naive \
+reward.custom_reward_function.path=/shared/verl_reward.py \
+reward.custom_reward_function.name=compute_score
+~~~
+
+Supply the key as text in `reward_model.ground_truth`. For a key of `"1/2"`, a response ending with `Final answer: 0.5` on its own line earns credit. A terminal `\boxed{0.5}` also works. An exact match earns 1.0. A definite difference earns 0.0.
+
+For a run with a single multiple-choice rubric, add `+reward.custom_reward_function.reward_kwargs.choices=ABCD`. The same configuration accepts `variable` and `answer_type`. The callback takes its rubric from the run configuration. It ignores optional rollout metadata. [Supported answer types](python.md#declaring-the-answer-type)
+
+## Decide how to handle ungraded answers
+
+By default the callback raises when a submission cannot be graded. veRL builds a numeric tensor and requires a score for each completed response. If your training objective assigns an ungraded submission zero reward, opt in with this override.
+
+~~~sh
++reward.custom_reward_function.reward_kwargs.ungraded_score=0.0
+~~~
+
+| Submission for key `1` | Reward with that override | `verimath_status` | `verimath_decided` |
+| --- | ---: | --- | --- |
+| `1.0` | 1.0 | `equivalent` | true |
+| `2` | 0.0 | `not_equivalent` | true |
+| `x/x` | 0.0 | `unsupported_expression` | false |
+
+The fallback accepts a finite number from 0 through 1. That value participates in the training objective. An invalid key, an exhausted work budget or another operational failure raises even with the fallback enabled. The manager returns the decision flag and status in `reward_extra_info` for separate counting.
+
+## Run the CPU check
+
+From a checkout, use a fresh Python 3.12 environment. Install the public wheel and the pinned CPU dependencies, then run the manager without downloading a model.
+
+~~~sh
+python -m pip install --no-index -f https://github.com/hsreika/VeriMath/releases/expanded_assets/v0.1.0-rc.14 verimath==0.1.0rc14
+python -m pip install torch==2.11.0 --index-url https://download.pytorch.org/whl/cpu
+python -m pip install verl==0.9.1 transformers==5.9.0
+python examples/verl_cpu_smoke.py
+~~~
+
+The check uses veRL’s packaged reward configuration and callback loader, a local ByT5 tokenizer and a padded CPU tensor. It checks the terminal-token rewards, the diagnostic attached to each response, and error propagation. It exercises the in-process manager. Ray scheduling, GPU rollouts and an optimizer step in veRL remain unmeasured. [CPU smoke test](../examples/verl_cpu_smoke.py) · [OpenR1 benchmark and recording](../benchmarks/verl-rewards.md)

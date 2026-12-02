@@ -1,5 +1,7 @@
 # VeriMath benchmarks
 
+The veRL CPU benchmark measures the configured reward manager on 24 reviewed model responses, including decoding and reward tensor assembly. [Raw timings and reproduction commands](verl-rewards.md)
+
 ## Time to first verdict
 
 On Windows 11 x64 with CPython 3.12.16, three fresh environments reached the first correct verdict in **14.43 s median** (13.47–14.90 s). The median environment creation took 10.45 s, the anonymous RC14 wheel installation 2.76 s, and the first Python CLI process 1.14 s. The last measurement includes process startup. These are elapsed times on one machine and network connection. Pip's download cache was disabled. OS and network caches could persist.

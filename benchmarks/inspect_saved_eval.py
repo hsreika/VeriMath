@@ -1,6 +1,5 @@
 """Rescore the 24 reviewed OpenR1 integer completions with two installed Inspect scorers."""
 import argparse
-from hashlib import sha256
 from importlib.metadata import version
 import json
 from pathlib import Path
@@ -15,36 +14,15 @@ from inspect_ai.model import ModelOutput
 from inspect_ai.scorer import accuracy, exact, math as inspect_math
 from inspect_ai.solver import solver
 
-from openr1_integers import HERE, SHARD_SHA256, describe, integers, shard_rows
+from openr1_integers import SHARD_SHA256, reviewed_predictions
 from verimath.inspect_ai import math_answer
 
 
 def reviewed_rows(shard):
-    with shard.open("rb") as source:
-        digest = sha256()
-        for chunk in iter(lambda: source.read(1024 * 1024), b""):
-            digest.update(chunk)
-    if digest.hexdigest() != SHARD_SHA256:
-        raise ValueError("unexpected source shard")
-    manifest = json.loads((HERE / "openr1-integers.json").read_text())
-    needed = {r["index"]: r for r in manifest["rows"] if not r["withheld"]}
-    samples, outputs, labels = [], {}, {}
-    for index, row in enumerate(shard_rows(shard)):
-        saved = needed.pop(index, None)
-        if saved is None:
-            continue
-        gen = saved["generation"]
-        answer = row["generations"][gen]
-        values = integers(row["answer"], answer)
-        if values is None or describe(index, row, gen, values) != saved:
-            raise ValueError(f"row {index} differs from the reviewed pair")
-        uid = saved["uuid"]
-        samples.append(Sample(id=uid, input=uid, target=row["answer"]))
-        outputs[uid] = answer
-        labels[uid] = "C" if values[0] == values[1] else "I"
-        if not needed:
-            break
-    assert len(labels) == 24 and list(labels.values()).count("C") == 12
+    rows = reviewed_predictions(shard)
+    samples = [Sample(id=uid, input=uid, target=key) for uid, key, _, _ in rows]
+    outputs = {uid: answer for uid, _, answer, _ in rows}
+    labels = {uid: "C" if match else "I" for uid, _, _, match in rows}
     return samples, outputs, labels
 
 
