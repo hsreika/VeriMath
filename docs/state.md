@@ -2,7 +2,7 @@
 
 ## Current release candidate
 
-RC59 source adds per-question rules to the Hugging Face Dataset adapter. On 169 reviewed submissions, 108 previously ungraded answers received a decision and one rejected approximation earned credit with its declared tolerance. The standalone adapter works with public RC58. [Dataset guide](huggingface-datasets.md#grade-a-split-with-per-question-rules) · [Field replay and timings](../benchmarks/dataset-map.md#per-question-rules)
+RC59 is published on PyPI as `verimath`, npm as `verimath-node` and crates.io as `verimath`. Its Hugging Face Dataset adapter reads per-question rules. On 169 reviewed submissions, 108 previously ungraded answers received a decision and one rejected approximation earned credit under its declared tolerance. [Public packages](../CHANGELOG.md#010-rc59) · [Field replay and timings](../benchmarks/dataset-map.md#per-question-rules)
 
 RC58 grades factorials on counting questions and withholds credit when a box marks only the factor after a factorial. On eight reviewed questions it accepted 14 submissions and rejected two. [Calculations, timing and recording](../benchmarks/factorial-counts.md)
 

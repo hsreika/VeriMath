@@ -2,21 +2,21 @@
 
 Use `grade_dataset` to compare submissions with a single key or several accepted answers. You can apply a common rule or select trusted columns that describe each question's rule. The result keeps row order, identifiers, source columns and the dataset's display format.
 
-The RC58 Python wheel includes the adapter. Install it with the Datasets dependency in your Python environment.
+Install the RC59 Python package from PyPI with its Datasets dependency.
 
 ~~~sh
-python -m pip install -f https://github.com/hsreika/VeriMath/releases/expanded_assets/v0.1.0-rc.58 "verimath[datasets]==0.1.0rc58"
+python -m pip install "verimath[datasets]==0.1.0rc59"
 ~~~
 
 If you have a project pinned to RC33, install `datasets==5.2.0` and save the standalone adapter beside your script. Change the import below to `from hf_datasets import grade_dataset`. [Download the RC33-compatible adapter](https://raw.githubusercontent.com/hsreika/VeriMath/v0.1.0-rc.54/python/verimath/hf_datasets.py)
 
 ## Grade a split with per-question rules
 
-Two questions can have the same numeric answer while only one asks the student to include a unit. With the public RC58 wheel installed, save `hf_datasets.py` beside your script and use the import below. RC59 source installs also expose this function as `verimath.hf_datasets.grade_dataset`. [Download the standalone adapter for RC58](https://raw.githubusercontent.com/hsreika/VeriMath/main/python/verimath/hf_datasets.py)
+Two questions can have the same numeric answer while only one asks the student to include a unit. With RC59 installed, run the example below. For an existing RC58 project, save the standalone adapter beside the script and use `from hf_datasets import grade_dataset`. [Download the standalone adapter for RC58](https://raw.githubusercontent.com/hsreika/VeriMath/3602120d4d29b5440754516f8feaabd788867f82/python/verimath/hf_datasets.py)
 
 ~~~python
 from datasets import Dataset
-from hf_datasets import grade_dataset
+from verimath.hf_datasets import grade_dataset
 
 rows = Dataset.from_dict({
     "expected": ["2", "2", "2"],

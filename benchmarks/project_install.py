@@ -12,9 +12,10 @@ from statistics import median
 import sys
 from tempfile import TemporaryDirectory
 from urllib.parse import unquote, urlsplit
+from urllib.request import urlopen
 from zipfile import ZipFile
 
-from first_verdict import RELEASE, TAG, VERSION, download, run
+from first_verdict import PYPI_INDEX, VERSION, public_wheel_hashes, run
 
 ROOT = Path(__file__).resolve().parents[1]
 OTHER = "packaging==24.2"
@@ -43,9 +44,9 @@ def python_in(env):
 def documented_commands():
     guide = (ROOT/"docs/install.md").read_text(encoding="utf-8")
     blocks = re.findall(r"^~~~(\w+)\n(.*?)^~~~$", guide, re.M | re.S)
-    (requirements,), (source,) = ([s for lang, s in blocks if lang == kind] for kind in ["text", "toml"])
+    requirements, = [s for lang, s in blocks if lang == "text"]
     pip, uv = [[shlex.split(line) for line in s.splitlines()] for lang, s in blocks if lang == "sh"]
-    return requirements, source, pip, uv
+    return requirements, pip, uv
 
 
 def sync_checkout(author, directory, env, command, expected):
@@ -61,11 +62,11 @@ def sync_checkout(author, directory, env, command, expected):
 
 
 def trial(work, manifest, compare_launchers, console_first):
-    requirements, source, pip, uv = documented_commands()
+    requirements, pip, uv = documented_commands()
     env = {k: v for k, v in os.environ.items()
            if not k.startswith(("PIP_", "UV_")) and k not in ("VIRTUAL_ENV", "PYTHONPATH")}
     env.update(PIP_DISABLE_PIP_VERSION_CHECK="1", PIP_CONFIG_FILE=os.devnull, PIP_NO_CACHE_DIR="1",
-               PIP_INDEX_URL="https://pypi.org/simple", UV_CACHE_DIR=str(work/"author-cache"),
+               PIP_INDEX_URL=PYPI_INDEX, UV_DEFAULT_INDEX=PYPI_INDEX, UV_CACHE_DIR=str(work/"author-cache"),
                UV_PYTHON=sys.executable, UV_PYTHON_DOWNLOADS="never", UV_LINK_MODE="copy")
     pip_project = work/"pip-project"
     pip_project.mkdir()
@@ -80,7 +81,7 @@ def trial(work, manifest, compare_launchers, console_first):
     assert urlsplit(installed["packaging"]["url"]).hostname == "files.pythonhosted.org"
     wheel_url = installed["verimath"]["url"]
     wheel = unquote(urlsplit(wheel_url).path.rsplit("/", 1)[-1])
-    assert wheel_url.startswith(f"{RELEASE}/download/{TAG}/") and wheel in manifest
+    assert urlsplit(wheel_url).hostname == "files.pythonhosted.org" and wheel in manifest
     digest = installed["verimath"]["archive_info"]
     reported_hash = digest.get("hashes", {}).get("sha256") or digest.get("hash", "").removeprefix("sha256=")
     probe, _ = run([python, "-I", "-c", PROBE], pip_project, env=env)
@@ -90,7 +91,8 @@ def trial(work, manifest, compare_launchers, console_first):
         assert reported_hash == manifest[wheel]
     else:
         # Some bundled pip versions omit the wheel digest from installation reports.
-        data = download(wheel)
+        with urlopen(wheel_url, timeout=60) as response:
+            data = response.read()
         assert sha256(data).hexdigest() == manifest[wheel]
         with ZipFile(BytesIO(data)) as archive:
             module, = (p for p in archive.namelist() if p.startswith("verimath/_native.") and p.endswith((".so", ".pyd")))
@@ -99,15 +101,15 @@ def trial(work, manifest, compare_launchers, console_first):
     author, checkout = work/"author", work/"checkout"
     author.mkdir()
     project = f'[project]\nname="grading-example"\nversion="0.1.0"\nrequires-python=">=3.10"\ndependencies=["{OTHER}"]\n\n'
-    (author/"pyproject.toml").write_text(project+source, encoding="utf-8")
+    (author/"pyproject.toml").write_text(project, encoding="utf-8")
     _, add = run(uv[0], author, env=env)
     first_uv, uv_first = run(uv[1], author, env=env)
     assert first_uv.stdout == verdict.stdout
     lock = (author/"uv.lock").read_bytes()
     urls = re.findall(r'url = "([^"]+\.whl)"', lock.decode())
-    wheel_urls = {url for url in urls if url.startswith(f"{RELEASE}/download/{TAG}/")}
+    wheel_urls = {url for url in urls if url.rsplit("/", 1)[-1].startswith("verimath-")}
     assert {u.rsplit("/", 1)[-1] for u in wheel_urls} == set(manifest)
-    assert any(urlsplit(u).hostname == "files.pythonhosted.org" for u in urls)
+    assert all(urlsplit(u).hostname == "files.pythonhosted.org" for u in urls)
 
     commands = [(checkout, uv[1])]
     if compare_launchers:
@@ -143,8 +145,7 @@ def main():
     args = parser.parse_args()
     if args.trials < 1:
         parser.error("--trials must be positive")
-    sums = [line.split() for line in download("SHA256SUMS.txt").decode().splitlines()]
-    manifest = {name: digest for digest, name in sums if name.endswith(".whl")}
+    manifest = public_wheel_hashes()
     trials = []
     for i in range(args.trials):
         with TemporaryDirectory() as directory:
@@ -156,7 +157,7 @@ def main():
     if args.output:
         uv, _ = run(["uv", "--version"], Path.cwd())
         report = dict(platform=platform.platform(), python=platform.python_version(), uv=uv.stdout.decode().strip(),
-                      release=TAG, other_dependency=OTHER, trials=trials, median_seconds=timing)
+                      release=VERSION, other_dependency=OTHER, trials=trials, median_seconds=timing)
         args.output.write_text(json.dumps(report, indent=2)+"\n", encoding="utf-8")
 
 

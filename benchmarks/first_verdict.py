@@ -17,15 +17,23 @@ from urllib.parse import unquote, urlsplit
 from urllib.request import urlopen
 
 
-RELEASE = "https://github.com/hsreika/VeriMath/releases"
-TAG = "v0.1.0-rc.58"
-VERSION = "0.1.0rc58"
+SAMPLE_RELEASE = "https://github.com/hsreika/VeriMath/releases/download/v0.1.0-rc.58"
+VERSION = "0.1.0rc59"
+CLI_VERSION = "0.1.0-rc.59"
+PYPI_INDEX = "https://pypi.org/simple"
 SAMPLE = "answers.jsonl"
 
 
 def download(name):
-    with urlopen(f"{RELEASE}/download/{TAG}/{name}", timeout=60) as response:
+    with urlopen(f"{SAMPLE_RELEASE}/{name}", timeout=60) as response:
         return response.read()
+
+
+def public_wheel_hashes():
+    with urlopen(f"https://pypi.org/pypi/verimath/{VERSION}/json", timeout=60) as response:
+        files = json.load(response)["urls"]
+    return {item["filename"]: item["digests"]["sha256"] for item in files
+            if item["packagetype"] == "bdist_wheel" and not item["yanked"]}
 
 
 def run(args, cwd, expected=0, *, env=None):
@@ -41,7 +49,7 @@ def trial(work, sums, sample, links, version, cases, *, public):
     install_block, = re.findall(r"^~~~sh\n(python -m pip install [^\n]+\n[^\n]+)\n~~~$", readme, re.M)
     documented_install, grade = map(shlex.split, install_block.splitlines())
     if public:
-        assert documented_install == ["python", "-m", "pip", "install", "--no-index", "-f", links, f"verimath=={version}"]
+        assert documented_install == ["python", "-m", "pip", "install", f"verimath=={version}"]
     assert grade[:3] == ["python", "-m", "verimath"]
     expected_output = json.loads(re.search(r"^~~~json\n(.+?)\n~~~$", readme, re.M | re.S)[1])
     env = work / "env"
@@ -50,10 +58,11 @@ def trial(work, sums, sample, links, version, cases, *, public):
     requirements = work / "requirements.txt"
     hashes = [f"--hash=sha256:{digest}" for name, digest in sums.items() if name.endswith(".whl")]
     requirements.write_text(" ".join([f"verimath=={version}", *hashes]) + "\n", encoding="utf-8")
+    source_args = ["--index-url", PYPI_INDEX] if public else ["--no-index", "-f", links]
     _, install = run([
         python, "-I", "-m", "pip", "--isolated", "--disable-pip-version-check", "--no-input", "--no-cache-dir",
-        "install", "--no-index", "--only-binary=:all:", "--report", "install.json",
-        "--require-hashes", "-f", links, "-r", requirements,
+        "install", *source_args, "--only-binary=:all:", "--report", "install.json",
+        "--require-hashes", "-r", requirements,
     ], work)
     cli = [python, "-I", "-m", "verimath"]
     result, first = run([python, "-I", *grade[1:]], work)
@@ -64,6 +73,8 @@ def trial(work, sums, sample, links, version, cases, *, public):
     installed, = json.loads((work / "install.json").read_bytes())["install"]
     assert installed["metadata"]["version"] == version
     info = installed["download_info"]
+    if public:
+        assert urlsplit(info["url"]).hostname == "files.pythonhosted.org"
     wheel = Path(unquote(urlsplit(info["url"]).path)).name
     # Older pip reports can omit the digest. Pip has already checked the allowed
     # wheel hashes before installation, including on those interpreter versions.
@@ -135,9 +146,11 @@ def main():
         sums[SAMPLE] = hashlib.sha256(sample).hexdigest()
         cases = json.loads((root / "fixtures/contract.json").read_text(encoding="utf-8"))
     else:
-        links = f"{RELEASE}/expanded_assets/{TAG}"
+        links = None
         version = VERSION
-        sums = {name: digest for digest, name in (line.split() for line in download("SHA256SUMS.txt").decode().splitlines())}
+        sums = public_wheel_hashes()
+        assets = {name: digest for digest, name in (line.split() for line in download("SHA256SUMS.txt").decode().splitlines())}
+        sums[SAMPLE] = assets[SAMPLE]
         sample = download(SAMPLE)
         assert hashlib.sha256(sample).hexdigest() == sums[SAMPLE]
     trials = []
@@ -151,7 +164,7 @@ def main():
     print(f"Median over {len(trials)} trial(s): {medians['total']:.3f} s")
     if args.output:
         report = dict(python=platform.python_version(), system=platform.platform(), machine=platform.machine(),
-                      release=None if args.wheelhouse else TAG, version=version, libc=platform.libc_ver(),
+                      release=None if args.wheelhouse else f"https://pypi.org/project/verimath/{version}/", version=version, libc=platform.libc_ver(),
                       contract_rows=len(cases), sample_sha256=sums[SAMPLE], trials=trials, median_seconds=medians)
         args.output.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
 

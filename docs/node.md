@@ -1,9 +1,9 @@
 # Grade an answer in Node.js
 
-In a Node.js 22 or later project, install the RC58 package directly from the public GitHub release. It includes the Rust engine and TypeScript declarations and has zero runtime package dependencies.
+In a Node.js 22 or later project, install VeriMath from npm. The package includes its WebAssembly engine and TypeScript declarations and has zero runtime package dependencies. Use `verimath-node@0.1.0-rc.59` to pin this exact release. [npm package](https://www.npmjs.com/package/verimath-node/v/0.1.0-rc.59)
 
 ~~~sh
-npm install https://github.com/hsreika/VeriMath/releases/download/v0.1.0-rc.58/verimath-node-0.1.0-rc.58.tgz
+npm install verimath-node@next
 ~~~
 
 Save this as `grade.mjs` and run `node grade.mjs`.

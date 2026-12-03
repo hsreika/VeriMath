@@ -83,13 +83,15 @@ The parallel JSONL benchmark compares one to sixteen workers on original model r
 
 ## Time to first verdict
 
+With uv and CPython 3.12.16 already installed on Windows 11 x64, RC59's PyPI quick start took **3.53 s median with a fresh uv cache** and **0.32 s on repeat**. The three fresh runs ranged from 2.29 to 10.40 s and include the network download. Each cached environment also graded a mismatch and an unsupported answer offline. Reproduce with `python benchmarks/uvx_first_verdict.py --trials 3`. [Raw timings](rc59-pypi-uvx.json) · [Recording of PyPI, npm and Cargo installs](../examples/registry-install.mp4) · [Terminal transcript](../examples/registry-install.cast)
+
 In one Windows 11 x64 release check with CPython 3.12.16, creating an environment, installing RC57 with pip and grading the first fraction took 12.58 s. With uv already installed, the one-command trial took 1.80 s with an empty cache and 0.45 s on repeat. All 187 prompts in the Python guide passed with the public wheel. These times include the local machine and network costs. [Public install measurements](rc57-public-install.json)
 
 On Windows 11 x64 with CPython 3.12.16 and a Ryzen 7 7840HS, three fresh environments ran the public RC33 quick start in 7.52, 6.64 and 6.61 seconds (median 6.64 s). That includes creating the environment, downloading and installing the wheel with pip's cache disabled, and starting the CLI to grade the first fraction. Afterward, each installation reproduced all 134 prompts in the 23 public Python console examples. Those guide checks took another 0.214 s at the median. [Raw timings and wheel digest](python-guide-first-verdict.json) · [Choose a grading rule](../docs/python.md#choose-a-grading-rule) · [Notebook recording](../examples/percentage-rubric.gif)
 
 In the original Windows 11 x64 run with CPython 3.12.16, three fresh environments reached the first correct verdict in **14.43 s median** (13.47–14.90 s). The median environment creation took 10.45 s, the anonymous RC14 wheel installation 2.76 s, and the first Python CLI process 1.14 s. The last measurement includes process startup. These are elapsed times on one machine and network connection. Pip's download cache was disabled. OS and network caches could persist.
 
-Use the RC27 checkout at `382d53a` to repeat the historical RC14 timings. The current scripts exercise the public RC58 wheel. Run `python benchmarks/first_verdict.py --trials 3 --output first-verdict.json` on a supported wheel platform with Python, venv and bundled pip 22.2+. Each trial checks the wheel digest against the published manifest, grades the four-row release example, and inspects its ambiguous answer. The total covers environment creation through the first fraction verdict. The dataset checks run afterwards. [Raw times and hashes](first-verdict-windows.json) · [Terminal recording](../examples/first-verdict.cast)
+Use the RC27 checkout at `382d53a` to repeat the historical RC14 timings. The current scripts install RC59 from PyPI. Run `python benchmarks/first_verdict.py --trials 3 --output first-verdict.json` on a supported wheel platform with Python, venv and bundled pip 22.2+. Each trial checks the wheel digest against the PyPI release metadata, grades the four-row release example, and inspects its ambiguous answer. The total covers environment creation through the first fraction verdict. The dataset checks run afterwards. [Raw times and hashes](first-verdict-windows.json) · [Terminal recording](../examples/first-verdict.cast)
 
 ### Installing in a shared project
 
@@ -103,7 +105,7 @@ The public RC33 wheel was installed alongside `packaging==24.2` from PyPI using 
 
 Four trials ran on Windows 11 x64 with CPython 3.12.16 and uv 0.13.10. Pip's cache was disabled and each uv project received a new cache. The interpreter, uv installation, OS caches and network connection were shared. After sync, `uv run --locked python -m verimath` returned its first verdict in 0.27 s median. The console entry point took 3.06 s in separate fresh checkouts with launcher order alternating by trial. Both returned identical JSON. These timings include process startup. [Raw times and digests](project-install-windows.json) · [Benchmark driver](project_install.py)
 
-To reproduce, run `python benchmarks/project_install.py --trials 4 --compare-launchers --output project-install.json` with uv on the path and a supported Python with bundled pip 22.2 or later.
+To measure the same project workflows against PyPI, run `python benchmarks/project_install.py --trials 4 --compare-launchers --output project-install.json` with uv on the path and a supported Python with bundled pip 22.2 or later.
 
 ### One-command CLI trial
 

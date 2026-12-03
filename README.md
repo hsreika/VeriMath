@@ -6,10 +6,10 @@ Try a fraction or paste a worked answer without installing Python. Download the 
 
 ## Get your first verdict
 
-In your Python environment, install the public RC58 wheel and grade a fraction. The download is available without signing in. [Set up an environment or add a project dependency](docs/install.md) · [Supported platforms and builds](#choose-a-build)
+Install VeriMath from PyPI and grade a fraction. [Python package](https://pypi.org/project/verimath/0.1.0rc59/) · [Project setup](docs/install.md) · [Supported platforms](#choose-a-build)
 
 ~~~sh
-python -m pip install --no-index -f https://github.com/hsreika/VeriMath/releases/expanded_assets/v0.1.0-rc.58 verimath==0.1.0rc58
+python -m pip install verimath==0.1.0rc59
 python -m verimath "1/2" "0.5"
 ~~~
 
@@ -27,10 +27,10 @@ assert verify("1", "x/x").equivalent is None  # Division by x needs domain analy
 
 When `equivalent` is `None`, read `status` to distinguish unsupported math, a malformed answer and an execution failure. The single-pair CLI exits with 0 for a match, 1 for a difference and 2 for an ungraded answer or invalid invocation. [Choose a grading rule](docs/python.md#choose-a-grading-rule)
 
-If you already have uv, try the CLI in one command. For a project you will share with others, save the release source in its dependency configuration. [Use uv in a project](docs/install.md#with-uv)
+If you use uv, this command installs and runs the grader. [Use uv in a project](docs/install.md#with-uv)
 
 ~~~sh
-uvx --no-index -f https://github.com/hsreika/VeriMath/releases/expanded_assets/v0.1.0-rc.58 verimath@0.1.0rc58 "1/2" "0.5"
+uvx verimath@0.1.0rc59 "1/2" "0.5"
 ~~~
 
 To use VeriMath from a terminal, Rust, JavaScript or a browser, [choose a build](#choose-a-build).
@@ -88,14 +88,14 @@ On 5,276 archived GSM8K responses, all 5,261 decisions agreed with the published
 
 ## Choose a build
 
-RC means **release candidate**. Each number identifies a newer snapshot of VeriMath. One installation includes the grading rules available in that version. The public download is RC58. It grades factorials on counting questions, converts cubic units and can check which submissions should go to human review. [Release files](https://github.com/hsreika/VeriMath/releases/tag/v0.1.0-rc.58) · [Version history and examples](CHANGELOG.md)
+RC means **release candidate**. Each number identifies a newer snapshot. RC59 includes the earlier grading rules and adds per-question rubrics for Hugging Face Datasets. The standalone binaries and offline browser checker are available in the RC58 GitHub release. [Release files](https://github.com/hsreika/VeriMath/releases/tag/v0.1.0-rc.58) · [Version history](CHANGELOG.md)
 
 | Where you want to grade | How to start |
 | --- | --- |
 | Python or a notebook | Install the public wheel with the command above. Regular CPython 3.10+ and free-threaded 3.14 and 3.15 have builds for Windows x64, Apple Silicon macOS 11+, and Linux x86-64 or ARM64 with glibc 2.17+. [Project installation](docs/install.md) · [Colab notebook](https://colab.research.google.com/github/hsreika/VeriMath/blob/main/examples/quickstart.ipynb) |
 | Terminal | Download the archive for your operating system, extract it and run the included executable. [Standalone downloads](docs/rust.md#run-the-standalone-cli) |
-| Rust | Add the tagged Git dependency with Cargo. The library exposes prepared keys, parallel batches and cancellation. [Rust quick start](docs/rust.md) |
-| Node.js or TypeScript | Install the release package in your project with npm. [Node.js quick start](docs/node.md) |
+| Rust | Run `cargo add verimath@=0.1.0-rc.59 --no-default-features`. [Rust quick start](docs/rust.md) · [crates.io](https://crates.io/crates/verimath/0.1.0-rc.59) |
+| Node.js or TypeScript | Run `npm install verimath-node@next`. The package includes the WebAssembly engine and type declarations. [Node.js quick start](docs/node.md) · [npm](https://www.npmjs.com/package/verimath-node/v/0.1.0-rc.59) |
 | Web browser | Download the HTML checker and open it offline. A browser module is also available for apps. [Browser quick start](docs/browser.md) |
 
 To check a grading policy, download the [reviewed examples](https://github.com/hsreika/VeriMath/releases/download/v0.1.0-rc.58/grading-rubrics.jsonl) and run `python -m verimath check-labels grading-rubrics.jsonl`. The 23 rows include a missing required unit, a tolerance boundary and two different answers to a counting question. [Reading the report](docs/cli.md#expecting-human-review)
@@ -105,11 +105,11 @@ To check a grading policy, download the [reviewed examples](https://github.com/h
 | Tool | How to use it | Build |
 | --- | --- | --- |
 | Polars | Find repeated multiple-choice questions whose keys point to different option text after shuffling. [Review answer keys in Parquet files](benchmarks/choice-key-review.md#run-the-review) | Example script pinned to RC33 |
-| Hugging Face Datasets | Grade a split, keep the selected answer key and reuse saved grades. Read each question’s unit, tolerance or answer type from trusted columns. [Dataset guide and example](docs/huggingface-datasets.md#grade-a-split-with-per-question-rules) | RC58 with the `datasets` extra. Per-question rules use the downloadable adapter. |
+| Hugging Face Datasets | Grade a split, keep the selected answer key and reuse saved grades. Read each question’s unit, tolerance or answer type from trusted columns. [Dataset guide and example](docs/huggingface-datasets.md#grade-a-split-with-per-question-rules) | RC59 with the `datasets` extra |
 | TRL | Pass `make_reward()` to `GRPOTrainer` or run a CPU step on a pretrained model’s own math answers. [Reward policies](docs/python.md#using-trl) · [Generated-answer example](docs/python.md#train-on-generated-numeric-choices) | RC51, including per-question rubric columns |
-| veRL | Grade across Ray workers, accept several keys or require a completed response. [Training with several keys](docs/verl.md#give-credit-for-any-accepted-answer) · [Check for EOS](docs/verl.md#require-a-completed-model-response) | RC58 and the callback file |
-| EleutherAI lm-eval | Run GSM8K and see separate rates for matching, different and ungraded answers. [Load the task and replay archived responses](docs/lm-eval.md) | RC58 and the two task files |
-| Inspect AI | Add the `verimath/math_answer` scorer to a saved evaluation log. [Install and rescore](docs/inspect.md) | RC58 with the `inspect` extra |
+| veRL | Grade across Ray workers, accept several keys or require a completed response. [Training with several keys](docs/verl.md#give-credit-for-any-accepted-answer) · [Check for EOS](docs/verl.md#require-a-completed-model-response) | RC59 and the callback file |
+| EleutherAI lm-eval | Run GSM8K and see separate rates for matching, different and ungraded answers. [Load the task and replay archived responses](docs/lm-eval.md) | RC59 and the two task files |
+| Inspect AI | Add the `verimath/math_answer` scorer to a saved evaluation log. [Install and rescore](docs/inspect.md) | RC59 with the `inspect` extra |
 
 ## Field results
 

@@ -9,12 +9,12 @@ import sys
 from statistics import median
 from tempfile import TemporaryDirectory
 
-from first_verdict import RELEASE, TAG, VERSION, run
+from first_verdict import CLI_VERSION, PYPI_INDEX, VERSION, run
 
 
 def trial(directory, command):
     env = {**os.environ, "UV_NO_CONFIG": "1", "UV_PYTHON_DOWNLOADS": "never",
-           "UV_PYTHON": sys.executable, "UV_TOOL_DIR": str(directory / "tools"),
+           "UV_PYTHON": sys.executable, "UV_DEFAULT_INDEX": PYPI_INDEX, "UV_TOOL_DIR": str(directory / "tools"),
            "UV_CACHE_DIR": str(directory / "cache")}
     cold, first = run(command, directory, env=env)
     warm, repeat = run(command, directory, env=env)
@@ -23,7 +23,7 @@ def trial(directory, command):
     # A cached command must also work offline and preserve the grader's exit codes.
     prefix = [command[0], "--offline", *command[1:-2]]
     installed, _ = run([*prefix, "--version"], directory, env=env)
-    assert installed.stdout.decode().strip() == f"verimath {TAG[1:]}"
+    assert installed.stdout.decode().strip() == f"verimath {CLI_VERSION}"
     for actual, code, status in [("2", 1, "not_equivalent"), ("x/x", 2, "unsupported_expression")]:
         proc, _ = run([*prefix, "1", actual], directory, expected=code, env=env)
         assert json.loads(proc.stdout)["status"] == status
@@ -41,8 +41,7 @@ def main():
     readme = (Path(__file__).resolve().parents[1] / "README.md").read_text(encoding="utf-8")
     line, = (line for line in readme.splitlines() if line.startswith("uvx "))
     command = shlex.split(line)
-    assert command == ["uvx", "--no-index", "-f", f"{RELEASE}/expanded_assets/{TAG}",
-                       f"verimath@{VERSION}", "1/2", "0.5"]
+    assert command == ["uvx", f"verimath@{VERSION}", "1/2", "0.5"]
     uv, _ = run(["uvx", "--version"], Path.cwd())
     trials = []
     for index in range(args.trials):
