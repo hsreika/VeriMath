@@ -1,0 +1,7 @@
+{"id":"four-point-circle","shard":4,"row":364,"expected":"\\frac{2n}{3}","actual":"Final answer: 2*n/3","variable":"n","completion":true,"is_correct":false}
+{"id":"another-period","shard":9,"row":4490,"expected":"2c","actual":"Final answer: 4c","variable":"c","completion":true,"is_correct":true}
+{"id":"power-function-assignment","shard":8,"row":11044,"expected":"m = 2","actual":"Final answer: m=2","variable":"m","completion":true,"is_correct":true}
+{"id":"power-function-fill-in","shard":8,"row":11044,"expected":"m = 2","actual":"Final answer: 2","variable":"m","completion":true,"is_correct":true}
+{"id":"missing-first-calculation","shard":8,"row":7443,"expected":"m = 2","actual":"Final answer: m=2","variable":"m","completion":true,"is_correct":false}
+{"id":"missing-first-polynomial","shard":16,"row":3587,"expected":"7a^{2} - 4a","actual":"Final answer: 7*a^2-4*a","variable":"a","completion":true,"is_correct":false}
+{"id":"negative-maximum-area","shard":16,"row":2671,"expected":"\\frac{1}{2}(r^{2}-1)","actual":"Final answer: (r^2-1)/2","completion":true,"is_correct":false}

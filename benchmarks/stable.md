@@ -15,6 +15,8 @@ We reserved shard 18 before reading its generations. Prompts that also appear in
 
 On development data the largest abstention group was an unknown variable, function or command in the **key** (89,431 responses). Review a blinded sample to separate named variables, unsupported functions and genuine key ambiguity before extending the grammar. Another 28,681 submissions lacked an unambiguous final choice and 26,216 contained multiple final boxes. More permissive extraction could award credit for discarded alternatives. Evaluate proposed changes against independent near misses and preserve the held-out partition. The next interpretation-sensitive group is the 14,945 keys with an ambiguous pair or list. A trusted question rubric can distinguish intervals and ordered tuples.
 
+A follow-up reviewed 64 distinct prompts from this group and tested automatic variable declarations on 19 development shards. The policy would add 4,525 decisions. Separate controlled submissions exposed false credit for an incomplete answer and rejection of a valid period. Three individually reviewed unit rules recovered six correct natural responses. [Reference audit, worked examples and reproduction commands](openr1-reference-audit.md)
+
 ### Reproduce the full pass
 
 Use Python 3.11+ with the source checkout installed and PyArrow. Download `all/train-*.parquet` at the pinned revision, then pass the directory containing the 20 files. The driver verifies every shard's SHA-256, processes generations in source order, and hashes the structured verdicts. Its bandwidth and memory use do not depend on materializing all completions at once. [Dataset file manifest](openr1-v010-shards.json) · [Evaluation program](openr1_full.py)

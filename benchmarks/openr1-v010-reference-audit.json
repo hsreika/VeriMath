@@ -1,0 +1,505 @@
+{
+  "dataset": "open-r1/OpenR1-Math-220k",
+  "revision": "e4e141ec9dea9f8326f4d347be56105859b2bd68",
+  "verimath": "0.1.0",
+  "shards": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    19
+  ],
+  "selected_question_rows": 43683,
+  "unique_prompts": 38999,
+  "sampling_salt": "verimath-key-audit-v1",
+  "selected_generations": 88338,
+  "uniquely_parseable_rows": 5904,
+  "transitions": [
+    {
+      "before": "unsupported_expression",
+      "after": "equivalent",
+      "generations": 4352
+    },
+    {
+      "before": "unsupported_expression",
+      "after": "inconclusive",
+      "generations": 5335
+    },
+    {
+      "before": "unsupported_expression",
+      "after": "not_equivalent",
+      "generations": 173
+    },
+    {
+      "before": "unsupported_expression",
+      "after": "parse_failure",
+      "generations": 264
+    },
+    {
+      "before": "unsupported_expression",
+      "after": "resource_limit_exceeded",
+      "generations": 20
+    },
+    {
+      "before": "unsupported_expression",
+      "after": "unsupported_expression",
+      "generations": 1952
+    }
+  ],
+  "sample": [
+    {
+      "shard": 15,
+      "row": 5450,
+      "variable": null
+    },
+    {
+      "shard": 10,
+      "row": 11114,
+      "variable": null
+    },
+    {
+      "shard": 4,
+      "row": 364,
+      "variable": "n"
+    },
+    {
+      "shard": 17,
+      "row": 218,
+      "variable": null
+    },
+    {
+      "shard": 8,
+      "row": 4697,
+      "variable": null
+    },
+    {
+      "shard": 17,
+      "row": 5567,
+      "variable": null
+    },
+    {
+      "shard": 3,
+      "row": 4035,
+      "variable": null
+    },
+    {
+      "shard": 9,
+      "row": 4955,
+      "variable": null
+    },
+    {
+      "shard": 8,
+      "row": 5467,
+      "variable": null
+    },
+    {
+      "shard": 9,
+      "row": 1525,
+      "variable": null
+    },
+    {
+      "shard": 7,
+      "row": 2943,
+      "variable": null
+    },
+    {
+      "shard": 5,
+      "row": 5092,
+      "variable": null
+    },
+    {
+      "shard": 16,
+      "row": 6465,
+      "variable": null
+    },
+    {
+      "shard": 11,
+      "row": 4994,
+      "variable": null
+    },
+    {
+      "shard": 4,
+      "row": 3533,
+      "variable": null
+    },
+    {
+      "shard": 19,
+      "row": 3066,
+      "variable": null
+    },
+    {
+      "shard": 7,
+      "row": 4649,
+      "variable": null
+    },
+    {
+      "shard": 11,
+      "row": 1833,
+      "variable": null
+    },
+    {
+      "shard": 19,
+      "row": 1747,
+      "variable": null
+    },
+    {
+      "shard": 9,
+      "row": 4490,
+      "variable": "c"
+    },
+    {
+      "shard": 7,
+      "row": 1818,
+      "variable": null
+    },
+    {
+      "shard": 1,
+      "row": 10874,
+      "variable": null
+    },
+    {
+      "shard": 4,
+      "row": 8816,
+      "variable": "a"
+    },
+    {
+      "shard": 10,
+      "row": 3474,
+      "variable": null
+    },
+    {
+      "shard": 0,
+      "row": 9143,
+      "variable": null
+    },
+    {
+      "shard": 16,
+      "row": 5313,
+      "variable": null
+    },
+    {
+      "shard": 9,
+      "row": 871,
+      "variable": null
+    },
+    {
+      "shard": 2,
+      "row": 8075,
+      "variable": "e"
+    },
+    {
+      "shard": 11,
+      "row": 7253,
+      "variable": null
+    },
+    {
+      "shard": 4,
+      "row": 4696,
+      "variable": null
+    },
+    {
+      "shard": 19,
+      "row": 6565,
+      "variable": null
+    },
+    {
+      "shard": 0,
+      "row": 10516,
+      "variable": null
+    },
+    {
+      "shard": 10,
+      "row": 2802,
+      "variable": null
+    },
+    {
+      "shard": 11,
+      "row": 5917,
+      "variable": "n"
+    },
+    {
+      "shard": 8,
+      "row": 11044,
+      "variable": "m"
+    },
+    {
+      "shard": 8,
+      "row": 7443,
+      "variable": "m"
+    },
+    {
+      "shard": 17,
+      "row": 9968,
+      "variable": null
+    },
+    {
+      "shard": 11,
+      "row": 5088,
+      "variable": null
+    },
+    {
+      "shard": 0,
+      "row": 1190,
+      "variable": null
+    },
+    {
+      "shard": 0,
+      "row": 9680,
+      "variable": null
+    },
+    {
+      "shard": 15,
+      "row": 1741,
+      "variable": null
+    },
+    {
+      "shard": 2,
+      "row": 6520,
+      "variable": null
+    },
+    {
+      "shard": 11,
+      "row": 8567,
+      "variable": "m"
+    },
+    {
+      "shard": 13,
+      "row": 3111,
+      "variable": null
+    },
+    {
+      "shard": 1,
+      "row": 8956,
+      "variable": null
+    },
+    {
+      "shard": 6,
+      "row": 8601,
+      "variable": null
+    },
+    {
+      "shard": 5,
+      "row": 7350,
+      "variable": null
+    },
+    {
+      "shard": 19,
+      "row": 3031,
+      "variable": null
+    },
+    {
+      "shard": 16,
+      "row": 3587,
+      "variable": "a"
+    },
+    {
+      "shard": 7,
+      "row": 2213,
+      "variable": null
+    },
+    {
+      "shard": 19,
+      "row": 738,
+      "variable": null
+    },
+    {
+      "shard": 13,
+      "row": 7356,
+      "variable": null
+    },
+    {
+      "shard": 1,
+      "row": 7555,
+      "variable": null
+    },
+    {
+      "shard": 7,
+      "row": 4169,
+      "variable": null
+    },
+    {
+      "shard": 13,
+      "row": 7498,
+      "variable": null
+    },
+    {
+      "shard": 15,
+      "row": 3374,
+      "variable": null
+    },
+    {
+      "shard": 10,
+      "row": 8938,
+      "variable": null
+    },
+    {
+      "shard": 16,
+      "row": 2671,
+      "variable": null
+    },
+    {
+      "shard": 15,
+      "row": 5699,
+      "variable": null
+    },
+    {
+      "shard": 9,
+      "row": 4803,
+      "variable": null
+    },
+    {
+      "shard": 15,
+      "row": 2502,
+      "variable": null
+    },
+    {
+      "shard": 10,
+      "row": 10695,
+      "variable": null
+    },
+    {
+      "shard": 1,
+      "row": 8588,
+      "variable": null
+    },
+    {
+      "shard": 7,
+      "row": 10,
+      "variable": null
+    }
+  ],
+  "controls": [
+    {
+      "id": "four-point-circle",
+      "default": "unsupported_expression",
+      "inferred": "equivalent"
+    },
+    {
+      "id": "another-period",
+      "default": "unsupported_expression",
+      "inferred": "not_equivalent"
+    },
+    {
+      "id": "power-function-assignment",
+      "default": "unsupported_expression",
+      "inferred": "equivalent"
+    },
+    {
+      "id": "power-function-fill-in",
+      "default": "unsupported_expression",
+      "inferred": "inconclusive"
+    },
+    {
+      "id": "missing-first-calculation",
+      "default": "unsupported_expression",
+      "inferred": "equivalent"
+    },
+    {
+      "id": "missing-first-polynomial",
+      "default": "unsupported_expression",
+      "inferred": "equivalent"
+    },
+    {
+      "id": "negative-maximum-area",
+      "default": "unsupported_expression",
+      "inferred": "unsupported_expression"
+    }
+  ],
+  "reviewed_units": [
+    {
+      "shard": 5,
+      "row": 5092,
+      "unit": "km\u00b2",
+      "responses": [
+        {
+          "default": "unsupported_expression",
+          "reviewed": "equivalent"
+        },
+        {
+          "default": "unsupported_expression",
+          "reviewed": "equivalent"
+        }
+      ],
+      "controls": [
+        {
+          "answer": "11000000 m\u00b2",
+          "correct": true,
+          "status": "equivalent"
+        },
+        {
+          "answer": "11 m\u00b2",
+          "correct": false,
+          "status": "not_equivalent"
+        }
+      ]
+    },
+    {
+      "shard": 16,
+      "row": 6465,
+      "unit": "cm\u00b2",
+      "responses": [
+        {
+          "default": "unsupported_expression",
+          "reviewed": "equivalent"
+        },
+        {
+          "default": "unsupported_expression",
+          "reviewed": "equivalent"
+        }
+      ],
+      "controls": [
+        {
+          "answer": "5400 mm\u00b2",
+          "correct": true,
+          "status": "equivalent"
+        },
+        {
+          "answer": "55 cm\u00b2",
+          "correct": false,
+          "status": "not_equivalent"
+        }
+      ]
+    },
+    {
+      "shard": 19,
+      "row": 3031,
+      "unit": "percent",
+      "responses": [
+        {
+          "default": "unsupported_expression",
+          "reviewed": "equivalent"
+        },
+        {
+          "default": "unsupported_expression",
+          "reviewed": "equivalent"
+        }
+      ],
+      "controls": [
+        {
+          "answer": "10%",
+          "correct": true,
+          "status": "equivalent"
+        },
+        {
+          "answer": "0.1",
+          "correct": false,
+          "status": "not_equivalent"
+        }
+      ]
+    }
+  ]
+}

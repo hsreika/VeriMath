@@ -1,0 +1,10 @@
+{"version": 2, "width": 108, "height": 30, "title": "VeriMath: review the question behind a reference", "timestamp": 1796308881}
+[0.0, "o", "PS> python -m verimath --version\r\n"]
+[0.437, "o", "verimath 0.1.0\r\n"]
+[2.437, "o", "PS> python -m verimath --variable c '2c' '4c'\r\n"]
+[3.031, "o", "{\"status\":\"not_equivalent\",\"message\":\"polynomial coefficients differ\",\"side\":null,\"offset\":null,\"witness\":null}\r\n"]
+[5.031, "o", "PS> python -m verimath check-labels examples/openr1-reference-controls.jsonl > $null\r\n"]
+[5.531, "o", "{\"rows\":7,\"counts\":{\"correct_accept\":1,\"false_accept\":3,\"false_reject\":1,\"ungraded_correct\":1,\"invalid_reference\":1}}\r\n"]
+[7.531, "o", "PS> python -m verimath --unit percent '10%' '10'\r\n"]
+[8.156, "o", "{\"status\":\"equivalent\",\"message\":\"equal quantities in the declared unit\",\"side\":null,\"offset\":null,\"witness\":null}\r\n"]
+[10.156, "o", "PS> "]
