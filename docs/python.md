@@ -1,6 +1,6 @@
 # Python API
 
-The quick start installs RC54. Run `python -m verimath --version` to check your installation. Each Python console example can run in a fresh session. Later additions have their own section with the earliest build that supports each one. [Install RC54](../README.md#get-your-first-verdict) · [Run the editable notebook](https://colab.research.google.com/github/hsreika/VeriMath/blob/main/examples/quickstart.ipynb) · [More grading rules](#more-grading-rules)
+The quick start installs RC57. Run `python -m verimath --version` to check your installation. Each Python console example can run in a fresh session. Later additions have their own section with the earliest build that supports each one. [Install RC57](../README.md#get-your-first-verdict) · [Run the editable notebook](https://colab.research.google.com/github/hsreika/VeriMath/blob/main/examples/quickstart.ipynb) · [More grading rules](#more-grading-rules)
 
 ## Choose a grading rule
 
@@ -692,9 +692,7 @@ Starting in RC53, a final answer inside an unfinished Markdown code example rece
 'equivalent'
 ~~~
 
-## Features in the source build
-
-### Grading powers of ten
+## Grading powers of ten
 
 RC56 reads an integer exponent written with a sign, including in a measured quantity. For example, a five-micrometer length can be submitted in scientific notation using meters or millimeters.
 
@@ -709,7 +707,7 @@ True
 'inconclusive'
 ~~~
 
-### Inclusive inequality signs
+## Inclusive inequality signs
 
 RC57 accepts the slanted forms of ≤ and ≥ in Unicode and TeX. The endpoint belongs to the solution set.
 

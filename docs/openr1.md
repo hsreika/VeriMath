@@ -1,6 +1,6 @@
 # Grade an OpenR1 Parquet shard
 
-Use the optional OpenR1 importer on a local `OpenR1-Math-220k` Parquet shard. By default it exports the first response to each question. Install the public RC54 wheel using the quick start, then add PyArrow to the same environment. [Public wheel installation](../README.md#get-your-first-verdict) · [OpenR1 dataset and schema](https://huggingface.co/datasets/open-r1/OpenR1-Math-220k/blob/e4e141ec9dea9f8326f4d347be56105859b2bd68/README.md)
+Use the optional OpenR1 importer on a local `OpenR1-Math-220k` Parquet shard. By default it exports the first response to each question. Install the public RC57 wheel using the quick start, then add PyArrow to the same environment. [Public wheel installation](../README.md#get-your-first-verdict) · [OpenR1 dataset and schema](https://huggingface.co/datasets/open-r1/OpenR1-Math-220k/blob/e4e141ec9dea9f8326f4d347be56105859b2bd68/README.md)
 
 ~~~sh
 python -m pip install "pyarrow>=20"
@@ -28,7 +28,7 @@ The importer reads five Parquet columns in batches of 32 rows. Memory use depend
 
 ## Grade every response to a question
 
-Use `--all-generations` with the RC54 importer when questions have different numbers of responses. In Python, use `records(path, generation=None)`. The limit counts source questions. A question with an empty list emits no records. An invalid list or a non-text response raises an error.
+Use `--all-generations` with importer RC54 or later when questions have different numbers of responses. In Python, use `records(path, generation=None)`. The limit counts source questions. A question with an empty list emits no records. An invalid list or a non-text response raises an error.
 
 ~~~sh
 python -m verimath.openr1 shard0.parquet --all-generations --limit 15 -o all.jsonl

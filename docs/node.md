@@ -1,9 +1,9 @@
 # Grade an answer in Node.js
 
-In a Node.js 22 or later project, install the RC54 package directly from the public GitHub release. It includes the Rust engine and TypeScript declarations and has zero runtime package dependencies.
+In a Node.js 22 or later project, install the RC57 package directly from the public GitHub release. It includes the Rust engine and TypeScript declarations and has zero runtime package dependencies.
 
 ~~~sh
-npm install https://github.com/hsreika/VeriMath/releases/download/v0.1.0-rc.54/verimath-node-0.1.0-rc.54.tgz
+npm install https://github.com/hsreika/VeriMath/releases/download/v0.1.0-rc.57/verimath-node-0.1.0-rc.57.tgz
 ~~~
 
 Save this as `grade.mjs` and run `node grade.mjs`.

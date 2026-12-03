@@ -7,7 +7,7 @@ The `verimath_gsm8k` task keeps the standard five-example GSM8K prompt and sends
 Use Python 3.12 or 3.13. From a checkout of VeriMath, install the public wheel and the harness in the same environment. These two task files can also be copied into an existing evaluation project. Pass their directory to `--include_path`. [Task definition](../examples/lm_eval_gsm8k/verimath_gsm8k.yaml) · [Scoring function](../examples/lm_eval_gsm8k/score.py)
 
 ~~~sh
-python -m pip install --no-index -f https://github.com/hsreika/VeriMath/releases/expanded_assets/v0.1.0-rc.54 verimath==0.1.0rc54
+python -m pip install --no-index -f https://github.com/hsreika/VeriMath/releases/expanded_assets/v0.1.0-rc.57 verimath==0.1.0rc57
 python -m pip install lm-eval==0.4.13
 lm-eval run --model dummy --tasks verimath_gsm8k --include_path examples/lm_eval_gsm8k --limit 3
 ~~~

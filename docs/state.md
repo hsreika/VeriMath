@@ -2,7 +2,7 @@
 
 ## Current release candidate
 
-RC54 is available for Python, the standalone CLI, Node.js and browsers. The release includes both veRL callback files. [Release downloads](https://github.com/hsreika/VeriMath/releases/tag/v0.1.0-rc.54)
+RC57 is available for Python, the standalone CLI, Node.js and browsers. The offline checker can select the character flagged in either the answer key or the submission. The downloads include two recordings, both veRL callback files and the Linux benchmark report. [Browser walkthrough](browser.md#find-and-edit-a-flagged-character) · [Linux benchmark](https://github.com/hsreika/VeriMath/releases/download/v0.1.0-rc.57/benchmark.json) · [Release downloads](https://github.com/hsreika/VeriMath/releases/tag/v0.1.0-rc.57)
 
 RC57 adds slanted inequality signs and checks the endpoints on newly graded OpenR1 answers. The scalar benchmark can now run with a selected engine and report disagreements against the checkout’s labelled fixtures. [Field results](../benchmarks/slanted-relations.md) · [Benchmark suite](../benchmarks/README.md#run-the-benchmark-suite)
 

@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0 RC57 (source)
+## 0.1.0 RC57
 
 - The offline HTML checker shows the line and column of a diagnostic and can select the flagged character for editing. [Browser example and recording](docs/browser.md#find-and-edit-a-flagged-character)
 - Read slanted inclusive inequalities in Unicode and TeX. A terminal box used as one side of a slanted comparison now goes to review. [Field replay and endpoint checks](benchmarks/slanted-relations.md)

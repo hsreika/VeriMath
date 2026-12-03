@@ -18,8 +18,8 @@ from urllib.request import urlopen
 
 
 RELEASE = "https://github.com/hsreika/VeriMath/releases"
-TAG = "v0.1.0-rc.54"
-VERSION = "0.1.0rc54"
+TAG = "v0.1.0-rc.57"
+VERSION = "0.1.0rc57"
 SAMPLE = "answers.jsonl"
 
 
