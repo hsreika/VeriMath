@@ -6,13 +6,13 @@ VeriMath grades mathematical answers for AI evaluation, training rewards and edu
 
 ## Get your first verdict
 
-**v0.1.0 is the first stable release.** Install the Python package from PyPI or use the versioned GitHub downloads. The package name is `verimath` in Python, JavaScript and Rust.
+**v0.1.0 is the first stable release.** Install `verimath` from [PyPI](https://pypi.org/project/verimath/0.1.0/), [npm](https://www.npmjs.com/package/verimath/v/0.1.0) or [crates.io](https://crates.io/crates/verimath/0.1.0).
 
 | Environment | Install v0.1.0 |
 | --- | --- |
 | Python and CLI | Install from PyPI with the quick start below. |
-| JavaScript and TypeScript | Download the [npm package](https://github.com/hsreika/VeriMath/releases/download/v0.1.0/verimath-0.1.0.tgz) and run `npm install ./verimath-0.1.0.tgz` |
-| Rust | `cargo add --git https://github.com/hsreika/VeriMath.git --tag v0.1.0 --no-default-features verimath` |
+| JavaScript and TypeScript | `npm install verimath` |
+| Rust | `cargo add verimath@0.1.0 --no-default-features` |
 
 ~~~sh
 python -m pip install verimath==0.1.0
@@ -108,8 +108,8 @@ The stable release includes four native CLI downloads, the offline HTML checker,
 | --- | --- |
 | Python or a notebook | Install the public wheel with the command above. Regular CPython 3.10+ and free-threaded 3.14 and 3.15 have builds for Windows x64, Apple Silicon macOS 11+, and Linux x86-64 or ARM64 with glibc 2.17+. [Project installation](docs/install.md) · [Colab notebook](https://colab.research.google.com/github/hsreika/VeriMath/blob/main/examples/quickstart.ipynb) |
 | Terminal | Download the archive for your operating system, extract it and run the included executable. [Standalone downloads](docs/rust.md#run-the-standalone-cli) |
-| Rust | Run `cargo add --git https://github.com/hsreika/VeriMath.git --tag v0.1.0 --no-default-features verimath`. [Rust quick start](docs/rust.md) |
-| Node.js or TypeScript | Download the [npm package](https://github.com/hsreika/VeriMath/releases/download/v0.1.0/verimath-0.1.0.tgz) and run `npm install ./verimath-0.1.0.tgz`. The package includes the WebAssembly engine and type declarations. [Node.js quick start](docs/node.md) |
+| Rust | Run `cargo add verimath@0.1.0 --no-default-features`. [Rust quick start](docs/rust.md) |
+| Node.js or TypeScript | Run `npm install verimath`. The package includes the WebAssembly engine and type declarations. [Node.js quick start](docs/node.md) |
 | Web browser | Download the HTML checker and open it offline. A browser module is also available for apps. [Browser quick start](docs/browser.md) |
 
 To check a grading policy, download the [reviewed examples](https://raw.githubusercontent.com/hsreika/VeriMath/v0.1.0/examples/grading-rubrics.jsonl) and run `python -m verimath check-labels grading-rubrics.jsonl`. The 23 rows include a missing required unit, a tolerance boundary and two different answers to a counting question. [Reading the report](docs/cli.md#expecting-human-review)

@@ -1,6 +1,6 @@
 # v0.1.0 release audit
 
-The first stable release is [v0.1.0 on GitHub](https://github.com/hsreika/VeriMath/releases/tag/v0.1.0). Its manifest identifies all tested artifacts and the exact release commit. The public quick starts point to packages people can install today. The playground identifies its published engine version independently of the documentation version. [Public interface contract](api.md) · [Release evidence](../benchmarks/stable.md)
+The first stable release is [v0.1.0 on GitHub](https://github.com/hsreika/VeriMath/releases/tag/v0.1.0). Its manifest identifies all tested artifacts and the exact release commit. Clean public installs verified version 0.1.0 from [PyPI](https://pypi.org/project/verimath/0.1.0/), [npm](https://www.npmjs.com/package/verimath/v/0.1.0) and [crates.io](https://crates.io/crates/verimath/0.1.0). The PyPI and Cargo packages used GitHub Actions. The npm owner confirmed publication of the matching CI tarball. The public quick starts point to packages people can install today. The playground identifies its published engine version independently of the documentation version. [Public interface contract](api.md) · [Release evidence](../benchmarks/stable.md)
 
 | Area | Evidence and boundaries |
 | --- | --- |

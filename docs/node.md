@@ -1,12 +1,12 @@
 # Grade an answer in Node.js
 
-Download the [v0.1.0 package](https://github.com/hsreika/VeriMath/releases/download/v0.1.0/verimath-0.1.0.tgz) into your Node.js 22 or later project directory. It includes its WebAssembly engine and TypeScript declarations and has zero runtime package dependencies.
+Install [VeriMath v0.1.0 from npm](https://www.npmjs.com/package/verimath/v/0.1.0) in your Node.js 22 or later project. It includes its WebAssembly engine and TypeScript declarations and has zero runtime package dependencies.
 
 ~~~sh
-npm install ./verimath-0.1.0.tgz
+npm install verimath
 ~~~
 
-Projects using the original `verimath-node` package can switch the dependency and import name to `verimath`. Both RC59 packages expose the same API.
+Projects using the original `verimath-node` package can switch the dependency and import name to `verimath`. The earlier RC59 release stays installable under both names. v0.1.0 ships under `verimath`.
 
 Save this as `grade.mjs` and run `node grade.mjs`.
 

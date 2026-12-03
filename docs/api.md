@@ -25,4 +25,4 @@ Rust and Python expose configurable input, depth, token, coefficient, polynomial
 
 ### Migration
 
-The canonical package name is `verimath` on npm, PyPI and crates.io. Old npm RC59 installations can change their dependency and import from `verimath-node` to `verimath`. Both published versions of the legacy name carry a migration notice and pinned installs remain available. Python and Rust keep their existing names. Math-Verify callers can migrate at the boundary where they have the original answer text. [Math-Verify migration](compat.md)
+Install `verimath` from [npm](https://www.npmjs.com/package/verimath/v/0.1.0), [PyPI](https://pypi.org/project/verimath/0.1.0/) or [crates.io](https://crates.io/crates/verimath/0.1.0). Old npm RC59 installations can change their dependency and import from `verimath-node` to `verimath`. Both published versions of the legacy name carry a migration notice and pinned installs remain available. Python and Rust keep their existing names. Math-Verify callers can migrate at the boundary where they have the original answer text. [Math-Verify migration](compat.md)

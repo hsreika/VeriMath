@@ -1,9 +1,9 @@
 # Use VeriMath from Rust
 
-The Rust library grades on CPU and supports the same prepared keys, ordered batches and source diagnostics as the Python package. From your application directory, add the crate and commit the resulting `Cargo.lock`. The stable tag pins the tested source. [Standalone CLI downloads](#run-the-standalone-cli)
+The Rust library grades on CPU and supports the same prepared keys, ordered batches and source diagnostics as the Python package. From your application directory, add the crate and commit the resulting `Cargo.lock`. For the CLI, run `cargo install verimath --version 0.1.0 --locked`. [crates.io package](https://crates.io/crates/verimath/0.1.0) · [Standalone CLI downloads](#run-the-standalone-cli)
 
 ~~~sh
-cargo add --git https://github.com/hsreika/VeriMath.git --tag v0.1.0 --no-default-features verimath
+cargo add verimath@0.1.0 --no-default-features
 ~~~
 
 Copy this into `src/main.rs` and run `cargo run --locked`.
