@@ -4,6 +4,8 @@
 
 RC54 is available for Python, the standalone CLI, Node.js and browsers. The release includes both veRL callback files. [Release downloads](https://github.com/hsreika/VeriMath/releases/tag/v0.1.0-rc.54)
 
+The RC55 source build skips arithmetic on zero polynomial coefficients. It took 18.28 µs to grade a degree-32 difference of squares and reproduced RC54’s full verdict records on 68,505 OpenR1 responses. [Benchmark and recording](../benchmarks/literal-coefficients.md#cost-of-sparse-polynomial-products)
+
 The optional veRL reward manager checks the last generated token before grading. On a laptop GPU it withheld all 72 one-token replies from three policy updates and preserved the 67 decisions on eight-token rollouts. [Training comparison and recording](../benchmarks/verl-rewards.md#grading-token-limited-generations)
 
 RC54 can export all responses to each OpenR1 question. Across three shards it preserved the first-response verdict for all 33,770 questions and exported 34,735 additional attempts. In 1,760 questions a later attempt matched the stored key after the first had differed or gone ungraded. [Three-shard replay](../benchmarks/openr1-import.md#all-generations)

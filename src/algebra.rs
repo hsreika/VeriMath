@@ -123,9 +123,24 @@ impl Poly {
         }
         let mut out = vec![Q::zero(); len];
         for (i, a) in self.0.iter().enumerate() {
+            // Keep the work cost of one product and one sum per coefficient pair.
+            if a.is_zero() {
+                b.charge(2 * rhs.0.len() as u64)?;
+                continue;
+            }
             for (j, c) in rhs.0.iter().enumerate() {
+                if c.is_zero() {
+                    b.charge(2)?;
+                    continue;
+                }
                 let product = checked(a * c, b)?;
-                out[i + j] = checked(&out[i + j] + product, b)?;
+                let slot = &mut out[i + j];
+                if slot.is_zero() {
+                    b.charge(1)?;
+                    *slot = product;
+                } else {
+                    *slot = checked(&*slot + product, b)?;
+                }
             }
         }
         Ok(Self::normalize(out))

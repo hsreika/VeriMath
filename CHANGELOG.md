@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0 RC55 (source)
+
+- Sparse powers and products now take less time to grade. The degree-32 difference of squares went from 225 to 18 microseconds on the measured Windows system. [Benchmark and recording](benchmarks/literal-coefficients.md#cost-of-sparse-polynomial-products)
+
 ## 0.1.0 RC54
 
 - An optional veRL reward manager sends token-limited answers to review. It uses the generated EOS token to distinguish a complete number from a prefix. [Training comparison](benchmarks/verl-rewards.md#grading-token-limited-generations)

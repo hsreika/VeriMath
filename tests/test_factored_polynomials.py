@@ -39,3 +39,29 @@ def test_ambiguous_grouped_notation_and_resource_recovery():
     for x in (Fraction(1, 3), Fraction(-2, 5)):
         # Explicit numeric notation still works in the same verifier after a limit.
         assert v.verify(str((x + 1)*(x - 1)), f"({x}+1)*({x}-1)").equivalent is True
+
+
+@given(st.integers(1, 16), st.integers(1, 16),
+       st.fractions(min_value=-5, max_value=5, max_denominator=8),
+       st.fractions(min_value=-5, max_value=5, max_denominator=8))
+def test_sparse_rational_products(m, n, a, b):
+    # Equal exponents can combine or cancel the two middle terms.
+    product = f"(x^{m}+({a}))*(x^{n}+({b}))"
+    coefficients = {m + n: Fraction(1), 0: a * b}
+    for degree, coefficient in ((m, b), (n, a)):
+        coefficients[degree] = coefficients.get(degree, 0) + coefficient
+    expanded = "+".join(f"({c})*x^{d}" for d, c in coefficients.items() if c)
+    grader = Verifier()
+    assert grader.verify(expanded, product).equivalent is True
+    assert grader.verify(expanded + "+x", product).equivalent is False
+
+
+def test_zero_coefficients_still_count_toward_the_work_budget():
+    # This operand used 150 work units before the zero-coefficient shortcut.
+    product = "(x^4+1)*(x^3-1)"
+    limited = Verifier(work=149)
+    for _ in range(2):
+        result = limited.verify("0", product)
+        assert (result.status, result.side) == ("resource_limit_exceeded", "actual")
+        assert limited.verify("x", "1*x").equivalent is True
+    assert Verifier(work=150).verify("0", product).equivalent is False

@@ -71,3 +71,26 @@ npm install --ignore-scripts --save-exact @khanacademy/kas@3.1.1 underscore@1.13
 python benchmarks/kas_comparisons.py comparing.test.ts --upstream KAS_DIR --output local-kas.json
 python benchmarks/factored_replay.py shard0.jsonl shard1.jsonl shard19.jsonl --baseline-python PATH_TO_RC37_PYTHON --candidate-python PATH_TO_RC38_PYTHON --output local-openr1.json
 ~~~
+
+## Cost of sparse polynomial products
+
+RC55 grades `x^32-1` against `(x^16-1)*(x^16+1)` in 18.28 µs on this Windows machine, down from 225.25 µs with public RC54. The Rust multiplier skips rational arithmetic when either coefficient is zero. When the output coefficient is zero, it can also store the checked product directly. The verifier continues to charge two work units per coefficient pair. [Recorded CLI, tests and benchmark](../examples/sparse-products.mp4) · [Measured samples and binary hashes](sparse-products-results.json)
+
+| Input | RC54 median / p95, µs | RC55 median / p95, µs |
+| --- | ---: | ---: |
+| `1/2` and `0.5` | 2.30 / 2.85 | 2.26 / 2.72 |
+| `x^2-9` and `(x-3)*(x+3)` | 6.87 / 7.41 | 5.68 / 6.58 |
+| `x^32-1` and `(x^16-1)*(x^16+1)` | 225.25 / 234.45 | 18.28 / 19.77 |
+| `x^128` and `x^64*x^64` | 2,762.28 / 2,879.41 | 43.80 / 48.67 |
+| `(x+1)^32` and `(1+x)^32` | 616.08 / 721.85 | 583.10 / 619.38 |
+| Khan Academy comparison suite, **per 144 pairs** | 500.35 / 589.40 | 420.35 / 496.70 |
+
+Both wheels returned the same verdict and diagnostic on all 144 KAS pairs. Each produced 30 matches, nine differences and 105 unsupported expressions. One of the nine differences is the exact-versus-approximate comparison on line 225 described above. On the five individual identities, both builds rejected a one-term error and reached a decision at the same minimum work budget. A separate regression test uses rational coefficients with missing powers, including middle terms that cancel. [Correctness tests](../tests/test_factored_polynomials.py)
+
+We also graded all 68,505 OpenR1 model responses from shards 0, 1 and 19 using each installed Python CLI. Every output record matched byte for byte, including ungraded rows and source offsets. To repeat the check, export each pinned shard using `python -m verimath.openr1 SHARD --all-generations -o all.jsonl`, run `python -m verimath batch all.jsonl` with each build and compare their UTF-8 output files with the recorded verdict hashes. [Shard hashes and expected verdict hashes](openr1-generations-results.json)
+
+Timings include both parses through the uncached Python API on a Ryzen 7 7840HS, Windows 11 x64 build 26200 and CPython 3.12.16. The candidate used `maturin build --release --locked` and rustc 1.100.1. The five individual fixtures allow degree 128. The KAS suite uses the default degree limit of 32. Each build ran in four fresh processes in alternating pairs, with one warm-up and seven measured sweeps per workload per process. The table gives the median and nearest-rank p95 of the 28 sweep averages. Install the public RC54 wheel and the source build into separate environments and use the pinned KAS file above. [Benchmark driver](sparse_products.py)
+
+~~~sh
+python benchmarks/sparse_products.py comparing.test.ts --baseline-python PATH_TO_RC54_PYTHON --candidate-python PATH_TO_RC55_PYTHON --output local-sparse-products.json
+~~~
