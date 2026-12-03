@@ -303,7 +303,7 @@ True
 
 If you write the model prompt, ask it to end with exactly one line of the form `Final answer: <expression>`. Select `final_line` to enforce that format. Missing or repeated final markers abstain. This works with scalar results, prepared references, batches and TRL.
 
-Starting with source RC53, a response that ends inside a fenced code example gets an `inconclusive` verdict. The byte offset identifies the opening fence. A final answer after the fence closes can be graded. Public RC51 can score the marker inside an unfinished example. [Recorded comparison](../benchmarks/extraction.md#final-markers-inside-unfinished-examples)
+Public RC51 can score a final marker inside an unfinished code example. RC53 sends that case to review. [RC53 example](#features-in-the-source-build)
 
 ~~~pycon
 >>> from verimath import Verifier
@@ -315,8 +315,6 @@ True
 'inconclusive'
 >>> key.verify("Final answer: 2\nFinal answer: 3").equivalent is None
 True
->>> key.verify("Example only:\n~~~text\nFinal answer: 3").status
-'inconclusive'
 >>> make_reward(extraction="final_line")(["Final answer: 3", "Final answer: 2", "3"], ["3"] * 3)
 [1.0, 0.0, None]
 
@@ -680,3 +678,16 @@ True
 ~~~
 
 Use `abs_tol` when the question allows an absolute error. A tolerance of `".01"` with `unit="m²"` permits a difference of exactly 100 cm². [Area grammar](semantics.md#physical-quantities) · [Measured coverage](../benchmarks/metric-area.md)
+
+## Features in the source build
+
+With RC53, a final answer inside an unfinished Markdown code example receives an `inconclusive` verdict. The byte offset points to the opening fence. Close the fence before giving the answer to have it graded. [Recorded comparison](../benchmarks/extraction.md#final-markers-inside-unfinished-examples)
+
+~~~pycon
+>>> from verimath import Verifier
+>>> key = Verifier(extraction="final_line").prepare("3")
+>>> key.verify("Example only:\n~~~text\nFinal answer: 3").status
+'inconclusive'
+>>> key.verify("Example only:\n~~~text\n1 + 2\n~~~\nFinal answer: 3").status
+'equivalent'
+~~~
