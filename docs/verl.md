@@ -44,9 +44,32 @@ Use `reward.custom_reward_function.name=compute_score_from_rubric` with the call
 {"expected": "B", "choices": "ABC"}
 ~~~
 
-Every key requires an `expected` string. Optional fields are `variable`, `choices`, `answer_type`, `unit`, `require_unit`, `abs_tol` and `extraction`. An ordinary math problem can use just `{"expected": "1/2"}`. Null struct fields take their defaults. Set `ungraded_score` in the run configuration. Unknown key fields and invalid rubrics raise errors.
+Every rubric requires an `expected` answer string or a list of accepted answer strings. Optional fields are `variable`, `choices`, `answer_type`, `unit`, `require_unit`, `abs_tol` and `extraction`. An ordinary math problem can use just `{"expected": "1/2"}`. Null struct fields take their defaults. Set `ungraded_score` in the run configuration. Unknown key fields and invalid rubrics raise errors.
 
 In the CPU environment below, run `python examples/verl_policy_step.py`. It loads two questions through veRL's Parquet dataset, grades six fixed replies, computes veRL's group-relative advantages and takes one AdamW step on a small, randomly initialized GPT-2. For the duration question, the three rewards are 1 for `3/4 h`, 0 for `45 kg` and the chosen fallback of 0.25 for a bare `45`. Subtracting their group mean gives the bare answer an advantage of −1/6. A numeric fallback can therefore train against an ungraded answer. [Runnable example](../examples/verl_policy_step.py) · [Field benchmark and recording](../benchmarks/verl-rewards.md#mixed-rubrics)
+
+## Give credit for any accepted answer
+
+The callback from this checkout works with the public RC51 wheel. Pass a list of 1–64 strings as the fixed callback’s `ground_truth` or as the rubric’s `expected` field. For example, a box with integer side lengths can have either of two surface areas under the conditions in the question. [Question and derivation](../benchmarks/metric-area.md#a-single-key-misses-a-possible-area)
+
+~~~json
+{"expected": ["22", "94"], "unit": "cm²", "require_unit": true}
+~~~
+
+When storing a list-valued `expected` column in Parquet, put single keys in one-item lists too. To record which key supplied the verdict, add this run setting.
+
+~~~sh
++reward.custom_reward_function.reward_kwargs.include_reference_index=true
+~~~
+
+Read `verimath_reference_index` alongside the score. Positions start at 1. A response of `94 cm²` earns 1.0 with index 2. A response of `23 cm²` earns 0.0 with index 1. All keys are validated before credit is awarded. A malformed key raises a grading error even if another key matches. When every comparison is a mismatch the index identifies the first one. If a comparison is undecided and none match, the score follows the configured ungraded policy. The index in that case identifies the first undecided comparison.
+
+The CPU example reads the keys from Parquet and runs the same replies through veRL’s GRPO calculation and one optimizer step. [Measured rewards, training effects and recording](../benchmarks/verl-rewards.md#several-accepted-answers)
+
+~~~sh
+python examples/verl_policy_step.py --area-keys single
+python examples/verl_policy_step.py --area-keys accepted
+~~~
 
 ## Run the CPU check
 

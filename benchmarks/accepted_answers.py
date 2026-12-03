@@ -21,7 +21,7 @@ BOX_ID = "f01f4378-4c7b-5947-bb61-849b79088da6"
 DECIMAL = re.compile(r"[+-]?[0-9]+(?:\.[0-9]+)?")
 
 
-def box_answers(shard):
+def box_responses(shard):
     import pyarrow.parquet as pq
     from hashlib import file_digest
 
@@ -47,6 +47,11 @@ def box_answers(shard):
     assert sample["answer"] == "22"
     replies = sample["generations"]
     assert [re.search(r"\\boxed\{([0-9]+)\}\s*\\\]\s*$", r)[1] for r in replies] == ["22", "94"]
+    return sorted(areas), replies
+
+
+def box_answers(shard):
+    areas, replies = box_responses(shard)
     grade = make_reward(unit="cm²")
     single = grade(replies, ["22"] * 2)
     both = grade(replies, [list(map(str, areas))] * 2)

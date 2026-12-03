@@ -219,7 +219,10 @@ jobs:
           python -m pip install . verl==0.9.1 transformers==5.9.0 ray==2.60.1
           python examples/verl_cpu_smoke.py
       - name: Update a CPU policy with two Parquet grading rubrics
-        run: python examples/verl_policy_step.py
+        run: |
+          python examples/verl_policy_step.py
+          python examples/verl_policy_step.py --area-keys single
+          python examples/verl_policy_step.py --area-keys accepted
       - name: Grade a rollout with two veRL Ray workers
         timeout-minutes: 10
         run: python examples/verl_workers.py

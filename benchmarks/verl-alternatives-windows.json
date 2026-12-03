@@ -1,0 +1,102 @@
+{
+  "python": "3.12.16",
+  "platform": "Windows-11-10.0.26200-SP0",
+  "processor": "AMD64 Family 25 Model 116 Stepping 1, AuthenticAMD",
+  "packages": {
+    "verimath": "0.1.0rc51",
+    "verl": "0.9.1",
+    "torch": "2.11.0+cpu",
+    "transformers": "5.9.0"
+  },
+  "openr1": {
+    "uuid": "f01f4378-4c7b-5947-bb61-849b79088da6",
+    "shard_sha256": "fc09ca74674fdb9b2586b562ec494b94a80b90a899e3550492b952a213e7e7aa",
+    "areas_cm2": [
+      22,
+      94
+    ],
+    "response_sha256": [
+      "528b05f0298ba8e90f3958d1ec10f1bc4319148f17a42681ee3b3d9bf005bca1",
+      "a1e377dd7280fca0c97bb7aca703d9100e1c72c607f90705779542f73cd47913"
+    ],
+    "scores_and_keys": {
+      "primary": [
+        [
+          1,
+          1
+        ],
+        [
+          0,
+          1
+        ]
+      ],
+      "accepted": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ]
+      ]
+    }
+  },
+  "drop": {
+    "sha256": "f25f09a9e939e946dbb37799b3b3e2c2a9f7416e524017cc4a79780f2ba6edca",
+    "total_questions": 9536,
+    "numeric_questions": 5573,
+    "counts": {
+      "primary": {
+        "matches": 4778,
+        "differences": 795
+      },
+      "earlier_annotations": {
+        "matches": 5022,
+        "differences": 551
+      }
+    },
+    "matches_by_reference": {
+      "primary": {
+        "1": 4778
+      },
+      "earlier_annotations": {
+        "1": 4778,
+        "2": 213,
+        "3": 21,
+        "5": 4,
+        "4": 5,
+        "7": 1
+      }
+    },
+    "timed_questions": 243,
+    "milliseconds": {
+      "primary": [
+        1100.123,
+        1106.274,
+        1260.319,
+        1095.365,
+        1190.887,
+        1101.04,
+        1102.432,
+        1127.6,
+        1097.264
+      ],
+      "earlier_annotations": [
+        1108.504,
+        1113.93,
+        1106.628,
+        1137.995,
+        1141.952,
+        1113.809,
+        1104.11,
+        1252.393,
+        1098.625
+      ]
+    },
+    "median_ms": {
+      "primary": 1102.432,
+      "earlier_annotations": 1113.809
+    }
+  }
+}

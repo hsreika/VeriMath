@@ -4,6 +4,8 @@
 
 RC52 fixes two conflicting-declaration cases that received full credit in the public RC51 wheel. On three OpenR1 shards the updated CLI reproduced all 33,770 original verdict records. The release review also measures RC51 against Math-Verify, MathHook, SymPy and a Python Decimal grader. [Results and recording](../benchmarks/rc51-comparison.md)
 
+The veRL callback can grade a list of accepted answers using the public RC51 wheel. Both independently derived surface areas earned credit in the original OpenR1 responses. A CPU training step checked the change in advantage, and two local Ray workers retained the selected key positions. [Benchmark and recording](../benchmarks/verl-rewards.md#several-accepted-answers)
+
 The Node JSON Lines example accepts a filename or reads standard input from an installed project. The Windows Node package, standalone CLI and three browser engines agreed on all 5,276 archived GSM8K responses. [Installed-package replay and recording](../benchmarks/node-gsm8k.md#installable-rc52-package) · [Browser results](../benchmarks/browser-grading.md#rc52-build-downloads)
 
 The EleutherAI lm-eval task works with the public RC51 wheel. On 5,276 archived GSM8K responses, both VeriMath and the harness’s flexible filter credited 2,001 answers. VeriMath marked 15 for review. [Run the task and reproduce the comparison](lm-eval.md)

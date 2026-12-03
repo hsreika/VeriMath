@@ -37,3 +37,24 @@ To repeat the measurement, use both pinned shards from the mixed-rubric evaluati
 ~~~sh
 python benchmarks/verl_mixed_rewards.py shard0.parquet shard1.parquet tokenizer.json --output mixed-results.json
 ~~~
+
+## Several accepted answers
+
+The public RC51 wheel and the updated callback graded two archived OpenR1 solutions to the same geometry question through veRL’s CPU reward manager. The supplied key was 22 cm². Exact enumeration also gives 94 cm². The model responses submitted 22 and 94 respectively. With only the supplied key, their rewards were 1 and 0. With both keys, each earned 1 and the manager reported reference positions 1 and 2. [Geometry and derivation](metric-area.md#a-single-key-misses-a-possible-area) · [Versions, response hashes and numerical results](verl-alternatives-windows.json)
+
+In a separate CPU policy test, the three fixed submissions to the area question were 22, 94 and 23 cm². With the single key, the response of 94 had a group-centered advantage of −⅓. With both valid keys, its advantage became +⅓. The test loaded the rubrics from Parquet, ran veRL’s GRPO estimator and checked that one optimizer step changed the parameters in each configuration. Both runs used the same model seed and fixed response text. Two local Ray workers also preserved the selected key indices across a mixed batch and propagated a malformed second key despite a matching first key. [Recorded training steps and replay](../examples/verl-alternatives.cast) · [Use the callback](../docs/verl.md#give-credit-for-any-accepted-answer)
+
+| DROP keys available to the manager | Held-out annotations earning credit | Different | Median per 243 submissions |
+| --- | ---: | ---: | ---: |
+| Original key | 4,778 | 795 | 1,102 ms |
+| All earlier numerical annotations | 5,022 | 551 | 1,114 ms |
+
+For each of 5,573 eligible DROP development questions, the final numeric annotation served as the submission. An independent exact fraction check supplied the expected reward and first matching position. Both configurations reproduced every expected result and placed each nonzero reward on the final response token. The additional 244 matches measure agreement among annotators. Some annotations themselves disagree with the passage. [Dataset, license and passage checks](accepted-answers.md#four-checks-against-the-passages)
+
+The timings cover one in-process veRL manager on Windows 11, AMD Ryzen 7 7840HS, using a local ByT5 tokenizer and one Torch intra-op thread. Every 23rd eligible question in source order supplied the 243-row timing sample. Each configuration ran one warm-up and nine timed passes with alternating order. Timing includes slicing the prepared batch, decoding, grading and building the reward tensor. File reads, encoding, model inference, Ray transport and result checks are outside those times. [Driver](verl_alternatives.py)
+
+With the veRL CPU environment and the two source files linked above, run this from the repository root.
+
+~~~sh
+python benchmarks/verl_alternatives.py drop_dataset_dev.json shard-0.parquet --output results.json
+~~~

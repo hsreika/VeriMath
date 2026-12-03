@@ -60,3 +60,26 @@ def test_row_rubrics_keep_the_scoring_policy_with_the_answer_key():
 def test_invalid_row_rubrics_propagate_under_numeric_policy(key, message):
     with pytest.raises(ValueError, match=message):
         compute_score_from_rubric("math", "1", key, ungraded_score=0)
+
+
+def test_accepted_answers_keep_the_selected_key_and_fallback_policy():
+    def grade(keys, actual, **options):
+        return compute_score_from_rubric("math", actual, {"expected": keys, **options},
+                                         ungraded_score=0.25, include_reference_index=True)
+
+    assert grade(["22", "94"], ".0094 m²", unit="cm²") == {
+        "score": 1., "verimath_reference_index": 2, "verimath_status": "equivalent", "verimath_decided": True}
+    assert grade("22", "23")["verimath_reference_index"] == 1
+    undecided = grade(["0", "x<1"], "1")
+    assert undecided["score"] == 0.25 and undecided["verimath_reference_index"] == 2
+    with pytest.raises(RuntimeError, match="reference 2 .*expected"):
+        grade(["1", "x/x"], "1")
+    with pytest.raises(RuntimeError, match="actual"):
+        grade(["1", "2"], "2^1000000")
+    for keys in ([], ["0"] * 65):
+        with pytest.raises(ValueError, match="1 to 64"):
+            grade(keys, "0")
+    with pytest.raises(TypeError, match="reference 2"):
+        grade(["1", 2], "1")
+    with pytest.raises(ValueError, match="include_reference_index"):
+        compute_score("math", "1", "1", include_reference_index="yes")

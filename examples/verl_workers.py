@@ -50,17 +50,24 @@ def main():
     data = batch(tokenizer, [("1/2", r"Therefore \boxed{0.5}."), ("2", "3"), ("1", "x/x")])
     scores = [1.0, 0.0, 0.25]
     statuses = ["equivalent", "not_equivalent", "unsupported_expression"]
-    with local_reward_loop(tokenizer, 2, "+reward.custom_reward_function.reward_kwargs.ungraded_score=0.25") as loop:
+    with local_reward_loop(tokenizer, 2, "+reward.custom_reward_function.reward_kwargs.ungraded_score=0.25",
+                           "+reward.custom_reward_function.reward_kwargs.include_reference_index=true") as loop:
         check_rewards(loop.compute_rm_score(data), data, scores, statuses)
         print("Two workers returned three ordered terminal rewards:", list(zip(scores, statuses)), flush=True)
-        for key, answer, side in [("1/0", "1", "expected"), ("1", "2^1000000", "actual")]:
+        alternate = batch(tokenizer, [("2", "2"), (["22", "94"], "94"), (["1", "2"], "3")])
+        result = loop.compute_rm_score(alternate)
+        check_rewards(result, alternate, [1., 1., 0.], ["equivalent", "equivalent", "not_equivalent"])
+        assert result.non_tensor_batch["verimath_reference_index"].tolist() == [1, 2, 1]
+        print("Scalar and alternative keys retained their positions across both workers.", flush=True)
+        for key, answer, side in [("1/0", "1", "expected"), ("1", "2^1000000", "actual"),
+                                  (["1", "x/x"], "1", "reference 2")]:
             # Put the failing item in the second worker's chunk alongside valid work.
             failed = batch(tokenizer, [("1", "1"), ("2", "2"), (key, answer)])
             try:
                 loop.compute_rm_score(failed)
             except RayTaskError as exc:
                 assert isinstance(exc, RuntimeError) and side in str(exc.cause), exc
-                print("Caller received a worker error on the", side, "operand:", exc.cause, flush=True)
+                print("Caller received a grading error:", exc.cause, flush=True)
             else:
                 raise AssertionError("A failed worker batch produced a reward tensor")
         check_rewards(loop.compute_rm_score(data), data, scores, statuses)

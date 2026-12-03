@@ -105,7 +105,7 @@ For the source build, clone the repository and run `python -m pip install .` wit
 | Polars | Find repeated multiple-choice questions whose keys point to different option text after shuffling. [Review answer keys in Parquet files](benchmarks/choice-key-review.md#run-the-review) | Example script pinned to RC33 |
 | Hugging Face Datasets | Grade a dataset split, keep the selected key for questions with several accepted answers, and reuse saved grades. [Grade a dataset split](docs/huggingface-datasets.md) | RC51 with the `datasets` extra |
 | TRL | Pass `make_reward()` to `GRPOTrainer` or run a CPU step on a pretrained model’s own math answers. [Reward policies](docs/python.md#using-trl) · [Generated-answer example](docs/python.md#train-on-generated-numeric-choices) | RC51, including per-question rubric columns |
-| veRL | Grade across Ray workers with a fixed rule or per-question answer keys. Carry rewards into a CPU policy update. [Configuration and example](docs/verl.md#train-on-questions-with-different-grading-rules) | RC51 and the callback file |
+| veRL | Grade across Ray workers and give credit for any accepted answer. [Training with several keys](docs/verl.md#give-credit-for-any-accepted-answer) · [Per-question rules](docs/verl.md#train-on-questions-with-different-grading-rules) | RC51 and the callback file |
 | EleutherAI lm-eval | Run GSM8K and see separate rates for matching, different and ungraded answers. [Load the task and replay archived responses](docs/lm-eval.md) | RC51 and the two task files |
 | Inspect AI | Add the `verimath/math_answer` scorer to a saved evaluation log. [Install and rescore](docs/inspect.md) | RC51 with the `inspect` extra |
 

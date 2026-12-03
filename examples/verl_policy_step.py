@@ -1,4 +1,5 @@
 """Follow two Parquet answer keys through veRL rewards, GRPO and one CPU policy update."""
+import argparse
 import asyncio
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -17,11 +18,18 @@ from verl.workers.config.optimizer import FSDPOptimizerConfig, build_optimizer
 from verl_cpu_smoke import batch, grade, manager
 
 
-def read_prompts(tokenizer, directory):
-    questions = [
-        ("Convert 0.75 hours to minutes. Include units.", {"expected": "45", "unit": "min", "require_unit": True}),
-        ("Choose the second label from A, B, C.", {"expected": "B", "choices": "ABC"}),
-    ]
+def read_prompts(tokenizer, directory, area_keys=None):
+    if area_keys:
+        areas = ["22", "94"] if area_keys == "accepted" else "22"
+        measurement = ("A box has positive integer edges x, y, z with xy=xz+3 and yz=xy+xz-7. "
+                       "Give a possible surface area in square centimetres.",
+                       {"expected": areas, "unit": "cm²", "require_unit": True})
+    else:
+        measurement = ("Convert 0.75 hours to minutes. Include units.",
+                       {"expected": "45", "unit": "min", "require_unit": True})
+    # Arrow uses one type for the expected column across both questions.
+    choice = ["B"] if area_keys == "accepted" else "B"
+    questions = [measurement, ("Choose the second label from A, B, C.", {"expected": choice, "choices": "ABC"})]
     rows = [{"data_source": "math", "prompt": [{"role": "user", "content": question}],
              "reward_model": {"ground_truth": rubric}} for question, rubric in questions]
     path = Path(directory) / "questions.parquet"
@@ -30,29 +38,44 @@ def read_prompts(tokenizer, directory):
     return [dataset[i] for i in range(len(dataset))]
 
 
-async def main():
+async def main(area_keys=None):
     torch.manual_seed(43)
     torch.set_num_threads(1)
     tokenizer = ByT5Tokenizer(clean_up_tokenization_spaces=False)
     with TemporaryDirectory() as directory:
-        questions = read_prompts(tokenizer, directory)
+        questions = read_prompts(tokenizer, directory, area_keys)
 
     group = np.array([0, 1, 0, 1, 0, 1])
     answers = ["3/4 h", "A", "45 kg", "B", "45", "(B)"]
+    if area_keys:
+        answers[::2] = ["22 cm²", "94 cm²", "23 cm²"]
     keys = [questions[i]["reward_model"]["ground_truth"] for i in group]
     data = batch(tokenizer, list(zip(keys, answers, strict=True)))
-    scorer = manager(tokenizer, "reward.custom_reward_function.name=compute_score_from_rubric",
-                     "+reward.custom_reward_function.reward_kwargs.ungraded_score=0.25")
+    options = ["reward.custom_reward_function.name=compute_score_from_rubric",
+               "+reward.custom_reward_function.reward_kwargs.ungraded_score=0.25"]
+    if area_keys:
+        options.append("+reward.custom_reward_function.reward_kwargs.include_reference_index=true")
+    scorer = manager(tokenizer, *options)
     rewards, details = await grade(scorer, data)
     mask = data.batch["attention_mask"][:, 1:].bool()
     scores = rewards.sum(dim=-1)
-    assert scores.tolist() == [1, 0, 0, 1, 0.25, 1]
-    assert [d["verimath_decided"] for d in details] == [True, True, True, True, False, True]
+    expected_scores = [1, 0, 0, 1, 0.25, 1]
+    if area_keys:
+        accepted = area_keys == "accepted"
+        expected_scores = [1, 0, int(accepted), 1, 0, 1]
+        indices = [d["verimath_reference_index"] for d in details]
+        assert indices == [1, 1, 2 if accepted else 1, 1, 1, 1]
+        print("Selected reference positions:", indices)
+    assert scores.tolist() == expected_scores
+    assert [d["verimath_decided"] for d in details] == [s != 0.25 for s in expected_scores]
     assert torch.equal(rewards.gather(1, (mask.sum(dim=1) - 1)[:, None]).flatten(), scores)
     print("Ordered terminal rewards:", scores.tolist())
 
     advantages, _ = get_adv_estimator_fn("grpo")(rewards, mask, group, norm_adv_by_std_in_grpo=False)
-    centered = torch.tensor([7 / 12, -2 / 3, -5 / 12, 1 / 3, -1 / 6, 1 / 3])
+    centered = torch.tensor(expected_scores, dtype=advantages.dtype)
+    for question in np.unique(group):
+        members = group == question
+        centered[members] -= centered[members].mean()
     torch.testing.assert_close(advantages, centered[:, None] * mask)
     print("Group-centered advantages:", [round(float(v), 4) for v in advantages[:, 0]])
 
@@ -91,4 +114,7 @@ async def main():
 
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--area-keys", choices=("single", "accepted"),
+                        help="compare stored and reviewed area keys on the same fixed responses")
+    asyncio.run(main(parser.parse_args().area_keys))

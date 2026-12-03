@@ -1,7 +1,7 @@
 """A file-based custom reward for veRL's naive reward manager."""
 from functools import lru_cache
 
-from verimath import Verifier
+from verimath import VerificationError, Verifier
 from verimath.trl import default_ungraded
 
 
@@ -18,15 +18,28 @@ def _verifier(variable, choices, answer_type, unit, require_unit, abs_tol, extra
 
 def compute_score(data_source, solution_str, ground_truth, extra_info=None, *,
                   ungraded_score=None, variable=None, choices=None, answer_type=None,
-                  unit=None, require_unit=False, abs_tol=None, extraction="completion"):
+                  unit=None, require_unit=False, abs_tol=None, extraction="completion",
+                  include_reference_index=False):
     """Use the run's rubric. A numeric fallback applies only to ungraded submissions."""
     if ungraded_score is not None and (
         type(ungraded_score) not in (int, float) or not 0 <= ungraded_score <= 1
     ):
         raise ValueError("ungraded_score must be a number between 0 and 1")
+    if type(include_reference_index) is not bool:
+        raise ValueError("include_reference_index must be a boolean")
 
     grader = _verifier(variable, choices, answer_type, unit, require_unit, abs_tol, extraction)
-    result = grader.verify(ground_truth, solution_str)
+    index = 1
+    if isinstance(ground_truth, (list, tuple)):
+        try:
+            keys = grader.prepare_any(ground_truth)
+        except VerificationError as error:
+            failed = error.result
+            raise RuntimeError(f"reference {error.reference_index} ({failed.side}): "
+                               f"{failed.status}: {failed.message}") from error
+        index, result = keys.verify(solution_str)
+    else:
+        result = grader.verify(ground_truth, solution_str)
     if result.equivalent is None:
         default_ungraded(result)  # Raises on an invalid key or operational failure.
         if ungraded_score is None:
@@ -34,14 +47,18 @@ def compute_score(data_source, solution_str, ground_truth, extra_info=None, *,
         score = float(ungraded_score)
     else:
         score = float(result.equivalent)
-    return {"score": score, "verimath_status": result.status,
-            "verimath_decided": result.equivalent is not None}
+    details = {"score": score, "verimath_status": result.status,
+               "verimath_decided": result.equivalent is not None}
+    if include_reference_index:
+        details["verimath_reference_index"] = index
+    return details
 
 
-def compute_score_from_rubric(data_source, solution_str, ground_truth, extra_info=None, *, ungraded_score=None):
+def compute_score_from_rubric(data_source, solution_str, ground_truth, extra_info=None, *,
+                              ungraded_score=None, include_reference_index=False):
     """Read the expected answer and its grading options from reward_model.ground_truth."""
-    if not isinstance(ground_truth, dict) or not isinstance(ground_truth.get("expected"), str):
-        raise ValueError("ground_truth must be an object with an expected answer string")
+    if not isinstance(ground_truth, dict) or not isinstance(ground_truth.get("expected"), (str, list, tuple)):
+        raise ValueError("ground_truth must be an object with an expected answer string or list of answers")
     settings = {}
     for key, value in ground_truth.items():
         if key == "expected":
@@ -57,4 +74,4 @@ def compute_score_from_rubric(data_source, solution_str, ground_truth, extra_inf
             raise ValueError(f"{key} must be a string of at most 256 characters")
         settings[key] = value
     return compute_score(data_source, solution_str, ground_truth["expected"], ungraded_score=ungraded_score,
-                         **settings)
+                         include_reference_index=include_reference_index, **settings)
