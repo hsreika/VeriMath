@@ -8,6 +8,19 @@ For inequality exercises on RC54, use ≤ or ≥. The released checker can give 
 
 ![Offline grading of a fraction, a different choice, conflicting declarations and angle answers with and without a unit](../examples/browser-checker.gif)
 
+## Find and edit a flagged character
+
+The checker built from `main` shows the line and column in the answer key or submission when the grader identifies a source position. Choose **Go to source** to select the character in its text box. Type a replacement or press Backspace, then choose **Check answer** again. A diagnostic at the end of the text places the caret there so you can finish the expression. The JSON includes the original UTF-8 byte offset. [Watch an extra parenthesis get corrected](../examples/browser-diagnostic.mp4) · [Checks on original responses](../benchmarks/browser-locations.md)
+
+For example, use `1/2` as the key, choose **Worked solution**, and paste the two lines below. The extra closing parenthesis is on line 2, column 22.
+
+~~~text
+Three berry slices and one peach slice make four out of eight.
+Final answer: (3 + 1)) / 8
+~~~
+
+Build the HTML file locally using the commands below, or download `verimath-checker.html` from a successful Node.js workflow run while signed in to GitHub. RC54 displays the position as a byte offset. [Browser builds on main](https://github.com/hsreika/VeriMath/actions/workflows/node.yml?query=branch%3Amain)
+
 ## Use the grader in a web application
 
 Extract the RC54 browser module into a directory your app serves. Keep `verimath.js` and `verimath_bg.wasm` together. The archive also includes TypeScript declarations and license notices. Serve the Wasm file as `application/wasm`. [Download the browser module](https://github.com/hsreika/VeriMath/releases/download/v0.1.0-rc.54/verimath-browser-0.1.0-rc.54.zip)

@@ -1,0 +1,642 @@
+{
+  "sha256": {
+    "public": "f4364ef6a0ed09be6d6480bf35efe49cf1ad2f7beb14ac649d7ae9ff87e21bc4",
+    "previous": "93e989db169e269cf2c0bc26624ba53588ee2b32c7c6d60a81f98cc0f175b546",
+    "candidate": "6446d4cc888a3ff15f733b9186b7b1fc273a62728fa8a762a70c0586294d03c6"
+  },
+  "platform": "Windows-11-10.0.26200-SP0",
+  "cpu": "AMD64 Family 25 Model 116 Stepping 1, AuthenticAMD",
+  "python": "3.12.16",
+  "verimath": "0.1.0rc57",
+  "playwright": "1.65.3",
+  "population": {
+    "responses": 68505,
+    "expected": 19829,
+    "actual": 15095
+  },
+  "coordinates": [
+    [
+      0,
+      10023,
+      1
+    ],
+    [
+      0,
+      2229,
+      0
+    ],
+    [
+      0,
+      3689,
+      0
+    ],
+    [
+      0,
+      7410,
+      1
+    ],
+    [
+      0,
+      3782,
+      1
+    ],
+    [
+      0,
+      6981,
+      1
+    ],
+    [
+      0,
+      9780,
+      0
+    ],
+    [
+      0,
+      8505,
+      0
+    ],
+    [
+      0,
+      9295,
+      1
+    ],
+    [
+      0,
+      8267,
+      0
+    ],
+    [
+      0,
+      4924,
+      0
+    ],
+    [
+      0,
+      8822,
+      0
+    ],
+    [
+      0,
+      777,
+      0
+    ],
+    [
+      0,
+      9358,
+      1
+    ],
+    [
+      0,
+      8735,
+      1
+    ],
+    [
+      0,
+      4610,
+      1
+    ],
+    [
+      0,
+      9182,
+      0
+    ],
+    [
+      0,
+      9142,
+      1
+    ],
+    [
+      0,
+      3093,
+      1
+    ],
+    [
+      0,
+      6068,
+      0
+    ],
+    [
+      0,
+      3089,
+      0
+    ],
+    [
+      0,
+      1305,
+      1
+    ],
+    [
+      0,
+      10861,
+      1
+    ],
+    [
+      0,
+      1185,
+      1
+    ],
+    [
+      1,
+      1563,
+      1
+    ],
+    [
+      1,
+      8957,
+      0
+    ],
+    [
+      1,
+      2224,
+      0
+    ],
+    [
+      1,
+      3197,
+      1
+    ],
+    [
+      1,
+      1413,
+      0
+    ],
+    [
+      1,
+      7199,
+      1
+    ],
+    [
+      1,
+      6553,
+      1
+    ],
+    [
+      1,
+      9091,
+      1
+    ],
+    [
+      1,
+      10614,
+      1
+    ],
+    [
+      1,
+      9397,
+      0
+    ],
+    [
+      1,
+      642,
+      1
+    ],
+    [
+      1,
+      9359,
+      0
+    ],
+    [
+      1,
+      10269,
+      0
+    ],
+    [
+      1,
+      8226,
+      1
+    ],
+    [
+      1,
+      7908,
+      0
+    ],
+    [
+      1,
+      7034,
+      0
+    ],
+    [
+      1,
+      8489,
+      0
+    ],
+    [
+      1,
+      6576,
+      0
+    ],
+    [
+      1,
+      676,
+      1
+    ],
+    [
+      1,
+      2993,
+      1
+    ],
+    [
+      1,
+      10592,
+      1
+    ],
+    [
+      1,
+      4074,
+      0
+    ],
+    [
+      1,
+      7784,
+      1
+    ],
+    [
+      1,
+      8631,
+      0
+    ],
+    [
+      19,
+      1703,
+      1
+    ],
+    [
+      19,
+      1488,
+      0
+    ],
+    [
+      19,
+      5519,
+      0
+    ],
+    [
+      19,
+      970,
+      0
+    ],
+    [
+      19,
+      5775,
+      1
+    ],
+    [
+      19,
+      9742,
+      1
+    ],
+    [
+      19,
+      7145,
+      1
+    ],
+    [
+      19,
+      3200,
+      0
+    ],
+    [
+      19,
+      392,
+      1
+    ],
+    [
+      19,
+      1026,
+      0
+    ],
+    [
+      19,
+      8332,
+      0
+    ],
+    [
+      19,
+      4080,
+      1
+    ],
+    [
+      19,
+      4267,
+      1
+    ],
+    [
+      19,
+      1244,
+      1
+    ],
+    [
+      19,
+      1260,
+      1
+    ],
+    [
+      19,
+      10735,
+      0
+    ],
+    [
+      19,
+      6787,
+      0
+    ],
+    [
+      19,
+      512,
+      0
+    ],
+    [
+      19,
+      8175,
+      0
+    ],
+    [
+      19,
+      10568,
+      2
+    ],
+    [
+      19,
+      6202,
+      0
+    ],
+    [
+      19,
+      3535,
+      0
+    ],
+    [
+      19,
+      1212,
+      1
+    ],
+    [
+      19,
+      5626,
+      1
+    ]
+  ],
+  "browsers": {
+    "chromium": {
+      "version": "159.0.8154.6",
+      "builds": {
+        "public": {
+          "grading_ms": [
+            9.200000002980232,
+            7.199999997392297,
+            8.300000003539026,
+            8.20000000204891,
+            9.399999998509884,
+            8.899999999441206,
+            11.400000001303852,
+            9.500000001862645,
+            8.500000004656613
+          ],
+          "jump_ms": [],
+          "verified_locations": 0,
+          "differences": [
+            {
+              "coordinate": [
+                1,
+                2224,
+                0
+              ],
+              "observed": {
+                "status": "unsupported_expression",
+                "message": "unknown variable, function or command",
+                "side": "expected",
+                "offset": 11,
+                "witness": null,
+                "equivalent": null
+              },
+              "native": {
+                "side": "expected",
+                "offset": 21,
+                "message": "unknown variable, function or command",
+                "status": "unsupported_expression",
+                "equivalent": null,
+                "witness": null
+              }
+            }
+          ]
+        },
+        "previous": {
+          "grading_ms": [
+            9.300000004470348,
+            7.100000003352761,
+            7.099999998696148,
+            8.299999996088445,
+            10.599999999627471,
+            9.599999997764826,
+            12.499999999068677,
+            8.399999999441206,
+            11.100000004284084
+          ],
+          "jump_ms": [],
+          "verified_locations": 0,
+          "differences": []
+        },
+        "candidate": {
+          "grading_ms": [
+            11.50000000372529,
+            10.900000000372529,
+            13.80000000167638,
+            11.499999994412065,
+            18.89999999757856,
+            20.40000000409782,
+            17.89999999664724,
+            19.400000005029142,
+            16.999999995343387
+          ],
+          "jump_ms": [
+            142.59999999869615,
+            134.60000000335276,
+            139.00000000093132,
+            151.20000000391155,
+            197.8000000026077,
+            194.09999999776483,
+            179.99999999906868,
+            176.5,
+            178.39999999757856
+          ],
+          "verified_locations": 72,
+          "differences": []
+        }
+      }
+    },
+    "firefox": {
+      "version": "159.0",
+      "builds": {
+        "public": {
+          "grading_ms": [
+            19,
+            20,
+            19,
+            14,
+            16,
+            20,
+            11,
+            11,
+            14
+          ],
+          "jump_ms": [],
+          "verified_locations": 0,
+          "differences": [
+            {
+              "coordinate": [
+                1,
+                2224,
+                0
+              ],
+              "observed": {
+                "status": "unsupported_expression",
+                "message": "unknown variable, function or command",
+                "side": "expected",
+                "offset": 11,
+                "witness": null,
+                "equivalent": null
+              },
+              "native": {
+                "side": "expected",
+                "offset": 21,
+                "message": "unknown variable, function or command",
+                "status": "unsupported_expression",
+                "equivalent": null,
+                "witness": null
+              }
+            }
+          ]
+        },
+        "previous": {
+          "grading_ms": [
+            17,
+            15,
+            17,
+            16,
+            20,
+            11,
+            14,
+            17,
+            15
+          ],
+          "jump_ms": [],
+          "verified_locations": 0,
+          "differences": []
+        },
+        "candidate": {
+          "grading_ms": [
+            25,
+            21,
+            28,
+            27,
+            27,
+            25,
+            29,
+            23,
+            18
+          ],
+          "jump_ms": [
+            230,
+            279,
+            280,
+            269,
+            274,
+            269,
+            283,
+            279,
+            265
+          ],
+          "verified_locations": 72,
+          "differences": []
+        }
+      }
+    },
+    "webkit": {
+      "version": "27.2",
+      "builds": {
+        "public": {
+          "grading_ms": [
+            237,
+            263,
+            240,
+            297,
+            259,
+            284,
+            272,
+            272,
+            248
+          ],
+          "jump_ms": [],
+          "verified_locations": 0,
+          "differences": [
+            {
+              "coordinate": [
+                1,
+                2224,
+                0
+              ],
+              "observed": {
+                "status": "unsupported_expression",
+                "message": "unknown variable, function or command",
+                "side": "expected",
+                "offset": 11,
+                "witness": null,
+                "equivalent": null
+              },
+              "native": {
+                "side": "expected",
+                "offset": 21,
+                "message": "unknown variable, function or command",
+                "status": "unsupported_expression",
+                "equivalent": null,
+                "witness": null
+              }
+            }
+          ]
+        },
+        "previous": {
+          "grading_ms": [
+            184,
+            232,
+            272,
+            265,
+            274,
+            258,
+            271,
+            252,
+            277
+          ],
+          "jump_ms": [],
+          "verified_locations": 0,
+          "differences": []
+        },
+        "candidate": {
+          "grading_ms": [
+            186,
+            258,
+            270,
+            271,
+            281,
+            283,
+            283,
+            279,
+            270
+          ],
+          "jump_ms": [
+            188,
+            309,
+            305,
+            315,
+            319,
+            318,
+            305,
+            337,
+            314
+          ],
+          "verified_locations": 72,
+          "differences": []
+        }
+      }
+    }
+  }
+}

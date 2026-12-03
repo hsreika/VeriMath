@@ -41,6 +41,9 @@
     .result h2 { margin: 21px 0 12px; font-size: clamp(40px, 5vw, 58px); overflow-wrap: anywhere; }
     .result p { margin: 0 0 14px; overflow-wrap: anywhere; }
     .location { color: #d0dfc9; font-size: 14px; }
+    #goToSource { padding: 8px 14px; background: transparent; border: 1px solid #a8c1af; color: inherit; font-size: 14px; }
+    #goToSource:hover { background: #294b3e; }
+    #goToSource:focus-visible { outline-color: #d5edac; }
     .result details { margin-top: 28px; border-top: 1px solid #547167; padding-top: 14px; }
     summary { cursor: pointer; width: fit-content; font-size: 14px; }
     .result pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; }
@@ -83,6 +86,7 @@
       <section class="result" data-state="pending" aria-label="Grading result">
         <span class="legend">Verdict</span>
         <div role="status" aria-live="polite" aria-atomic="true"><h2 id="verdict">Loading…</h2><p id="message"></p><p id="location" class="location" hidden></p></div>
+        <button type="button" id="goToSource" aria-describedby="location" hidden>Go to source</button>
         <details id="details" hidden><summary>View result JSON</summary><pre id="json"></pre></details>
       </section>
     </div>
@@ -102,14 +106,61 @@ const examples = {
     conflict: ["3", "Final answer: 2\nFinal answer: 3", "auto", "completion"],
 };
 
+// Core offsets count UTF-8 bytes, textarea selection counts UTF-16 units,
+// and the displayed column counts Unicode code points, as in the CLI.
+function sourcePosition(text, offset) {
+    let bytes = 0, start = 0, line = 1, column = 1;
+    for (const character of text) {
+        if (bytes === offset) return { line, column, start, end: start + character.length };
+        const point = character.codePointAt(0);
+        bytes += point <= 0x7f ? 1 : point <= 0x7ff ? 2 : point <= 0xffff ? 3 : 4;
+        if (bytes > offset) return null;
+        start += character.length;
+        if (character === "\n") {
+            line++;
+            column = 1;
+        } else {
+            column++;
+        }
+    }
+    return bytes === offset ? { line, column, start, end: start } : null;
+}
+
+function selectSource(field, { start, end }) {
+    field.focus();
+    field.setSelectionRange(start, end);
+    if (field.scrollHeight <= field.clientHeight) return;
+    // Browsers scroll programmatic selections differently. Measure wrapped
+    // lines in a copy at the same width to reveal the selection in the editor.
+    const probe = field.cloneNode(false);
+    probe.removeAttribute("id");
+    probe.setAttribute("aria-hidden", "true");
+    probe.style.cssText = `position:fixed;visibility:hidden;height:0;min-height:0;overflow-y:scroll;width:${field.offsetWidth}px`;
+    probe.value = field.value.slice(0, start) + "\u200b";
+    field.after(probe);
+    const style = getComputedStyle(field);
+    const lineCenter = probe.scrollHeight - parseFloat(style.paddingBottom) - parseFloat(style.lineHeight) / 2;
+    field.scrollTop = lineCenter - field.clientHeight / 2;
+    probe.remove();
+}
+
 function show(state, title, message = "", result = null) {
     document.querySelector(".result").dataset.state = state;
     element("verdict").textContent = title;
     element("message").textContent = message;
     const location = element("location");
-    location.hidden = !result?.side;
-    location.textContent = result?.side ? (result.side === "actual" ? "Submitted answer" : "Answer key")
-        + (result.offset == null ? "" : " · UTF-8 byte " + result.offset) : "";
+    const field = result?.side ? element(result.side) : null;
+    const position = field && result.offset != null ? sourcePosition(field.value, result.offset) : null;
+    location.hidden = !field;
+    let label = field?.labels[0].textContent ?? "";
+    if (position) {
+        label += ` · line ${position.line}, column ${position.column}`;
+        if (position.start === position.end) label += " (end of input)";
+    }
+    location.textContent = label;
+    const jump = element("goToSource");
+    jump.hidden = !position;
+    jump.onclick = position ? () => selectSource(field, position) : null;
     element("details").hidden = result === null;
     element("json").textContent = result === null ? "" : JSON.stringify(result, null, 2);
 }

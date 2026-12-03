@@ -16,7 +16,7 @@ The JSON records the package versions, machine, fixture hashes, cold initializat
 | Compare engines on exact math | Install the [benchmark dependencies](requirements.txt) and omit both `--engine` arguments to run VeriMath, Math-Verify, MathHook, SymPy, Fraction and TeXForm. TeXForm measures parsing only. [Pinned source comparisons and methods](#reproduce) |
 | Check wrong credit, coverage and abstentions on real answers | [Labelled GSM8K model responses](gsm8k.md#reproduce) · [Inequality replay and endpoint checks](slanted-relations.md) · [Audit disagreements with dataset keys](rational-key-review.md) |
 | Measure throughput, memory and worker scaling | [Native versus Python JSONL batches](parallel-jsonl.md) · [Streaming datasets](stream.md) · [Native allocations](../benches/allocations.rs) |
-| Measure installation and browser startup | [Time to first verdict](#time-to-first-verdict) · [Browser versus native grading](browser-grading.md) |
+| Measure installation and browser use | [Time to first verdict](#time-to-first-verdict) · [Browser versus native grading](browser-grading.md) · [Finding a flagged character in the editor](browser-locations.md) |
 
 The full Windows run includes two pinned Math-Verify source checkouts. The two reports use the same labelled fixtures. [RC57 full results](rc57-suite.json) · [RC54 public wheel](rc54-suite.json)
 

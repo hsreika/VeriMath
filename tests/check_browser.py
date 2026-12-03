@@ -88,12 +88,57 @@ def check_file(browser, checker):
         expect(verdict).to_have_text("Equivalent")
         page.get_by_label("Submitted answer").fill("π + ☃")
         submit.click()
-        expect(page.locator("#location")).to_have_text("Submitted answer · UTF-8 byte 5")
+        expect(page.locator("#location")).to_have_text("Submitted answer · line 1, column 5")
         page.get_by_text("View result JSON").click()
         expect(page.locator("#json")).to_be_visible()
         assert json.loads(page.locator("#json").text_content())["offset"] == 5
+        check_source_navigation(page)
         assert not errors, errors
         assert not network, network
+
+
+def check_source_navigation(page):
+    submit = page.get_by_role("button", name="Check answer")
+    verdict = page.locator("#verdict")
+    # Browser textareas normalize pasted CRLFs. The character after π+
+    # occupies four UTF-8 bytes and two textarea selection indices.
+    page.locator("#extraction").select_option("completion")
+    key = page.get_by_label("Answer key", exact=True)
+    answer = page.get_by_label("Submitted answer", exact=True)
+    key.fill("pi+1")
+    answer.fill("Working 😀\r\n" * 80 + "Final answer: π+🎯")
+    submit.click()
+    location = page.locator("#location")
+    expect(location).to_have_text("Submitted answer · line 81, column 17")
+    jump = page.get_by_role("button", name="Go to source")
+    answer.evaluate("el => { el.scrollTop = 0; }")
+    jump.focus()
+    jump.press("Enter")
+    expect(answer).to_be_focused()
+    assert answer.evaluate("el => el.value.slice(el.selectionStart, el.selectionEnd)") == "🎯"
+    expect(answer).not_to_have_js_property("scrollTop", 0)
+    page.keyboard.insert_text("1")
+    expect(jump).to_be_hidden()
+    submit.click()
+    expect(verdict).to_have_text("Equivalent")
+    # A source line can wrap across many screen lines on a narrow device.
+    answer.fill("1+" * 120 + "🎯" + "+1" * 120)
+    submit.click()
+    expect(location).to_have_text("Submitted answer · line 1, column 241")
+    jump.click()
+    assert answer.evaluate("el => el.value.slice(el.selectionStart, el.selectionEnd)") == "🎯"
+    assert answer.evaluate("el => 0 < el.scrollTop && el.scrollTop < el.scrollHeight - el.clientHeight")
+    key.fill("π+")
+    submit.click()
+    expect(location).to_have_text("Answer key · line 1, column 3 (end of input)")
+    jump.click()
+    expect(key).to_be_focused()
+    assert key.evaluate("el => el.selectionStart === el.value.length && el.selectionEnd === el.value.length")
+    key.fill("1")
+    answer.fill("x" * 65_537)
+    submit.click()
+    expect(location).to_have_text("Submitted answer")
+    expect(jump).to_be_hidden()
 
 
 def check_module(browser, origin):
