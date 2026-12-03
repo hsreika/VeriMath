@@ -2,6 +2,8 @@
 
 ## Current source build
 
+The optional veRL reward manager checks the last generated token before grading. On a laptop GPU it withheld all 72 one-token replies from three policy updates and preserved the 67 decisions on eight-token rollouts. [Training comparison and recording](../benchmarks/verl-rewards.md#grading-token-limited-generations)
+
 RC54 can export all responses to each OpenR1 question. Across three shards it preserved the first-response verdict for all 33,770 questions and exported 34,735 additional attempts. In 1,760 questions a later attempt matched the stored key after the first had differed or gone ungraded. [Three-shard replay](../benchmarks/openr1-import.md#all-generations)
 
 RC53 fixes a false grade in final-line mode when an example code block is left open. The native CLI, Python reward and browser bindings send the incomplete response to review. All final-line verdicts and diagnostics on 68,505 original OpenR1 responses matched public RC51. [Comparison and recording](../benchmarks/extraction.md#final-markers-inside-unfinished-examples)
@@ -184,6 +186,6 @@ RC3 corrects a completion-grading false positive found by checking the shipped R
 1. Confirm package registry naming and ownership before a registry release. GitHub private vulnerability reporting is enabled. [Security policy](../SECURITY.md)
 2. Obtain a second independent review of the natural disagreements in the rational and mixed-math evaluations. Prioritize units, rounded keys and questions where the key denotes a different quantity from the submitted number. [Question-only export and project review](../benchmarks/rational-key-review.md#reproduce-the-audit)
 3. Revisit a TeXForm syntax-tree adapter when a specific family of answers needs more than the native grammar can express. [Measured frontend comparison](../benchmarks/sized-parentheses.md)
-4. Validate multi-node placement, generated rollouts and an accelerator-backed veRL training worker when a training deployment is available. The CPU checks cover two local reward actors and a separate policy update using fixed responses. [Tested configurations](verl.md)
+4. Validate multi-node placement, a distributed rollout server and an accelerator-backed veRL training worker when a training deployment is available. Generated responses have reached veRL’s reward manager, GRPO calculation and optimizer on one GPU. The CPU checks also cover two local reward actors. [Tested configurations](verl.md)
 
 The source repository is public at [hsreika/VeriMath](https://github.com/hsreika/VeriMath). Registry publication remains a separate release decision.

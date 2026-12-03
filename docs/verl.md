@@ -95,3 +95,19 @@ python examples/verl_workers.py
 ~~~
 
 The example submits three differently sized responses to two workers. The configured fallback of `0.25` distinguishes an ungraded submission from a definite mismatch in both the reward tensor and the metadata. An invalid key or an exhausted arithmetic budget propagates to the caller. Those workers can grade a subsequent batch. Losing an actor fails the batch with `RayActorError`, so the caller can abandon the rollout or recreate the reward workers before retrying. Under the strict policy, the workers reject a missing unit, then grade a duration and a choice from their respective answer keys. The check covers worker processes on one CPU host. [Runnable check](../examples/verl_workers.py) · [Worker timings and recording](../benchmarks/verl-workers.md)
+
+## Require a completed model response
+
+For single-turn rollouts that retain the tokenizer’s end-of-sequence (EOS) token, use the EOS-aware manager. It distinguishes a numeric prefix cut off by the token budget from a completed answer. Copy the manager file alongside the existing reward callback and add these overrides. [Manager](../examples/verl_eos_manager.py) · [Callback](../examples/verl_reward.py)
+
+~~~sh
+reward.reward_manager.source=importlib \
+reward.reward_manager.name=EosRewardManager \
+reward.reward_manager.module.path=/shared/verl_eos_manager.py \
+reward.custom_reward_function.path=/shared/verl_reward.py \
+reward.custom_reward_function.name=compute_score
+~~~
+
+The manager checks the last unmasked response token. Padding may share the EOS token ID. Supply single-turn, right-padded responses and a tokenizer with one EOS ID. If your serving backend strips EOS or ends on a stop string, use the ordinary manager or retain the stop information first. The strict policy raises on a truncated response. With an explicit numeric `ungraded_score`, a truncated response has `verimath_status="inconclusive"`, `verimath_decided=False` and `verimath_ended=False`. Invalid references and operational failures still raise.
+
+A numeric fallback enters the stock trainer as a score. The generated-response example instead filters on `verimath_decided` before computing both group means and policy loss. Groups with fewer than two graded responses are skipped. [Measured training effect and reproduction](../benchmarks/verl-rewards.md#grading-token-limited-generations)

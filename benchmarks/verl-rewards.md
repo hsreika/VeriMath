@@ -58,3 +58,26 @@ With the veRL CPU environment and the two source files linked above, run this fr
 ~~~sh
 python benchmarks/verl_alternatives.py drop_dataset_dev.json shard-0.parquet --output results.json
 ~~~
+
+## Grading token-limited generations
+
+SmolLM2-135M-Instruct sampled six replies to each of four arithmetic questions on three seeds. Each seed ran twice from the same initial model, with a one-token or eight-token budget. All 72 one-token replies exactly matched the first token of their longer counterparts. For `2 + 9`, one prefix was `1` and the completed reply was `11`. Another question elicited a first token of `5` followed by an unfinished follow-up question. The text-only callback awarded credit to that first token. [Raw token IDs, replies, verdicts and weights digest](verl-generated-results.json) · [Terminal recording](../examples/verl-eos.cast)
+
+| Budget | Policy | Matched | Different | Ungraded | Samples with a nonzero training advantage |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 1 token | Text only | 9 | 58 | 5 | 35 |
+| 1 token | Require EOS | 0 | 0 | 72 | 0 |
+| 8 tokens | Text only | 9 | 58 | 5 | 39 |
+| 8 tokens | Require EOS | 9 | 58 | 5 | 39 |
+
+At the one-token budget the ordinary policy changed a query-projection weight on all three seeds. The EOS-aware policy skipped all three updates. At eight tokens, 71 of the 72 responses reached EOS. Both policies produced a nonzero update on every seed. Every plain integer verdict was checked against the arithmetic key. For every group, the advantages entering veRL’s clipped policy loss were checked against the independently calculated mean of graded replies.
+
+This is a single-process CUDA experiment with Transformers generation, veRL’s configured reward managers, GRPO advantage calculation, policy loss and optimizer. It measures one update on sampled answers. Distributed rollout servers, an FSDP training worker, multi-node placement and improvement on held-out questions remain unverified.
+
+The recorded run used Windows 11 x64, an RTX 4060 Laptop GPU, driver 621.40, CPython 3.12.16, PyTorch 2.11.0+cu128, Transformers 5.9.0, veRL 0.9.1 and VeriMath RC54. The model ran in float32. Only the last attention query projection was trainable. Each policy update started from the sampling weights. The largest PyTorch peak allocation was 1.182 GiB. At eight tokens, grading a 24-response batch took a median 6.21 ms for text only and 6.97 ms with the EOS check. These medians cover three seeds in fixed policy order, with no separate warm-up. Grading excludes generation and the optimizer step.
+
+Use the veRL dependencies in the guide, a CUDA-enabled PyTorch build for GPU runs and the pinned local snapshot. Run from the repository root with `--device cpu` for a CPU comparison. [veRL setup](../docs/verl.md#run-the-cpu-check) · [Model revision](https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct/tree/12fd25f77366fa6b3b4b768ec3050bf629380bac)
+
+~~~sh
+python examples/verl_generated_step.py --model-dir /path/to/SmolLM2-135M-Instruct --device cuda --seeds 43 44 45 --output results.json
+~~~

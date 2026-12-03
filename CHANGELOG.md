@@ -2,6 +2,7 @@
 
 ## Main
 
+- An optional veRL reward manager sends token-limited answers to review. It uses the generated EOS token to distinguish a complete number from a prefix. [Training comparison](benchmarks/verl-rewards.md#grading-token-limited-generations)
 - RC54 adds `--all-generations` to the OpenR1 importer. Each exported response carries its source row and generation index. [Usage and worked example](docs/openr1.md#grade-every-response-to-a-question)
 - RC53 sends a final answer line inside an unfinished fenced code example to review. Its diagnostic points to the opening fence. [Replay and recording](benchmarks/extraction.md#final-markers-inside-unfinished-examples)
 - RC52 sends conflicting final answers to review across nonbreaking spaces and fullwidth sentence punctuation. Diagnostics point to the later declaration. [Release comparison and recording](benchmarks/rc51-comparison.md#conflicting-final-answers)

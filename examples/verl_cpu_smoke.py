@@ -24,6 +24,13 @@ def manager(tokenizer, *overrides):
     return load_reward_manager(config(*overrides), tokenizer)
 
 
+def eos_manager(tokenizer, *overrides):
+    path = Path(__file__).with_name("verl_eos_manager.py").resolve().as_posix()
+    return manager(tokenizer, "reward.reward_manager.source=importlib",
+                   "reward.reward_manager.name=EosRewardManager",
+                   f'reward.reward_manager.module.path="{path}"', *overrides)
+
+
 def batch(tokenizer, rows):
     """Create a right-padded batch and preserve the exact submitted text through decoding."""
     answers = [answer for key, answer in rows]
@@ -74,6 +81,29 @@ async def main():
         else:
             raise AssertionError("Expected the manager to propagate the error")
     print("CPU reward tensor and grading policies passed.")
+
+    # Masked padding may itself contain EOS. Only the last generated ID counts.
+    partial = batch(tokenizer, [("1", "1")])
+    partial.batch["attention_mask"][0, -1] = 0
+    eos_policy = eos_manager(tokenizer, "+reward.custom_reward_function.reward_kwargs.ungraded_score=0.25")
+    for sample, ended, reward in [(batch(tokenizer, [("1", "1")]), True, 1.0), (partial, False, 0.25)]:
+        tensor, details = await grade(eos_policy, sample)
+        assert tensor.sum().item() == reward
+        assert details[0]["verimath_ended"] == ended and details[0]["verimath_decided"] == ended
+    try:
+        await eos_manager(tokenizer).run_single(partial)
+    except ValueError as error:
+        assert "without an EOS token" in str(error)
+    else:
+        raise AssertionError("Expected the strict manager to raise on an unfinished answer")
+    partial.non_tensor_batch["reward_model"][0] = {"ground_truth": "1/0"}
+    try:
+        await eos_policy.run_single(partial)
+    except RuntimeError as error:
+        assert "expected" in str(error)
+    else:
+        raise AssertionError("An unfinished answer hid a broken reference")
+    print("Checked real EOS, masked EOS padding, strict policy and reference precedence.")
 
 
 if __name__ == "__main__":
