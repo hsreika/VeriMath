@@ -2,7 +2,7 @@
 
 use js_sys::{JsString, TypeError};
 use serde::Serialize;
-use verimath::{Config, Extraction, Limits, Status, Verdict, Verifier};
+use verimath::{Config, Extraction, Limits, MembershipWitness, Status, Verdict, Verifier};
 use wasm_bindgen::prelude::*;
 
 mod options;
@@ -38,6 +38,14 @@ export type Verdict = (
     witness: string | null;
 };
 export type Grade = (expected: string, actual: string) => Verdict;
+export type MembershipWitness = {
+    variable: string;
+    /** Exact reduced rational, such as "-1/5". */
+    value: string;
+} & ({ in_expected: true; in_actual: false } | { in_expected: false; in_actual: true });
+export type Inspection =
+    | (Extract<Verdict, { equivalent: false }> & { counterexample: MembershipWitness | null })
+    | (Exclude<Verdict, { equivalent: false }> & { counterexample: null });
 "#;
 
 #[derive(Serialize)]
@@ -45,6 +53,13 @@ struct Decision {
     #[serde(flatten)]
     verdict: Verdict,
     equivalent: Option<bool>,
+}
+
+#[derive(Serialize)]
+struct Inspection {
+    #[serde(flatten)]
+    decision: Decision,
+    counterexample: Option<MembershipWitness>,
 }
 
 fn operand(text: JsString, side: &'static str, limits: &Limits) -> Result<String, Verdict> {
@@ -80,26 +95,40 @@ fn operand(text: JsString, side: &'static str, limits: &Limits) -> Result<String
     Ok(String::from(text))
 }
 
-fn grade(verifier: &Verifier, expected: JsValue, actual: JsValue) -> Result<JsValue, JsValue> {
+fn compare(
+    verifier: &Verifier,
+    expected: JsValue,
+    actual: JsValue,
+    with_counterexample: bool,
+) -> Result<Inspection, JsValue> {
     let expected = expected
         .dyn_into()
         .map_err(|_| TypeError::new("expected must be a string"))?;
     let actual = actual
         .dyn_into()
         .map_err(|_| TypeError::new("actual must be a string"))?;
-    let verdict = match operand(expected, "expected", verifier.limits()) {
-        Err(error) => error,
+    let (verdict, counterexample) = match operand(expected, "expected", verifier.limits()) {
+        Err(error) => (error, None),
         Ok(key) => match operand(actual, "actual", verifier.limits()) {
-            Ok(candidate) => verifier.verify(&key, &candidate),
-            Err(error) => verifier.prepare(&key).err().unwrap_or(error),
+            Ok(candidate) if with_counterexample => verifier.inspect(&key, &candidate),
+            Ok(candidate) => (verifier.verify(&key, &candidate), None),
+            Err(error) => (verifier.prepare(&key).err().unwrap_or(error), None),
         },
     };
     let equivalent = verdict.equivalent();
-    Ok(Decision {
-        verdict,
-        equivalent,
-    }
-    .serialize(&serde_wasm_bindgen::Serializer::json_compatible())?)
+    Ok(Inspection {
+        decision: Decision {
+            verdict,
+            equivalent,
+        },
+        counterexample,
+    })
+}
+
+fn grade(verifier: &Verifier, expected: JsValue, actual: JsValue) -> Result<JsValue, JsValue> {
+    Ok(compare(verifier, expected, actual, false)?
+        .decision
+        .serialize(&serde_wasm_bindgen::Serializer::json_compatible())?)
 }
 
 /// Compare an answer key and a submission. Ungraded answers have equivalent = null.
@@ -129,4 +158,17 @@ pub fn create_verifier(
         move |expected, actual| grade(&verifier, expected, actual),
     );
     Ok(callback.into_js_value())
+}
+
+/// Grade with the supplied rules and return an exact counterexample when the
+/// engine can distinguish two real solution sets by a rational point.
+#[wasm_bindgen(unchecked_return_type = "Inspection")]
+pub fn inspect(
+    #[wasm_bindgen(unchecked_param_type = "string")] expected: JsValue,
+    #[wasm_bindgen(unchecked_param_type = "string")] actual: JsValue,
+    #[wasm_bindgen(unchecked_optional_param_type = "VerifierOptions")] options: JsValue,
+) -> Result<JsValue, JsValue> {
+    let verifier = options::verifier(options)?;
+    Ok(compare(&verifier, expected, actual, true)?
+        .serialize(&serde_wasm_bindgen::Serializer::json_compatible())?)
 }

@@ -64,7 +64,7 @@
   <main>
     <div class="intro"><h1>Answer checker</h1>
       <div><label for="example">Load an example</label>
-        <select id="example"><option value="fraction">Equivalent fractions</option><option value="angle">Angle conversion</option><option value="area">Area conversion</option><option value="choice">A different choice</option><option value="conflict">Conflicting answers</option><option value="custom" hidden>Custom input</option></select>
+        <select id="example"><option value="fraction">Equivalent fractions</option><option value="boundary">An interval endpoint</option><option value="angle">Angle conversion</option><option value="area">Area conversion</option><option value="choice">A different choice</option><option value="conflict">Conflicting answers</option><option value="custom" hidden>Custom input</option></select>
       </div>
     </div>
     <div class="workspace">
@@ -85,7 +85,7 @@
       </form>
       <section class="result" data-state="pending" aria-label="Grading result">
         <span class="legend">Verdict</span>
-        <div role="status" aria-live="polite" aria-atomic="true"><h2 id="verdict">Loading…</h2><p id="message"></p><p id="location" class="location" hidden></p></div>
+        <div role="status" aria-live="polite" aria-atomic="true"><h2 id="verdict">Loading…</h2><p id="message"></p><p id="counterexample" hidden></p><p id="location" class="location" hidden></p></div>
         <button type="button" id="goToSource" aria-describedby="location" hidden>Go to source</button>
         <details id="details" hidden><summary>View result JSON</summary><pre id="json"></pre></details>
       </section>
@@ -100,6 +100,7 @@ const element = id => document.getElementById(id);
 const form = element("checker");
 const examples = {
     fraction: ["1/2", "0.5", "auto", "strict"],
+    boundary: ["x < 2/3", "x <= 2/3", "auto", "strict"],
     angle: ["60°", "(pi/3) rad", "unit", "strict", "deg"],
     area: ["1 m²", "10000 cm²", "unit", "strict", "m²"],
     choice: ["B", "The correct answer is C", "choices", "completion"],
@@ -148,6 +149,12 @@ function show(state, title, message = "", result = null) {
     document.querySelector(".result").dataset.state = state;
     element("verdict").textContent = title;
     element("message").textContent = message;
+    const point = result?.counterexample;
+    const counterexample = element("counterexample");
+    counterexample.hidden = !point;
+    counterexample.textContent = point
+        ? `${point.variable} = ${point.value} satisfies only the ${point.in_expected ? "answer key" : "submitted answer"}.`
+        : "";
     const location = element("location");
     const field = result?.side ? element(result.side) : null;
     const position = field && result.offset != null ? sourcePosition(field.value, result.offset) : null;
@@ -183,7 +190,7 @@ function check() {
         options.answerType = kind;
     }
     try {
-        const result = createVerifier(options)(element("expected").value, element("actual").value);
+        const result = inspect(element("expected").value, element("actual").value, options);
         if (result.equivalent === true) show("match", "Equivalent", result.message, result);
         else if (result.equivalent === false) show("different", "Different", result.message, result);
         else show("review", "Needs review", result.message, result);

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased JavaScript changes
+
+- Inspect two solution sets from Node.js, TypeScript or the offline browser checker and see an exact point belonging to just one side. [JavaScript example](docs/node.md#find-a-point-where-two-solutions-differ) · [Browser recording](examples/browser-counterexample.mp4)
+
 ## 0.1.0 RC59
 
 - Install the Python, Node.js or Rust package from its official registry. [PyPI](https://pypi.org/project/verimath/0.1.0rc59/) · [npm](https://www.npmjs.com/package/verimath/v/0.1.0-rc.59) · [crates.io](https://crates.io/crates/verimath/0.1.0-rc.59)

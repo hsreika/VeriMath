@@ -2,6 +2,8 @@
 
 ## Current release candidate
 
+The JavaScript source package is RC60. Its `inspect` API and offline checker give exact rational counterexamples for solution-set differences. The 204-case field check confirmed every returned point and ordinary verdict. [Counterexample checks and timing](../benchmarks/membership-witness.md#javascript-and-the-browser-checker)
+
 RC59 uses the name `verimath` on PyPI, npm and crates.io. Its Hugging Face Dataset adapter reads per-question rules. On 169 reviewed submissions, 108 previously ungraded answers received a decision and one rejected approximation earned credit under its declared tolerance. [Public packages](../CHANGELOG.md#010-rc59) · [Field replay and timings](../benchmarks/dataset-map.md#per-question-rules)
 
 RC58 grades factorials on counting questions and withholds credit when a box marks only the factor after a factorial. On eight reviewed questions it accepted 14 submissions and rejected two. [Calculations, timing and recording](../benchmarks/factorial-counts.md)

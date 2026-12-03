@@ -67,6 +67,20 @@ node node-gsm8k.mjs responses.jsonl
 
 The `equivalent` values are `true`, `false` and `null`. The third response contains the right number but has no marked final answer. Omit the filename to read a stream from another process.
 
+### Find a point where two solutions differ
+
+The RC60 source build adds `inspect(expected, actual, options?)`. It accepts the same options as `createVerifier`. Build and install the local package to use it. [Build from source](#build-from-source)
+
+~~~ts
+import { inspect } from "verimath";
+
+const result = inspect("t < 2/3", "t <= 2/3", { variable: "t" });
+console.log(result.counterexample);
+// { variable: "t", value: "2/3", in_expected: false, in_actual: true }
+~~~
+
+The point is an exact rational string. Here the submission includes the endpoint and the answer key excludes it. The result carries the usual verdict fields. `counterexample` is `null` when the engine has no solution-set point to report, including for equal answers, scalar mismatches and ungraded inputs. [Field checks and timing](../benchmarks/membership-witness.md#javascript-and-the-browser-checker)
+
 ### Build from source
 
 From a checkout with Node.js and Rust installed, run these commands. The build uses the wasm-bindgen version pinned in Cargo.lock. Its official prebuilt binary can also be placed on PATH. [wasm-bindgen release](https://github.com/wasm-bindgen/wasm-bindgen/releases/tag/0.2.130)
@@ -78,4 +92,4 @@ node bindings-node/build.mjs
 node --test tests/node.test.mjs
 ~~~
 
-The resulting `dist/node` directory is the portable bundle. Run `npm pack ./dist/node --pack-destination dist` to create the same installable package format as CI. [AQuA benchmark and recording](../benchmarks/node-rubrics.md) · [GSM8K benchmark](../benchmarks/node-gsm8k.md)
+The resulting `dist/node` directory is the portable bundle. Run `npm pack ./dist/node --pack-destination dist`, then run `npm install /path/to/verimath-0.1.0-rc.60.tgz` from your Node project using the path to the archive. [AQuA benchmark and recording](../benchmarks/node-rubrics.md) · [GSM8K benchmark](../benchmarks/node-gsm8k.md)

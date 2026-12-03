@@ -25,6 +25,8 @@ We prepared the references before timing. Each sweep parsed all 204 full candida
 
 ## Reproduction
 
+The Python benchmark and JavaScript benchmark below use the same pinned OpenR1 shards and independent set-membership checks.
+
 The local Windows wheel passed 93 Python tests and 88 executable Python documentation examples. Rust passed 13 tests and four documentation examples. AddressSanitizer completed 50,000 fuzz inputs with seed 131.
 
 Install the source checkout with Python 3.12, a Rust toolchain and a native linker. Download the two pinned Parquet files. The script independently evaluates endpoint and interior membership with SymPy 1.14.0. A separate property test checks exact rational witnesses for unions of intervals, including rays, isolated points, touching boundaries and empty sets. [Property and CLI tests](../tests/test_membership_witness.py) · [First shard](https://huggingface.co/datasets/open-r1/OpenR1-Math-220k/resolve/e4e141ec9dea9f8326f4d347be56105859b2bd68/all/train-00000-of-00020.parquet) · [Second shard](https://huggingface.co/datasets/open-r1/OpenR1-Math-220k/resolve/e4e141ec9dea9f8326f4d347be56105859b2bd68/all/train-00001-of-00020.parquet)
@@ -32,4 +34,16 @@ Install the source checkout with Python 3.12, a Rust toolchain and a native link
 ~~~sh
 python -m pip install . sympy==1.14.0 pyarrow==26.0.1
 python benchmarks/membership_witness.py shard0.parquet shard1.parquet --output local-results.json
+~~~
+
+## JavaScript and the browser checker
+
+The locally packed RC60 JavaScript build returned the same six ordinary verdict fields with and without inspection on all 204 cases. SymPy independently confirmed the returned point and its membership on both sides for each of the two original mismatches and all 102 one-endpoint controls. The 100 equivalent pairs returned a null counterexample. [Raw samples, build and input hashes](node-membership-results.json) · [Offline checker recording](../examples/browser-counterexample.mp4)
+
+On Windows x64 with Node.js 24.22.3, a sweep over 204 responses took 10.97 ms median with reusable grading functions and 11.60 ms with `inspect`. The latter validates the question options on each call. One warmup preceded 31 timed sweeps per method, alternating their order. The inputs were in memory and the harness checked the full returned records outside the timer. These timings cover JavaScript and WebAssembly execution, excluding file I/O and rendering.
+
+Build the Node module, install the Python dependencies above, and run the following command. To measure an installed package, replace `dist/node` with its directory under `node_modules`. [Node build instructions](../docs/node.md#build-from-source)
+
+~~~sh
+python benchmarks/node_membership.py shard0.parquet shard1.parquet --module dist/node --output node-results.json
 ~~~

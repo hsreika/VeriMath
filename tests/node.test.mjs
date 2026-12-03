@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import test from "node:test";
-import { createVerifier, verify } from "../dist/node/verimath.js";
+import { createVerifier, inspect, verify } from "../dist/node/verimath.js";
 import { rubricVerdict } from "./rubric-verdict.mjs";
 
 const require = createRequire(import.meta.url);
@@ -27,6 +27,27 @@ test("every shared math contract matches the expected decision", () => {
         const decision = { equivalent: true, not_equivalent: false }[row.status] ?? null;
         assert.equal(result.equivalent, decision, row.reason);
     }
+});
+
+test("inspection preserves verdicts and returns exact points for solution-set differences", () => {
+    const options = { variable: "t", extraction: "completion" };
+    const grade = createVerifier(options);
+    for (const [expected, actual, point] of [
+        ["t <= -1/5", "Work\nFinal answer: t < -1/5", { variable: "t", value: "-1/5", in_expected: true, in_actual: false }],
+        ["t < 9007199254740993", "t <= 9007199254740993", { variable: "t", value: "9007199254740993", in_expected: false, in_actual: true }],
+        ["t <= 0", "0 >= t", null],
+        ["1", "2", null],
+        ["1", "\uD800", null],
+        ["?", "\uDC00", null],
+        ["1", "x".repeat(65537), null],
+    ]) {
+        const { counterexample, ...verdict } = inspect(expected, actual, options);
+        assert.deepEqual(verdict, grade(expected, actual));
+        assert.deepEqual(counterexample, point);
+    }
+    assert.equal(inspect("x < 2", "x <= 2").counterexample.value, "2");
+    assert.throws(() => inspect("1", null), TypeError);
+    assert.throws(() => inspect("1", "1", { requirUnit: true }), TypeError);
 });
 
 test("every completion and heading fixture uses the declared question rules", () => {

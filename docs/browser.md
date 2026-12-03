@@ -19,6 +19,10 @@ Three berry slices and one peach slice make four out of eight.
 Final answer: (3 + 1)) / 8
 ~~~
 
+## See which endpoint differs
+
+In the checker built from source, choose **An interval endpoint**. The answer key is `x < 2/3` and the submitted answer is `x <= 2/3`. The result shows that `x = 2/3` satisfies only the submission. Delete the equals sign and choose **Check answer** to see the two sets agree. [Watch the edit](../examples/browser-counterexample.mp4) · [Build the checker](#build-and-test-locally)
+
 ## Use the grader in a web application
 
 Extract the RC58 browser module into a directory your app serves. Keep `verimath.js` and `verimath_bg.wasm` together. The archive also includes TypeScript declarations and license notices. Serve the Wasm file as `application/wasm`. [Download the browser module](https://github.com/hsreika/VeriMath/releases/download/v0.1.0-rc.58/verimath-browser-0.1.0-rc.58.zip)
