@@ -202,6 +202,8 @@ enum Value {
 pub enum AnswerType {
     #[default]
     Auto,
+    /// Nonnegative integer answers, with TeX binomials interpreted as counts.
+    Count,
     Interval,
     /// Exact rational answers with optional schoolbook mixed-number notation.
     MixedNumber,
@@ -217,12 +219,15 @@ impl std::str::FromStr for AnswerType {
     fn from_str(value: &str) -> Result<Self, Self::Err> {
         match value {
             "auto" => Ok(Self::Auto),
+            "count" => Ok(Self::Count),
             "interval" => Ok(Self::Interval),
             "mixed_number" => Ok(Self::MixedNumber),
             "ratio" => Ok(Self::Ratio),
             "tuple" => Ok(Self::Tuple),
             "set" => Ok(Self::Set),
-            _ => Err("answer_type must be auto, interval, mixed_number, ratio, tuple or set"),
+            _ => {
+                Err("answer_type must be auto, count, interval, mixed_number, ratio, tuple or set")
+            }
         }
     }
 }

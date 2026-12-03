@@ -1,0 +1,148 @@
+{
+  "dataset": "open-r1/OpenR1-Math-220k",
+  "revision": "e4e141ec9dea9f8326f4d347be56105859b2bd68",
+  "field": [
+    {
+      "shard": 0,
+      "rows": 11257,
+      "input_sha256": "fcdb5ea28f43290455982362d1dabafa0dda15856dfb0ec835651572f5ef3b27",
+      "default_output_sha256": "71c2a20c76246a50c696286bb38d2d91cd2d1a7d7120a96664597d0827b65b87"
+    },
+    {
+      "shard": 1,
+      "rows": 11257,
+      "input_sha256": "ec5e14f0e61a77841a06238000844115bc6a2bb65a2c6ba328e5e067863b405f",
+      "default_output_sha256": "77847ea7dd9c0cc05acc542c71541de98cccdd215e08cfeb1303eabf46bd9f81"
+    },
+    {
+      "shard": 19,
+      "rows": 11256,
+      "input_sha256": "127ccd06bd0407020d525702898217284aa3944308e1ff1f35c9b5e8c1463ec1",
+      "default_output_sha256": "ee73077d00db140f408ccba1cdfc764ad09efe3fc9fa9f2802d81fa82933be76"
+    }
+  ],
+  "reviewed": [
+    {
+      "shard": 0,
+      "line": 4878,
+      "id": "8b1df140-96b1-5d07-9e93-ce25dafe8d77",
+      "key": "\\binom{2038}{25}",
+      "answer": "\\dbinom{2038}{25}",
+      "target": "2987250021038834096685376585152517600828241521450589243976",
+      "actual": "2987250021038834096685376585152517600828241521450589243976",
+      "status": "equivalent"
+    },
+    {
+      "shard": 1,
+      "line": 3429,
+      "id": "75a6b60d-7255-5699-b235-67cb668f1fae",
+      "key": "32 \\times \\binom{20}{5}",
+      "answer": "496128",
+      "target": "496128",
+      "actual": "496128",
+      "status": "equivalent"
+    },
+    {
+      "shard": 1,
+      "line": 5842,
+      "id": "4a038cf5-3da0-5b76-8661-a1c7aebe7b79",
+      "key": "18298225",
+      "answer": "\\dbinom{2026}{10} - 2016",
+      "target": "18298225",
+      "actual": "314029205130126398094883269",
+      "status": "not_equivalent"
+    },
+    {
+      "shard": 1,
+      "line": 7773,
+      "id": "6cfb61a3-2079-5dfb-abe9-4d6eef5d030f",
+      "key": "\\binom{100}{3}+4\\binom{100}{4}+5\\binom{100}{5}+\\binom{100}{6}",
+      "answer": "\\binom{100}{3} + 4\\binom{100}{4} + 5\\binom{100}{5} + \\binom{100}{6}",
+      "target": "1584336600",
+      "actual": "1584336600",
+      "status": "equivalent"
+    },
+    {
+      "shard": 19,
+      "line": 460,
+      "id": "75a6b60d-7255-5699-b235-67cb668f1fae",
+      "key": "32 \\times \\binom{20}{5}",
+      "answer": "496128",
+      "target": "496128",
+      "actual": "496128",
+      "status": "equivalent"
+    },
+    {
+      "shard": 19,
+      "line": 2522,
+      "id": "18524ce4-645c-5f3d-bc25-a480c965e77c",
+      "key": "\\binom{1996}{4}",
+      "answer": "\\dbinom{1996}{4}",
+      "target": "659363113535",
+      "actual": "659363113535",
+      "status": "equivalent"
+    },
+    {
+      "shard": 19,
+      "line": 8204,
+      "id": "facd1b5d-c6a5-561c-aad9-b19372c16f1c",
+      "key": "\\binom{2015}{5}",
+      "answer": "\\dbinom{2015}{5}",
+      "target": "275446394840903",
+      "actual": "275446394840903",
+      "status": "equivalent"
+    },
+    {
+      "shard": 19,
+      "line": 9922,
+      "id": "26b86ef9-1c31-5283-92e4-6926cd9b64aa",
+      "key": "\\binom{6}{3}",
+      "answer": "20",
+      "target": "20",
+      "actual": "20",
+      "status": "equivalent"
+    }
+  ],
+  "baseline": "0.1.0rc49",
+  "verimath": "0.1.0rc50",
+  "python": "3.12.16",
+  "platform": "Windows-11-10.0.26200-SP0",
+  "processor": "AMD64 Family 25 Model 116 Stepping 1, AuthenticAMD",
+  "sympy": "1.14.0",
+  "antlr": "4.11.1",
+  "pairs": 16,
+  "timings": {
+    "verimath": {
+      "median_us": 5.5695625,
+      "trial_mean_us": [
+        5.6005625,
+        5.5525,
+        5.682125,
+        5.5695625,
+        5.5675625,
+        5.52825,
+        5.6366875,
+        5.6338125,
+        5.542875,
+        5.8758125,
+        5.548375
+      ]
+    },
+    "sympy_antlr": {
+      "median_us": 13247.68125,
+      "trial_mean_us": [
+        13287.99375,
+        13059.6,
+        12860.6,
+        13244.46875,
+        13247.68125,
+        13469.00625,
+        13294.65,
+        12870.50625,
+        14342.69375,
+        13377.18125,
+        13108.65
+      ]
+    }
+  }
+}

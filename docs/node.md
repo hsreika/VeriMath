@@ -1,9 +1,9 @@
 # Grade an answer in Node.js
 
-Download `verimath-node-0.1.0-rc.45.tgz` from a successful main build while signed in to GitHub. In a project using Node.js 22 or later, run the command below from the directory containing the download. The package includes the Rust engine and TypeScript declarations and has zero runtime package dependencies. [Node.js builds](https://github.com/hsreika/VeriMath/actions/workflows/node.yml?query=branch%3Amain)
+Download `verimath-node-0.1.0-rc.50.tgz` from a successful main build while signed in to GitHub. In a project using Node.js 22 or later, run the command below from the directory containing the download. The package includes the Rust engine and TypeScript declarations and has zero runtime package dependencies. [Node.js builds](https://github.com/hsreika/VeriMath/actions/workflows/node.yml?query=branch%3Amain)
 
 ~~~sh
-npm install ./verimath-node-0.1.0-rc.45.tgz
+npm install ./verimath-node-0.1.0-rc.50.tgz
 ~~~
 
 Save this as `grade.mjs` and run `node grade.mjs`.
@@ -34,7 +34,7 @@ const gradeChoice = createVerifier({ choices: "ABCDE", extraction: "completion" 
 gradeChoice("B", "The correct answer is C").equivalent; // false
 ~~~
 
-Use `absTol: ".01"` for an exact decimal tolerance, `variable: "t"` for a named variable, or `answerType` for an interval, tuple, set, ratio or mixed number. TypeScript checks the option combinations and narrows `equivalent` when you inspect `status`. Invalid options throw a `TypeError` when you create the function. Invalid mathematical input produces a verdict. [Supported mathematics](semantics.md) · [Tested TypeScript consumer](https://github.com/hsreika/VeriMath/blob/main/tests/node-types.mts)
+Use `absTol: ".01"` for an exact decimal tolerance, `variable: "t"` for a named variable, or `answerType` for a count, interval, tuple, set, ratio or mixed number. TypeScript checks the option combinations and narrows `equivalent` when you inspect `status`. Invalid options throw a `TypeError` when you create the function. Invalid mathematical input produces a verdict. [Supported mathematics](semantics.md) · [Tested TypeScript consumer](https://github.com/hsreika/VeriMath/blob/main/tests/node-types.mts)
 
 ### Model completions
 

@@ -85,10 +85,11 @@ For each finite endpoint, the verifier records how many intervals cover the poin
 
 ## Declaring the answer type
 
-By default, `(0,1)` can mean an open interval or an ordered pair. Set `answer_type` from the question or trusted dataset metadata. It governs both reference and candidate, including prepared references. The supported settings are `auto` (the default), `interval`, `mixed_number`, `ratio`, `tuple` and `set`. A choice alphabet selects a separate domain.
+By default, `(0,1)` can mean an open interval or an ordered pair. Set `answer_type` from the question or trusted dataset metadata. It governs both reference and candidate, including prepared references. The supported settings are `auto` (the default), `count`, `interval`, `mixed_number`, `ratio`, `tuple` and `set`. A choice alphabet selects a separate domain.
 
 | Type | Accepted answers | Equality |
 | --- | --- | --- |
+| `count` | An exact expression whose value is a nonnegative integer, including numerical binomial coefficients | Equal integer values |
 | `interval` | Bare intervals, unions, supported real predicates, `∅`, `\emptyset` or `\varnothing` | Identical membership on the real line, including each endpoint |
 | `mixed_number` | A whole mixed numeral or an exact rational expression | Equal as reduced fractions, including sign |
 | `ratio` | Up to 64 ordered nonnegative rational parts separated by colons, or a rational quotient | Equal after dividing each vector by its first positive part |
@@ -98,6 +99,12 @@ By default, `(0,1)` can mean an open interval or an ordered pair. Set `answer_ty
 Intervals use the existing rational-endpoint grammar and may use a declared variable in predicates. In tuples and finite sets each entry is a real constant in the rational and square-root grammar. Each value has a unique square-free coefficient representation. Tuple comparison uses that representation component by component. A finite set stores each distinct representation once. Its internal sort order has no mathematical significance.
 
 Collection entries use commas. A tuple permits a trailing comma. Braces distinguish singleton sets from scalars. Parenthesized tuples and escaped set braces accept matched TeX sizing delimiters. Nested collections, variables within entries, bare comma lists and set-builder expressions are outside this fragment. Each input may contain at most 64 entries before duplicate removal. The entire operand shares its token, work, depth and byte budgets. An undefined entry leaves the entire answer ungraded. [Usage examples](python.md#declaring-the-answer-type)
+
+### Counting questions
+
+With `answer_type="count"`, `\binom{n}{k}`, `\dbinom{n}{k}` and `\tbinom{n}{k}` count the ways to choose `k` objects from `n`. Both arguments must evaluate to nonnegative integers. The value is zero for `k > n` and one for `k = n` or `k = 0`. A literal coefficient on the same line can multiply the count, as in `4\binom{8}{2}`. Write `(1/2)*\binom{8}{2}` to make a fractional coefficient explicit. Intermediate rational arithmetic is exact. Negative or fractional final values and expressions with free variables stay ungraded.
+
+The ordinary mathematical rubric leaves all three TeX commands ungraded because a vertical pair can also be a column vector. Choose the count rubric from the question. Each multiplication step checks the work budget, deadline and cancellation flag. Symmetry bounds the number of steps by the smaller of `k` and `n−k`. The bit budget also bounds the intermediate coefficients. [Counting examples](python.md#grading-counts)
 
 ### Mixed numbers
 

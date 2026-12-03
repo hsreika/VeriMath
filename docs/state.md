@@ -2,6 +2,8 @@
 
 ## Current source build
 
+RC50 adds an explicit counting rubric. It graded eight previously ungraded OpenR1 responses and preserved the default output on all 33,770 replayed records, including a matrix question that used binomial notation for a column vector. [Field review, timings and recording](../benchmarks/binomial-counts.md)
+
 The public RC33 setup now covers pip requirements and shared uv projects. A clean checkout installs from the saved lock, and resolving from the configuration alone reproduces that lock. The installation check also loads a dependency from PyPI and checks a match, difference and abstention. [Setup guide](install.md) · [Benchmark and recording](../benchmarks/README.md#installing-in-a-shared-project)
 
 RC49 accepts JSON Lines arrays of alternative keys in batch grading, explanations and label checks. On eight reviewed submissions, the label checker identified the reference responsible for each of four incorrect rewards. [CLI guide](cli.md#grading-several-accepted-answers) · [Replay and recording](../benchmarks/shared-candidate.md#grading-json-lines-files)

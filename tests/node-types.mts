@@ -8,6 +8,9 @@ const angle: Grade = createVerifier({ unit: "deg", requireUnit: true });
 if (angle("60°", "(pi/3) rad").equivalent !== true) throw new Error("angle conversion");
 if (angle("60°", "pi/3").equivalent !== null) throw new Error("missing unit");
 const choice = createVerifier({ choices: "ABCDE", extraction: "completion" });
+const count = createVerifier({ answerType: "count" });
+if (count("20", "\\binom{6}{3}").equivalent !== true) throw new Error("binomial count");
+if (verify("3", "\\binom{3}{2}").equivalent !== null) throw new Error("ambiguous column vector");
 if (choice("B", "The correct answer is B").equivalent !== true) throw new Error("choice");
 
 function checkNarrowing(v: Verdict): boolean | null {

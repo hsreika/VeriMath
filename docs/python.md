@@ -516,6 +516,23 @@ Rationalized results can be reused as rational coefficients in polynomials. A sq
 
 ## Features in the source build
 
+### Grading counts
+
+When a question asks how many selections are possible, set `answer_type="count"`. The RC50 source build and CI wheels accept exact counts in TeX or decimal notation.
+
+~~~pycon
+>>> from verimath import Verifier, verify
+>>> counts = Verifier(answer_type="count", completion=True)
+>>> key = counts.prepare(r"\binom{6}{3}")
+>>> [key.verify(s).equivalent for s in ["Final answer: 20", "Final answer: 19"]]
+[True, False]
+>>> verify("3", r"\binom{3}{2}").equivalent is None
+True
+
+~~~
+
+Use the ordinary grader for a question that might expect a column vector. In a JSON Lines file, set `"answer_type":"count"` on the counting questions. [Semantics](semantics.md#counting-questions) · [OpenR1 replay](../benchmarks/binomial-counts.md)
+
 ### Reusing several accepted answers
 
 In RC48, `Verifier.prepare_any` validates a list or tuple of 1–64 keys once. Reuse the returned `PreparedAnswers` for each submission to the same question. For example, a geometry question has two valid surface areas and requires students to state their units.

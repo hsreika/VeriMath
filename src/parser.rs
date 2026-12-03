@@ -1,4 +1,4 @@
-use crate::algebra::{Poly, Q, checked, decimal};
+use crate::algebra::{Poly, Q, binomial, checked, decimal};
 use crate::choice;
 use crate::constant::Constant;
 use crate::extraction::extract;
@@ -48,6 +48,7 @@ enum Kind<'a> {
     LBrace,
     RBrace,
     Frac,
+    Binom,
     Root,
     TexRoot,
     Pi,
@@ -126,6 +127,7 @@ fn lex<'a>(
                             && !matches!(
                                 answer_type,
                                 AnswerType::Set
+                                    | AnswerType::Count
                                     | AnswerType::Tuple
                                     | AnswerType::Ratio
                                     | AnswerType::MixedNumber
@@ -158,6 +160,9 @@ fn lex<'a>(
                         r"\left" => LeftSize,
                         r"\right" => RightSize,
                         r"\frac" | r"\dfrac" | r"\tfrac" => Frac,
+                        r"\binom" | r"\dbinom" | r"\tbinom" if answer_type == AnswerType::Count => {
+                            Binom
+                        }
                         _ => TEX_INFIX
                             .iter()
                             .find(|(op, _)| *op == &s[..len])
@@ -263,6 +268,15 @@ impl<'a> Parser<'a, '_, '_> {
     }
 
     fn answer(&mut self, answer_type: AnswerType) -> Result<Value, Fault> {
+        if answer_type == AnswerType::Count {
+            let start = self.offset();
+            let value = self.sum(0)?.constant().map_err(|e| e.at(start))?;
+            self.end()?;
+            if !value.is_integer() || value.is_negative() {
+                return Err(Fault::unsupported("a count must be a nonnegative integer").at(start));
+            }
+            return Ok(Value::Rational(value));
+        }
         if answer_type == AnswerType::Ratio {
             return self.ratio();
         }
@@ -598,8 +612,10 @@ impl<'a> Parser<'a, '_, '_> {
             Kind::Comma | Kind::Semicolon => {
                 Err(Fault::unsupported("a sequence of answers is ambiguous").at(self.offset()))
             }
-            kind if matches!(kind, Kind::Variable(_) | Kind::Number(_) | Kind::Frac)
-                || self.opens_parenthesis() =>
+            kind if matches!(
+                kind,
+                Kind::Variable(_) | Kind::Number(_) | Kind::Frac | Kind::Binom
+            ) || self.opens_parenthesis() =>
             {
                 Err(
                     Fault::unsupported("adjacent terms require an explicit operator")
@@ -632,11 +648,15 @@ impl<'a> Parser<'a, '_, '_> {
             || (self.peek() == Kind::LeftSize && self.tokens[self.cursor + 1].kind == Kind::LParen)
     }
 
+    fn follows_on_same_line(&self) -> bool {
+        // A line break can separate two submitted answers.
+        !self.input[..self.offset()]
+            .trim_end_matches([' ', '\t'])
+            .ends_with(char::is_whitespace)
+    }
+
     fn may_follow_with_group(&self, start: usize) -> bool {
-        // A line break can separate two submitted answers. Only horizontal
-        // spacing is allowed at an implicit parenthesized product.
-        let prefix = self.input[..self.offset()].trim_end_matches([' ', '\t']);
-        if prefix.ends_with(char::is_whitespace) {
+        if !self.follows_on_same_line() {
             return false;
         }
         let mut primary = self.tokens[start..self.cursor]
@@ -666,7 +686,7 @@ impl<'a> Parser<'a, '_, '_> {
                 Arithmetic::Multiply
             } else if matches!(
                 self.peek(),
-                Kind::Variable(_) | Kind::Root | Kind::TexRoot | Kind::Pi
+                Kind::Variable(_) | Kind::Root | Kind::TexRoot | Kind::Pi | Kind::Binom
             ) {
                 let factor = &self.tokens[start..self.cursor];
                 let mut primary = factor
@@ -676,6 +696,9 @@ impl<'a> Parser<'a, '_, '_> {
                 let first = primary.next();
                 let literal_number =
                     matches!(first, Some(Kind::Number(_))) && primary.next().is_none();
+                if self.peek() == Kind::Binom && (!literal_number || !self.follows_on_same_line()) {
+                    break;
+                }
                 // Keep scientific notation ambiguous even when e is the declared variable.
                 if let Kind::Variable(name) = self.peek()
                     && (name == 'e' || !literal_number)
@@ -770,6 +793,14 @@ impl<'a> Parser<'a, '_, '_> {
                 let b = self.group(depth)?;
                 a.calculate(Arithmetic::Divide, b, self.budget)
                     .map_err(|e| e.at(offset))?
+            }
+            Kind::Binom => {
+                self.cursor += 1;
+                let n = self.group(depth)?.constant().map_err(|e| e.at(offset))?;
+                let k = self.group(depth)?.constant().map_err(|e| e.at(offset))?;
+                Term::Polynomial(Poly::constant(
+                    binomial(n, k, self.budget).map_err(|e| e.at(offset))?,
+                ))
             }
             kind @ (Kind::Root | Kind::TexRoot) => {
                 let offset = self.offset();

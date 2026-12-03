@@ -1,10 +1,39 @@
 use num_bigint::BigInt;
 use num_rational::BigRational;
-use num_traits::{One, Zero};
+use num_traits::{One, Signed, ToPrimitive, Zero};
 
 use crate::{Budget, Fault, Status};
 
 pub(crate) type Q = BigRational;
+
+pub(crate) fn binomial(n: Q, k: Q, budget: &mut Budget) -> Result<Q, Fault> {
+    if !n.is_integer() || !k.is_integer() || n.is_negative() || k.is_negative() {
+        return Err(Fault::unsupported(
+            "binomial arguments must be nonnegative integers",
+        ));
+    }
+    let (n, k) = (n.to_integer(), k.to_integer());
+    if k > n {
+        return checked(Q::zero(), budget);
+    }
+    let k = (&n - &k).min(k);
+    // For n >= 2k every factor (n-k+i)/i is >= 2. This bounds both
+    // the result and the number of iterations before narrowing k.
+    let steps = k
+        .to_u64()
+        .filter(|&steps| steps < budget.limits.bits)
+        .ok_or(Fault::limit("coefficient bit limit exceeded"))?;
+    let base = n - k;
+    let mut value = BigInt::one();
+    for i in 1..=steps {
+        budget.charge(1)?;
+        value = (value * (&base + i)) / i;
+        if value.bits() > budget.limits.bits {
+            return Err(Fault::limit("coefficient bit limit exceeded"));
+        }
+    }
+    checked(Q::from_integer(value), budget)
+}
 
 // The empty vector is zero. All other vectors end in a nonzero coefficient.
 #[derive(Clone, Debug, PartialEq, Eq)]
