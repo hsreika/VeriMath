@@ -21,7 +21,7 @@ def main():
     parser.add_argument("dataset", type=Path, help="directory with the two pinned GSM8K JSONL files")
     parser.add_argument("native", type=Path, help="release-mode verimath executable")
     parser.add_argument("--module-dir", type=Path, default=ROOT / "dist/node",
-                        help="built or installed verimath-node directory")
+                        help="built or installed verimath directory")
     parser.add_argument("--trials", type=int, default=7)
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
@@ -29,7 +29,7 @@ def main():
         parser.error("--trials must be positive")
     with TemporaryDirectory() as tmp:
         project = Path(tmp)
-        shutil.copytree(args.module_dir, project / "node_modules/verimath-node")
+        shutil.copytree(args.module_dir, project / "node_modules/verimath")
         sample = shutil.copyfile(ROOT / "examples/node-gsm8k.mjs", project / "node-gsm8k.mjs")
         benchmark(args, sample)
 

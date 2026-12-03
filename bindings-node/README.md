@@ -2,8 +2,12 @@
 
 Grade a mathematical answer from JavaScript or TypeScript. The package includes a WebAssembly build of the Rust engine and works with Node.js 22 or later.
 
+```sh
+npm install verimath
+```
+
 ```js
-import { verify } from "verimath-node";
+import { verify } from "verimath";
 
 const result = verify("1/2", "0.5");
 console.log(result.equivalent); // true

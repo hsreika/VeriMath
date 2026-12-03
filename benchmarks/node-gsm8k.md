@@ -13,6 +13,12 @@ The harness starts a fresh process for each trial, pipes in the same JSON Lines 
 
 A fresh project installed the 184,248-byte RC52 Node archive offline and ran the example with a local JSONL file. A run on the full GSM8K archive compared all 5,276 ordered records, including each verdict, reason, location and witness, with the standalone Windows CLI. The results matched across the two interfaces. Node took 130.0 ms median and the CLI took 30.0 ms across seven fresh-process trials after warm-up. The grader accepted 2,001 responses, rejected 3,260 and left 15 ungraded. [Raw timings and hashes](rc52-node-gsm8k.json) · [Recorded install and file grading](../examples/node-file-grading.cast) · [Use the example in your project](../docs/node.md#grade-a-file-of-model-responses)
 
+## RC59 from npm and crates.io
+
+The `verimath` npm package and the CLI installed from crates.io returned identical verdicts and diagnostics on all 5,276 responses. Both accepted 2,001 responses and rejected 3,260. Eleven were inconclusive and four failed to parse. Across seven fresh-process runs on Windows x64, Node took 203.2 ms median and the Rust CLI took 48.7 ms. [Raw trials and hashes](rc59-npm-gsm8k.json) · [Recorded registry installs](../examples/registry-install.mp4)
+
+## Reproduce the benchmark
+
 To reproduce, download the two pinned files `test.jsonl` and `example_model_solutions.jsonl` into one directory, follow the Node source build, and run the commands below. The harness verifies the source digests before grading. On Windows, use `target/release/verimath.exe`. [Node build instructions](../docs/node.md)
 
 ~~~sh
@@ -20,4 +26,4 @@ cargo build --locked --release -p verimath --bin verimath
 python benchmarks/node_gsm8k.py /path/to/gsm8k target/release/verimath
 ~~~
 
-To use an installed package in place of the local build, add `--module-dir path/to/node_modules/verimath-node` and pass the extracted CLI as the second positional argument. The driver copies the module and the example to an isolated project before timing either process.
+To use an installed package in place of the local build, add `--module-dir path/to/node_modules/verimath` and pass the extracted CLI as the second positional argument. The driver copies the module and the example to an isolated project before timing either process.

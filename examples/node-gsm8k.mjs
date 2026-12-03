@@ -1,7 +1,7 @@
 import { once } from "node:events";
 import { createReadStream } from "node:fs";
 import { createInterface } from "node:readline";
-import { verify } from "verimath-node";
+import { verify } from "verimath";
 
 // Each JSON line supplies id, expected and actual.
 if (process.argv.length > 3) throw new Error("Usage: node node-gsm8k.mjs [responses.jsonl]");

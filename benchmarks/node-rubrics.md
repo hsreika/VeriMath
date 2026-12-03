@@ -18,5 +18,5 @@ The previous Node build awarded credit for a response containing an isolated UTF
 Download the test, validation and train Parquet files from the pinned dataset above. Build the Node module, pack it with npm, and install the tarball in a clean project. With the native VeriMath wheel and PyArrow in the Python environment, run the following command. The harness checks the original Parquet digests before grading. [Build instructions](../docs/node.md#build-from-source)
 
 ~~~sh
-python benchmarks/node_rubrics.py test.parquet validation.parquet train.parquet --module /path/to/project/node_modules/verimath-node
+python benchmarks/node_rubrics.py test.parquet validation.parquet train.parquet --module /path/to/project/node_modules/verimath
 ~~~

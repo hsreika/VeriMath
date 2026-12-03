@@ -2,7 +2,7 @@
 
 ## Current release candidate
 
-RC59 is published on PyPI as `verimath`, npm as `verimath-node` and crates.io as `verimath`. Its Hugging Face Dataset adapter reads per-question rules. On 169 reviewed submissions, 108 previously ungraded answers received a decision and one rejected approximation earned credit under its declared tolerance. [Public packages](../CHANGELOG.md#010-rc59) · [Field replay and timings](../benchmarks/dataset-map.md#per-question-rules)
+RC59 uses the name `verimath` on PyPI, npm and crates.io. Its Hugging Face Dataset adapter reads per-question rules. On 169 reviewed submissions, 108 previously ungraded answers received a decision and one rejected approximation earned credit under its declared tolerance. [Public packages](../CHANGELOG.md#010-rc59) · [Field replay and timings](../benchmarks/dataset-map.md#per-question-rules)
 
 RC58 grades factorials on counting questions and withholds credit when a box marks only the factor after a factorial. On eight reviewed questions it accepted 14 submissions and rejected two. [Calculations, timing and recording](../benchmarks/factorial-counts.md)
 
@@ -199,9 +199,8 @@ RC3 corrects a completion-grading false positive found by checking the shipped R
 
 ## Prioritized backlog
 
-1. Confirm package registry naming and ownership before a registry release. GitHub private vulnerability reporting is enabled. [Security policy](../SECURITY.md)
-2. Obtain a second independent review of the natural disagreements in the rational and mixed-math evaluations. Prioritize units, rounded keys and questions where the key denotes a different quantity from the submitted number. [Question-only export and project review](../benchmarks/rational-key-review.md#reproduce-the-audit)
-3. Revisit a TeXForm syntax-tree adapter when a specific family of answers needs more than the native grammar can express. [Measured frontend comparison](../benchmarks/sized-parentheses.md)
-4. Validate multi-node placement, a distributed rollout server and an accelerator-backed veRL training worker when a training deployment is available. Generated responses have reached veRL’s reward manager, GRPO calculation and optimizer on one GPU. The CPU checks also cover two local reward actors. [Tested configurations](verl.md)
+1. Obtain a second independent review of the natural disagreements in the rational and mixed-math evaluations. Prioritize units, rounded keys and questions where the key denotes a different quantity from the submitted number. [Question-only export and project review](../benchmarks/rational-key-review.md#reproduce-the-audit)
+2. Revisit a TeXForm syntax-tree adapter when a specific family of answers needs more than the native grammar can express. [Measured frontend comparison](../benchmarks/sized-parentheses.md)
+3. Validate multi-node placement, a distributed rollout server and an accelerator-backed veRL training worker when a training deployment is available. Generated responses have reached veRL’s reward manager, GRPO calculation and optimizer on one GPU. The CPU checks also cover two local reward actors. [Tested configurations](verl.md)
 
-The source repository is public at [hsreika/VeriMath](https://github.com/hsreika/VeriMath). Registry publication remains a separate release decision.
+The source repository accepts private vulnerability reports. [Repository](https://github.com/hsreika/VeriMath) · [Security policy](../SECURITY.md)

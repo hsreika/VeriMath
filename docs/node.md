@@ -1,15 +1,17 @@
 # Grade an answer in Node.js
 
-In a Node.js 22 or later project, install VeriMath from npm. The package includes its WebAssembly engine and TypeScript declarations and has zero runtime package dependencies. Use `verimath-node@0.1.0-rc.59` to pin this exact release. [npm package](https://www.npmjs.com/package/verimath-node/v/0.1.0-rc.59)
+In a Node.js 22 or later project, install VeriMath from npm. The package includes its WebAssembly engine and TypeScript declarations and has zero runtime package dependencies. Use `verimath@0.1.0-rc.59` to pin this exact release. [npm package](https://www.npmjs.com/package/verimath/v/0.1.0-rc.59)
 
 ~~~sh
-npm install verimath-node@next
+npm install verimath
 ~~~
+
+Projects using the original `verimath-node` package can switch the dependency and import name to `verimath`. Both RC59 packages expose the same API.
 
 Save this as `grade.mjs` and run `node grade.mjs`.
 
 ~~~js
-import { verify } from "verimath-node";
+import { verify } from "verimath";
 
 for (const candidate of [".5", "2", "I am unsure"]) {
     const { equivalent, status } = verify("1/2", candidate);
@@ -17,14 +19,14 @@ for (const candidate of [".5", "2", "I am unsure"]) {
 }
 ~~~
 
-`equivalent` is `true` for a match, `false` for a mathematical mismatch and `null` when the engine abstains. Keep the last case separate when calculating accuracy. Pass strings to preserve exact decimal and integer values. CommonJS callers can use `const { verify } = require("verimath-node")`.
+`equivalent` is `true` for a match, `false` for a mathematical mismatch and `null` when the engine abstains. Keep the last case separate when calculating accuracy. Pass strings to preserve exact decimal and integer values. CommonJS callers can use `const { verify } = require("verimath")`.
 
 ### Give a question its own grading rule
 
 `createVerifier` validates a rubric and returns a function you can reuse for many submissions. Here the question asks for an angle and requires an explicit unit.
 
 ~~~ts
-import { createVerifier } from "verimath-node";
+import { createVerifier } from "verimath";
 
 const gradeAngle = createVerifier({ unit: "deg", requireUnit: true });
 gradeAngle("60°", "(pi/3) rad").equivalent; // true
@@ -49,7 +51,7 @@ Each result includes `status`, `message`, `side`, `offset` and `witness`. An off
 
 ### Grade a file of model responses
 
-Save the JSON Lines example as `node-gsm8k.mjs` in the project where you installed `verimath-node`. It reads a file or standard input and writes one JSON verdict per line, preserving each ID. [Download the example](https://raw.githubusercontent.com/hsreika/VeriMath/main/examples/node-gsm8k.mjs)
+Save the JSON Lines example as `node-gsm8k.mjs` in the project where you installed `verimath`. It reads a file or standard input and writes one JSON verdict per line, preserving each ID. [Download the example](https://raw.githubusercontent.com/hsreika/VeriMath/main/examples/node-gsm8k.mjs)
 
 For example, save these three rows as `responses.jsonl`.
 

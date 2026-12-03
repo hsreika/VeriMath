@@ -2,7 +2,7 @@
 
 ## 0.1.0 RC59
 
-- Install the Python, Node.js or Rust package from its official registry. [PyPI](https://pypi.org/project/verimath/0.1.0rc59/) · [npm](https://www.npmjs.com/package/verimath-node/v/0.1.0-rc.59) · [crates.io](https://crates.io/crates/verimath/0.1.0-rc.59)
+- Install the Python, Node.js or Rust package from its official registry. [PyPI](https://pypi.org/project/verimath/0.1.0rc59/) · [npm](https://www.npmjs.com/package/verimath/v/0.1.0-rc.59) · [crates.io](https://crates.io/crates/verimath/0.1.0-rc.59)
 - Select per-question rules when grading a Hugging Face Dataset. The same adapter runs with the public RC58 wheel. On 169 reviewed OpenR1 submissions it reproduced every CLI verdict, including the diagnostics. [Python example](docs/huggingface-datasets.md#grade-a-split-with-per-question-rules) · [Benchmark and recording](benchmarks/dataset-map.md#per-question-rules)
 
 ## 0.1.0 RC58

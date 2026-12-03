@@ -1,4 +1,4 @@
-import { createVerifier, verify, type Grade, type Verdict } from "verimath-node";
+import { createVerifier, verify, type Grade, type Verdict } from "verimath";
 
 const result: Verdict = verify("#### 12", "A: 12", "gsm8k");
 const decision: boolean | null = result.equivalent;
