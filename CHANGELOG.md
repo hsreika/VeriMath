@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased JavaScript changes
+## v0.1.0 — in preparation
+
+- The Rust, Python, JavaScript and CLI interfaces share an explicit three-way grading contract. The public package name is `verimath` in every registry. [API and migration](docs/api.md)
+- Migrate raw-text Math-Verify pipelines with `verimath.compat`, including the OpenR1/TRL `solution` reward column. [Compatibility and limits](docs/compat.md)
+- Reproduce the full OpenR1 baseline, held-out results and pinned competitor comparison. [Benchmark report](benchmarks/stable.md)
 
 - Inspect two solution sets from Node.js, TypeScript or the offline browser checker and see an exact point belonging to just one side. [JavaScript example](docs/node.md#find-a-point-where-two-solutions-differ) · [Browser recording](examples/browser-counterexample.mp4)
 

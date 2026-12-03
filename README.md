@@ -1,12 +1,18 @@
 # VeriMath
 
-VeriMath compares mathematical answers using exact arithmetic in Rust. Use it to grade model responses or audit an answer key. Each result distinguishes a match, a mathematical difference, and an answer that needs review.
+VeriMath grades mathematical answers for AI evaluation, training rewards and educational software. Its Rust engine uses exact arithmetic within a documented mathematical domain. You get a match, a proven difference, or a structured reason to send the answer for review.
 
-Try a fraction or paste a worked answer without installing Python. Download the HTML checker and open it in your browser. To edit and run Python examples online, open the notebook in Colab. [Download the offline checker](https://github.com/hsreika/VeriMath/releases/download/v0.1.0-rc.58/verimath-checker.html) · [Open the notebook](https://colab.research.google.com/github/hsreika/VeriMath/blob/main/examples/quickstart.ipynb)
+[Try the live playground](https://hsreika.github.io/VeriMath/) · [Documentation](https://hsreika.github.io/VeriMath/docs/api.html) · [Reproduce the benchmarks](benchmarks/stable.md)
 
 ## Get your first verdict
 
-Install VeriMath from PyPI and grade a fraction. [Python package](https://pypi.org/project/verimath/0.1.0rc59/) · [Project setup](docs/install.md) · [Supported platforms](#choose-a-build)
+The stable source targets **v0.1.0**. The current public registry builds are RC59. All three use the package name `verimath`.
+
+| Environment | Install the public package |
+| --- | --- |
+| Python and CLI | Install from PyPI with the quick start below. |
+| JavaScript and TypeScript | `npm install verimath` |
+| Rust | `cargo add verimath@=0.1.0-rc.59 --no-default-features` |
 
 ~~~sh
 python -m pip install verimath==0.1.0rc59
@@ -20,22 +26,24 @@ python -m verimath "1/2" "0.5"
 ~~~python
 from verimath import verify
 
-assert verify(expected=r"\frac{1}{2}", actual="0.5").equivalent is True
+assert verify(r"\frac{1}{2}", "0.5").equivalent is True
 assert verify("x < 2", "x <= 2").equivalent is False
-assert verify("1", "x/x").equivalent is None  # Division by x needs domain analysis.
+result = verify("1", "x/x")
+assert result.equivalent is None
+print(result.status)  # unsupported_expression
 ~~~
 
-When `equivalent` is `None`, read `status` to distinguish unsupported math, a malformed answer and an execution failure. The single-pair CLI exits with 0 for a match, 1 for a difference and 2 for an ungraded answer or invalid invocation. [Choose a grading rule](docs/python.md#choose-a-grading-rule)
+From the terminal, run `verimath "1/2" "0.5"`. In JavaScript, import `verify` from `"verimath"` and read `result.equivalent` as `true`, `false` or `null`. The Python and Rust APIs also support prepared keys, ordered batches and configurable resource limits. [Python](docs/python.md) · [JavaScript](docs/node.md) · [Rust](docs/rust.md) · [CLI](docs/cli.md)
 
-If you use uv, this command installs and runs the grader. [Use uv in a project](docs/install.md#with-uv)
+### What can it grade?
 
-~~~sh
-uvx verimath@0.1.0rc59 "1/2" "0.5"
-~~~
+Exact integers and rationals, finite decimals, univariate polynomials, affine equations and inequalities, intervals, finite sets, and explicit rules for choices, units and tolerances. General symbolic calculus, unconstrained simplification and arbitrary proof checking are outside the supported fragment. For example, cancelling the denominator in `x/x` would discard the domain restriction at zero. [Mathematical semantics](docs/semantics.md)
 
-To use VeriMath from a terminal, Rust, JavaScript or a browser, [choose a build](#choose-a-build).
+### What does the evidence show?
 
-## Grade model answers
+On all **456,559** published generations in OpenR1's combined training split, VeriMath issued a decision for **48.74%**. On the separately archived GSM8K set, 5,261 decisions agreed with the supplied labels and 15 responses went to review. The benchmark report gives the input hashes, held-out partition, competitor settings, tail latency and memory measurements. [Full OpenR1 and competitive results](benchmarks/stable.md) · [GSM8K methodology](benchmarks/gsm8k.md)
+
+Grade model answers
 
 Use `Verifier(completion=True)` when a submission includes working. It looks for a declared final answer or a terminal box. The answer key always uses strict parsing. For a prompt you control, `extraction="final_line"` requires an explicit final answer line and allows intermediate boxes earlier in the response. [Extraction rules](docs/python.md#grading-a-final-answer-line)
 

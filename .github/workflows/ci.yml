@@ -20,12 +20,18 @@ jobs:
             floor_image: quay.io/pypa/manylinux2014_aarch64@sha256:d89ab181c09f5a25372e3c4afa0e2d08e17f0a9feb5d94d94194b5fd9f5dcace
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
         with:
           python-version: ${{ matrix.python }}
-      - uses: dtolnay/rust-toolchain@stable
+      - name: Use the source commit time for distribution archives
+        shell: bash
+        run: echo "SOURCE_DATE_EPOCH=$(git show -s --format=%ct HEAD)" >> "$GITHUB_ENV"
+      - if: matrix.os == 'ubuntu-latest' && matrix.python == '3.13'
+        run: python scripts/check_release.py
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc
         with:
+          toolchain: "1.100.1"
           components: rustfmt, clippy
       - if: "!endsWith(matrix.python, 't')"
         run: cargo fmt --all -- --check
@@ -44,8 +50,15 @@ jobs:
         run: |
           cargo package --locked --no-verify -p verimath
           python benchmarks/rust_consumer.py target/package/verimath-*.crate --trials 1
+      - name: Save the verified Rust crate
+        if: matrix.os == 'ubuntu-latest' && matrix.python == '3.10' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          path: target/package/verimath-*.crate
+          archive: false
+          if-no-files-found: error
       - run: python -m pip install "pip>=25.1"
-      - run: python -m pip install "maturin>=1.15,<2" --group test
+      - run: python -m pip install "maturin==1.16.0" --group test
       - if: matrix.floor_image == '' || matrix.python == '3.13'
         run: maturin build -i python --release --locked --out dist
       - name: Build a manylinux2014 wheel on its native architecture
@@ -218,11 +231,13 @@ jobs:
       HF_DATASETS_OFFLINE: "1"
       OMP_NUM_THREADS: "1"
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
         with:
           python-version: "3.12"
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc
+        with:
+          toolchain: "1.100.1"
       - name: Compare single and alternative keys in CPU GRPO training
         run: |
           python -m pip install torch==2.11.0 --index-url https://download.pytorch.org/whl/cpu
@@ -236,11 +251,13 @@ jobs:
       RAY_USAGE_STATS_ENABLED: "0"
       OMP_NUM_THREADS: "1"
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
         with:
           python-version: "3.12"
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc
+        with:
+          toolchain: "1.100.1"
       - name: Exercise the veRL CPU reward manager
         run: |
           python -m pip install torch==2.11.0 --index-url https://download.pytorch.org/whl/cpu
@@ -257,12 +274,12 @@ jobs:
   audit:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
       - uses: EmbarkStudios/cargo-deny-action@v2
   fuzz-smoke:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
       - uses: dtolnay/rust-toolchain@nightly
       - run: cargo install cargo-fuzz --locked
       - run: cargo fuzz run answers -- -max_total_time=30 -max_len=2048

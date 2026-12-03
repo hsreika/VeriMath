@@ -6,7 +6,7 @@ on:
         description: Registry to publish to
         required: true
         type: choice
-        options: [pypi, crates-io]
+        options: [pypi, crates-io, npm]
       commit:
         description: Full commit SHA approved for publication
         required: true
@@ -24,6 +24,7 @@ jobs:
       actions: read
     outputs:
       verify-run: ${{ steps.check.outputs.verify_run }}
+      node-run: ${{ steps.check.outputs.node_run }}
       python-version: ${{ steps.check.outputs.version }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -38,8 +39,36 @@ jobs:
             run=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$workflow/runs?event=push&branch=main&head_sha=$GITHUB_SHA&status=success" --jq '.workflow_runs[0].id // empty')
             test -n "$run" || { echo "Missing successful $workflow run for $GITHUB_SHA"; exit 1; }
             if [ "$workflow" = ci.yml ]; then echo "verify_run=$run" >> "$GITHUB_OUTPUT"; fi
+            if [ "$workflow" = node.yml ]; then echo "node_run=$run" >> "$GITHUB_OUTPUT"; fi
           done
           python3 -c 'import tomllib; print("version=" + tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])' >> "$GITHUB_OUTPUT"
+          python3 scripts/check_release.py
+  npm:
+    needs: checks
+    if: inputs.registry == 'npm'
+    runs-on: ubuntu-latest
+    environment: npm
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          run-id: ${{ needs.checks.outputs.node-run }}
+          github-token: ${{ github.token }}
+          name: verimath-${{ needs.checks.outputs.python-version }}.tgz
+          path: dist
+          skip-decompress: true
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.22.3'
+      - name: Publish the tested canonical package using npm trusted publishing
+        env:
+          VERSION: ${{ needs.checks.outputs.python-version }}
+        run: |
+          tar -xOzf "dist/verimath-$VERSION.tgz" package/package.json | jq -e --arg v "$VERSION" '.name == "verimath" and .version == $v and .private != true'
+          npx --yes --package npm@12.2.3 -- npm publish "dist/verimath-$VERSION.tgz" --registry=https://registry.npmjs.org --access public --tag latest --provenance
   pypi:
     needs: checks
     if: inputs.registry == 'pypi'
@@ -85,10 +114,31 @@ jobs:
     if: inputs.registry == 'crates-io'
     runs-on: ubuntu-latest
     environment: crates-io
+    permissions:
+      actions: read
+      contents: read
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - run: rustup default stable
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc
+        with:
+          toolchain: '1.100.1'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          run-id: ${{ needs.checks.outputs.verify-run }}
+          github-token: ${{ github.token }}
+          name: verimath-${{ needs.checks.outputs.python-version }}.crate
+          path: dist
+          skip-decompress: true
+      - name: Compare the crate with the tested artifact
+        env:
+          VERSION: ${{ needs.checks.outputs.python-version }}
+        run: |
+          export SOURCE_DATE_EPOCH="$(git show -s --format=%ct HEAD)"
+          cargo package --locked -p verimath
+          cmp "target/package/verimath-$VERSION.crate" "dist/verimath-$VERSION.crate"
       - name: Publish the Rust library and command line tool
         env:
           CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
-        run: cargo publish --locked --registry crates-io -p verimath
+        run: |
+          export SOURCE_DATE_EPOCH="$(git show -s --format=%ct HEAD)"
+          cargo publish --locked --registry crates-io -p verimath

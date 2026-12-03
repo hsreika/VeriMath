@@ -69,7 +69,7 @@ The `equivalent` values are `true`, `false` and `null`. The third response conta
 
 ### Find a point where two solutions differ
 
-The RC60 source build adds `inspect(expected, actual, options?)`. It accepts the same options as `createVerifier`. Build and install the local package to use it. [Build from source](#build-from-source)
+The v0.1.0 source adds `inspect(expected, actual, options?)`. It accepts the same options as `createVerifier`. Build and install the local package to use it. [Build from source](#build-from-source)
 
 ~~~ts
 import { inspect } from "verimath";
@@ -92,4 +92,4 @@ node bindings-node/build.mjs
 node --test tests/node.test.mjs
 ~~~
 
-The resulting `dist/node` directory is the portable bundle. Run `npm pack ./dist/node --pack-destination dist`, then run `npm install /path/to/verimath-0.1.0-rc.60.tgz` from your Node project using the path to the archive. [AQuA benchmark and recording](../benchmarks/node-rubrics.md) · [GSM8K benchmark](../benchmarks/node-gsm8k.md)
+The resulting `dist/node` directory is the portable bundle. Run `npm pack ./dist/node --pack-destination dist`, then run `npm install /path/to/verimath-0.1.0.tgz` from your Node project using the path to the archive. [AQuA benchmark and recording](../benchmarks/node-rubrics.md) · [GSM8K benchmark](../benchmarks/node-gsm8k.md)

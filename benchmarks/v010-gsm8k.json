@@ -1,0 +1,617 @@
+{
+  "revision": "3101c7d5072418e28b9008a6636bde82a006892c",
+  "input_sha256": {
+    "test.jsonl": "3730d312f6e3440559ace48831e51066acaca737f6eabec99bccb9e4b3c39d14",
+    "example_model_solutions.jsonl": "4bc62db838f8418365d51c627bd66294cbdca9fb7f01519cb13f0dce8c51580b"
+  },
+  "questions": 1319,
+  "generations": 5276,
+  "protocol_labels": {
+    "different": 3260,
+    "match": 2001,
+    "unmarked_or_invalid": 15
+  },
+  "archive_correct": 2001,
+  "controls": [
+    {
+      "key": "#### 1200",
+      "candidate": "scratch\nA: +1,200.00",
+      "expected": true
+    },
+    {
+      "key": "#### 1",
+      "candidate": "#### 1.00000001",
+      "expected": false
+    },
+    {
+      "key": "#### -2",
+      "candidate": "A: -2.000",
+      "expected": true
+    },
+    {
+      "key": "#### 7",
+      "candidate": "A: 7/14",
+      "expected": null
+    },
+    {
+      "key": "#### 8",
+      "candidate": "#### 7\nA: 8",
+      "expected": null
+    },
+    {
+      "key": "#### 8",
+      "candidate": "#### 8\n#### 7",
+      "expected": null
+    },
+    {
+      "key": "#### 100",
+      "candidate": "A: 1,00",
+      "expected": null
+    },
+    {
+      "key": "#### 5",
+      "candidate": "I considered 5.",
+      "expected": null
+    },
+    {
+      "key": "#### 2",
+      "candidate": "#### 2 or 3",
+      "expected": null
+    }
+  ],
+  "python": "Python 3.12.16",
+  "platform": "Windows-11-10.0.26200-SP0",
+  "versions": {
+    "verimath": "0.1.0",
+    "math-verify": "0.9.0",
+    "latex2sympy2-extended": "1.11.0",
+    "sympy": "1.14.0"
+  },
+  "engines": {
+    "0.1.0": {
+      "counts": {
+        "matched_label": 5261,
+        "abstained": 15
+      },
+      "per_model": {
+        "6b_finetuning": {
+          "matched_label": 1313,
+          "abstained": 6
+        },
+        "6b_verification": {
+          "matched_label": 1318,
+          "abstained": 1
+        },
+        "175b_finetuning": {
+          "matched_label": 1312,
+          "abstained": 7
+        },
+        "175b_verification": {
+          "matched_label": 1318,
+          "abstained": 1
+        }
+      },
+      "controls": [
+        true,
+        false,
+        true,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "protocol_disagreements": 0,
+      "first_disagreements": [],
+      "verdict_sha256": "bc4a3aa60dbba1c6021b37ac1efecadba8dd57856c480434f5fe388cc40c3636",
+      "rows_timed": 480,
+      "samples_ns": [
+        981100,
+        1045900,
+        1086400,
+        1039900,
+        1196500,
+        1120700,
+        1132100,
+        1727900,
+        1258800,
+        1044700,
+        972900
+      ],
+      "median_ms": 1.0864,
+      "p95_ms": 1.7279
+    },
+    "0.1.0-batch1": {
+      "counts": {
+        "matched_label": 5261,
+        "abstained": 15
+      },
+      "per_model": {
+        "6b_finetuning": {
+          "matched_label": 1313,
+          "abstained": 6
+        },
+        "6b_verification": {
+          "matched_label": 1318,
+          "abstained": 1
+        },
+        "175b_finetuning": {
+          "matched_label": 1312,
+          "abstained": 7
+        },
+        "175b_verification": {
+          "matched_label": 1318,
+          "abstained": 1
+        }
+      },
+      "controls": [
+        true,
+        false,
+        true,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "protocol_disagreements": 0,
+      "first_disagreements": [],
+      "verdict_sha256": "bc4a3aa60dbba1c6021b37ac1efecadba8dd57856c480434f5fe388cc40c3636",
+      "rows_timed": 480,
+      "samples_ns": [
+        1039300,
+        1170800,
+        1127200,
+        1025300,
+        1050800,
+        920300,
+        904800,
+        888400,
+        908800,
+        1149500,
+        987900
+      ],
+      "median_ms": 1.0253,
+      "p95_ms": 1.1708
+    },
+    "0.1.0-batch4": {
+      "counts": {
+        "matched_label": 5261,
+        "abstained": 15
+      },
+      "per_model": {
+        "6b_finetuning": {
+          "matched_label": 1313,
+          "abstained": 6
+        },
+        "6b_verification": {
+          "matched_label": 1318,
+          "abstained": 1
+        },
+        "175b_finetuning": {
+          "matched_label": 1312,
+          "abstained": 7
+        },
+        "175b_verification": {
+          "matched_label": 1318,
+          "abstained": 1
+        }
+      },
+      "controls": [
+        true,
+        false,
+        true,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "protocol_disagreements": 0,
+      "first_disagreements": [],
+      "verdict_sha256": "bc4a3aa60dbba1c6021b37ac1efecadba8dd57856c480434f5fe388cc40c3636",
+      "rows_timed": 480,
+      "samples_ns": [
+        645400,
+        528500,
+        446100,
+        419300,
+        431500,
+        413300,
+        422900,
+        482400,
+        509500,
+        459500,
+        488500
+      ],
+      "median_ms": 0.4595,
+      "p95_ms": 0.6454
+    },
+    "source-rule": {
+      "counts": {
+        "matched_label": 5276
+      },
+      "per_model": {
+        "6b_finetuning": {
+          "matched_label": 1319
+        },
+        "6b_verification": {
+          "matched_label": 1319
+        },
+        "175b_finetuning": {
+          "matched_label": 1319
+        },
+        "175b_verification": {
+          "matched_label": 1319
+        }
+      },
+      "controls": [
+        false,
+        false,
+        false,
+        true,
+        false,
+        true,
+        true,
+        false,
+        true
+      ],
+      "protocol_disagreements": 15,
+      "first_disagreements": [
+        [
+          6,
+          "175b_finetuning",
+          false,
+          null
+        ],
+        [
+          49,
+          "175b_finetuning",
+          false,
+          null
+        ],
+        [
+          151,
+          "6b_finetuning",
+          false,
+          null
+        ],
+        [
+          151,
+          "175b_finetuning",
+          false,
+          null
+        ],
+        [
+          163,
+          "175b_finetuning",
+          false,
+          null
+        ],
+        [
+          508,
+          "6b_finetuning",
+          false,
+          null
+        ],
+        [
+          594,
+          "6b_finetuning",
+          false,
+          null
+        ],
+        [
+          634,
+          "6b_finetuning",
+          false,
+          null
+        ],
+        [
+          757,
+          "175b_finetuning",
+          false,
+          null
+        ],
+        [
+          853,
+          "175b_verification",
+          false,
+          null
+        ]
+      ],
+      "verdict_sha256": "b57eefbf3126874aeb886af84ebb842e0b241effcced59d0cbc89456d2d5df74",
+      "rows_timed": 480,
+      "samples_ns": [
+        263300,
+        251600,
+        251500,
+        244100,
+        249000,
+        365700,
+        267100,
+        240100,
+        297700,
+        252900,
+        283100
+      ],
+      "median_ms": 0.2529,
+      "p95_ms": 0.3657
+    },
+    "decimal": {
+      "counts": {
+        "matched_label": 5261,
+        "abstained": 15
+      },
+      "per_model": {
+        "6b_finetuning": {
+          "matched_label": 1313,
+          "abstained": 6
+        },
+        "6b_verification": {
+          "matched_label": 1318,
+          "abstained": 1
+        },
+        "175b_finetuning": {
+          "matched_label": 1312,
+          "abstained": 7
+        },
+        "175b_verification": {
+          "matched_label": 1318,
+          "abstained": 1
+        }
+      },
+      "controls": [
+        true,
+        false,
+        true,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "protocol_disagreements": 0,
+      "first_disagreements": [],
+      "verdict_sha256": "bc4a3aa60dbba1c6021b37ac1efecadba8dd57856c480434f5fe388cc40c3636",
+      "rows_timed": 480,
+      "samples_ns": [
+        825600,
+        757900,
+        719400,
+        732300,
+        662900,
+        652400,
+        634000,
+        635700,
+        676100,
+        655200,
+        635800
+      ],
+      "median_ms": 0.6629,
+      "p95_ms": 0.8256
+    },
+    "math-verify-raw": {
+      "counts": {
+        "matched_label": 5276
+      },
+      "per_model": {
+        "6b_finetuning": {
+          "matched_label": 1319
+        },
+        "6b_verification": {
+          "matched_label": 1319
+        },
+        "175b_finetuning": {
+          "matched_label": 1319
+        },
+        "175b_verification": {
+          "matched_label": 1319
+        }
+      },
+      "controls": [
+        null,
+        false,
+        true,
+        false,
+        true,
+        false,
+        false,
+        true,
+        false
+      ],
+      "protocol_disagreements": 15,
+      "first_disagreements": [
+        [
+          6,
+          "175b_finetuning",
+          false,
+          null
+        ],
+        [
+          49,
+          "175b_finetuning",
+          false,
+          null
+        ],
+        [
+          151,
+          "6b_finetuning",
+          false,
+          null
+        ],
+        [
+          151,
+          "175b_finetuning",
+          false,
+          null
+        ],
+        [
+          163,
+          "175b_finetuning",
+          false,
+          null
+        ],
+        [
+          508,
+          "6b_finetuning",
+          false,
+          null
+        ],
+        [
+          594,
+          "6b_finetuning",
+          false,
+          null
+        ],
+        [
+          634,
+          "6b_finetuning",
+          false,
+          null
+        ],
+        [
+          757,
+          "175b_finetuning",
+          false,
+          null
+        ],
+        [
+          853,
+          "175b_verification",
+          false,
+          null
+        ]
+      ],
+      "verdict_sha256": "b57eefbf3126874aeb886af84ebb842e0b241effcced59d0cbc89456d2d5df74",
+      "rows_timed": 480,
+      "samples_ns": [
+        277135800,
+        318135000,
+        272512800,
+        270100100,
+        264308300,
+        268346200,
+        257386400,
+        262788700,
+        272596200,
+        299277100,
+        266810000
+      ],
+      "median_ms": 270.1001,
+      "p95_ms": 318.135
+    },
+    "math-verify-numeric": {
+      "counts": {
+        "matched_label": 5261,
+        "abstained": 15
+      },
+      "per_model": {
+        "6b_finetuning": {
+          "matched_label": 1313,
+          "abstained": 6
+        },
+        "6b_verification": {
+          "matched_label": 1318,
+          "abstained": 1
+        },
+        "175b_finetuning": {
+          "matched_label": 1312,
+          "abstained": 7
+        },
+        "175b_verification": {
+          "matched_label": 1318,
+          "abstained": 1
+        }
+      },
+      "controls": [
+        null,
+        false,
+        true,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "protocol_disagreements": 0,
+      "first_disagreements": [],
+      "verdict_sha256": "bc4a3aa60dbba1c6021b37ac1efecadba8dd57856c480434f5fe388cc40c3636",
+      "rows_timed": 480,
+      "samples_ns": [
+        151658800,
+        210140100,
+        197462000,
+        204438000,
+        200621300,
+        199633400,
+        218767300,
+        209728700,
+        203697300,
+        204290600,
+        205619300
+      ],
+      "median_ms": 204.2906,
+      "p95_ms": 218.7673
+    },
+    "upstream-numeric": {
+      "counts": {
+        "matched_label": 5261,
+        "abstained": 15
+      },
+      "per_model": {
+        "6b_finetuning": {
+          "matched_label": 1313,
+          "abstained": 6
+        },
+        "6b_verification": {
+          "matched_label": 1318,
+          "abstained": 1
+        },
+        "175b_finetuning": {
+          "matched_label": 1312,
+          "abstained": 7
+        },
+        "175b_verification": {
+          "matched_label": 1318,
+          "abstained": 1
+        }
+      },
+      "controls": [
+        null,
+        false,
+        true,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "protocol_disagreements": 0,
+      "first_disagreements": [],
+      "verdict_sha256": "bc4a3aa60dbba1c6021b37ac1efecadba8dd57856c480434f5fe388cc40c3636",
+      "rows_timed": 480,
+      "samples_ns": [
+        160166400,
+        190089600,
+        222768700,
+        221702400,
+        228038100,
+        221768700,
+        218811300,
+        230621500,
+        236114300,
+        263136000,
+        250920400
+      ],
+      "median_ms": 222.7687,
+      "p95_ms": 263.136
+    }
+  },
+  "upstream_commit": "ba3d3aaff23b3f4cac7a14672b4f6e293d97c98b"
+}

@@ -4,7 +4,7 @@ build-backend = "maturin"
 
 [project]
 name = "verimath"
-version = "0.1.0rc59"
+version = "0.1.0"
 requires-python = ">=3.10"
 description = "Rust-native mathematical answer verification for model evaluation and training, with exact grading and structured diagnostics"
 license = "Apache-2.0"
@@ -26,7 +26,7 @@ verimath = "verimath.inspect_ai"
 verimath = "verimath.__main__:main"
 
 [project.urls]
-Documentation = "https://github.com/hsreika/VeriMath/blob/main/docs/python.md"
+Documentation = "https://hsreika.github.io/VeriMath/docs/python.html"
 Repository = "https://github.com/hsreika/VeriMath"
 Issues = "https://github.com/hsreika/VeriMath/issues"
 

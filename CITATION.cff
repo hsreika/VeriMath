@@ -1,0 +1,15 @@
+cff-version: 1.2.0
+message: "If you use VeriMath, cite the software and identify the version used."
+title: VeriMath
+type: software
+authors:
+  - name: VeriMath contributors
+repository-code: "https://github.com/hsreika/VeriMath"
+url: "https://hsreika.github.io/VeriMath/"
+license: Apache-2.0
+version: 0.1.0
+abstract: "Rust-native mathematical answer verification with exact arithmetic, structured abstentions and configurable resource limits."
+keywords:
+  - mathematical verification
+  - language model evaluation
+  - reinforcement learning
