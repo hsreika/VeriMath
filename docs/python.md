@@ -431,6 +431,12 @@ trainer = GRPOTrainer(model=model, processing_class=tokenizer, args=config,
                       train_dataset=questions, reward_funcs=reward)
 ~~~
 
+When the question asks for a number and two options can represent the same answer, set `score_by="value"`. For example, if B is `2/7` and the key is C for `10/35`, either letter earns full credit. A completed `B. 2/5` still goes to review because its number contradicts B. Supply the option values in the order of the letters in `choices`. Use the default `score_by="label"` when the task requires a particular letter or representation. [Four worked examples and the effect on training](../benchmarks/mixed-rewards.md#when-two-choices-have-the-same-value)
+
+~~~python
+reward = make_numeric_choice_reward(tokenizer.eos_token_id, choices="ABCDE", score_by="value")
+~~~
+
 To run a complete example, use a checkout with Python 3.12 and the [public VeriMath wheel](../README.md#get-your-first-verdict). These extra dependencies are needed only for training. The first run downloads a pinned SmolLM2-135M-Instruct snapshot, including 269 MB of weights. For offline use, pass `--model-dir PATH_TO_SNAPSHOT`.
 
 ~~~sh

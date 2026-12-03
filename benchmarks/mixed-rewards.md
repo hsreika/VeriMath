@@ -63,3 +63,31 @@ Median time for the training step was 7.190 s on CPU and 0.990 s on GPU. The GPU
 All 144 advantages entering the loss agreed with an independent calculation from the scores. An ungraded reply received zero advantage and was excluded from its question’s mean. For example, one GPU batch on seed 45 contained both `A. 12` and `B. 7` for “What is 3 times 4?” Their advantages were +0.5 and −0.5. The tracked query weight changed in all six trials. The sample establishes that the rewards reach a real update. Measuring learning quality requires held-out questions and longer training. [Replies, token IDs and measurements](trl-device-results.json) · [Independent rubric replay](../tests/test_trl_numeric_choices.py) · [Terminal recording](../examples/trl-cuda.cast)
 
 The recorded run used CPython 3.12.16, PyTorch 2.11.0+cu128, NVIDIA driver 621.40, Transformers 5.25.0 and TRL 1.19.0. Each device ran three seeds sequentially in a fresh process without a separate warm-up. The timer surrounded `trainer.train()` with CUDA synchronization at both boundaries on GPU. Peak memory is PyTorch’s maximum allocated tensor memory during that call. The model was in float32. We disabled optional Hub kernels so both generation and training could run entirely from the saved snapshot.
+
+## When two choices have the same value
+
+A raffle question in AQuA asks how many of the 350 tickets numbered 101 through 450 have a hundreds digit of 2, expressed as a probability. The 100 tickets from 200 through 299 qualify. B gives the probability as `2/7` and C as `10/35`. The dataset key is C. Both selections earn credit with `score_by="value"`. [Callback and usage](../docs/python.md#train-on-generated-numeric-choices)
+
+Of 97,975 AQuA rows, 50,552 had five options consisting entirely of supported numeric literals. In 231 of these tables, another letter had the same value as the key. In 37, at least two spellings differed. We constructed one completed selection per option and checked both policies against Python’s exact fractions or literal label equality. Across 252,760 selections, value grading credited 232 additional labels. The completion grader found no original rationale selecting an alternate label on those 231 rows. The stored numerical answer itself still needs review. For example, row 16,690 asks for the chance of drawing white from eight white and six black balls. B and E both represent the keyed value of 1/3, but the answer is C, 4/7. [Row numbers, timings and generated replies](numeric-choice-results.json) · [AQuA data and Apache 2.0 license, © 2017 Google Inc.](https://huggingface.co/datasets/deepmind/aqua_rat/blob/33301c6a050c96af81f63cad5562cb5363e88971/README.md)
+
+We used four independently solved training rows to see how often this difference reached an optimizer step.
+
+| Training row (zero-based) | Calculation | Accepted letters |
+| ---: | --- | --- |
+| 195 | Downstream speed is 20 + 7 = 27 km/h. | A, D |
+| 2,644 | Raffle probability is 100/350 = 2/7. | B, C |
+| 5,723 | One third of homes have termites. Three fifths of that group remain standing. Their share of all homes is 1/5. | B, E |
+| 5,777 | Three of the six faces of a fair die are odd. | A, B |
+
+Each policy received the same 72 SmolLM2-generated token sequences on the RTX 4060 Laptop GPU. Label grading awarded one correct answer and value grading awarded four. Both left 59 replies ungraded. On seed 43, two correct selections changed from 0 to 1. Each gained a training advantage of +0.5 and two wrong replies in the same groups moved to −0.5. The largest change to the tracked query weight went from zero to 0.00001001. On seed 44, the corrected selection was the only graded reply to its question, so subtracting its group mean gave it zero advantage. On seed 45 the policies agreed throughout. These were single-step runs with no held-out evaluation. [Terminal recording](../examples/numeric-choice-values.cast)
+
+On Windows 11 x64 with a Ryzen 7 7840HS, CPython 3.12.16 and the public RC51 wheel, a sweep of the 1,155 selections covering the 231 repeated-value tables took 8.261 ms median by label and 8.519 ms by value. Each sweep issued one callback per table with five responses. The timer included option preparation and grading using the callback’s 32-table cache. We warmed up both policies once, alternated their order over seven timed sweeps and checked their outputs after each sweep. File reads and model execution were outside this timer.
+
+To reproduce it, use the GPU training environment above with PyArrow 26.0.1 and the three pinned AQuA files. The first command checks the input hashes and writes the four original questions. The final command checks that both training runs generated identical replies and verifies their scores independently. [Pinned Parquet files](https://huggingface.co/datasets/deepmind/aqua_rat/tree/33301c6a050c96af81f63cad5562cb5363e88971/raw) · [Benchmark driver](numeric_choice_values.py)
+
+~~~sh
+python benchmarks/numeric_choice_values.py train.parquet validation.parquet test.parquet --questions-out questions.json
+python examples/trl_generated_step.py --device cuda --questions questions.json --score-by label --seeds 43 44 45 --output label.json
+python examples/trl_generated_step.py --device cuda --questions questions.json --score-by value --seeds 43 44 45 --output value.json
+python benchmarks/numeric_choice_values.py train.parquet validation.parquet test.parquet --training label.json value.json --output results.json
+~~~

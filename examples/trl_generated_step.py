@@ -33,20 +33,20 @@ QUESTIONS = [
 ]
 
 
-def dataset(tokenizer):
+def dataset(tokenizer, questions, choices):
     rows = []
-    for question, values, key in QUESTIONS:
-        options = "\n".join(f"{label}. {value}" for label, value in zip("ABCD", values, strict=True))
+    for question, values, key in questions:
+        options = "\n".join(f"{label}. {value}" for label, value in zip(choices, values, strict=True))
         messages = [
             {"role": "system", "content": "Answer the multiple-choice math question with just one letter."},
-            {"role": "user", "content": f"{question}\n{options}\nReply with A, B, C or D only."},
+            {"role": "user", "content": f"{question}\n{options}\nReply with {', '.join(choices[:-1])} or {choices[-1]} only."},
         ]
         prompt = tokenizer.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
         rows.append(dict(prompt=prompt, ground_truth=key, option_values=values))
     return Dataset.from_list(rows)
 
 
-def run(model_dir, seed, device="cpu"):
+def run(model_dir, seed, device="cpu", *, questions=QUESTIONS, choices="ABCD", score_by="label"):
     torch.set_num_threads(4)
     torch.manual_seed(seed)
     cuda = device == "cuda"
@@ -64,10 +64,15 @@ def run(model_dir, seed, device="cpu"):
     weight = last_layer.self_attn.q_proj.weight
     before = weight.detach().clone()
 
-    data = dataset(tokenizer)
+    grade = make_numeric_choice_reward(tokenizer.eos_token_id, choices=choices, score_by=score_by)
+    data = dataset(tokenizer, questions, choices)
     prompt_index = {row["prompt"]: i for i, row in enumerate(data)}
+    if not data or len(prompt_index) != len(data):
+        raise ValueError("the one-step batch needs one or more distinct prompts")
     prompt_tokens = {tuple(tokenizer(prompt).input_ids): i for prompt, i in prompt_index.items()}
-    grade = make_numeric_choice_reward(tokenizer.eos_token_id)
+    if len(prompt_tokens) != len(data):
+        raise ValueError("two prompts have identical token IDs")
+    batch_size = 6 * len(data)
     records = []
     scoring_ns = 0
     observed = Counter()
@@ -96,7 +101,7 @@ def run(model_dir, seed, device="cpu"):
         trainer = CheckedTrainer(
             model=model, processing_class=tokenizer, reward_funcs=reward, train_dataset=data,
             args=GRPOConfig(output_dir=directory, use_cpu=not cuda, bf16=False, fp16=False,
-                            per_device_train_batch_size=24, num_generations=6, max_steps=1,
+                            per_device_train_batch_size=batch_size, num_generations=6, max_steps=1,
                             max_completion_length=16, temperature=0.9, top_p=1.0,
                             scale_rewards="none", beta=0, learning_rate=1e-5, weight_decay=0,
                             activation_checkpointing=False, report_to="none", save_strategy="no",
@@ -113,10 +118,10 @@ def run(model_dir, seed, device="cpu"):
             torch.cuda.synchronize()
         training_ns = perf_counter_ns() - start
         peak_bytes = torch.cuda.max_memory_allocated() if cuda else None
-    assert result.global_step == 1 and len(records) == 24
+    assert result.global_step == 1 and len(records) == batch_size
 
-    plain = make_reward(choices="ABCD")
-    plain_scores = plain([r["reply"] for r in records], [QUESTIONS[r["question"]][2] for r in records])
+    plain = make_reward(choices=choices)
+    plain_scores = plain([r["reply"] for r in records], [questions[r["question"]][2] for r in records])
     for row, score in zip(records, plain_scores, strict=True):
         row["letter_only_score"] = score
     expected = Counter()
@@ -150,9 +155,15 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model-dir", type=Path, help="use an existing local snapshot for offline training")
     parser.add_argument("--device", choices=("cpu", "cuda"), default="cpu")
+    parser.add_argument("--questions", type=Path, help="JSON with choices and [question, option_values, key] rows for one batch")
+    parser.add_argument("--score-by", choices=("label", "value"), default="label")
     parser.add_argument("--seeds", type=int, nargs="+", default=[43])
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
+    choices, questions = "ABCD", QUESTIONS
+    if args.questions:
+        batch = json.loads(args.questions.read_text(encoding="utf8"))
+        choices, questions = batch["choices"], batch["questions"]
     model_dir = args.model_dir
     if model_dir is None:
         from huggingface_hub import snapshot_download
@@ -162,21 +173,21 @@ def main():
         digest = hashlib.file_digest(weights, "sha256").hexdigest()
     reports = []
     for seed in args.seeds:
-        print(f"Sampling 24 replies and taking one {args.device.upper()} optimizer step (seed {seed}).", flush=True)
-        report = run(model_dir, seed, args.device)
+        print(f"Sampling {6*len(questions)} replies and taking one {args.device.upper()} optimizer step (seed {seed}).", flush=True)
+        report = run(model_dir, seed, args.device, questions=questions, choices=choices, score_by=args.score_by)
         reports.append(report)
         for score in (1.0, 0.0, None):
             row = next((r for r in report["samples"] if r["score"] == score), None)
             if row:
-                key = QUESTIONS[row["question"]][2]
+                key = questions[row["question"]][2]
                 print(f"Key {key} | reply {row['reply']!r} | reward {score} | advantage {row['advantage']:+.3f}")
         print(f"{report['counts']}, {report['clipped']} reached the token limit")
-        print(f"Checked all 24 training advantages. Max weight change {report['max_query_weight_change']:.8f}.")
+        print(f"Checked all {len(report['samples'])} training advantages. Max weight change {report['max_query_weight_change']:.8f}.")
         print(f"Trainer {report['training_ns']/1e9:.2f} s, grading {report['scoring_ns']/1e6:.3f} ms.")
         if report["gpu"]:
             print(f"{report['gpu']}, peak PyTorch allocation {report['peak_cuda_allocated_bytes']/2**30:.3f} GiB.")
     if args.output:
-        result = dict(weights_sha256=digest, questions=QUESTIONS, runs=reports)
+        result = dict(weights_sha256=digest, choices=choices, score_by=args.score_by, questions=questions, runs=reports)
         args.output.write_text(json.dumps(result, indent=2) + "\n", encoding="utf8")
 
 

@@ -1,0 +1,3183 @@
+{
+  "packages": {
+    "verimath": "0.1.0rc51",
+    "pyarrow": "26.0.1"
+  },
+  "python": "3.12.16",
+  "platform": "Windows-11-10.0.26200-SP0",
+  "counts": {
+    "rows": 97975,
+    "numeric_tables": 50552,
+    "additional_credited_labels": 232,
+    "distinct_spellings": 37,
+    "rationales_selecting_alternate": 0
+  },
+  "matches": [
+    [
+      "train",
+      24,
+      "A",
+      "AC"
+    ],
+    [
+      "train",
+      163,
+      "C",
+      "CE"
+    ],
+    [
+      "train",
+      195,
+      "D",
+      "AD"
+    ],
+    [
+      "train",
+      212,
+      "E",
+      "BE"
+    ],
+    [
+      "train",
+      782,
+      "C",
+      "AC"
+    ],
+    [
+      "train",
+      1148,
+      "A",
+      "AC"
+    ],
+    [
+      "train",
+      1585,
+      "B",
+      "BE"
+    ],
+    [
+      "train",
+      2644,
+      "C",
+      "BC"
+    ],
+    [
+      "train",
+      2880,
+      "B",
+      "BE"
+    ],
+    [
+      "train",
+      2954,
+      "A",
+      "AD"
+    ],
+    [
+      "train",
+      3431,
+      "A",
+      "AD"
+    ],
+    [
+      "train",
+      4081,
+      "B",
+      "BC"
+    ],
+    [
+      "train",
+      4231,
+      "A",
+      "AE"
+    ],
+    [
+      "train",
+      4721,
+      "C",
+      "CE"
+    ],
+    [
+      "train",
+      5023,
+      "C",
+      "CE"
+    ],
+    [
+      "train",
+      5058,
+      "A",
+      "AD"
+    ],
+    [
+      "train",
+      5723,
+      "E",
+      "BE"
+    ],
+    [
+      "train",
+      5728,
+      "B",
+      "BD"
+    ],
+    [
+      "train",
+      5777,
+      "A",
+      "AB"
+    ],
+    [
+      "train",
+      6005,
+      "C",
+      "BC"
+    ],
+    [
+      "train",
+      6821,
+      "E",
+      "CE"
+    ],
+    [
+      "train",
+      7466,
+      "D",
+      "DE"
+    ],
+    [
+      "train",
+      7823,
+      "A",
+      "AB"
+    ],
+    [
+      "train",
+      7900,
+      "C",
+      "CD"
+    ],
+    [
+      "train",
+      8179,
+      "B",
+      "BD"
+    ],
+    [
+      "train",
+      8367,
+      "A",
+      "AD"
+    ],
+    [
+      "train",
+      8966,
+      "B",
+      "BE"
+    ],
+    [
+      "train",
+      10033,
+      "C",
+      "AC"
+    ],
+    [
+      "train",
+      10538,
+      "A",
+      "AD"
+    ],
+    [
+      "train",
+      11705,
+      "B",
+      "BE"
+    ],
+    [
+      "train",
+      12108,
+      "C",
+      "CE"
+    ],
+    [
+      "train",
+      12601,
+      "B",
+      "BE"
+    ],
+    [
+      "train",
+      12722,
+      "B",
+      "BE"
+    ],
+    [
+      "train",
+      13007,
+      "A",
+      "AD"
+    ],
+    [
+      "train",
+      13225,
+      "E",
+      "CE"
+    ],
+    [
+      "train",
+      14418,
+      "C",
+      "BC"
+    ],
+    [
+      "train",
+      14714,
+      "B",
+      "BE"
+    ],
+    [
+      "train",
+      14777,
+      "D",
+      "BD"
+    ],
+    [
+      "train",
+      15100,
+      "B",
+      "BE"
+    ],
+    [
+      "train",
+      15535,
+      "B",
+      "AB"
+    ],
+    [
+      "train",
+      16690,
+      "B",
+      "BE"
+    ],
+    [
+      "train",
+      16832,
+      "A",
+      "AE"
+    ],
+    [
+      "train",
+      17108,
+      "B",
+      "BD"
+    ],
+    [
+      "train",
+      17209,
+      "D",
+      "BD"
+    ],
+    [
+      "train",
+      17994,
+      "A",
+      "AD"
+    ],
+    [
+      "train",
+      18247,
+      "E",
+      "BE"
+    ],
+    [
+      "train",
+      18537,
+      "B",
+      "BE"
+    ],
+    [
+      "train",
+      18616,
+      "D",
+      "AD"
+    ],
+    [
+      "train",
+      18619,
+      "E",
+      "CE"
+    ],
+    [
+      "train",
+      18865,
+      "B",
+      "BE"
+    ],
+    [
+      "train",
+      19081,
+      "B",
+      "BE"
+    ],
+    [
+      "train",
+      19204,
+      "C",
+      "BC"
+    ],
+    [
+      "train",
+      19302,
+      "E",
+      "BE"
+    ],
+    [
+      "train",
+      19474,
+      "A",
+      "AE"
+    ],
+    [
+      "train",
+      19582,
+      "D",
+      "BD"
+    ],
+    [
+      "train",
+      20893,
+      "B",
+      "BE"
+    ],
+    [
+      "train",
+      20944,
+      "A",
+      "AE"
+    ],
+    [
+      "train",
+      21138,
+      "A",
+      "AE"
+    ],
+    [
+      "train",
+      24026,
+      "A",
+      "AD"
+    ],
+    [
+      "train",
+      24028,
+      "B",
+      "BE"
+    ],
+    [
+      "train",
+      24808,
+      "A",
+      "AD"
+    ],
+    [
+      "train",
+      25187,
+      "C",
+      "AC"
+    ],
+    [
+      "train",
+      25560,
+      "E",
+      "AE"
+    ],
+    [
+      "train",
+      25672,
+      "B",
+      "BD"
+    ],
+    [
+      "train",
+      25701,
+      "D",
+      "BD"
+    ],
+    [
+      "train",
+      26214,
+      "C",
+      "CE"
+    ],
+    [
+      "train",
+      26317,
+      "B",
+      "BE"
+    ],
+    [
+      "train",
+      26970,
+      "C",
+      "AC"
+    ],
+    [
+      "train",
+      27490,
+      "A",
+      "AE"
+    ],
+    [
+      "train",
+      28292,
+      "B",
+      "BD"
+    ],
+    [
+      "train",
+      28595,
+      "B",
+      "BE"
+    ],
+    [
+      "train",
+      28689,
+      "C",
+      "CD"
+    ],
+    [
+      "train",
+      29346,
+      "C",
+      "CE"
+    ],
+    [
+      "train",
+      30401,
+      "A",
+      "AE"
+    ],
+    [
+      "train",
+      31329,
+      "E",
+      "AE"
+    ],
+    [
+      "train",
+      32587,
+      "D",
+      "CD"
+    ],
+    [
+      "train",
+      33034,
+      "C",
+      "AC"
+    ],
+    [
+      "train",
+      33100,
+      "A",
+      "AD"
+    ],
+    [
+      "train",
+      33252,
+      "B",
+      "BD"
+    ],
+    [
+      "train",
+      33486,
+      "C",
+      "CE"
+    ],
+    [
+      "train",
+      34060,
+      "D",
+      "BD"
+    ],
+    [
+      "train",
+      34357,
+      "D",
+      "AD"
+    ],
+    [
+      "train",
+      34392,
+      "C",
+      "CD"
+    ],
+    [
+      "train",
+      35120,
+      "C",
+      "CE"
+    ],
+    [
+      "train",
+      35281,
+      "A",
+      "AD"
+    ],
+    [
+      "train",
+      36507,
+      "C",
+      "AC"
+    ],
+    [
+      "train",
+      36903,
+      "A",
+      "AC"
+    ],
+    [
+      "train",
+      37010,
+      "D",
+      "AD"
+    ],
+    [
+      "train",
+      37314,
+      "E",
+      "BE"
+    ],
+    [
+      "train",
+      38000,
+      "C",
+      "BC"
+    ],
+    [
+      "train",
+      38341,
+      "A",
+      "AD"
+    ],
+    [
+      "train",
+      38379,
+      "D",
+      "BD"
+    ],
+    [
+      "train",
+      38417,
+      "B",
+      "AB"
+    ],
+    [
+      "train",
+      38850,
+      "C",
+      "AC"
+    ],
+    [
+      "train",
+      39245,
+      "B",
+      "BD"
+    ],
+    [
+      "train",
+      39434,
+      "A",
+      "AB"
+    ],
+    [
+      "train",
+      39526,
+      "A",
+      "AE"
+    ],
+    [
+      "train",
+      39543,
+      "A",
+      "AD"
+    ],
+    [
+      "train",
+      40739,
+      "B",
+      "BD"
+    ],
+    [
+      "train",
+      40804,
+      "C",
+      "CE"
+    ],
+    [
+      "train",
+      40917,
+      "A",
+      "AD"
+    ],
+    [
+      "train",
+      41401,
+      "A",
+      "AC"
+    ],
+    [
+      "train",
+      41459,
+      "A",
+      "AE"
+    ],
+    [
+      "train",
+      42629,
+      "B",
+      "BD"
+    ],
+    [
+      "train",
+      43132,
+      "E",
+      "CE"
+    ],
+    [
+      "train",
+      43205,
+      "D",
+      "BD"
+    ],
+    [
+      "train",
+      43861,
+      "E",
+      "BE"
+    ],
+    [
+      "train",
+      44908,
+      "C",
+      "CE"
+    ],
+    [
+      "train",
+      45024,
+      "C",
+      "CD"
+    ],
+    [
+      "train",
+      45309,
+      "A",
+      "AD"
+    ],
+    [
+      "train",
+      45663,
+      "E",
+      "CE"
+    ],
+    [
+      "train",
+      46051,
+      "A",
+      "AE"
+    ],
+    [
+      "train",
+      46579,
+      "A",
+      "AC"
+    ],
+    [
+      "train",
+      47131,
+      "E",
+      "AE"
+    ],
+    [
+      "train",
+      47766,
+      "B",
+      "BD"
+    ],
+    [
+      "train",
+      48119,
+      "B",
+      "BE"
+    ],
+    [
+      "train",
+      48345,
+      "A",
+      "AE"
+    ],
+    [
+      "train",
+      48488,
+      "A",
+      "AC"
+    ],
+    [
+      "train",
+      50104,
+      "E",
+      "CE"
+    ],
+    [
+      "train",
+      50724,
+      "E",
+      "DE"
+    ],
+    [
+      "train",
+      50938,
+      "B",
+      "AB"
+    ],
+    [
+      "train",
+      50941,
+      "B",
+      "BE"
+    ],
+    [
+      "train",
+      50985,
+      "A",
+      "AE"
+    ],
+    [
+      "train",
+      51142,
+      "A",
+      "AC"
+    ],
+    [
+      "train",
+      51635,
+      "C",
+      "CE"
+    ],
+    [
+      "train",
+      52018,
+      "E",
+      "CE"
+    ],
+    [
+      "train",
+      52636,
+      "E",
+      "BE"
+    ],
+    [
+      "train",
+      53891,
+      "A",
+      "AE"
+    ],
+    [
+      "train",
+      54305,
+      "B",
+      "BD"
+    ],
+    [
+      "train",
+      54361,
+      "A",
+      "AE"
+    ],
+    [
+      "train",
+      54415,
+      "E",
+      "AE"
+    ],
+    [
+      "train",
+      54836,
+      "B",
+      "BC"
+    ],
+    [
+      "train",
+      54867,
+      "B",
+      "BE"
+    ],
+    [
+      "train",
+      54980,
+      "C",
+      "CE"
+    ],
+    [
+      "train",
+      55177,
+      "E",
+      "AE"
+    ],
+    [
+      "train",
+      55207,
+      "A",
+      "AC"
+    ],
+    [
+      "train",
+      55315,
+      "A",
+      "AE"
+    ],
+    [
+      "train",
+      55903,
+      "C",
+      "BC"
+    ],
+    [
+      "train",
+      55913,
+      "B",
+      "BD"
+    ],
+    [
+      "train",
+      56539,
+      "D",
+      "DE"
+    ],
+    [
+      "train",
+      56937,
+      "D",
+      "AD"
+    ],
+    [
+      "train",
+      57826,
+      "C",
+      "AC"
+    ],
+    [
+      "train",
+      59668,
+      "D",
+      "AD"
+    ],
+    [
+      "train",
+      59708,
+      "C",
+      "AC"
+    ],
+    [
+      "train",
+      60181,
+      "D",
+      "BD"
+    ],
+    [
+      "train",
+      60645,
+      "A",
+      "AC"
+    ],
+    [
+      "train",
+      60802,
+      "E",
+      "AE"
+    ],
+    [
+      "train",
+      61504,
+      "B",
+      "BD"
+    ],
+    [
+      "train",
+      61522,
+      "B",
+      "BD"
+    ],
+    [
+      "train",
+      61571,
+      "C",
+      "CE"
+    ],
+    [
+      "train",
+      61906,
+      "B",
+      "BE"
+    ],
+    [
+      "train",
+      64027,
+      "B",
+      "BC"
+    ],
+    [
+      "train",
+      64433,
+      "E",
+      "CE"
+    ],
+    [
+      "train",
+      65045,
+      "E",
+      "AE"
+    ],
+    [
+      "train",
+      65086,
+      "E",
+      "BE"
+    ],
+    [
+      "train",
+      65918,
+      "A",
+      "AD"
+    ],
+    [
+      "train",
+      66281,
+      "B",
+      "BC"
+    ],
+    [
+      "train",
+      66460,
+      "E",
+      "CE"
+    ],
+    [
+      "train",
+      67007,
+      "E",
+      "BE"
+    ],
+    [
+      "train",
+      67524,
+      "B",
+      "AB"
+    ],
+    [
+      "train",
+      68045,
+      "C",
+      "AC"
+    ],
+    [
+      "train",
+      68431,
+      "B",
+      "BC"
+    ],
+    [
+      "train",
+      68603,
+      "D",
+      "BD"
+    ],
+    [
+      "train",
+      70065,
+      "E",
+      "AE"
+    ],
+    [
+      "train",
+      70830,
+      "A",
+      "AD"
+    ],
+    [
+      "train",
+      70949,
+      "E",
+      "CE"
+    ],
+    [
+      "train",
+      71657,
+      "B",
+      "BE"
+    ],
+    [
+      "train",
+      72434,
+      "D",
+      "BD"
+    ],
+    [
+      "train",
+      73051,
+      "C",
+      "CE"
+    ],
+    [
+      "train",
+      73230,
+      "A",
+      "AE"
+    ],
+    [
+      "train",
+      73820,
+      "D",
+      "BD"
+    ],
+    [
+      "train",
+      74050,
+      "E",
+      "AE"
+    ],
+    [
+      "train",
+      75807,
+      "B",
+      "BD"
+    ],
+    [
+      "train",
+      75986,
+      "A",
+      "AC"
+    ],
+    [
+      "train",
+      76381,
+      "C",
+      "AC"
+    ],
+    [
+      "train",
+      76922,
+      "B",
+      "BE"
+    ],
+    [
+      "train",
+      77155,
+      "A",
+      "AD"
+    ],
+    [
+      "train",
+      78682,
+      "B",
+      "BD"
+    ],
+    [
+      "train",
+      79031,
+      "B",
+      "AB"
+    ],
+    [
+      "train",
+      79646,
+      "E",
+      "CE"
+    ],
+    [
+      "train",
+      79941,
+      "A",
+      "AB"
+    ],
+    [
+      "train",
+      80306,
+      "B",
+      "BE"
+    ],
+    [
+      "train",
+      80552,
+      "C",
+      "CE"
+    ],
+    [
+      "train",
+      81789,
+      "B",
+      "BE"
+    ],
+    [
+      "train",
+      82336,
+      "E",
+      "AE"
+    ],
+    [
+      "train",
+      82540,
+      "E",
+      "CDE"
+    ],
+    [
+      "train",
+      83075,
+      "C",
+      "CD"
+    ],
+    [
+      "train",
+      83218,
+      "A",
+      "AC"
+    ],
+    [
+      "train",
+      83395,
+      "D",
+      "AD"
+    ],
+    [
+      "train",
+      83611,
+      "C",
+      "BC"
+    ],
+    [
+      "train",
+      83616,
+      "C",
+      "CE"
+    ],
+    [
+      "train",
+      84088,
+      "E",
+      "DE"
+    ],
+    [
+      "train",
+      84135,
+      "A",
+      "AC"
+    ],
+    [
+      "train",
+      86482,
+      "E",
+      "CE"
+    ],
+    [
+      "train",
+      86878,
+      "B",
+      "BD"
+    ],
+    [
+      "train",
+      87098,
+      "C",
+      "CE"
+    ],
+    [
+      "train",
+      87367,
+      "C",
+      "CE"
+    ],
+    [
+      "train",
+      88082,
+      "A",
+      "AC"
+    ],
+    [
+      "train",
+      88295,
+      "E",
+      "CE"
+    ],
+    [
+      "train",
+      89068,
+      "A",
+      "AE"
+    ],
+    [
+      "train",
+      89116,
+      "E",
+      "AE"
+    ],
+    [
+      "train",
+      89289,
+      "E",
+      "CE"
+    ],
+    [
+      "train",
+      89740,
+      "C",
+      "CE"
+    ],
+    [
+      "train",
+      90026,
+      "E",
+      "DE"
+    ],
+    [
+      "train",
+      90379,
+      "B",
+      "BE"
+    ],
+    [
+      "train",
+      90411,
+      "B",
+      "BD"
+    ],
+    [
+      "train",
+      90564,
+      "D",
+      "BD"
+    ],
+    [
+      "train",
+      90696,
+      "E",
+      "BE"
+    ],
+    [
+      "train",
+      90727,
+      "A",
+      "AD"
+    ],
+    [
+      "train",
+      90991,
+      "B",
+      "BC"
+    ],
+    [
+      "train",
+      91300,
+      "C",
+      "CD"
+    ],
+    [
+      "train",
+      91820,
+      "D",
+      "AD"
+    ],
+    [
+      "train",
+      91894,
+      "B",
+      "BD"
+    ],
+    [
+      "train",
+      92040,
+      "D",
+      "CD"
+    ],
+    [
+      "train",
+      92123,
+      "B",
+      "AB"
+    ],
+    [
+      "train",
+      92200,
+      "A",
+      "AC"
+    ],
+    [
+      "train",
+      93086,
+      "B",
+      "BD"
+    ],
+    [
+      "train",
+      93465,
+      "B",
+      "BE"
+    ],
+    [
+      "train",
+      93966,
+      "B",
+      "AB"
+    ],
+    [
+      "train",
+      95234,
+      "A",
+      "AE"
+    ],
+    [
+      "train",
+      95324,
+      "D",
+      "DE"
+    ],
+    [
+      "train",
+      95609,
+      "C",
+      "CE"
+    ],
+    [
+      "train",
+      95868,
+      "D",
+      "BD"
+    ],
+    [
+      "train",
+      96012,
+      "B",
+      "BD"
+    ],
+    [
+      "train",
+      96066,
+      "E",
+      "AE"
+    ],
+    [
+      "train",
+      96340,
+      "E",
+      "DE"
+    ],
+    [
+      "train",
+      96555,
+      "C",
+      "CD"
+    ],
+    [
+      "train",
+      96684,
+      "D",
+      "AD"
+    ],
+    [
+      "train",
+      96706,
+      "E",
+      "CE"
+    ],
+    [
+      "train",
+      96780,
+      "D",
+      "BD"
+    ],
+    [
+      "test",
+      117,
+      "C",
+      "AC"
+    ]
+  ],
+  "elapsed_ns": {
+    "label": [
+      8343600,
+      8076600,
+      8014400,
+      8052000,
+      8261200,
+      8525000,
+      9196900
+    ],
+    "value": [
+      8481200,
+      7865500,
+      8518800,
+      8093800,
+      9443600,
+      9080900,
+      9285600
+    ]
+  },
+  "training": {
+    "weights_sha256": "5af571cbf074e6d21a03528d2330792e532ca608f24ac70a143f6b369968ab8c",
+    "packages": {
+      "verimath": "0.1.0rc51",
+      "trl": "1.19.0",
+      "torch": "2.11.0+cu128",
+      "transformers": "5.25.0",
+      "accelerate": "1.16.0",
+      "datasets": "5.2.0",
+      "tokenizers": "0.23.3"
+    },
+    "gpu": "NVIDIA GeForce RTX 4060 Laptop GPU",
+    "questions": [
+      [
+        "A man can row with a speed of 20 kmph in still water. If the stream flows at 7 kmph, then the speed in downstream is?",
+        [
+          "27",
+          "23",
+          "20",
+          "27",
+          "12"
+        ],
+        "D"
+      ],
+      [
+        "Raffle tickets numbered consecutively from 101 through 450 are placed in a box. What is the probability that a ticket selected at random will have a number with a hundreds digit of 2 ?",
+        [
+          "2/5",
+          "2/7",
+          "10/35",
+          "99/250",
+          "100/249"
+        ],
+        "C"
+      ],
+      [
+        "Of all the homes on Gotham Street, 1/3 are termite-ridden, and 2/5 of these are collapsing. What fraction of the homes are termite-ridden, but NOT collapsing?",
+        [
+          "2/15",
+          "3/15",
+          "4/5",
+          "2/5",
+          "1/5"
+        ],
+        "E"
+      ],
+      [
+        "A die is drawed, find the probability that an odd number is draw?",
+        [
+          "1/2",
+          "2/4",
+          "3/2",
+          "1/5",
+          "2/5"
+        ],
+        "A"
+      ]
+    ],
+    "runs": [
+      {
+        "seed": 43,
+        "samples": [
+          {
+            "question": 0,
+            "reply": "The answer is A.",
+            "ids": [
+              504,
+              2988,
+              314,
+              330,
+              30,
+              2
+            ],
+            "label_score": 0.0,
+            "value_score": 1.0,
+            "label_advantage": 0.0,
+            "value_advantage": 0.5
+          },
+          {
+            "question": 0,
+            "reply": "A. 27\n\nThe man can row in a horizontal direction of",
+            "ids": [
+              49,
+              30,
+              216,
+              34,
+              39,
+              198,
+              198,
+              504,
+              555,
+              416,
+              4505,
+              281,
+              253,
+              10691,
+              4376,
+              282
+            ],
+            "label_score": null,
+            "value_score": null,
+            "label_advantage": 0.0,
+            "value_advantage": 0.0
+          },
+          {
+            "question": 0,
+            "reply": "A. 20\n\nYou are given that the man can row with",
+            "ids": [
+              49,
+              30,
+              216,
+              34,
+              32,
+              198,
+              198,
+              2683,
+              359,
+              1836,
+              338,
+              260,
+              555,
+              416,
+              4505,
+              351
+            ],
+            "label_score": null,
+            "value_score": null,
+            "label_advantage": 0.0,
+            "value_advantage": 0.0
+          },
+          {
+            "question": 0,
+            "reply": "C. 20",
+            "ids": [
+              51,
+              30,
+              216,
+              34,
+              32,
+              2
+            ],
+            "label_score": 0.0,
+            "value_score": 0.0,
+            "label_advantage": 0.0,
+            "value_advantage": -0.5
+          },
+          {
+            "question": 0,
+            "reply": "A. 20",
+            "ids": [
+              49,
+              30,
+              216,
+              34,
+              32,
+              2
+            ],
+            "label_score": null,
+            "value_score": null,
+            "label_advantage": 0.0,
+            "value_advantage": 0.0
+          },
+          {
+            "question": 0,
+            "reply": "A. 27\n\nFirst, convert the given values into the given",
+            "ids": [
+              49,
+              30,
+              216,
+              34,
+              39,
+              198,
+              198,
+              5345,
+              28,
+              7728,
+              260,
+              1836,
+              2396,
+              618,
+              260,
+              1836
+            ],
+            "label_score": null,
+            "value_score": null,
+            "label_advantage": 0.0,
+            "value_advantage": 0.0
+          },
+          {
+            "question": 1,
+            "reply": "To calculate the probability of selecting a ticket with a number with a hundreds digit of",
+            "ids": [
+              2068,
+              7529,
+              260,
+              8746,
+              282,
+              10019,
+              253,
+              19574,
+              351,
+              253,
+              1230,
+              351,
+              253,
+              6061,
+              11403,
+              282
+            ],
+            "label_score": null,
+            "value_score": null,
+            "label_advantage": 0.0,
+            "value_advantage": 0.0
+          },
+          {
+            "question": 1,
+            "reply": "B. 10/35\n\nTo solve this, we first",
+            "ids": [
+              50,
+              30,
+              216,
+              33,
+              32,
+              31,
+              35,
+              37,
+              198,
+              198,
+              2068,
+              5482,
+              451,
+              28,
+              392,
+              808
+            ],
+            "label_score": null,
+            "value_score": null,
+            "label_advantage": 0.0,
+            "value_advantage": 0.0
+          },
+          {
+            "question": 1,
+            "reply": "C. 10/35\n\nThe possible numbers that can be",
+            "ids": [
+              51,
+              30,
+              216,
+              33,
+              32,
+              31,
+              35,
+              37,
+              198,
+              198,
+              504,
+              1636,
+              2966,
+              338,
+              416,
+              325
+            ],
+            "label_score": null,
+            "value_score": null,
+            "label_advantage": 0.0,
+            "value_advantage": 0.0
+          },
+          {
+            "question": 1,
+            "reply": "Option A\nThe box has a total of 101, 9",
+            "ids": [
+              30129,
+              330,
+              198,
+              504,
+              3985,
+              553,
+              253,
+              2719,
+              282,
+              216,
+              33,
+              32,
+              33,
+              28,
+              216,
+              41
+            ],
+            "label_score": null,
+            "value_score": null,
+            "label_advantage": 0.0,
+            "value_advantage": 0.0
+          },
+          {
+            "question": 1,
+            "reply": "E. 100/249",
+            "ids": [
+              53,
+              30,
+              216,
+              33,
+              32,
+              32,
+              31,
+              34,
+              36,
+              41,
+              2
+            ],
+            "label_score": 0.0,
+            "value_score": 0.0,
+            "label_advantage": 0.0,
+            "value_advantage": 0.0
+          },
+          {
+            "question": 1,
+            "reply": "A. A car tickets are randomly selected at random and placed in a box.",
+            "ids": [
+              49,
+              30,
+              330,
+              1076,
+              22830,
+              359,
+              15418,
+              5534,
+              418,
+              4369,
+              284,
+              4294,
+              281,
+              253,
+              3985,
+              30
+            ],
+            "label_score": null,
+            "value_score": null,
+            "label_advantage": 0.0,
+            "value_advantage": 0.0
+          },
+          {
+            "question": 3,
+            "reply": "Given a die is drawn, the probability of (1, 2, ",
+            "ids": [
+              15423,
+              253,
+              5437,
+              314,
+              7141,
+              28,
+              260,
+              8746,
+              282,
+              365,
+              33,
+              28,
+              216,
+              34,
+              28,
+              216
+            ],
+            "label_score": null,
+            "value_score": null,
+            "label_advantage": 0.0,
+            "value_advantage": 0.0
+          },
+          {
+            "question": 3,
+            "reply": "A.\nB.\nC.\nD.\nE.",
+            "ids": [
+              49,
+              30,
+              198,
+              50,
+              30,
+              198,
+              51,
+              30,
+              198,
+              52,
+              30,
+              198,
+              53,
+              30,
+              2
+            ],
+            "label_score": null,
+            "value_score": null,
+            "label_advantage": 0.0,
+            "value_advantage": 0.0
+          },
+          {
+            "question": 3,
+            "reply": "Question: What is the probability of drawing an odd number with a fair die?",
+            "ids": [
+              17872,
+              42,
+              1812,
+              314,
+              260,
+              8746,
+              282,
+              5510,
+              354,
+              12365,
+              1230,
+              351,
+              253,
+              3506,
+              5437,
+              47
+            ],
+            "label_score": null,
+            "value_score": null,
+            "label_advantage": 0.0,
+            "value_advantage": 0.0
+          },
+          {
+            "question": 3,
+            "reply": "A. 1/2",
+            "ids": [
+              49,
+              30,
+              216,
+              33,
+              31,
+              34,
+              2
+            ],
+            "label_score": 1.0,
+            "value_score": 1.0,
+            "label_advantage": 0.0,
+            "value_advantage": 0.0
+          },
+          {
+            "question": 3,
+            "reply": "E. 2/5\n\nThis is the correct answer. The prior",
+            "ids": [
+              53,
+              30,
+              216,
+              34,
+              31,
+              37,
+              198,
+              198,
+              1348,
+              314,
+              260,
+              2887,
+              2988,
+              30,
+              378,
+              3276
+            ],
+            "label_score": null,
+            "value_score": null,
+            "label_advantage": 0.0,
+            "value_advantage": 0.0
+          },
+          {
+            "question": 3,
+            "reply": "1/2\n\nThe answer is A.",
+            "ids": [
+              33,
+              31,
+              34,
+              198,
+              198,
+              504,
+              2988,
+              314,
+              330,
+              30,
+              2
+            ],
+            "label_score": null,
+            "value_score": null,
+            "label_advantage": 0.0,
+            "value_advantage": 0.0
+          },
+          {
+            "question": 2,
+            "reply": "B. 3/15\n\nExplanation: Since 1/3",
+            "ids": [
+              50,
+              30,
+              216,
+              35,
+              31,
+              33,
+              37,
+              198,
+              198,
+              35092,
+              42,
+              4311,
+              216,
+              33,
+              31,
+              35
+            ],
+            "label_score": null,
+            "value_score": null,
+            "label_advantage": 0.0,
+            "value_advantage": 0.0
+          },
+          {
+            "question": 2,
+            "reply": "B. 3/15",
+            "ids": [
+              50,
+              30,
+              216,
+              35,
+              31,
+              33,
+              37,
+              2
+            ],
+            "label_score": 0.0,
+            "value_score": 1.0,
+            "label_advantage": 0.0,
+            "value_advantage": 0.5
+          },
+          {
+            "question": 2,
+            "reply": "B. 3/15\n\nThe term in the given problem is",
+            "ids": [
+              50,
+              30,
+              216,
+              35,
+              31,
+              33,
+              37,
+              198,
+              198,
+              504,
+              2115,
+              281,
+              260,
+              1836,
+              1732,
+              314
+            ],
+            "label_score": null,
+            "value_score": null,
+            "label_advantage": 0.0,
+            "value_advantage": 0.0
+          },
+          {
+            "question": 2,
+            "reply": "A. 2/15\n\nThe problem states that 1/",
+            "ids": [
+              49,
+              30,
+              216,
+              34,
+              31,
+              33,
+              37,
+              198,
+              198,
+              504,
+              1732,
+              2496,
+              338,
+              216,
+              33,
+              31
+            ],
+            "label_score": null,
+            "value_score": null,
+            "label_advantage": 0.0,
+            "value_advantage": 0.0
+          },
+          {
+            "question": 2,
+            "reply": "A. 2/5\n\nExplanation: In response to the multiple-",
+            "ids": [
+              49,
+              30,
+              216,
+              34,
+              31,
+              37,
+              198,
+              198,
+              35092,
+              42,
+              533,
+              2426,
+              288,
+              260,
+              2701,
+              29
+            ],
+            "label_score": null,
+            "value_score": null,
+            "label_advantage": 0.0,
+            "value_advantage": 0.0
+          },
+          {
+            "question": 2,
+            "reply": "C. 4/5",
+            "ids": [
+              51,
+              30,
+              216,
+              36,
+              31,
+              37,
+              2
+            ],
+            "label_score": 0.0,
+            "value_score": 0.0,
+            "label_advantage": 0.0,
+            "value_advantage": -0.5
+          }
+        ],
+        "label_weight_change": 0.0,
+        "value_weight_change": 1.0013580322265625e-05,
+        "label_training_ns": 1496708500,
+        "value_training_ns": 2369305100
+      },
+      {
+        "seed": 44,
+        "samples": [
+          {
+            "question": 0,
+            "reply": "A\n\nExplanation: The man can row with a speed of 20",
+            "ids": [
+              49,
+              198,
+              198,
+              35092,
+              42,
+              378,
+              555,
+              416,
+              4505,
+              351,
+              253,
+              3547,
+              282,
+              216,
+              34,
+              32
+            ],
+            "label_score": null,
+            "value_score": null,
+            "label_advantage": 0.0,
+            "value_advantage": 0.0
+          },
+          {
+            "question": 0,
+            "reply": "I think there's a better option here...",
+            "ids": [
+              57,
+              1510,
+              665,
+              506,
+              253,
+              1365,
+              4622,
+              1535,
+              2026,
+              2
+            ],
+            "label_score": null,
+            "value_score": null,
+            "label_advantage": 0.0,
+            "value_advantage": 0.0
+          },
+          {
+            "question": 0,
+            "reply": "When one or both of the currents flow between the man and the water's surface",
+            "ids": [
+              2427,
+              582,
+              355,
+              1062,
+              282,
+              260,
+              14662,
+              1874,
+              826,
+              260,
+              555,
+              284,
+              260,
+              913,
+              506,
+              2376
+            ],
+            "label_score": null,
+            "value_score": null,
+            "label_advantage": 0.0,
+            "value_advantage": 0.0
+          },
+          {
+            "question": 0,
+            "reply": "A. 20",
+            "ids": [
+              49,
+              30,
+              216,
+              34,
+              32,
+              2
+            ],
+            "label_score": null,
+            "value_score": null,
+            "label_advantage": 0.0,
+            "value_advantage": 0.0
+          },
+          {
+            "question": 0,
+            "reply": "There is no particular answer, as each option can be considered as a choice between",
+            "ids": [
+              2122,
+              314,
+              787,
+              1542,
+              2988,
+              28,
+              347,
+              971,
+              4622,
+              416,
+              325,
+              2500,
+              347,
+              253,
+              4187,
+              826
+            ],
+            "label_score": null,
+            "value_score": null,
+            "label_advantage": 0.0,
+            "value_advantage": 0.0
+          },
+          {
+            "question": 0,
+            "reply": "Answer: A",
+            "ids": [
+              21350,
+              42,
+              330,
+              2
+            ],
+            "label_score": 0.0,
+            "value_score": 1.0,
+            "label_advantage": 0.0,
+            "value_advantage": 0.0
+          },
+          {
+            "question": 3,
+            "reply": "A. 1/2\n\nThe probability of drawing an odd number is",
+            "ids": [
+              49,
+              30,
+              216,
+              33,
+              31,
+              34,
+              198,
+              198,
+              504,
+              8746,
+              282,
+              5510,
+              354,
+              12365,
+              1230,
+              314
+            ],
+            "label_score": null,
+            "value_score": null,
+            "label_advantage": 0.0,
+            "value_advantage": 0.0
+          },
+          {
+            "question": 3,
+            "reply": "E. 2/5",
+            "ids": [
+              53,
+              30,
+              216,
+              34,
+              31,
+              37,
+              2
+            ],
+            "label_score": 0.0,
+            "value_score": 0.0,
+            "label_advantage": 0.0,
+            "value_advantage": 0.0
+          },
+          {
+            "question": 3,
+            "reply": "Pick from the options to answer the multiple-choice question.",
+            "ids": [
+              31413,
+              429,
+              260,
+              3416,
+              288,
+              2988,
+              260,
+              2701,
+              29,
+              17207,
+              1962,
+              30,
+              2
+            ],
+            "label_score": null,
+            "value_score": null,
+            "label_advantage": 0.0,
+            "value_advantage": 0.0
+          },
+          {
+            "question": 3,
+            "reply": "A. 1/2\n\nThe answer is D.",
+            "ids": [
+              49,
+              30,
+              216,
+              33,
+              31,
+              34,
+              198,
+              198,
+              504,
+              2988,
+              314,
+              422,
+              30,
+              2
+            ],
+            "label_score": null,
+            "value_score": null,
+            "label_advantage": 0.0,
+            "value_advantage": 0.0
+          },
+          {
+            "question": 3,
+            "reply": "A. The die is drawn, and the probability of an odd number is ",
+            "ids": [
+              49,
+              30,
+              378,
+              5437,
+              314,
+              7141,
+              28,
+              284,
+              260,
+              8746,
+              282,
+              354,
+              12365,
+              1230,
+              314,
+              216
+            ],
+            "label_score": null,
+            "value_score": null,
+            "label_advantage": 0.0,
+            "value_advantage": 0.0
+          },
+          {
+            "question": 3,
+            "reply": "A. 2/5",
+            "ids": [
+              49,
+              30,
+              216,
+              34,
+              31,
+              37,
+              2
+            ],
+            "label_score": null,
+            "value_score": null,
+            "label_advantage": 0.0,
+            "value_advantage": 0.0
+          },
+          {
+            "question": 1,
+            "reply": "A. 2/5\n\nThere are 101 tickets,",
+            "ids": [
+              49,
+              30,
+              216,
+              34,
+              31,
+              37,
+              198,
+              198,
+              2122,
+              359,
+              216,
+              33,
+              32,
+              33,
+              22830,
+              28
+            ],
+            "label_score": null,
+            "value_score": null,
+            "label_advantage": 0.0,
+            "value_advantage": 0.0
+          },
+          {
+            "question": 1,
+            "reply": "A. 2/5",
+            "ids": [
+              49,
+              30,
+              216,
+              34,
+              31,
+              37,
+              2
+            ],
+            "label_score": 0.0,
+            "value_score": 0.0,
+            "label_advantage": 0.0,
+            "value_advantage": 0.0
+          },
+          {
+            "question": 1,
+            "reply": "To find the probability of a ticket having a number with a hundreds digit of ",
+            "ids": [
+              2068,
+              1042,
+              260,
+              8746,
+              282,
+              253,
+              19574,
+              1953,
+              253,
+              1230,
+              351,
+              253,
+              6061,
+              11403,
+              282,
+              216
+            ],
+            "label_score": null,
+            "value_score": null,
+            "label_advantage": 0.0,
+            "value_advantage": 0.0
+          },
+          {
+            "question": 1,
+            "reply": "Since the hundreds digit of a ticket must be between 20 and 9",
+            "ids": [
+              7230,
+              260,
+              6061,
+              11403,
+              282,
+              253,
+              19574,
+              1251,
+              325,
+              826,
+              216,
+              34,
+              32,
+              284,
+              216,
+              41
+            ],
+            "label_score": null,
+            "value_score": null,
+            "label_advantage": 0.0,
+            "value_advantage": 0.0
+          },
+          {
+            "question": 1,
+            "reply": "A. 2/5\n\nThe boxes numbered consecutively from ",
+            "ids": [
+              49,
+              30,
+              216,
+              34,
+              31,
+              37,
+              198,
+              198,
+              504,
+              10155,
+              22266,
+              15233,
+              316,
+              1320,
+              429,
+              216
+            ],
+            "label_score": null,
+            "value_score": null,
+            "label_advantage": 0.0,
+            "value_advantage": 0.0
+          },
+          {
+            "question": 1,
+            "reply": "E. 100/249\n\nFirst, calculate the",
+            "ids": [
+              53,
+              30,
+              216,
+              33,
+              32,
+              32,
+              31,
+              34,
+              36,
+              41,
+              198,
+              198,
+              5345,
+              28,
+              7529,
+              260
+            ],
+            "label_score": null,
+            "value_score": null,
+            "label_advantage": 0.0,
+            "value_advantage": 0.0
+          },
+          {
+            "question": 2,
+            "reply": "To find the fraction of termite-ridden homes without collapsing, we need to",
+            "ids": [
+              2068,
+              1042,
+              260,
+              10236,
+              282,
+              40193,
+              29,
+              98,
+              4181,
+              4711,
+              1355,
+              40525,
+              28,
+              392,
+              737,
+              288
+            ],
+            "label_score": null,
+            "value_score": null,
+            "label_advantage": 0.0,
+            "value_advantage": 0.0
+          },
+          {
+            "question": 2,
+            "reply": "A || B || C || D || E",
+            "ids": [
+              49,
+              14669,
+              389,
+              14669,
+              340,
+              14669,
+              422,
+              14669,
+              414,
+              2
+            ],
+            "label_score": null,
+            "value_score": null,
+            "label_advantage": 0.0,
+            "value_advantage": 0.0
+          },
+          {
+            "question": 2,
+            "reply": "A. 2/15",
+            "ids": [
+              49,
+              30,
+              216,
+              34,
+              31,
+              33,
+              37,
+              2
+            ],
+            "label_score": 0.0,
+            "value_score": 0.0,
+            "label_advantage": 0.0,
+            "value_advantage": 0.0
+          },
+          {
+            "question": 2,
+            "reply": "C. 4/5\n\nA termite-ridden 3/",
+            "ids": [
+              51,
+              30,
+              216,
+              36,
+              31,
+              37,
+              198,
+              198,
+              49,
+              40193,
+              29,
+              98,
+              4181,
+              216,
+              35,
+              31
+            ],
+            "label_score": null,
+            "value_score": null,
+            "label_advantage": 0.0,
+            "value_advantage": 0.0
+          },
+          {
+            "question": 2,
+            "reply": "Fraction of termite-ridden homes on Gotham Street: 1",
+            "ids": [
+              54,
+              4550,
+              282,
+              40193,
+              29,
+              98,
+              4181,
+              4711,
+              335,
+              452,
+              789,
+              332,
+              7216,
+              42,
+              216,
+              33
+            ],
+            "label_score": null,
+            "value_score": null,
+            "label_advantage": 0.0,
+            "value_advantage": 0.0
+          },
+          {
+            "question": 2,
+            "reply": "B. 3/15\n\nExplanation:\nA = 3",
+            "ids": [
+              50,
+              30,
+              216,
+              35,
+              31,
+              33,
+              37,
+              198,
+              198,
+              35092,
+              42,
+              198,
+              49,
+              446,
+              216,
+              35
+            ],
+            "label_score": null,
+            "value_score": null,
+            "label_advantage": 0.0,
+            "value_advantage": 0.0
+          }
+        ],
+        "label_weight_change": 0.0,
+        "value_weight_change": 0.0,
+        "label_training_ns": 1225474100,
+        "value_training_ns": 2035732700
+      },
+      {
+        "seed": 45,
+        "samples": [
+          {
+            "question": 3,
+            "reply": "A. 1/2\n\nThe probability that an odd number is drawn",
+            "ids": [
+              49,
+              30,
+              216,
+              33,
+              31,
+              34,
+              198,
+              198,
+              504,
+              8746,
+              338,
+              354,
+              12365,
+              1230,
+              314,
+              7141
+            ],
+            "label_score": null,
+            "value_score": null,
+            "label_advantage": 0.0,
+            "value_advantage": 0.0
+          },
+          {
+            "question": 3,
+            "reply": "D. 1/5\n\nTo find the probability of drawing an odd",
+            "ids": [
+              52,
+              30,
+              216,
+              33,
+              31,
+              37,
+              198,
+              198,
+              2068,
+              1042,
+              260,
+              8746,
+              282,
+              5510,
+              354,
+              12365
+            ],
+            "label_score": null,
+            "value_score": null,
+            "label_advantage": 0.0,
+            "value_advantage": 0.0
+          },
+          {
+            "question": 3,
+            "reply": "A. 2/5",
+            "ids": [
+              49,
+              30,
+              216,
+              34,
+              31,
+              37,
+              2
+            ],
+            "label_score": null,
+            "value_score": null,
+            "label_advantage": 0.0,
+            "value_advantage": 0.0
+          },
+          {
+            "question": 3,
+            "reply": "A. 1/2\n\nProbability of a odd number of a",
+            "ids": [
+              49,
+              30,
+              216,
+              33,
+              31,
+              34,
+              198,
+              198,
+              27007,
+              1307,
+              282,
+              253,
+              12365,
+              1230,
+              282,
+              253
+            ],
+            "label_score": null,
+            "value_score": null,
+            "label_advantage": 0.0,
+            "value_advantage": 0.0
+          },
+          {
+            "question": 3,
+            "reply": "2/5\n\nTo answer this question, we need to understand that the",
+            "ids": [
+              34,
+              31,
+              37,
+              198,
+              198,
+              2068,
+              2988,
+              451,
+              1962,
+              28,
+              392,
+              737,
+              288,
+              1044,
+              338,
+              260
+            ],
+            "label_score": null,
+            "value_score": null,
+            "label_advantage": 0.0,
+            "value_advantage": 0.0
+          },
+          {
+            "question": 3,
+            "reply": "B. 2/4\n\nWe'll use the phrase \"draw the",
+            "ids": [
+              50,
+              30,
+              216,
+              34,
+              31,
+              36,
+              198,
+              198,
+              1882,
+              3060,
+              722,
+              260,
+              8715,
+              476,
+              7254,
+              260
+            ],
+            "label_score": null,
+            "value_score": null,
+            "label_advantage": 0.0,
+            "value_advantage": 0.0
+          },
+          {
+            "question": 0,
+            "reply": "D. 27\n\nExplanation: The man is paddling in the",
+            "ids": [
+              52,
+              30,
+              216,
+              34,
+              39,
+              198,
+              198,
+              35092,
+              42,
+              378,
+              555,
+              314,
+              10567,
+              1519,
+              281,
+              260
+            ],
+            "label_score": null,
+            "value_score": null,
+            "label_advantage": 0.0,
+            "value_advantage": 0.0
+          },
+          {
+            "question": 0,
+            "reply": "A. 20",
+            "ids": [
+              49,
+              30,
+              216,
+              34,
+              32,
+              2
+            ],
+            "label_score": null,
+            "value_score": null,
+            "label_advantage": 0.0,
+            "value_advantage": 0.0
+          },
+          {
+            "question": 0,
+            "reply": "A. 27\n\n\"Launching a boat with a current of",
+            "ids": [
+              49,
+              30,
+              216,
+              34,
+              39,
+              198,
+              198,
+              18,
+              15319,
+              42620,
+              253,
+              9741,
+              351,
+              253,
+              1574,
+              282
+            ],
+            "label_score": null,
+            "value_score": null,
+            "label_advantage": 0.0,
+            "value_advantage": 0.0
+          },
+          {
+            "question": 0,
+            "reply": "B. 23",
+            "ids": [
+              50,
+              30,
+              216,
+              34,
+              35,
+              2
+            ],
+            "label_score": 0.0,
+            "value_score": 0.0,
+            "label_advantage": 0.0,
+            "value_advantage": 0.0
+          },
+          {
+            "question": 0,
+            "reply": "Athonomous shoals\n\nTo solve the problem, we need to calculate",
+            "ids": [
+              49,
+              2792,
+              10653,
+              14541,
+              781,
+              198,
+              198,
+              2068,
+              5482,
+              260,
+              1732,
+              28,
+              392,
+              737,
+              288,
+              7529
+            ],
+            "label_score": null,
+            "value_score": null,
+            "label_advantage": 0.0,
+            "value_advantage": 0.0
+          },
+          {
+            "question": 0,
+            "reply": "B. 23",
+            "ids": [
+              50,
+              30,
+              216,
+              34,
+              35,
+              2
+            ],
+            "label_score": 0.0,
+            "value_score": 0.0,
+            "label_advantage": 0.0,
+            "value_advantage": 0.0
+          },
+          {
+            "question": 1,
+            "reply": "B. 2/7\n\nProbability of selecting a ticket at random",
+            "ids": [
+              50,
+              30,
+              216,
+              34,
+              31,
+              39,
+              198,
+              198,
+              27007,
+              1307,
+              282,
+              10019,
+              253,
+              19574,
+              418,
+              4369
+            ],
+            "label_score": null,
+            "value_score": null,
+            "label_advantage": 0.0,
+            "value_advantage": 0.0
+          },
+          {
+            "question": 1,
+            "reply": "To find the probability of selecting a ticket with a 2 digit number with a",
+            "ids": [
+              2068,
+              1042,
+              260,
+              8746,
+              282,
+              10019,
+              253,
+              19574,
+              351,
+              253,
+              216,
+              34,
+              11403,
+              1230,
+              351,
+              253
+            ],
+            "label_score": null,
+            "value_score": null,
+            "label_advantage": 0.0,
+            "value_advantage": 0.0
+          },
+          {
+            "question": 1,
+            "reply": "A. 2/5 = 3/10\nB. ",
+            "ids": [
+              49,
+              30,
+              216,
+              34,
+              31,
+              37,
+              446,
+              216,
+              35,
+              31,
+              33,
+              32,
+              198,
+              50,
+              30,
+              216
+            ],
+            "label_score": null,
+            "value_score": null,
+            "label_advantage": 0.0,
+            "value_advantage": 0.0
+          },
+          {
+            "question": 1,
+            "reply": "A. B",
+            "ids": [
+              49,
+              30,
+              389,
+              2
+            ],
+            "label_score": null,
+            "value_score": null,
+            "label_advantage": 0.0,
+            "value_advantage": 0.0
+          },
+          {
+            "question": 1,
+            "reply": "The probability of selecting a ticket with a number that has a hundreds digit of ",
+            "ids": [
+              504,
+              8746,
+              282,
+              10019,
+              253,
+              19574,
+              351,
+              253,
+              1230,
+              338,
+              553,
+              253,
+              6061,
+              11403,
+              282,
+              216
+            ],
+            "label_score": null,
+            "value_score": null,
+            "label_advantage": 0.0,
+            "value_advantage": 0.0
+          },
+          {
+            "question": 1,
+            "reply": "A. 2/5\nRaffle tickets numbered consecutively from",
+            "ids": [
+              49,
+              30,
+              216,
+              34,
+              31,
+              37,
+              198,
+              66,
+              2804,
+              290,
+              22830,
+              22266,
+              15233,
+              316,
+              1320,
+              429
+            ],
+            "label_score": null,
+            "value_score": null,
+            "label_advantage": 0.0,
+            "value_advantage": 0.0
+          },
+          {
+            "question": 2,
+            "reply": "Since 3/15 of those that are already collapsing are standing on a",
+            "ids": [
+              7230,
+              216,
+              35,
+              31,
+              33,
+              37,
+              282,
+              967,
+              338,
+              359,
+              2221,
+              40525,
+              359,
+              6479,
+              335,
+              253
+            ],
+            "label_score": null,
+            "value_score": null,
+            "label_advantage": 0.0,
+            "value_advantage": 0.0
+          },
+          {
+            "question": 2,
+            "reply": "A. 2/15 B. 3/15 C.",
+            "ids": [
+              49,
+              30,
+              216,
+              34,
+              31,
+              33,
+              37,
+              389,
+              30,
+              216,
+              35,
+              31,
+              33,
+              37,
+              340,
+              30
+            ],
+            "label_score": null,
+            "value_score": null,
+            "label_advantage": 0.0,
+            "value_advantage": 0.0
+          },
+          {
+            "question": 2,
+            "reply": "A. 2/15",
+            "ids": [
+              49,
+              30,
+              216,
+              34,
+              31,
+              33,
+              37,
+              2
+            ],
+            "label_score": 0.0,
+            "value_score": 0.0,
+            "label_advantage": 0.0,
+            "value_advantage": 0.0
+          },
+          {
+            "question": 2,
+            "reply": "The correct answer A is the correct answer, but only one letter (A)",
+            "ids": [
+              504,
+              2887,
+              2988,
+              330,
+              314,
+              260,
+              2887,
+              2988,
+              28,
+              564,
+              805,
+              582,
+              4386,
+              365,
+              49,
+              25
+            ],
+            "label_score": null,
+            "value_score": null,
+            "label_advantage": 0.0,
+            "value_advantage": 0.0
+          },
+          {
+            "question": 2,
+            "reply": "C. 4/5\n\nExplanation: We have 35%",
+            "ids": [
+              51,
+              30,
+              216,
+              36,
+              31,
+              37,
+              198,
+              198,
+              35092,
+              42,
+              1046,
+              457,
+              216,
+              35,
+              37,
+              21
+            ],
+            "label_score": null,
+            "value_score": null,
+            "label_advantage": 0.0,
+            "value_advantage": 0.0
+          },
+          {
+            "question": 2,
+            "reply": "The probability of a home being termite-ridden if it is not collapsing is",
+            "ids": [
+              504,
+              8746,
+              282,
+              253,
+              1478,
+              1036,
+              40193,
+              29,
+              98,
+              4181,
+              585,
+              357,
+              314,
+              441,
+              40525,
+              314
+            ],
+            "label_score": null,
+            "value_score": null,
+            "label_advantage": 0.0,
+            "value_advantage": 0.0
+          }
+        ],
+        "label_weight_change": 0.0,
+        "value_weight_change": 0.0,
+        "label_training_ns": 1197900600,
+        "value_training_ns": 1958644900
+      }
+    ]
+  }
+}

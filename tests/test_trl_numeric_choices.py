@@ -33,6 +33,25 @@ def test_each_row_uses_its_own_options_and_key():
     assert grade(["A"], [[2]], ["A"], options[:1]) == [1]
 
 
+def test_exact_value_policy_with_multiple_labels_for_the_same_number():
+    values = ["2/5", "2/7", "10/35", "99/250", "100/249"]
+    replies = ["B", "B. 10/35", "C", "D", "D. 2/7", "F", "B"]
+    ids = [[2]] * 6 + [[42]]
+    args = replies, ids, ["C"] * len(replies), [values] * len(replies)
+    assert make_numeric_choice_reward(2, choices="ABCDE")(*args) == [0, 0, 1, 0, None, None, None]
+    by_value = make_numeric_choice_reward(2, choices="ABCDE", score_by="value")
+    assert by_value(*args) == [1, 1, 1, 0, None, None, None]
+    # An invalid option is a dataset error even when the reply is truncated.
+    with pytest.raises(VerificationError):
+        by_value(["B"], [[]], ["B"], [values[:4] + ["1/0"]])
+    # Labels map to caller-supplied order, including nonconsecutive labels.
+    reordered = make_numeric_choice_reward(2, choices="ZBA", score_by="value")
+    assert reordered(["B", "A", "Z. 1/2"], [[2]] * 3, ["Z"] * 3,
+                     [["0.50", "1/2", "0.51"]] * 3) == [1, 0, 1]
+    with pytest.raises(ValueError, match="score_by"):
+        make_numeric_choice_reward(2, score_by="approximate")
+
+
 @pytest.mark.parametrize(("filename", "expected_decided", "expected_value_replies"), [
     ("trl-generated-results.json", 30, 28),
     ("trl-device-results.json", 54, 46),

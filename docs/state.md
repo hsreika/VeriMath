@@ -2,6 +2,8 @@
 
 ## Current source build
 
+The TRL numeric-choice example can award credit to either of two options with the same value. On four reviewed AQuA questions, this corrected three grades among 72 model-generated replies and changed the GPU training update on one of three seeds. It runs against the public RC51 wheel. [Questions, benchmark and recording](../benchmarks/mixed-rewards.md#when-two-choices-have-the-same-value)
+
 The public RC51 wheel graded 72 model-generated replies during three single-GPU TRL training steps and another 72 during the CPU comparison. All 144 training advantages were checked. The GPU runs used at most 2.759 GiB of PyTorch tensor memory. [Timings, outputs and recording](../benchmarks/mixed-rewards.md#training-on-one-laptop-gpu)
 
 RC52 fixes two conflicting-declaration cases that received full credit in the public RC51 wheel. On three OpenR1 shards the updated CLI reproduced all 33,770 original verdict records. The release review also measures RC51 against Math-Verify, MathHook, SymPy and a Python Decimal grader. [Results and recording](../benchmarks/rc51-comparison.md)
