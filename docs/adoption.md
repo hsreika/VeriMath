@@ -17,3 +17,5 @@ Offer VeriMath as an optional reward callback with no change to the framework de
 ### Citation and reproducibility
 
 Cite the exact software version and commit, the dataset revision, the extraction policy, and any question-specific rubric. Include whether the metric counts or excludes ungraded responses. The repository ships CFF metadata for citation tools and Pages serves a machine-readable documentation index and original Markdown for every guide. [Citation metadata](https://github.com/hsreika/VeriMath/blob/main/CITATION.cff) · [Machine-readable index](https://hsreika.github.io/VeriMath/llms.txt)
+
+Tools reading the Markdown can follow relative links to download the cited benchmark results, programs, examples and terminal recordings. The stable OpenR1 report includes both its evaluation program and the per-shard verdict hashes. [Stable benchmark report](../benchmarks/stable.md)

@@ -1,5 +1,6 @@
 """Exercise the built or deployed documentation using the actual WASM engine."""
 import argparse
+import json
 from pathlib import Path
 from urllib.parse import urljoin
 
@@ -7,9 +8,28 @@ from playwright.sync_api import expect, sync_playwright
 from check_browser import serve_module
 
 
+def check_markdown_downloads(request, origin):
+    def fetch(path):
+        response = request.get(urljoin(origin, path))
+        assert response.ok, f"{response.status} {response.url}"
+        return response.text()
+
+    def follow(guide, target):
+        assert f"]({target})" in fetch(guide), (guide, target)
+        return fetch(urljoin(guide, target))
+
+    assert "/benchmarks/stable.md)" in fetch("llms.txt")
+    baseline = json.loads(follow("benchmarks/stable.md", "openr1-v010-baseline.json"))
+    assert (baseline["dataset"], baseline["generations"]) == ("open-r1/OpenR1-Math-220k", 456559)
+    recording = follow("benchmarks/factorial-counts.md", "../examples/factorial-counts.cast")
+    assert json.loads(recording.splitlines()[0])["version"] == 2
+    assert any(json.loads(line)[1] == "o" for line in recording.splitlines()[1:])
+
+
 def check(origin, *, video=None):
     with sync_playwright() as pw, pw.chromium.launch() as browser:
         with browser.new_context(viewport={"width": 390, "height": 844}, record_video_dir=video) as context:
+            check_markdown_downloads(context.request, origin)
             page = context.new_page()
             errors = []
             page.on("pageerror", lambda err: errors.append(str(err)))
@@ -43,7 +63,7 @@ def check(origin, *, video=None):
             assert not errors, errors
             if video:
                 page.wait_for_timeout(1000)
-        print("Mobile layout, live grades, search, migration guide and released playground passed.")
+        print("Markdown downloads, mobile layout, live grades, search, migration guide and released playground passed.")
 
 
 if __name__ == "__main__":
