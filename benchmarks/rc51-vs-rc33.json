@@ -1,0 +1,388 @@
+{
+  "median_us": {
+    "baseline": {
+      "serial": 345.45000000000005,
+      "native_batch": 123.35,
+      "completion_pair": 10.75
+    },
+    "candidate": {
+      "serial": 334.65,
+      "native_batch": 120.7,
+      "completion_pair": 21.6
+    }
+  },
+  "runs": {
+    "baseline": [
+      {
+        "version": "0.1.0rc33",
+        "pairs": 128,
+        "serial": {
+          "n": 201,
+          "median_us": 340.2,
+          "p95_us": 465.8
+        },
+        "native_batch": {
+          "n": 201,
+          "median_us": 121.6,
+          "p95_us": 169.6
+        },
+        "completion_pair": {
+          "n": 201,
+          "median_us": 10.6,
+          "p95_us": 11.1
+        },
+        "extraction_controls": {
+          "Do not submit \\boxed{3}.": "inconclusive",
+          "2 \\times \\boxed{3}": "inconclusive"
+        }
+      },
+      {
+        "version": "0.1.0rc33",
+        "pairs": 128,
+        "serial": {
+          "n": 201,
+          "median_us": 344.8,
+          "p95_us": 487.2
+        },
+        "native_batch": {
+          "n": 201,
+          "median_us": 125.1,
+          "p95_us": 157.2
+        },
+        "completion_pair": {
+          "n": 201,
+          "median_us": 10.8,
+          "p95_us": 17.3
+        },
+        "extraction_controls": {
+          "Do not submit \\boxed{3}.": "inconclusive",
+          "2 \\times \\boxed{3}": "inconclusive"
+        }
+      },
+      {
+        "version": "0.1.0rc33",
+        "pairs": 128,
+        "serial": {
+          "n": 201,
+          "median_us": 341.2,
+          "p95_us": 466.7
+        },
+        "native_batch": {
+          "n": 201,
+          "median_us": 118.0,
+          "p95_us": 150.1
+        },
+        "completion_pair": {
+          "n": 201,
+          "median_us": 10.6,
+          "p95_us": 11.1
+        },
+        "extraction_controls": {
+          "Do not submit \\boxed{3}.": "inconclusive",
+          "2 \\times \\boxed{3}": "inconclusive"
+        }
+      },
+      {
+        "version": "0.1.0rc33",
+        "pairs": 128,
+        "serial": {
+          "n": 201,
+          "median_us": 346.1,
+          "p95_us": 363.6
+        },
+        "native_batch": {
+          "n": 201,
+          "median_us": 121.1,
+          "p95_us": 161.4
+        },
+        "completion_pair": {
+          "n": 201,
+          "median_us": 11.0,
+          "p95_us": 12.3
+        },
+        "extraction_controls": {
+          "Do not submit \\boxed{3}.": "inconclusive",
+          "2 \\times \\boxed{3}": "inconclusive"
+        }
+      },
+      {
+        "version": "0.1.0rc33",
+        "pairs": 128,
+        "serial": {
+          "n": 201,
+          "median_us": 341.0,
+          "p95_us": 511.9
+        },
+        "native_batch": {
+          "n": 201,
+          "median_us": 125.8,
+          "p95_us": 154.8
+        },
+        "completion_pair": {
+          "n": 201,
+          "median_us": 10.7,
+          "p95_us": 18.0
+        },
+        "extraction_controls": {
+          "Do not submit \\boxed{3}.": "inconclusive",
+          "2 \\times \\boxed{3}": "inconclusive"
+        }
+      },
+      {
+        "version": "0.1.0rc33",
+        "pairs": 128,
+        "serial": {
+          "n": 201,
+          "median_us": 349.8,
+          "p95_us": 547.4
+        },
+        "native_batch": {
+          "n": 201,
+          "median_us": 118.0,
+          "p95_us": 152.4
+        },
+        "completion_pair": {
+          "n": 201,
+          "median_us": 11.0,
+          "p95_us": 12.0
+        },
+        "extraction_controls": {
+          "Do not submit \\boxed{3}.": "inconclusive",
+          "2 \\times \\boxed{3}": "inconclusive"
+        }
+      },
+      {
+        "version": "0.1.0rc33",
+        "pairs": 128,
+        "serial": {
+          "n": 201,
+          "median_us": 352.2,
+          "p95_us": 548.8
+        },
+        "native_batch": {
+          "n": 201,
+          "median_us": 128.7,
+          "p95_us": 190.5
+        },
+        "completion_pair": {
+          "n": 201,
+          "median_us": 10.9,
+          "p95_us": 11.8
+        },
+        "extraction_controls": {
+          "Do not submit \\boxed{3}.": "inconclusive",
+          "2 \\times \\boxed{3}": "inconclusive"
+        }
+      },
+      {
+        "version": "0.1.0rc33",
+        "pairs": 128,
+        "serial": {
+          "n": 201,
+          "median_us": 351.0,
+          "p95_us": 533.3
+        },
+        "native_batch": {
+          "n": 201,
+          "median_us": 126.8,
+          "p95_us": 171.7
+        },
+        "completion_pair": {
+          "n": 201,
+          "median_us": 10.7,
+          "p95_us": 11.2
+        },
+        "extraction_controls": {
+          "Do not submit \\boxed{3}.": "inconclusive",
+          "2 \\times \\boxed{3}": "inconclusive"
+        }
+      }
+    ],
+    "candidate": [
+      {
+        "version": "0.1.0rc51",
+        "pairs": 128,
+        "serial": {
+          "n": 201,
+          "median_us": 347.3,
+          "p95_us": 543.5
+        },
+        "native_batch": {
+          "n": 201,
+          "median_us": 115.4,
+          "p95_us": 167.0
+        },
+        "completion_pair": {
+          "n": 201,
+          "median_us": 21.4,
+          "p95_us": 36.8
+        },
+        "extraction_controls": {
+          "Do not submit \\boxed{3}.": "inconclusive",
+          "2 \\times \\boxed{3}": "inconclusive"
+        }
+      },
+      {
+        "version": "0.1.0rc51",
+        "pairs": 128,
+        "serial": {
+          "n": 201,
+          "median_us": 334.9,
+          "p95_us": 436.7
+        },
+        "native_batch": {
+          "n": 201,
+          "median_us": 118.2,
+          "p95_us": 159.4
+        },
+        "completion_pair": {
+          "n": 201,
+          "median_us": 21.6,
+          "p95_us": 37.0
+        },
+        "extraction_controls": {
+          "Do not submit \\boxed{3}.": "inconclusive",
+          "2 \\times \\boxed{3}": "inconclusive"
+        }
+      },
+      {
+        "version": "0.1.0rc51",
+        "pairs": 128,
+        "serial": {
+          "n": 201,
+          "median_us": 332.1,
+          "p95_us": 421.0
+        },
+        "native_batch": {
+          "n": 201,
+          "median_us": 115.1,
+          "p95_us": 155.7
+        },
+        "completion_pair": {
+          "n": 201,
+          "median_us": 21.6,
+          "p95_us": 36.5
+        },
+        "extraction_controls": {
+          "Do not submit \\boxed{3}.": "inconclusive",
+          "2 \\times \\boxed{3}": "inconclusive"
+        }
+      },
+      {
+        "version": "0.1.0rc51",
+        "pairs": 128,
+        "serial": {
+          "n": 201,
+          "median_us": 336.2,
+          "p95_us": 457.7
+        },
+        "native_batch": {
+          "n": 201,
+          "median_us": 124.1,
+          "p95_us": 173.1
+        },
+        "completion_pair": {
+          "n": 201,
+          "median_us": 21.7,
+          "p95_us": 41.7
+        },
+        "extraction_controls": {
+          "Do not submit \\boxed{3}.": "inconclusive",
+          "2 \\times \\boxed{3}": "inconclusive"
+        }
+      },
+      {
+        "version": "0.1.0rc51",
+        "pairs": 128,
+        "serial": {
+          "n": 201,
+          "median_us": 334.4,
+          "p95_us": 491.8
+        },
+        "native_batch": {
+          "n": 201,
+          "median_us": 121.7,
+          "p95_us": 166.6
+        },
+        "completion_pair": {
+          "n": 201,
+          "median_us": 21.5,
+          "p95_us": 26.9
+        },
+        "extraction_controls": {
+          "Do not submit \\boxed{3}.": "inconclusive",
+          "2 \\times \\boxed{3}": "inconclusive"
+        }
+      },
+      {
+        "version": "0.1.0rc51",
+        "pairs": 128,
+        "serial": {
+          "n": 201,
+          "median_us": 333.4,
+          "p95_us": 451.3
+        },
+        "native_batch": {
+          "n": 201,
+          "median_us": 124.2,
+          "p95_us": 181.0
+        },
+        "completion_pair": {
+          "n": 201,
+          "median_us": 21.9,
+          "p95_us": 36.8
+        },
+        "extraction_controls": {
+          "Do not submit \\boxed{3}.": "inconclusive",
+          "2 \\times \\boxed{3}": "inconclusive"
+        }
+      },
+      {
+        "version": "0.1.0rc51",
+        "pairs": 128,
+        "serial": {
+          "n": 201,
+          "median_us": 335.9,
+          "p95_us": 508.9
+        },
+        "native_batch": {
+          "n": 201,
+          "median_us": 124.6,
+          "p95_us": 167.5
+        },
+        "completion_pair": {
+          "n": 201,
+          "median_us": 21.6,
+          "p95_us": 37.1
+        },
+        "extraction_controls": {
+          "Do not submit \\boxed{3}.": "inconclusive",
+          "2 \\times \\boxed{3}": "inconclusive"
+        }
+      },
+      {
+        "version": "0.1.0rc51",
+        "pairs": 128,
+        "serial": {
+          "n": 201,
+          "median_us": 334.0,
+          "p95_us": 472.2
+        },
+        "native_batch": {
+          "n": 201,
+          "median_us": 119.7,
+          "p95_us": 162.9
+        },
+        "completion_pair": {
+          "n": 201,
+          "median_us": 21.5,
+          "p95_us": 36.8
+        },
+        "extraction_controls": {
+          "Do not submit \\boxed{3}.": "inconclusive",
+          "2 \\times \\boxed{3}": "inconclusive"
+        }
+      }
+    ]
+  }
+}

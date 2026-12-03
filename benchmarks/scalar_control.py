@@ -1,4 +1,4 @@
-"""Compare existing rational workloads across two installed VeriMath builds."""
+"""Compare scalar and worked-answer workloads across two installed VeriMath builds."""
 import argparse
 from importlib.metadata import version
 import json
@@ -19,7 +19,14 @@ def measure():
     verifier = Verifier(workers=4)
     serial = checked_batch(lambda: [grade(read(a), b) for a, b in pairs], truth, 201)
     batch = checked_batch(lambda: [r.equivalent for r in verifier.verify_batch(pairs)], truth, 201)
-    return dict(version=version("verimath"), pairs=len(pairs), serial=stats(serial), native_batch=stats(batch))
+    completions = [(a, b, t) for group, a, b, t in corpus() if group == "completion"]
+    worked = checked_batch(lambda: [grade(read(a), b) for a, b, _ in completions],
+                           [t for _, _, t in completions], 201)
+    completion_grader = Verifier(completion=True)
+    controls = {text: completion_grader.verify("3", text).status for text in
+                (r"Do not submit \boxed{3}.", r"2 \times \boxed{3}")}
+    return dict(version=version("verimath"), pairs=len(pairs), serial=stats(serial), native_batch=stats(batch),
+                completion_pair=stats(worked), extraction_controls=controls)
 
 
 def compare():
@@ -34,7 +41,7 @@ def compare():
             run = subprocess.check_output([python, __file__, "--worker"], timeout=90, text=True)
             runs[name].append(json.loads(run))
     medians = {name: {mode: statistics.median(r[mode]["median_us"] for r in results)
-                      for mode in ("serial", "native_batch")} for name, results in runs.items()}
+                      for mode in ("serial", "native_batch", "completion_pair")} for name, results in runs.items()}
     args.output.write_text(json.dumps(dict(median_us=medians, runs=runs), indent=2) + "\n", encoding="utf8")
     print(json.dumps(medians))
 

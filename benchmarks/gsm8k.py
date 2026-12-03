@@ -75,17 +75,16 @@ def load_data(directory):
 
 
 def grader(engine):
-    if engine.startswith("rc"):
+    if engine == "rc30" or engine.startswith("candidate"):
         from verimath import Verifier
-        expected = "0.1.0rc30" if engine == "rc30" else "0.1.0rc31"
-        assert version("verimath") == expected
         if engine == "rc30":
+            assert version("verimath") == "0.1.0rc30"
             verifier = Verifier(completion=True, cache_size=32)
             key = lru_cache(32)(payload)
             return lambda pairs: [verifier.verify(key(a), b).equivalent for a, b in pairs]
-        workers = 4 if engine == "rc31-batch4" else 1
+        workers = 4 if engine == "candidate-batch4" else 1
         verifier = Verifier(extraction="gsm8k", cache_size=32, workers=workers)
-        if engine == "rc31":
+        if engine == "candidate":
             return lambda pairs: [verifier.verify(a, b).equivalent for a, b in pairs]
         def batch(pairs):
             return [r.equivalent for start in range(0, len(pairs), 128)
@@ -143,7 +142,7 @@ def worker(args):
         if result != protocol:
             differences.append([i // 4 + 1, model, result, protocol])
     controls = grade(checks)
-    if args.worker.startswith("rc31") or args.worker == "decimal":
+    if args.worker.startswith("candidate") or args.worker == "decimal":
         assert not differences and controls == [c for _, _, c in CONTROL]
     # Four model outputs per question, every eleventh question in source order.
     indices = [i for i in range(len(rows)) if (i // 4) % 11 == 0]
@@ -168,7 +167,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("data", type=Path, help="directory containing the two original JSONL files")
     parser.add_argument("--baseline-python", type=Path, help="Python with public RC30 installed")
-    parser.add_argument("--candidate-python", type=Path, help="Python with RC31 installed")
+    parser.add_argument("--candidate-python", type=Path, help="Python with a GSM8K-capable VeriMath installation")
     parser.add_argument("--math-verify-src", type=Path, help="also measure an upstream comparison checkout")
     parser.add_argument("--output", type=Path)
     parser.add_argument("--worker", help=argparse.SUPPRESS)
@@ -181,12 +180,15 @@ def main():
             assert Path(math_verify.__file__).resolve().is_relative_to(checkout.resolve())
         print(json.dumps(worker(args)))
         return
-    if not (args.baseline_python and args.candidate_python and args.output):
-        parser.error("--baseline-python, --candidate-python and --output are required")
+    if not (args.candidate_python and args.output):
+        parser.error("--candidate-python and --output are required")
     rows = load_data(args.data)
-    drivers = {"rc30": args.baseline_python, **{k: args.candidate_python for k in
-               ("rc31", "rc31-batch1", "rc31-batch4")}, **{k: Path(sys.executable) for k in
-               ("source-rule", "decimal", "math-verify-raw", "math-verify-numeric")}}
+    drivers = {"rc30": args.baseline_python} if args.baseline_python else {}
+    drivers.update(dict.fromkeys(("candidate", "candidate-batch1", "candidate-batch4"), args.candidate_python))
+    drivers.update(dict.fromkeys(("source-rule", "decimal", "math-verify-raw", "math-verify-numeric"), Path(sys.executable)))
+    candidate_version = subprocess.check_output([args.candidate_python.absolute(), "-c",
+        "from importlib.metadata import version; print(version('verimath'))"], text=True).strip()
+    candidate_label = candidate_version.removeprefix("0.1.0") if candidate_version.startswith("0.1.0rc") else candidate_version
     engines = {}
     if args.math_verify_src:
         drivers["upstream-numeric"] = Path(sys.executable)
@@ -198,14 +200,16 @@ def main():
             command += ["--math-verify-src", str(args.math_verify_src)]
         proc = subprocess.run(command, check=True, capture_output=True, text=True, timeout=240)
         result = json.loads(proc.stdout)
-        engines[name] = result
-        print(f"{name:20} {result['median_ms']:8.2f} ms    {result['counts']}", flush=True)
+        label = name.replace("candidate", candidate_label)
+        engines[label] = result
+        print(f"{label:20} {result['median_ms']:8.2f} ms    {result['counts']}", flush=True)
     stats = Counter("unmarked_or_invalid" if t is None else "match" if t else "different" for _, _, _, t in rows)
     report = dict(revision=REV, input_sha256=FILES, questions=len(rows)//4, generations=len(rows),
                   protocol_labels=stats, archive_correct=sum(r[2] for r in rows),
                   controls=[{"key": a, "candidate": b, "expected": v} for a,b,v in CONTROL],
                   python=runtime, platform=platform.platform(),
-                  versions={n: version(n) for n in ("math-verify", "latex2sympy2-extended", "sympy")},
+                  versions={"verimath": candidate_version, **{n: version(n) for n in
+                            ("math-verify", "latex2sympy2-extended", "sympy")}},
                   engines=engines)
     if args.math_verify_src:
         report["upstream_commit"] = subprocess.check_output(["git", "-C", args.math_verify_src,

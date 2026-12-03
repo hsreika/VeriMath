@@ -2,6 +2,8 @@
 
 ## Main
 
+- RC52 sends conflicting final answers to review across nonbreaking spaces and fullwidth sentence punctuation. Diagnostics point to the later declaration. [Release comparison and recording](benchmarks/rc51-comparison.md#conflicting-final-answers)
+
 - RC51 adds `alternatives=True` to Hugging Face Dataset grading. Each verdict records the position of the selected key. The standalone adapter also supports public RC33. [Grade several accepted answers](docs/huggingface-datasets.md#grade-several-accepted-answers)
 - RC50 adds `answer_type="count"` for exact nonnegative integer answers, including TeX binomial coefficients. [Counting questions](docs/python.md#grading-counts)
 - RC49 grades JSON Lines rows with several accepted keys. Batch output, label audits and line explanations identify the reference that supplied the verdict. [CLI guide](docs/cli.md#grading-several-accepted-answers)

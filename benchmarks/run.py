@@ -8,6 +8,7 @@ import logging
 import math
 import os
 import platform
+import shutil
 import statistics
 import subprocess
 import sys
@@ -15,6 +16,7 @@ import tracemalloc
 from importlib.metadata import version
 from pathlib import Path
 from time import perf_counter_ns as now
+from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -251,29 +253,44 @@ def main():
     parser.add_argument("--worker")
     parser.add_argument("--rounds", type=int, default=5)
     parser.add_argument("--math-verify-src", action="append", type=Path, default=[])
+    parser.add_argument("--wheel", type=Path, help="check the installed native module against this VeriMath wheel")
     parser.add_argument("--output", type=Path, default=ROOT/"benchmarks"/"results.json")
     opts = parser.parse_args()
     if opts.worker:
-        print(json.dumps(run(opts.worker, opts.rounds)))
+        data = run(opts.worker, opts.rounds)
+        if opts.worker.startswith("math-verify@"):
+            checkout = Path(os.environ["PYTHONPATH"]).resolve()
+            assert Path(sys.modules["math_verify"].__file__).resolve().is_relative_to(checkout)
+        print(json.dumps(data))
         return
     cases = [(name, None) for name in ["verimath", "math-verify", "mathhook", "sympy", "fraction", "texform"]]
     for path in opts.math_verify_src:
         rev = subprocess.check_output(["git","-C",str(path),"rev-parse","HEAD"],text=True).strip()
         cases.append(("math-verify@" + rev, str((path/"src").resolve())))
     result = {"platform": platform.platform(), "cpu": platform.processor(), "logical_cpus": os.cpu_count(),
-              "python": sys.version, "rustc": subprocess.check_output(["rustc","-Vv"], text=True).strip(),
-              "build": "maturin --release --locked (Cargo default release profile)",
+              "python": sys.version,
+              "host_rustc": subprocess.check_output(["rustc","-Vv"], text=True).strip() if shutil.which("rustc") else None,
               "packages": {p: version(p) for p in ["verimath","math-verify","latex2sympy2-extended","antlr4-python3-runtime","sympy","mathhook","texform","maturin","psutil"]},
               "rounds": opts.rounds,
               "corpus_sha256": hashlib.sha256(json.dumps(corpus()).encode()).hexdigest(), "runs": {}}
+    if opts.wheel:
+        from verimath import _native
+        module = Path(_native.__file__)
+        with ZipFile(opts.wheel) as archive:
+            if archive.read("verimath/" + module.name) != module.read_bytes():
+                raise ValueError("installed native module differs from the supplied wheel")
+        result["wheel"] = {"name": opts.wheel.name, "sha256": hashlib.sha256(opts.wheel.read_bytes()).hexdigest()}
     for name, src in cases:
         env = os.environ.copy()
         if src:
             env["PYTHONPATH"] = src
-        print(name, flush=True)
         data = subprocess.check_output([sys.executable,__file__,"--worker",name,"--rounds",str(opts.rounds)],
                                       env=env, text=True, timeout=360)
-        result["runs"][name] = json.loads(data)
+        run_data = json.loads(data)
+        result["runs"][name] = run_data
+        batch = run_data.get("serial_common_batch")
+        print(f"{name}: {batch['median_us']/1000:.3f} ms for {batch['pairs']} ordered pairs"
+              if batch else f"{name}: finished", flush=True)
         opts.output.write_text(json.dumps(result,indent=2)+"\n", encoding="utf-8")
 
 

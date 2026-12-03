@@ -1,5 +1,7 @@
 # VeriMath benchmarks
 
+The public RC51 wheel graded a 128-pair scalar batch in 0.336 ms through a Python loop and agreed with all 5,261 GSM8K labels it decided. RC52 corrects a separate full-credit error for conflicting declarations. [Competitor timings, correctness and recordings](rc51-comparison.md)
+
 The standalone Windows CLI took 5.86 ms from process launch through one verdict, compared with 65.50 ms through the installed Python CLI. Both produced identical output for 33,770 model responses. [Standalone CLI measurements](standalone-cli.md)
 
 Eight OpenR1 responses received exact verdicts under a counting rubric. A review of the original questions also found a matrix equation that uses the same notation for a column vector. [Count grading, timings and recording](binomial-counts.md)
@@ -52,7 +54,7 @@ On Windows 11 x64 with CPython 3.12.16 and a Ryzen 7 7840HS, three fresh environ
 
 In the original Windows 11 x64 run with CPython 3.12.16, three fresh environments reached the first correct verdict in **14.43 s median** (13.47–14.90 s). The median environment creation took 10.45 s, the anonymous RC14 wheel installation 2.76 s, and the first Python CLI process 1.14 s. The last measurement includes process startup. These are elapsed times on one machine and network connection. Pip's download cache was disabled. OS and network caches could persist.
 
-Use the RC27 checkout at `382d53a` to repeat the historical RC14 timings. The current scripts exercise the public RC33 wheel. Run `python benchmarks/first_verdict.py --trials 3 --output first-verdict.json` on a supported wheel platform with Python, venv and bundled pip 22.2+. Each trial checks the wheel digest against the published manifest, grades the four-row release example, and inspects its ambiguous answer. The total covers environment creation through the first fraction verdict. The dataset checks run afterwards. [Raw times and hashes](first-verdict-windows.json) · [Terminal recording](../examples/first-verdict.cast)
+Use the RC27 checkout at `382d53a` to repeat the historical RC14 timings. The current scripts exercise the public RC51 wheel. Run `python benchmarks/first_verdict.py --trials 3 --output first-verdict.json` on a supported wheel platform with Python, venv and bundled pip 22.2+. Each trial checks the wheel digest against the published manifest, grades the four-row release example, and inspects its ambiguous answer. The total covers environment creation through the first fraction verdict. The dataset checks run afterwards. [Raw times and hashes](first-verdict-windows.json) · [Terminal recording](../examples/first-verdict.cast)
 
 ### Installing in a shared project
 
