@@ -1,5 +1,7 @@
 # VeriMath benchmarks
 
+RC56 recovered four exact comparisons on original OpenR1 responses written with negative exponents. On 25 numerical AQuA options, a specialized Python fraction reader was faster. [Calculations, timings and recording](signed-powers.md)
+
 RC55 reduced median grading time for a degree-32 difference of squares from 225.25 to 18.28 µs. The 144-pair Khan Academy comparison suite went from 500 to 420 µs per sweep. [Workloads, limits and recording](literal-coefficients.md#cost-of-sparse-polynomial-products)
 
 The public RC51 wheel graded a 128-pair scalar batch in 0.336 ms through a Python loop and agreed with all 5,261 GSM8K labels it decided. RC52 corrects a separate full-credit error for conflicting declarations. [Competitor timings, correctness and recordings](rc51-comparison.md)

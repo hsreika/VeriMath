@@ -1,0 +1,206 @@
+{
+  "candidate": "0.1.0rc56",
+  "pyarrow": "26.0.1",
+  "python": "3.12.16",
+  "platform": "Windows-11-10.0.26200-SP0",
+  "openr1": {
+    "0": {
+      "rows": 22809,
+      "identical": 22800,
+      "changes": {
+        "unsupported_expression to unsupported_expression": 6,
+        "parse_failure to unsupported_expression": 1,
+        "unsupported_expression to equivalent": 1,
+        "unsupported_expression to parse_failure": 1
+      },
+      "reviewed": [
+        [
+          7994,
+          0,
+          1024
+        ]
+      ],
+      "verdict_sha256": "b8c41a32cf0495a5c1be96d5ccfb0c66bc389f61df903125f11fa10ea23237e9"
+    },
+    "1": {
+      "rows": 22826,
+      "identical": 22809,
+      "changes": {
+        "unsupported_expression to unsupported_expression": 10,
+        "parse_failure to unsupported_expression": 4,
+        "unsupported_expression to equivalent": 3
+      },
+      "reviewed": [
+        [
+          6458,
+          0,
+          1024
+        ],
+        [
+          6458,
+          1,
+          1024
+        ],
+        [
+          6544,
+          1,
+          1024
+        ]
+      ],
+      "verdict_sha256": "d8ceab8c588164d23f035ebc7b02f86f7ed8a85dc1ce8f5815133b6bbda77e0d"
+    },
+    "19": {
+      "rows": 22870,
+      "identical": 22852,
+      "changes": {
+        "unsupported_expression to inconclusive": 2,
+        "parse_failure to unsupported_expression": 6,
+        "unsupported_expression to unsupported_expression": 6,
+        "unsupported_expression to resource_limit_exceeded": 4
+      },
+      "reviewed": [
+        [
+          7594,
+          0,
+          2048
+        ],
+        [
+          7594,
+          1,
+          2048
+        ],
+        [
+          9408,
+          0,
+          2048
+        ],
+        [
+          9408,
+          1,
+          2048
+        ]
+      ],
+      "verdict_sha256": "c10a2f3c35657ef48ef7c8495d83b0f76eebd2d46aae8ca19310956d15f66f6a"
+    }
+  },
+  "aqua": {
+    "questions": [
+      {
+        "row": 9603,
+        "ratio": "2500000000000",
+        "keyed": "B",
+        "nearest": "B",
+        "closest_value": "2500000000000"
+      },
+      {
+        "row": 42967,
+        "ratio": "500000000000000000",
+        "keyed": "C",
+        "nearest": "C",
+        "closest_value": "500000000000000000"
+      },
+      {
+        "row": 59741,
+        "ratio": "500000000000000000",
+        "keyed": "D",
+        "nearest": "D",
+        "closest_value": "500000000000000000"
+      },
+      {
+        "row": 86248,
+        "ratio": "2000000000000000000/9",
+        "keyed": "E",
+        "nearest": "B",
+        "closest_value": "250000000000000000"
+      },
+      {
+        "row": 87612,
+        "ratio": "25000000",
+        "keyed": "C",
+        "nearest": "C",
+        "closest_value": "25000000"
+      }
+    ],
+    "options": 25,
+    "sweeps_per_trial": 16,
+    "trial_ns": {
+      "fraction": [
+        2467100,
+        2612400,
+        3026100,
+        2788700,
+        2611600,
+        2705500,
+        2438600,
+        3869000,
+        4284300,
+        2568300,
+        4636400,
+        4405800,
+        4278100,
+        2905100,
+        3836400,
+        3595100,
+        3243000,
+        3718700,
+        3497600,
+        2984500,
+        3578600,
+        2903100,
+        2900300,
+        4984900,
+        4416800,
+        3772500,
+        3436900,
+        3033900,
+        2721400,
+        3392600,
+        2602300
+      ],
+      "verimath": [
+        4481400,
+        3857700,
+        4251100,
+        3891800,
+        6050200,
+        7135800,
+        4567400,
+        4215000,
+        7202900,
+        4343900,
+        4906200,
+        6164700,
+        5584300,
+        3910900,
+        5741800,
+        4066500,
+        6005400,
+        4601600,
+        4430500,
+        3985700,
+        4216500,
+        4258000,
+        5220400,
+        7039300,
+        6850000,
+        5767000,
+        4231300,
+        5795800,
+        4158600,
+        4818400,
+        4393600
+      ]
+    },
+    "median_us": {
+      "fraction": 202.6875,
+      "verimath": 285.4625
+    },
+    "p95_us": {
+      "fraction": 289.775,
+      "verimath": 445.9875
+    }
+  },
+  "baseline": "verimath 0.1.0-rc.55",
+  "extension_sha256": "308ef342e6758fbfe2a268b0a26c7bc4d9f7f65f541a913d07e2dd6c5849bc5c",
+  "aqua_train_sha256": "b9e0ee4d72661e3d00002553fb210938f50528b42cc72809fde18b8119c96778"
+}

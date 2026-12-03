@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0 RC56 (source)
+
+- Grade signed integer powers and scientific notation in explicit units. For example, `5 × 10^(-3) mm` equals five micrometers. [Examples](docs/python.md#grading-powers-of-ten) · [Dataset checks and recording](benchmarks/signed-powers.md)
+
 ## 0.1.0 RC55 (source)
 
 - Sparse powers and products now take less time to grade. The degree-32 difference of squares went from 225 to 18 microseconds on the measured Windows system. [Benchmark and recording](benchmarks/literal-coefficients.md#cost-of-sparse-polynomial-products)

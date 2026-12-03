@@ -1,4 +1,4 @@
-use num_traits::Signed;
+use num_traits::{One, Signed};
 
 use crate::algebra::{Poly, Q};
 use crate::constant::Constant;
@@ -83,8 +83,13 @@ impl Term {
         }
     }
 
-    pub fn pow(self, n: u32, b: &mut Budget) -> Result<Self, Fault> {
-        match self {
+    pub fn pow(self, n: u32, negative: bool, b: &mut Budget) -> Result<Self, Fault> {
+        let base = if negative && n != 0 {
+            Self::Polynomial(Poly::constant(Q::one())).calculate(Arithmetic::Divide, self, b)?
+        } else {
+            self
+        };
+        match base {
             Self::Constant(r) => Ok(Self::from_constant(r.pow(n, b)?)),
             other => Ok(Self::Polynomial(other.polynomial()?.pow(n, b)?)),
         }

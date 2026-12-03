@@ -691,3 +691,20 @@ Starting in RC53, a final answer inside an unfinished Markdown code example rece
 >>> key.verify("Example only:\n~~~text\n1 + 2\n~~~\nFinal answer: 3").status
 'equivalent'
 ~~~
+
+## Features in the source build
+
+### Grading powers of ten
+
+RC56 reads an integer exponent written with a sign, including in a measured quantity. For example, a five-micrometer length can be submitted in scientific notation using meters or millimeters.
+
+~~~pycon
+>>> from verimath import Verifier, verify
+>>> verify("0.0612", r"6.12 \times 10^{-2}").equivalent
+True
+>>> length = Verifier(unit="m", require_unit=True).prepare("0.000005")
+>>> [length.verify(s).equivalent for s in ("5 × 10^(−3) mm", "5 × 10^-2 mm", "5 × 10^-6")]
+[True, False, None]
+>>> verify("0", "0^-3").status
+'inconclusive'
+~~~

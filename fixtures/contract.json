@@ -656,5 +656,19 @@
     "status": "resource_limit_exceeded",
     "reason": "bounded exponent representation",
     "completion": false
+  },
+  {
+    "expected": "0.0612",
+    "actual": "6.12 × 10^(−2)",
+    "status": "equivalent",
+    "reason": "a negative power of ten shifts the decimal point two places left",
+    "completion": false
+  },
+  {
+    "expected": "0.0612",
+    "actual": "Final answer: 6.12 \\times 10^{-6}",
+    "status": "not_equivalent",
+    "reason": "the submitted power of ten is four orders of magnitude too small",
+    "completion": true
   }
 ]

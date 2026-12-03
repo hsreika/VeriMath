@@ -425,7 +425,7 @@ impl<'a> Parser<'a, '_, '_> {
             return Ok(Magnitude::Rational(value));
         }
         let mut magnitude = self.signed(0)?;
-        let slash = self.offset();
+        let operator = self.offset();
         if self.take(Kind::Div) {
             if let Some(position) = attached_unit {
                 return Err(
@@ -433,11 +433,25 @@ impl<'a> Parser<'a, '_, '_> {
                 );
             }
             if !matches!(self.peek(), Kind::Number(_)) {
-                return Err(Fault::unsupported("group the magnitude before its unit").at(slash));
+                return Err(Fault::unsupported("group the magnitude before its unit").at(operator));
             }
             magnitude = magnitude
                 .calculate(Arithmetic::Divide, self.signed(0)?, self.budget)
-                .map_err(|e| e.at(slash))?;
+                .map_err(|e| e.at(operator))?;
+        } else if self.peek() == Kind::Mul {
+            // A signed decimal times a literal power of ten is one written magnitude.
+            let sign = usize::from(matches!(self.tokens[0].kind, Kind::Plus | Kind::Minus));
+            let mut scale = self.tokens[self.cursor + 1..].iter().map(|t| t.kind);
+            if self.cursor == sign + 1
+                && matches!(self.tokens[sign].kind, Kind::Number(_))
+                && scale.next() == Some(Kind::Number("10"))
+                && scale.next() == Some(Kind::Pow)
+            {
+                self.cursor += 1;
+                magnitude = magnitude
+                    .calculate(Arithmetic::Multiply, self.signed(0)?, self.budget)
+                    .map_err(|e| e.at(operator))?;
+            }
         }
         if self.peek() != Kind::End {
             return Err(Fault::unsupported("group the magnitude before its unit").at(self.offset()));
@@ -847,9 +861,19 @@ impl<'a> Parser<'a, '_, '_> {
         if !self.take(Kind::Pow) {
             return Ok(base);
         }
-        let braced = self.take(Kind::LBrace);
+        let closing = if self.take(Kind::LBrace) {
+            Some((Kind::RBrace, "expected closing exponent brace"))
+        } else if self.take(Kind::LParen) {
+            Some((Kind::RParen, "expected closing exponent parenthesis"))
+        } else {
+            None
+        };
+        let negative = self.take(Kind::Minus);
+        if !negative {
+            self.take(Kind::Plus);
+        }
         let Kind::Number(s) = self.peek() else {
-            return Err(Fault::unsupported("expected unsigned integer exponent").at(self.offset()));
+            return Err(Fault::unsupported("expected integer exponent").at(self.offset()));
         };
         if s.contains('.') {
             return Err(Fault::unsupported("fractional exponent").at(self.offset()));
@@ -858,10 +882,19 @@ impl<'a> Parser<'a, '_, '_> {
             .parse()
             .map_err(|_| Fault::limit("exponent exceeds 32 bits").at(self.offset()))?;
         self.cursor += 1;
-        if braced {
-            self.require(Kind::RBrace, "expected closing exponent brace")?;
+        if let Some((end, message)) = closing {
+            if matches!(
+                self.peek(),
+                Kind::Plus | Kind::Minus | Kind::Mul | Kind::Div | Kind::Pow | Kind::Variable(_)
+            ) {
+                return Err(
+                    Fault::unsupported("exponent must be a single integer").at(self.offset())
+                );
+            }
+            self.require(end, message)?;
         }
-        base.pow(n, self.budget).map_err(|e| e.at(power_offset))
+        base.pow(n, negative, self.budget)
+            .map_err(|e| e.at(power_offset))
     }
 
     fn group(&mut self, depth: usize) -> Result<Term, Fault> {
