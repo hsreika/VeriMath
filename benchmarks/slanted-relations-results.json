@@ -1,0 +1,156 @@
+{
+  "baseline": "verimath 0.1.0-rc.56",
+  "candidate": "0.1.0rc57",
+  "shards": {
+    "0": {
+      "rows": 22809,
+      "identical": 22737,
+      "changes": {
+        "unsupported_expression to inconclusive": 6,
+        "unsupported_expression to unsupported_expression": 36,
+        "unsupported_expression to parse_failure": 20,
+        "unsupported_expression to equivalent": 10
+      },
+      "reviewed": [
+        [
+          2098,
+          0
+        ],
+        [
+          2098,
+          1
+        ],
+        [
+          2481,
+          0
+        ],
+        [
+          2481,
+          1
+        ],
+        [
+          4907,
+          0
+        ],
+        [
+          4907,
+          1
+        ],
+        [
+          10146,
+          0
+        ],
+        [
+          10146,
+          1
+        ],
+        [
+          10339,
+          0
+        ],
+        [
+          10339,
+          1
+        ]
+      ],
+      "verdict_sha256": "5849f621ac6c6f98a9a67f36fc5ab50b3fbf8f1d8118661455036e838a355923"
+    },
+    "1": {
+      "rows": 22826,
+      "identical": 22756,
+      "changes": {
+        "unsupported_expression to parse_failure": 12,
+        "unsupported_expression to equivalent": 8,
+        "unsupported_expression to unsupported_expression": 46,
+        "unsupported_expression to inconclusive": 4
+      },
+      "reviewed": [
+        [
+          357,
+          0
+        ],
+        [
+          357,
+          1
+        ],
+        [
+          1288,
+          0
+        ],
+        [
+          1288,
+          1
+        ],
+        [
+          2843,
+          0
+        ],
+        [
+          2843,
+          1
+        ],
+        [
+          7395,
+          0
+        ],
+        [
+          7395,
+          1
+        ]
+      ],
+      "verdict_sha256": "085abf9eeb7957199b1329c73649625dd99de9796282260d6cc71787c04e6b65"
+    },
+    "19": {
+      "rows": 22870,
+      "identical": 22819,
+      "changes": {
+        "unsupported_expression to unsupported_expression": 27,
+        "unsupported_expression to equivalent": 10,
+        "unsupported_expression to parse_failure": 14
+      },
+      "reviewed": [
+        [
+          1920,
+          0
+        ],
+        [
+          1920,
+          1
+        ],
+        [
+          4712,
+          0
+        ],
+        [
+          4712,
+          1
+        ],
+        [
+          4712,
+          2
+        ],
+        [
+          4712,
+          3
+        ],
+        [
+          5962,
+          0
+        ],
+        [
+          5962,
+          1
+        ],
+        [
+          6212,
+          0
+        ],
+        [
+          6212,
+          1
+        ]
+      ],
+      "verdict_sha256": "f358902add5df526821eba56f716bc53e30f96d45f2e638ebd52f7edabf13f46"
+    }
+  }
+}

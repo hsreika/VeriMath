@@ -708,3 +708,15 @@ True
 >>> verify("0", "0^-3").status
 'inconclusive'
 ~~~
+
+### Inclusive inequality signs
+
+RC57 accepts the slanted forms of ≤ and ≥ in Unicode and TeX. The endpoint belongs to the solution set.
+
+~~~pycon
+>>> from verimath import verify
+>>> verify(r"-1 \leqslant x < 4", "[-1,4)").equivalent
+True
+>>> verify("x ⩾ 3/2", "x > 3/2").equivalent
+False
+~~~

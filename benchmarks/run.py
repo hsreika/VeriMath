@@ -13,12 +13,47 @@ import statistics
 import subprocess
 import sys
 import tracemalloc
-from importlib.metadata import version
+from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 from time import perf_counter_ns as now
 from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
+ENGINES = ("verimath", "math-verify", "mathhook", "sympy", "fraction", "texform")
+
+
+def contract_report():
+    """Compare the installed verifier with the checkout's labelled public fixtures."""
+    from verimath import Verifier
+
+    @functools.lru_cache(maxsize=32)
+    def grader(extraction, choices):
+        return Verifier(extraction=extraction, choices=choices) if choices else Verifier(extraction=extraction)
+
+    reports = {}
+    for name in ("contract", "completions", "answer-headings"):
+        content = (ROOT / "fixtures" / f"{name}.json").read_text(encoding="utf-8").encode("utf-8")
+        counts = collections.Counter()
+        outcomes = {key: collections.Counter() for key in ("match", "different", "ungraded")}
+        decision = {True: "match", False: "different", None: "ungraded"}
+        differences = []
+        for index, row in enumerate(json.loads(content)):
+            if name == "contract":
+                labels = [("completion" if row["completion"] else "strict", row["status"])]
+            else:
+                labels = [(mode, row[mode]) for mode in ("completion", "final_line")]
+            for mode, label in labels:
+                result = grader(mode, row.get("choices")).verify(row["expected"], row["actual"])
+                actual = result.status if name == "contract" else result.equivalent
+                expected = {"equivalent": True, "not_equivalent": False}.get(label) if name == "contract" else label
+                outcomes[decision[expected]][decision[result.equivalent]] += 1
+                counts[result.status] += 1
+                if actual != label:
+                    differences.append({"case": row.get("id", index), "mode": mode,
+                                        "label": label, "observed": actual})
+        reports[name] = {"sha256": hashlib.sha256(content).hexdigest(), "checks": sum(counts.values()),
+                         "statuses": counts, "expected_by_observed": outcomes, "differences": differences}
+    return reports
 
 
 def corpus():
@@ -34,6 +69,10 @@ def corpus():
     row("relation", "x<2", "x<=2", False)
     row("relation", "1<x<3", "1<x<3<5", True)
     row("relation", "3=4", "1=1", False)
+    row("slanted_inequality", r"x \geqslant -2", r"-2 \leq x", True)
+    row("slanted_inequality", r"-1 \leqslant x<4", r"-1<x<4", False)
+    row("slanted_inequality", "3/2 ⩽ x", "x ⩾ 3/2", True)
+    row("slanted_inequality", "x ⩾ 3/2", "x>3/2", False)
     row("absolute_value", "|x|<1", "-1<x<1", True)
     row("absolute_value", "|2*x-1|<=3", "-1<=x<=2", True)
     row("absolute_value", "|x|<2", "-2<=x<=2", False)
@@ -68,7 +107,7 @@ def checked_batch(fn, truth, repeats):
 
 def adapter(engine, cache):
     """Return prepare, verify-prepared-candidate, eligible groups."""
-    groups = {"fraction", "polynomial", "relation", "absolute_value", "completion", "malformed"}
+    groups = {"fraction", "polynomial", "relation", "slanted_inequality", "absolute_value", "completion", "malformed"}
     if engine == "verimath":
         from verimath import Verifier
         v = Verifier(cache_size=0, completion=True)
@@ -212,7 +251,7 @@ def run(engine, rounds):
     result["warm_candidate_with_prepared_ref"] = stats([classify(None,grade,ref,b)[0] for _ in range(32)])
     tracemalloc.start()
     for _,a,b,truth in eligible:
-        classify(truth, grade, prepare(a), b)
+        classify(truth, pair, a, b)
     result["python_traced_peak_bytes_one_sweep"] = tracemalloc.get_traced_memory()[1]
     tracemalloc.stop()
     if engine == "verimath":
@@ -251,11 +290,17 @@ def run(engine, rounds):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--worker")
+    parser.add_argument("--engine", action="append", choices=ENGINES,
+                        help="run one engine (repeatable). The default runs all six")
+    parser.add_argument("--check-contract", action="store_true",
+                        help="check the installed VeriMath package against the checkout's labelled fixtures; exit 1 on disagreement")
     parser.add_argument("--rounds", type=int, default=5)
     parser.add_argument("--math-verify-src", action="append", type=Path, default=[])
     parser.add_argument("--wheel", type=Path, help="check the installed native module against this VeriMath wheel")
     parser.add_argument("--output", type=Path, default=ROOT/"benchmarks"/"results.json")
     opts = parser.parse_args()
+    if opts.rounds < 1:
+        parser.error("--rounds must be positive")
     if opts.worker:
         data = run(opts.worker, opts.rounds)
         if opts.worker.startswith("math-verify@"):
@@ -263,16 +308,25 @@ def main():
             assert Path(sys.modules["math_verify"].__file__).resolve().is_relative_to(checkout)
         print(json.dumps(data))
         return
-    cases = [(name, None) for name in ["verimath", "math-verify", "mathhook", "sympy", "fraction", "texform"]]
+    selected = dict.fromkeys(opts.engine or ENGINES)
+    if opts.check_contract and "verimath" not in selected:
+        parser.error("--check-contract requires the verimath engine")
+    cases = [(name, None) for name in selected]
     for path in opts.math_verify_src:
         rev = subprocess.check_output(["git","-C",str(path),"rev-parse","HEAD"],text=True).strip()
         cases.append(("math-verify@" + rev, str((path/"src").resolve())))
     result = {"platform": platform.platform(), "cpu": platform.processor(), "logical_cpus": os.cpu_count(),
               "python": sys.version,
               "host_rustc": subprocess.check_output(["rustc","-Vv"], text=True).strip() if shutil.which("rustc") else None,
-              "packages": {p: version(p) for p in ["verimath","math-verify","latex2sympy2-extended","antlr4-python3-runtime","sympy","mathhook","texform","maturin","psutil"]},
+              "packages": {},
               "rounds": opts.rounds,
               "corpus_sha256": hashlib.sha256(json.dumps(corpus()).encode()).hexdigest(), "runs": {}}
+    for package in ("verimath", "math-verify", "latex2sympy2-extended", "antlr4-python3-runtime",
+                    "sympy", "mathhook", "texform", "maturin", "psutil"):
+        try:
+            result["packages"][package] = version(package)
+        except PackageNotFoundError:
+            pass  # An unselected engine need not be installed.
     if opts.wheel:
         from verimath import _native
         module = Path(_native.__file__)
@@ -292,7 +346,14 @@ def main():
         print(f"{name}: {batch['median_us']/1000:.3f} ms for {batch['pairs']} ordered pairs"
               if batch else f"{name}: finished", flush=True)
         opts.output.write_text(json.dumps(result,indent=2)+"\n", encoding="utf-8")
+    if opts.check_contract:
+        result["contract"] = reports = contract_report()
+        opts.output.write_text(json.dumps(result, indent=2)+"\n", encoding="utf-8")
+        checks = sum(r["checks"] for r in reports.values())
+        differences = sum(len(r["differences"]) for r in reports.values())
+        print(f"Contract: {checks} checks, {differences} differences")
+        return int(differences != 0)
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

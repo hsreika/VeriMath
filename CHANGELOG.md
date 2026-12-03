@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0 RC57 (source)
+
+- Read slanted inclusive inequalities in Unicode and TeX. A terminal box used as one side of a slanted comparison now goes to review. [Field replay and endpoint checks](benchmarks/slanted-relations.md)
+
 ## 0.1.0 RC56 (source)
 
 - Grade signed integer powers and scientific notation in explicit units. For example, `5 × 10^(-3) mm` equals five micrometers. [Examples](docs/python.md#grading-powers-of-ten) · [Dataset checks and recording](benchmarks/signed-powers.md)

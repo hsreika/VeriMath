@@ -13,8 +13,10 @@ const TEX_INFIX: &[(&str, Kind<'static>)] = &[
     (r"\times", Kind::Mul),
     (r"\le", Kind::Relation(Op::Le)),
     (r"\leq", Kind::Relation(Op::Le)),
+    (r"\leqslant", Kind::Relation(Op::Le)),
     (r"\ge", Kind::Relation(Op::Ge)),
     (r"\geq", Kind::Relation(Op::Ge)),
+    (r"\geqslant", Kind::Relation(Op::Ge)),
     (r"\ne", Kind::Relation(Op::Ne)),
     (r"\neq", Kind::Relation(Op::Ne)),
     (r"\cup", Kind::Union),
@@ -215,8 +217,8 @@ fn lex<'a>(
                             '=' => Relation(Op::Eq),
                             '<' => Relation(Op::Lt),
                             '>' => Relation(Op::Gt),
-                            '≤' => Relation(Op::Le),
-                            '≥' => Relation(Op::Ge),
+                            '≤' | '⩽' => Relation(Op::Le),
+                            '≥' | '⩾' => Relation(Op::Ge),
                             '≠' => Relation(Op::Ne),
                             _ => {
                                 return Err(Fault::unsupported(

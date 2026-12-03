@@ -511,8 +511,8 @@ fn boxed_completion<'a>(
     // A terminal TeX control word or a mathematical operator can apply
     // to the box even if the evaluator does not implement that operation.
     if before.ends_with([
-        '+', '-', '−', '*', '×', '/', '^', '<', '>', '=', '≤', '≥', '≠', '(', '{', '|', '∈', '∪',
-        '[',
+        '+', '-', '−', '*', '×', '/', '^', '<', '>', '=', '≤', '≥', '⩽', '⩾', '≠', '(', '{', '|',
+        '∈', '∪', '[',
     ]) || before.ends_with("sqrt")
         || before.ends_with('π')
         || before

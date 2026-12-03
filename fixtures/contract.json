@@ -670,5 +670,33 @@
     "status": "not_equivalent",
     "reason": "the submitted power of ten is four orders of magnitude too small",
     "completion": true
+  },
+  {
+    "expected": "-1 \\leqslant x < 4",
+    "actual": "[-1,4)",
+    "status": "equivalent",
+    "reason": "the slanted inequality includes the left endpoint of the interval",
+    "completion": false
+  },
+  {
+    "expected": "x \\geqslant 3/2",
+    "actual": "x > 3/2",
+    "status": "not_equivalent",
+    "reason": "at x = 3/2 only the weak inequality holds",
+    "completion": false
+  },
+  {
+    "expected": "x ⩾ 1",
+    "actual": "1 ⩽ x",
+    "status": "equivalent",
+    "reason": "reversing the operands reverses the slanted comparison",
+    "completion": false
+  },
+  {
+    "expected": "3",
+    "actual": "2 ⩽ \\boxed{3}",
+    "status": "inconclusive",
+    "reason": "the boxed operand is part of a comparison",
+    "completion": true
   }
 ]

@@ -1,5 +1,29 @@
 # VeriMath benchmarks
 
+## Run the benchmark suite
+
+From a checkout, use CPython 3.12 with VeriMath installed. The short run uses the installed wheel, the checkout’s labelled fixtures and Python’s standard-library fraction reader. Its only additional dependency is psutil.
+
+~~~sh
+python -m pip install psutil==7.2.2
+python benchmarks/run.py --engine verimath --engine fraction --rounds 12 --check-contract --output benchmark.json
+~~~
+
+The JSON records the package versions, machine, fixture hashes, cold initialization, median and p95 latency, cached and uncached grading, peak process memory, and batch throughput at one to eight workers. Each contract table gives the expected outcome by row and the observed outcome by column. Read the **different → match** and **ungraded → match** cells to find wrong credit and unexpected credit. The command saves the report and exits with code 1 on a fixture disagreement. Running a public release against a newer checkout can reveal features and fixes added since that release. Timings depend on the machine and have no pass threshold.
+
+| What you want to measure | Workload and instructions |
+| --- | --- |
+| Compare engines on exact math | Install the [benchmark dependencies](requirements.txt) and omit both `--engine` arguments to run VeriMath, Math-Verify, MathHook, SymPy, Fraction and TeXForm. TeXForm measures parsing only. [Pinned source comparisons and methods](#reproduce) |
+| Check wrong credit, coverage and abstentions on real answers | [Labelled GSM8K model responses](gsm8k.md#reproduce) · [Inequality replay and endpoint checks](slanted-relations.md) · [Audit disagreements with dataset keys](rational-key-review.md) |
+| Measure throughput, memory and worker scaling | [Native versus Python JSONL batches](parallel-jsonl.md) · [Streaming datasets](stream.md) · [Native allocations](../benches/allocations.rs) |
+| Measure installation and browser startup | [Time to first verdict](#time-to-first-verdict) · [Browser versus native grading](browser-grading.md) |
+
+The full Windows run includes two pinned Math-Verify source checkouts. The two reports use the same labelled fixtures. [RC57 full results](rc57-suite.json) · [RC54 public wheel](rc54-suite.json)
+
+## Measured changes
+
+RC57 correctly graded 28 additional original inequality responses and sent a boxed operand in a slanted comparison to review. [Endpoint calculations, full replay and recording](slanted-relations.md)
+
 RC56 recovered four exact comparisons on original OpenR1 responses written with negative exponents. On 25 numerical AQuA options, a specialized Python fraction reader was faster. [Calculations, timings and recording](signed-powers.md)
 
 RC55 reduced median grading time for a degree-32 difference of squares from 225.25 to 18.28 µs. The 144-pair Khan Academy comparison suite went from 500 to 420 µs per sweep. [Workloads, limits and recording](literal-coefficients.md#cost-of-sparse-polynomial-products)

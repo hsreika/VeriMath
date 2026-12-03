@@ -112,6 +112,18 @@ jobs:
         if: endsWith(matrix.python, 't')
         run: python -IWerror::RuntimeWarning -c "import sys; assert not sys._is_gil_enabled(); import verimath; assert not sys._is_gil_enabled()"
       - run: python -m pytest -q tests
+      - name: Benchmark the installed wheel and compare labelled grading outcomes
+        if: matrix.os == 'ubuntu-latest' && matrix.python == '3.13'
+        run: |
+          python -m pip install psutil==7.2.2
+          python benchmarks/run.py --engine verimath --engine fraction --check-contract --output "$RUNNER_TEMP/benchmark.json"
+      - name: Save the benchmark measurements
+        if: always() && matrix.os == 'ubuntu-latest' && matrix.python == '3.13'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: ${{ runner.temp }}/benchmark.json
+          archive: false
+          if-no-files-found: ignore
       - name: Run each Python guide example independently on the built wheel
         run: python -I -X utf8 tests/check_python_guide.py
       - name: Import and grade an OpenR1 Parquet shard

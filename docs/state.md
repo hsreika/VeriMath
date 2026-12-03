@@ -4,6 +4,8 @@
 
 RC54 is available for Python, the standalone CLI, Node.js and browsers. The release includes both veRL callback files. [Release downloads](https://github.com/hsreika/VeriMath/releases/tag/v0.1.0-rc.54)
 
+RC57 adds slanted inequality signs and checks the endpoints on newly graded OpenR1 answers. The scalar benchmark can now run with a selected engine and report disagreements against the checkout’s labelled fixtures. [Field results](../benchmarks/slanted-relations.md) · [Benchmark suite](../benchmarks/README.md#run-the-benchmark-suite)
+
 RC56 reads signed integer exponents. On 68,505 OpenR1 responses, it added four decisions and preserved all 33,411 earlier decisions. An independent ratio calculation also identified an incorrect AQuA choice key. [Calculations, performance and recording](../benchmarks/signed-powers.md)
 
 The RC55 source build skips arithmetic on zero polynomial coefficients. It took 18.28 µs to grade a degree-32 difference of squares and reproduced RC54’s full verdict records on 68,505 OpenR1 responses. [Benchmark and recording](../benchmarks/literal-coefficients.md#cost-of-sparse-polynomial-products)

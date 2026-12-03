@@ -2,6 +2,8 @@
 
 VeriMath compares mathematical answers using exact arithmetic in Rust. Use it to grade model responses or audit an answer key. Each result distinguishes a match, a mathematical difference, and an answer that needs review.
 
+Try a fraction or paste a worked answer without installing Python. Download the HTML checker and open it in your browser. To edit and run Python examples online, open the notebook in Colab. [Download the offline checker](https://github.com/hsreika/VeriMath/releases/download/v0.1.0-rc.54/verimath-checker.html) · [Open the notebook](https://colab.research.google.com/github/hsreika/VeriMath/blob/main/examples/quickstart.ipynb)
+
 ## Get your first verdict
 
 In your Python environment, install the public RC54 wheel and grade a fraction. The download is available without signing in. [Set up an environment or add a project dependency](docs/install.md) · [Supported platforms and builds](#choose-a-build)
@@ -110,6 +112,8 @@ For the source build, clone the repository and run `python -m pip install .` wit
 | Inspect AI | Add the `verimath/math_answer` scorer to a saved evaluation log. [Install and rescore](docs/inspect.md) | RC54 with the `inspect` extra |
 
 ## Field results
+
+Run the benchmark on your installed version to compare labelled grading outcomes, latency and throughput. The same guide links the dataset replays, memory measurements and competitor runs. [Run the benchmark suite](benchmarks/README.md#run-the-benchmark-suite)
 
 The RC51 wheel took 0.336 ms to grade 128 short fraction and polynomial pairs through a Python loop, compared with 69.432 ms for Math-Verify 0.9.0 on the same workload. RC51 can award credit when a nonbreaking space hides a conflicting final answer. RC52 introduced the fix. [Benchmarks, limitations and recordings](benchmarks/rc51-comparison.md)
 

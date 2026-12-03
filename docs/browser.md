@@ -4,6 +4,8 @@ Download the RC54 HTML checker and open it directly in your browser. It includes
 
 Choose **Angle conversion**. With degrees as the reference unit, the checker accepts `(pi/3) rad` for `60°`. Remove `rad` and choose **Check answer**. The verdict becomes **Needs review** because this question requires an explicit unit. Choose **View result JSON** to inspect the reason and diagnostic location. **Different** means the engine established a mismatch.
 
+For inequality exercises on RC54, use ≤ or ≥. The released checker can give a scalar key credit for a boxed operand in `2 ⩽ \boxed{3}`. The RC57 source build sends that response to review and reads the slanted signs in complete inequalities. [Examples and playback](../benchmarks/slanted-relations.md)
+
 ![Offline grading of a fraction, a different choice, conflicting declarations and angle answers with and without a unit](../examples/browser-checker.gif)
 
 ## Use the grader in a web application
