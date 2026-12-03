@@ -105,6 +105,13 @@ jobs:
         run: |
           python -m pip install "datasets==5.2.0"
           python -m pytest -q tests/test_hf_datasets.py
+      - name: Grade alternative keys with the public wheel and standalone adapter
+        if: (matrix.os == 'ubuntu-latest' && matrix.python == '3.10') || (matrix.os == 'windows-latest' && matrix.python == '3.13')
+        env:
+          PYTHONPATH: ${{ runner.temp }}/verimath-public-dataset
+        run: |
+          python -m pip install --no-index -f https://github.com/hsreika/VeriMath/releases/expanded_assets/v0.1.0-rc.33 --target "${{ runner.temp }}/verimath-public-dataset" verimath==0.1.0rc33
+          python benchmarks/dataset_alternatives.py --check-public
       - name: Verify public installs with pip, uvx and project lockfiles
         if: matrix.python == '3.10' || endsWith(matrix.python, 't')
         run: |

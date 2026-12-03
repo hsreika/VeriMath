@@ -63,6 +63,43 @@ def test_multiprocess_keeps_reordered_rows_and_format():
     assert view.format["columns"] == ["id"]
 
 
+def test_alternative_keys_keep_source_positions_and_arrow_types(tmp_path):
+    raw = datasets.Dataset.from_dict({
+        "id": [10, 20, 30, 40], "keys": [["0", "3"], ["0", "x<1"], ["3", "x/x"], ["2", "2"]],
+        "answer": ["3", "1", "3", "2"],
+    })
+    raw.save_to_disk(tmp_path / "source")
+    view = datasets.load_from_disk(tmp_path / "source").select([2, 0, 3, 1, 0]).with_format("arrow", columns=["id"])
+    options = dict(expected="keys", actual="answer", alternatives=True, column="grade", batch_size=1, num_proc=2)
+    result = grade_dataset(view, **options)
+    assert result.format["columns"] == ["id", "grade"]
+    assert result.features["grade"]["reference_index"] == datasets.Value("int64")
+    rows = result[:].to_pylist()
+    assert [r["id"] for r in rows] == [30, 10, 40, 20, 10]
+    assert [(r["grade"]["reference_index"], r["grade"]["status"]) for r in rows] == [
+        (2, "unsupported_expression"), (2, "equivalent"), (1, "equivalent"),
+        (2, "inconclusive"), (2, "equivalent")]
+    assert rows[0]["grade"]["side"] == "expected" and rows[0]["grade"]["offset"] == 1
+    assert grade_dataset(view, **options).cache_files == result.cache_files
+    result.save_to_disk(tmp_path / "graded")
+    assert datasets.load_from_disk(tmp_path / "graded")[:].to_pylist() == rows
+
+
+def test_alternatives_require_explicit_lists_and_report_the_source_row():
+    for bad, error, reason in [([], ValueError, "1 to 64"), (["1"] * 65, ValueError, "1 to 64"),
+                               ([None], TypeError, "reference 1"), (None, TypeError, "list or tuple")]:
+        raw = datasets.Dataset.from_dict({"expected": [["1"], bad], "actual": ["1", "2"]})
+        with pytest.raises(error, match=f"dataset index 1: .*{reason}"):
+            grade_dataset(raw, alternatives=True, batch_size=1)
+    raw = datasets.Dataset.from_dict({"expected": [["1"]], "actual": ["1"]})
+    with pytest.raises(TypeError, match="index 0 must be text"):
+        grade_dataset(raw)
+    with pytest.raises(TypeError, match="alternatives must be a boolean"):
+        grade_dataset(raw, alternatives="false")
+    blank = grade_dataset(raw.select([]), alternatives=True)
+    assert blank.features["verdict"]["reference_index"] == datasets.Value("int64") and len(blank) == 0
+
+
 def _grade_shared_input(path, barrier, index):
     source = datasets.load_from_disk(path / "source")
     try:

@@ -108,7 +108,7 @@ To install the source build, check out this repository and run `python -m pip in
 | Tool | How to use it | Build |
 | --- | --- | --- |
 | Polars | Find repeated multiple-choice questions whose keys point to different option text after shuffling. [Review answer keys in Parquet files](benchmarks/choice-key-review.md#run-the-review) | Public RC33 and the example script |
-| Hugging Face Datasets | Grade two text columns and keep each verdict with its row. Repeat runs can reuse the saved grades. [Grade a dataset split](docs/huggingface-datasets.md) | RC41 with the `datasets` extra, or public RC33 with the adapter file |
+| Hugging Face Datasets | Grade a dataset split, keep the selected key for questions with several accepted answers, and reuse saved grades. [Grade a dataset split](docs/huggingface-datasets.md) | Public RC33 with the adapter file, or the `datasets` extra (RC41 for text keys, RC51 for alternatives) |
 | TRL | Pass `make_reward()` to `GRPOTrainer` or run a CPU step on a pretrained model’s own math answers. [Reward policies](docs/python.md#using-trl) · [Generated-answer example](docs/python.md#train-on-generated-numeric-choices) | RC33, including per-question rubric columns |
 | veRL | Grade across Ray workers with a fixed rule or per-question answer keys. Carry rewards into a CPU policy update. [Configuration and example](docs/verl.md#train-on-questions-with-different-grading-rules) | RC33 and the callback file |
 | Inspect AI | Add the `verimath/math_answer` scorer to a saved evaluation log. [Install and rescore](docs/inspect.md) | RC33 with the `inspect` extra |

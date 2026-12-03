@@ -27,6 +27,8 @@ Two independent jobs also tried to grade 20,000 rows into the same empty cache. 
 
 ## Reproduce
 
+For the alternative-key replay, see [Several accepted answers](#several-accepted-answers).
+
 Install the checkout with `python -m pip install ".[datasets]"`. Install public RC33 and `datasets==5.2.0` into another environment. Place the two pinned GSM8K JSONL files in one directory and download the pinned AQuA test split. The driver verifies all three input hashes. [GSM8K input downloads](gsm8k.md#reproduce) · [AQuA input](https://huggingface.co/datasets/deepmind/aqua_rat/resolve/33301c6a050c96af81f63cad5562cb5363e88971/raw/test-00000-of-00001.parquet) · [Public wheel installation](../README.md#get-your-first-verdict)
 
 ~~~sh
@@ -34,3 +36,23 @@ python benchmarks/dataset_map.py path/to/gsm8k path/to/aqua-test.parquet --publi
 ~~~
 
 The JSON includes every timing sample, both sets of AQuA counts, the GSM8K diagnostic digest and the files opened in the version comparison. [Benchmark driver](dataset_map.py)
+
+## Several accepted answers
+
+The RC51 adapter and the same standalone file on public RC33 graded both original OpenR1 responses to a box-dimensions problem. One response ends in 22 and one in 94. Both areas satisfy the positive-integer constraints. With `["22","94"]` as the reviewed keys, the Arrow verdicts identify references 1 and 2 respectively. [Calculation and source data](accepted-answers.md) · [Recording](../examples/dataset-alternatives.cast)
+
+On 5,573 DROP development rows with numeric annotations, we held out the last annotation as the submission and compared it to the primary key or to all earlier annotations. The first key matched on 4,778 rows. A later key matched on 244 more, and 551 had no match. An independent exact-fraction comparison checked every selected index. Both wheels also produced identical full-verdict hashes, including diagnostics. Four previously reviewed DROP questions contain conflicting annotations, so agreement here measures annotation membership. [Passage review and dataset provenance](accepted-answers.md) · [Results and hashes](dataset-alternatives-results.json)
+
+| Median for 5,573 disk-backed rows | Public RC33 with adapter file | RC51 installed adapter |
+| --- | ---: | ---: |
+| Grade using the primary key | 67.26 ms | 63.83 ms |
+| Grade using all earlier annotations | 76.98 ms | 68.96 ms |
+| Reopen previously graded alternatives | 5.78 ms | 5.91 ms |
+
+These measurements used CPython 3.12.16, Datasets 5.2.0 and PyArrow 26.0.1 on a Windows 11 Ryzen 7 7840HS. Both wheels were release-mode builds. Each method had one warm-up and eleven measured trials, rotating method order within each engine. Runs used one process and one native worker. Timings include fingerprinting, writing fresh Arrow results or opening the cache. Reading the rows, checking them and preparing the source data happened outside the timer. Cached runs checked the file path and modification time. [Measured trials](dataset-alternatives-results.json)
+
+Install the RC51 checkout with `.[datasets]` in one environment and public RC33 with `datasets==5.2.0` in another. Run from the checkout with the pinned DROP development JSON and OpenR1 shard 0. The driver verifies the original input file hashes. [Inputs](accepted-answers.md#reproduce) · [Driver](dataset_alternatives.py)
+
+~~~sh
+python benchmarks/dataset_alternatives.py drop_dataset_dev.json shard-0.parquet --public-python PATH_TO_RC33_PYTHON --output dataset-alternatives-results.json
+~~~

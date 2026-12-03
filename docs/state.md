@@ -2,6 +2,8 @@
 
 ## Current source build
 
+RC51 grades Hugging Face Dataset rows with lists of accepted answers. The standalone adapter brings the same workflow to public RC33. Both engines accepted the two valid box areas and agreed on the selected reference and diagnostic for all 5,573 numeric DROP rows. [Dataset guide](huggingface-datasets.md#grade-several-accepted-answers) · [Benchmark and recording](../benchmarks/dataset-map.md#several-accepted-answers)
+
 RC50 adds an explicit counting rubric. It graded eight previously ungraded OpenR1 responses and preserved the default output on all 33,770 replayed records, including a matrix question that used binomial notation for a column vector. [Field review, timings and recording](../benchmarks/binomial-counts.md)
 
 The public RC33 setup now covers pip requirements and shared uv projects. A clean checkout installs from the saved lock, and resolving from the configuration alone reproduces that lock. The installation check also loads a dependency from PyPI and checks a match, difference and abstention. [Setup guide](install.md) · [Benchmark and recording](../benchmarks/README.md#installing-in-a-shared-project)

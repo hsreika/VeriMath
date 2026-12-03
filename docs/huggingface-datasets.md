@@ -1,6 +1,6 @@
 # Grade a Hugging Face Dataset
 
-Use `grade_dataset` to add a verdict to every row of a dataset split. It takes two text columns and one grading rule. The result keeps row order, identifiers, source columns and the dataset's display format.
+Use `grade_dataset` to compare a column of submissions to an answer column under one grading rule. A question can have a single key or several accepted alternatives. The result keeps row order, identifiers, source columns and the dataset's display format.
 
 With Rust and a native linker installed, run this in the VeriMath checkout.
 
@@ -33,6 +33,29 @@ graded.save_to_disk("graded-aqua")
 Using this example, RC42 decides 197 of 254 test rationales. RC33 with the standalone adapter decides 105. The later engine also recognizes endings such as `Answer D` and `The correct option is C.`. [Comparison and coverage](../benchmarks/choice-records.md)
 
 By default the inputs are `expected` and `actual`, and the new column is `verdict`. Use `column="grade"` to choose another unused name. Each verdict contains `status`, `equivalent`, `message`, `side`, `offset` and `witness`. A match gives `True`, a difference gives `False`, and a row needing review gives `None`. Check the status and diagnostic before assigning a reward. A missing input column raises an error with its name. A null or non-text value identifies the operand and its zero-based row index. [Verdict statuses and grader settings](python.md) · [Dataset card](https://huggingface.co/datasets/deepmind/aqua_rat)
+
+## Grade several accepted answers
+
+Pass `alternatives=True` when **any one** of the strings in the key column earns credit. Supply 1–64 strings per row and a single submission string. RC51 includes this option. The downloadable adapter also works with the public RC33 wheel.
+
+For example, a box problem has two valid surface areas in square centimeters. The alternatives are two acceptable answers to one question. A question asking students to give both areas would instead use one set-valued key. [Box dimensions and calculation](../benchmarks/metric-area.md#a-single-key-misses-a-possible-area)
+
+~~~python
+from datasets import Dataset
+from verimath.hf_datasets import grade_dataset
+
+rows = Dataset.from_dict({
+    "accepted": [["22", "94"]] * 3,
+    "response": ["Final answer: 22", "Final answer: 94", "Final answer: 95"],
+})
+graded = grade_dataset(
+    rows, expected="accepted", actual="response", alternatives=True, completion=True,
+)
+print([(v["reference_index"], v["equivalent"]) for v in graded["verdict"]])
+# [(1, True), (2, True), (1, False)]
+~~~
+
+`reference_index` starts at one. The grader validates all keys before awarding credit. A malformed key yields an ungraded verdict with its index and a diagnostic on the expected side. If no key matches, the first undecided comparison takes precedence over a mismatch. Empty lists and non-text list members are dataset format errors and identify the zero-based input row. `num_proc` can distribute list-valued rows across map processes. [Key-selection policy](python.md#reusing-several-accepted-answers) · [Dataset replay and recording](../benchmarks/dataset-map.md#several-accepted-answers)
 
 ## Review the source keys
 
