@@ -111,6 +111,8 @@ With `answer_type="count"`, `\binom{n}{k}`, `\dbinom{n}{k}` and `\tbinom{n}{k}` 
 
 The ordinary mathematical rubric leaves all three TeX commands ungraded because a vertical pair can also be a column vector. Choose the count rubric from the question. Each multiplication step checks the work budget, deadline and cancellation flag. Symmetry bounds the number of steps by the smaller of `k` and `n−k`. The bit budget also bounds the intermediate coefficients. [Counting examples](python.md#grading-counts)
 
+The count rule also accepts one postfix `!` on a numerical operand. The operand must evaluate to a nonnegative integer. Zero factorial and one factorial equal one. The factorial binds before powers and unary signs, so `3!^2` means 36. Use parentheses for `(3^2)!` or `(3!)!`. Double factorial notation, variable operands and gamma-function extensions are outside this rule. Each multiplication consumes work and checks the integer bit limit. In a completion or a marked final line, put a terminal factorial inside math delimiters or a box so that sentence punctuation is unambiguous. [Factorial examples](python.md#grading-factorials)
+
 ### Mixed numbers
 
 Use `mixed_number` for schoolbook answers that allow a whole number followed by a proper fraction. In `-2 1/3` the leading sign applies to the entire value, giving `-7/3`. A mixed numeral must fill the extracted answer on one line. Its three components are unsigned decimal integers with `0 < numerator < denominator`. The whole part may be zero. Separate the whole part from a slash fraction with spaces or tabs. Braced TeX fractions (`\frac`, `\dfrac` and `\tfrac`) may directly follow the whole part. A zero denominator is undefined.

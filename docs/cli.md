@@ -147,7 +147,7 @@ In the RC58 source build, use `expected_decision` when the rubric sometimes call
 
 This counts as `correct_review` and exits with code 0. If the grader awards credit, the issue is `unexpected_accept`. If it rejects the answer, the issue is `unexpected_reject`. A broken key or an execution failure still exits with code 2.
 
-Each row takes exactly one label. Use `is_correct` with a boolean, or `expected_decision` with `"equivalent"`, `"not_equivalent"` or `"review"`. You can mix the two formats on different rows. To try 19 labelled examples, run `python -m verimath check-labels examples/grading-rubrics.jsonl` from a source checkout. [Examples and grading rationales](../examples/grading-rubrics.jsonl) · [Recorded demonstration and results](../benchmarks/check-labels.md#when-review-is-the-expected-decision)
+Each row takes exactly one label. Use `is_correct` with a boolean, or `expected_decision` with `"equivalent"`, `"not_equivalent"` or `"review"`. You can mix the two formats on different rows. To try the labelled examples, run `python -m verimath check-labels examples/grading-rubrics.jsonl` from a source checkout. [Examples and grading rationales](../examples/grading-rubrics.jsonl) · [Recorded demonstration and results](../benchmarks/check-labels.md#when-review-is-the-expected-decision)
 
 ## Absolute error for a numerical question
 

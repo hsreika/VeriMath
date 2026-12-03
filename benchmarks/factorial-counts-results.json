@@ -1,0 +1,246 @@
+{
+  "python": "3.12.16",
+  "platform": "Windows-11-10.0.26200-SP0",
+  "cpu": "AMD64 Family 25 Model 116 Stepping 1, AuthenticAMD",
+  "packages": {
+    "verimath": "0.1.0rc58",
+    "sympy": "1.14.0",
+    "antlr4-python3-runtime": "4.11.1",
+    "pyarrow": "20.0.0"
+  },
+  "baseline_version": "0.1.0rc57",
+  "parquet_sha256": {
+    "0": "fc09ca74674fdb9b2586b562ec494b94a80b90a899e3550492b952a213e7e7aa",
+    "1": "9c3aa4f99ccc3c3a9a3ca7e9da5d88335fc4a062e1f2972d9099b7cacf56b7ea",
+    "19": "578fa30d9685b7781904305c3c4f122e86f2ac4e9a9408cb72b6e08c0f53eaa8"
+  },
+  "cases": [
+    {
+      "shard": 0,
+      "row": 3478,
+      "uuid": "2e11dc4c-20ab-580d-b3d6-a9cf2b952a9a",
+      "generation": 0,
+      "count": 10321920,
+      "submission": "10321920",
+      "value": 10321920,
+      "baseline_status": "unsupported_expression",
+      "candidate_status": "equivalent"
+    },
+    {
+      "shard": 0,
+      "row": 3478,
+      "uuid": "2e11dc4c-20ab-580d-b3d6-a9cf2b952a9a",
+      "generation": 1,
+      "count": 10321920,
+      "submission": "10321920",
+      "value": 10321920,
+      "baseline_status": "unsupported_expression",
+      "candidate_status": "equivalent"
+    },
+    {
+      "shard": 0,
+      "row": 5962,
+      "uuid": "48c8df26-04b1-5815-98ea-49d8b6ad01b2",
+      "generation": 0,
+      "count": 3251404800,
+      "submission": "2^{7} \\cdot (7!)^{2}",
+      "value": 3251404800,
+      "baseline_status": "unsupported_expression",
+      "candidate_status": "equivalent"
+    },
+    {
+      "shard": 0,
+      "row": 5962,
+      "uuid": "48c8df26-04b1-5815-98ea-49d8b6ad01b2",
+      "generation": 1,
+      "count": 3251404800,
+      "submission": "2^{7} \\cdot (7!)^{2}",
+      "value": 3251404800,
+      "baseline_status": "unsupported_expression",
+      "candidate_status": "equivalent"
+    },
+    {
+      "shard": 1,
+      "row": 1044,
+      "uuid": "9edc51c7-363c-58b9-8d27-7ee6688f9d2d",
+      "generation": 0,
+      "count": 6096384000,
+      "submission": "5 \\times 10! \\times 4!",
+      "value": 435456000,
+      "baseline_status": "unsupported_expression",
+      "candidate_status": "not_equivalent"
+    },
+    {
+      "shard": 1,
+      "row": 1044,
+      "uuid": "9edc51c7-363c-58b9-8d27-7ee6688f9d2d",
+      "generation": 1,
+      "count": 6096384000,
+      "submission": "70 \\times 10! \\times 4!",
+      "value": 6096384000,
+      "baseline_status": "unsupported_expression",
+      "candidate_status": "equivalent"
+    },
+    {
+      "shard": 1,
+      "row": 3391,
+      "uuid": "d4566698-de95-5d96-80f8-2f80a8ec31d2",
+      "generation": 0,
+      "count": 1710012252724199424000000,
+      "submission": "(15!)^2",
+      "value": 1710012252724199424000000,
+      "baseline_status": "unsupported_expression",
+      "candidate_status": "equivalent"
+    },
+    {
+      "shard": 1,
+      "row": 3391,
+      "uuid": "d4566698-de95-5d96-80f8-2f80a8ec31d2",
+      "generation": 1,
+      "count": 1710012252724199424000000,
+      "submission": "(15!)^2",
+      "value": 1710012252724199424000000,
+      "baseline_status": "unsupported_expression",
+      "candidate_status": "equivalent"
+    },
+    {
+      "shard": 19,
+      "row": 28,
+      "uuid": "c6352c1f-5552-50e4-b0f2-a9466fbb1522",
+      "generation": 0,
+      "count": 720,
+      "submission": "6!",
+      "value": 720,
+      "baseline_status": "unsupported_expression",
+      "candidate_status": "equivalent"
+    },
+    {
+      "shard": 19,
+      "row": 28,
+      "uuid": "c6352c1f-5552-50e4-b0f2-a9466fbb1522",
+      "generation": 1,
+      "count": 720,
+      "submission": "720",
+      "value": 720,
+      "baseline_status": "unsupported_expression",
+      "candidate_status": "equivalent"
+    },
+    {
+      "shard": 19,
+      "row": 1505,
+      "uuid": "5a3ee305-dbeb-5d4e-8668-6610fec5ac8a",
+      "generation": 0,
+      "count": 86400,
+      "submission": "86400",
+      "value": 86400,
+      "baseline_status": "unsupported_expression",
+      "candidate_status": "equivalent"
+    },
+    {
+      "shard": 19,
+      "row": 1505,
+      "uuid": "5a3ee305-dbeb-5d4e-8668-6610fec5ac8a",
+      "generation": 1,
+      "count": 86400,
+      "submission": "86400",
+      "value": 86400,
+      "baseline_status": "unsupported_expression",
+      "candidate_status": "equivalent"
+    },
+    {
+      "shard": 19,
+      "row": 2833,
+      "uuid": "690eeb4d-c8fe-58a0-88eb-fa80168f42ab",
+      "generation": 0,
+      "count": 1296,
+      "submission": "1296",
+      "value": 1296,
+      "baseline_status": "unsupported_expression",
+      "candidate_status": "equivalent"
+    },
+    {
+      "shard": 19,
+      "row": 2833,
+      "uuid": "690eeb4d-c8fe-58a0-88eb-fa80168f42ab",
+      "generation": 1,
+      "count": 1296,
+      "submission": "1296",
+      "value": 1296,
+      "baseline_status": "unsupported_expression",
+      "candidate_status": "equivalent"
+    },
+    {
+      "shard": 19,
+      "row": 3739,
+      "uuid": "c4e94424-19a4-5569-88c5-c4a1486dc770",
+      "generation": 0,
+      "count": 907200,
+      "submission": "1260000",
+      "value": 1260000,
+      "baseline_status": "unsupported_expression",
+      "candidate_status": "not_equivalent"
+    },
+    {
+      "shard": 19,
+      "row": 3739,
+      "uuid": "c4e94424-19a4-5569-88c5-c4a1486dc770",
+      "generation": 1,
+      "count": 907200,
+      "submission": "907200",
+      "value": 907200,
+      "baseline_status": "unsupported_expression",
+      "candidate_status": "equivalent"
+    }
+  ],
+  "timings": {
+    "verimath": {
+      "median_us": 5.73653125,
+      "trial_mean_us": [
+        5.50675,
+        5.31690625,
+        5.73653125,
+        6.41675,
+        5.88796875,
+        5.57734375,
+        6.4264375,
+        6.08409375,
+        5.55059375,
+        5.46375,
+        5.88709375
+      ]
+    },
+    "sympy_antlr": {
+      "median_us": 10433.34375,
+      "trial_mean_us": [
+        9038.39375,
+        9332.0125,
+        10433.34375,
+        10366.284375,
+        12138.65625,
+        12843.965625,
+        13034.603125,
+        14793.50625,
+        10172.5625,
+        10226.278125,
+        10576.015625
+      ]
+    }
+  },
+  "original_rubric_replay": {
+    "0": {
+      "rows": 22809,
+      "input_sha256": "c5f550b63ac0f650c0b456218736e0789b7743c144ec33df8ffe3a2738eaa252",
+      "verdict_sha256": "5849f621ac6c6f98a9a67f36fc5ab50b3fbf8f1d8118661455036e838a355923"
+    },
+    "1": {
+      "rows": 22826,
+      "input_sha256": "f7a5fed5324b8327a1630cdb9e14b2326d494fec17530c24c00046c16f87ce59",
+      "verdict_sha256": "085abf9eeb7957199b1329c73649625dd99de9796282260d6cc71787c04e6b65"
+    },
+    "19": {
+      "rows": 22870,
+      "input_sha256": "5d84a5b66d13451f61cffbc14df53090b8040b4071831f4fed58da1218bcf326",
+      "verdict_sha256": "f358902add5df526821eba56f716bc53e30f96d45f2e638ebd52f7edabf13f46"
+    }
+  }
+}

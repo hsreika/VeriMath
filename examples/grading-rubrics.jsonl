@@ -17,3 +17,7 @@
 {"id":"ambiguous-choice","expected":"B","actual":"B or C","choices":"ABC","expected_decision":"review","reason":"The student named two options on a single-choice question."}
 {"id":"multiple-answer-lines","expected":"8","actual":"work\n#### 7\nA: 8","extraction":"gsm8k","expected_decision":"review","reason":"The response declares competing answers."}
 {"id":"marked-decimal","expected":"#### 1200","actual":"work\nA: +1,200.00","extraction":"gsm8k","expected_decision":"equivalent","reason":"Place-value grouping and decimal zeros preserve the integer."}
+{"id":"lift-groups","expected":"10!/4","actual":"907200","answer_type":"count","expected_decision":"equivalent","reason":"Choose 2, 3 and 4 passengers, then assign the groups to three distinct floors out of ten."}
+{"id":"lift-wrong-count","expected":"10!/4","actual":"1260000","answer_type":"count","expected_decision":"not_equivalent","reason":"The three groups must exit at distinct floors."}
+{"id":"factorial-in-prose","expected":"120","actual":"Final answer: 5!","extraction":"completion","answer_type":"count","expected_decision":"review","reason":"A terminal exclamation in prose can be punctuation."}
+{"id":"boxed-factor-after-factorial","expected":"2","actual":"5!\\boxed{2}","extraction":"completion","expected_decision":"review","reason":"The box is only a factor of the submitted expression."}

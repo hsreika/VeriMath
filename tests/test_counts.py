@@ -1,4 +1,4 @@
-from math import comb
+from math import comb, factorial
 
 from hypothesis import given, settings, strategies as st
 from verimath import Verifier
@@ -11,6 +11,56 @@ def test_count_matches_standard_library_and_rejects_neighbor(n, k, command):
     exact = comb(n, k)
     assert key.verify(str(exact)).equivalent is True
     assert key.verify(str(exact + 1)).equivalent is False
+
+
+def test_factorials_match_python_across_the_bit_boundary():
+    grader = Verifier(answer_type="count")
+    # Check every fitting argument, the first overflow and recovery with the same grader.
+    for n in range(172):
+        exact = factorial(n)
+        if exact.bit_length() > 1024:
+            assert grader.verify("1", f"{n}!").status == "resource_limit_exceeded"
+        else:
+            key = grader.prepare(f"{n}!")
+            assert key.verify(str(exact)).equivalent is True
+            assert key.verify(str(exact + 1)).equivalent is False
+    assert grader.verify("6", "3!").equivalent is True
+
+
+def test_factorial_precedence_domains_and_limits():
+    grader = Verifier(answer_type="count")
+    for key, answer in [("36", "3!^2"), ("40320", "(2^3)!"), ("1", "-3!+7"),
+                        ("720", "(3!)!"), ("6", "(9/3)!"), ("10", r"\frac{5!}{3!*2!}"),
+                        ("720", r"\binom{4}{2}!"), ("15", r"\binom{3!}{2}")]:
+        assert grader.verify(key, answer).equivalent is True, answer
+    for answer in ["(-2)!", "(1/2)!", "x!", "3!!", "3! !", "!3", "3\n!", "3!2!", "2^3!",
+                   "3!=2", r"3\!", "1/0!+1/0"]:
+        assert grader.verify("1", answer).equivalent is None, answer
+    assert Verifier().verify("120", "5!").equivalent is None
+    assert Verifier().verify("x!=0", "0!=x").equivalent is True
+    assert Verifier(answer_type="count", bits=8).verify("1", "6!").status == "resource_limit_exceeded"
+    assert Verifier(answer_type="count", work=50).verify("1", "80!").status == "resource_limit_exceeded"
+    huge = "9" * 70 + "!"
+    result = grader.verify("1", huge)
+    assert (result.status, result.side, result.offset) == ("resource_limit_exceeded", "actual", len(huge)-1)
+
+
+def test_factorial_in_prose_needs_unambiguous_math():
+    assert Verifier(answer_type="count").verify("3!", "6").equivalent is True
+    for mode in ["completion", "final_line"]:
+        g = Verifier(answer_type="count", extraction=mode)
+        for answer in [r"Final answer: \(3!\)", r"Final answer: \boxed{3!}", "Final answer: 3!+0"]:
+            assert g.verify("6", answer).equivalent is True
+        for key in ["3", "6"]:
+            answer = "数学\nFinal answer: 3!"
+            r = g.verify(key, answer)
+            assert (r.status, r.side, r.offset) == ("inconclusive", "actual", len(answer.encode())-1)
+            assert g.verify(key, r"Final answer: $\boxed{3}!$").equivalent is None
+    for g in [Verifier(completion=True), Verifier(answer_type="count", completion=True)]:
+        for operand in [r"5!\boxed{2}", r"(2+3)! $\boxed{2}$", r"n!!\boxed{2}"]:
+            assert g.verify("2", operand).equivalent is None, operand
+        assert g.verify("2", r"Done! \boxed{2}").equivalent is True
+        assert g.verify("2", "We first computed 5!\n" + r"\boxed{2}").equivalent is True
 
 
 def test_count_rubric_and_column_vector_ambiguity():

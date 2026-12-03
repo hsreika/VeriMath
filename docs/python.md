@@ -721,6 +721,21 @@ False
 
 ## Features in the source build
 
+### Grading factorials
+
+Use `answer_type="count"` when the question asks for a number of arrangements. In a strict math field, `5!` means 120. In prose, put a terminal factorial inside math delimiters so it is distinguishable from punctuation.
+
+~~~pycon
+>>> from verimath import Verifier
+>>> orders = Verifier(answer_type="count", completion=True)
+>>> [orders.verify("10!/4", s).equivalent for s in ("907200", "1260000")]
+[True, False]
+>>> [orders.verify("120", s).equivalent for s in ("Final answer: 5!", r"Final answer: \(5!\)")]
+[None, True]
+~~~
+
+[Factorial rules](semantics.md#counting-questions) · [Review of eight original counting questions](../benchmarks/factorial-counts.md)
+
 ### Grading volumes
 
 RC58 accepts cubic metric units and converts them to litres exactly. Declare the unit the question requests. A bare key uses that unit, and `require_unit=True` sends a bare submission to review.

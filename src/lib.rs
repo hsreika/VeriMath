@@ -202,7 +202,7 @@ enum Value {
 pub enum AnswerType {
     #[default]
     Auto,
-    /// Nonnegative integer answers, with TeX binomials interpreted as counts.
+    /// Nonnegative integer answers, including factorials and TeX binomials.
     Count,
     Interval,
     /// Exact rational answers with optional schoolbook mixed-number notation.

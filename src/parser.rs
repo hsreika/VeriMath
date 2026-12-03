@@ -1,4 +1,4 @@
-use crate::algebra::{Poly, Q, binomial, checked, decimal};
+use crate::algebra::{Poly, Q, binomial, checked, decimal, factorial};
 use crate::choice;
 use crate::constant::Constant;
 use crate::extraction::extract;
@@ -32,6 +32,7 @@ enum Kind<'a> {
     Mul,
     Div,
     Pow,
+    Factorial,
     LParen,
     RParen,
     LBracket,
@@ -193,6 +194,7 @@ fn lex<'a>(
                             '*' | '×' => Mul,
                             '/' => Div,
                             '^' => Pow,
+                            '!' if answer_type == AnswerType::Count => Factorial,
                             '|' => Bar,
                             '(' => LParen,
                             ')' => RParen,
@@ -788,7 +790,7 @@ impl<'a> Parser<'a, '_, '_> {
             return self.signed(depth + 1);
         }
         let offset = self.offset();
-        let base = match self.peek() {
+        let mut base = match self.peek() {
             Kind::Number(s) => {
                 self.cursor += 1;
                 Term::Polynomial(Poly::constant(
@@ -869,6 +871,23 @@ impl<'a> Parser<'a, '_, '_> {
                 );
             }
         };
+        if self.peek() == Kind::Factorial {
+            let at = self.offset();
+            if !self.follows_on_same_line() {
+                return Err(Fault::unsupported(
+                    "factorial must follow its operand on the same line",
+                )
+                .at(at));
+            }
+            self.cursor += 1;
+            if self.peek() == Kind::Factorial {
+                return Err(Fault::unsupported("multiple factorial signs are unsupported").at(at));
+            }
+            let n = base.constant().map_err(|e| e.at(at))?;
+            base = Term::Polynomial(Poly::constant(
+                factorial(n, self.budget).map_err(|e| e.at(at))?,
+            ));
+        }
         let power_offset = self.offset();
         if !self.take(Kind::Pow) {
             return Ok(base);

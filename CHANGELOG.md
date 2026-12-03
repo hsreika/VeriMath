@@ -2,6 +2,7 @@
 
 ## 0.1.0 RC58 (source)
 
+- Grade factorials on counting questions. A box used as a factor after a factorial now goes to review in completion mode. [Counting examples](docs/python.md#grading-factorials) · [Reviewed submissions and recording](benchmarks/factorial-counts.md)
 - Declare when a grading rubric requires human review. `check-labels` now detects accidental credit or rejection on those submissions. [CLI example](docs/cli.md#expecting-human-review) · [Benchmark and recording](benchmarks/check-labels.md#when-review-is-the-expected-decision)
 - Grade cubic metric units against litres and millilitres, including volumes expressed as multiples of π. [Python examples](docs/python.md#grading-volumes) · [OpenR1 comparison and recording](benchmarks/metric-volume.md)
 

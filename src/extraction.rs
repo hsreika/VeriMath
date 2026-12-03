@@ -2,7 +2,7 @@ mod approximation;
 mod choices;
 
 use crate::units::Suffix;
-use crate::{Domain, Extraction, Fault, Status};
+use crate::{AnswerType, Domain, Extraction, Fault, Status};
 use approximation::{approximate_box_history, completion_declaration, marked_approximation};
 
 fn declaration<'a>(line: &'a str, domain: &Domain) -> Option<&'a str> {
@@ -350,6 +350,17 @@ fn ends_in_single_letter(s: &str) -> bool {
         && !chars.next().is_some_and(char::is_alphabetic)
 }
 
+fn ends_in_factorial(line: &str) -> bool {
+    let Some(prefix) = line.trim_end().strip_suffix('!') else {
+        return false;
+    };
+    let base = prefix.trim_end_matches(['!', ' ', '\t']);
+    ends_in_single_letter(base)
+        || base.ends_with(|c: char| {
+            c.is_ascii_digit() || matches!(c, ')' | ']' | '}' | '|' | 'π' | '\\')
+        })
+}
+
 fn without_reasoning(input: &str) -> Result<&str, Fault> {
     let mut s = input.trim_end();
     if let Some(thinking) = s.trim_start().strip_prefix("<think>") {
@@ -467,6 +478,9 @@ fn boxed_completion<'a>(
         );
     }
     let (prior, line) = context.rsplit_once('\n').unwrap_or(("", context));
+    if ends_in_factorial(line) {
+        return Err(operand());
+    }
     let choice_heading = matches!(domain, Domain::Choices(_))
         && declaration(line, domain).is_some_and(|value| choices::payload(value).is_empty());
     let inline = inline_choice(context, line, domain)
@@ -649,6 +663,23 @@ fn declared_value<'a>(answer: &'a str, domain: &Domain) -> &'a str {
         .trim_end()
 }
 
+fn completion_value<'a>(
+    input: &'a str,
+    answer: &'a str,
+    domain: &Domain,
+    units: &mut Suffix<'a>,
+) -> Result<&'a str, Fault> {
+    // A closing math delimiter distinguishes a terminal factorial from an
+    // exclamation in prose. A strict math field already supplies this context.
+    if matches!(domain, Domain::Math(_, AnswerType::Count)) && answer.ends_with('!') {
+        return Err(
+            ambiguous("put a terminal factorial in math delimiters or a box")
+                .at(pos(input, answer) + answer.len() - 1),
+        );
+    }
+    strict(input, answer, units)
+}
+
 pub(crate) fn extract<'a>(
     input: &'a str,
     mode: Extraction,
@@ -672,7 +703,7 @@ pub(crate) fn extract<'a>(
         }
         check_code_fences(input, s)?;
         let answer = marked_approximation(answer, domain).unwrap_or(answer);
-        return strict(input, declared_value(answer, domain), units);
+        return completion_value(input, declared_value(answer, domain), domain, units);
     }
     check_code_fences(input, s)?;
     if let Some(i) = s.rfind(r"\boxed{") {
@@ -740,9 +771,9 @@ pub(crate) fn extract<'a>(
         } else {
             answer
         };
-        return strict(input, declared_value(answer, domain), units);
+        return completion_value(input, declared_value(answer, domain), domain, units);
     }
-    strict(input, s.trim(), units)
+    completion_value(input, s.trim(), domain, units)
 }
 
 fn strict<'a>(input: &str, s: &'a str, units: &mut Suffix<'a>) -> Result<&'a str, Fault> {

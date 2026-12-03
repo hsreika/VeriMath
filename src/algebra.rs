@@ -6,6 +6,29 @@ use crate::{Budget, Fault, Status};
 
 pub(crate) type Q = BigRational;
 
+pub(crate) fn factorial(n: Q, budget: &mut Budget) -> Result<Q, Fault> {
+    if !n.is_integer() || n.is_negative() {
+        return Err(Fault::unsupported(
+            "factorial requires a nonnegative integer",
+        ));
+    }
+    // For n >= 1, n! >= 2^(n-1). Bound the loop before converting n.
+    let n = n
+        .to_integer()
+        .to_u64()
+        .filter(|n| *n <= budget.limits.bits)
+        .ok_or(Fault::limit("coefficient bit limit exceeded"))?;
+    let mut value = BigInt::one();
+    for i in 2..=n {
+        budget.charge(1)?;
+        value *= i;
+        if value.bits() > budget.limits.bits {
+            return Err(Fault::limit("coefficient bit limit exceeded"));
+        }
+    }
+    checked(Q::from_integer(value), budget)
+}
+
 pub(crate) fn binomial(n: Q, k: Q, budget: &mut Budget) -> Result<Q, Fault> {
     if !n.is_integer() || !k.is_integer() || n.is_negative() || k.is_negative() {
         return Err(Fault::unsupported(
