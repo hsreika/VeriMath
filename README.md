@@ -35,6 +35,12 @@ print(result.status)  # unsupported_expression
 
 From the terminal, run `verimath "1/2" "0.5"`. In JavaScript, import `verify` from `"verimath"` and read `result.equivalent` as `true`, `false` or `null`. The Python and Rust APIs also support prepared keys, ordered batches and configurable resource limits. [Python](docs/python.md) · [JavaScript](docs/node.md) · [Rust](docs/rust.md) · [CLI](docs/cli.md)
 
+With uv, install and run the published CLI in a single command.
+
+~~~sh
+uvx verimath@0.1.0rc59 "1/2" "0.5"
+~~~
+
 ### What can it grade?
 
 Exact integers and rationals, finite decimals, univariate polynomials, affine equations and inequalities, intervals, finite sets, and explicit rules for choices, units and tolerances. General symbolic calculus, unconstrained simplification and arbitrary proof checking are outside the supported fragment. For example, cancelling the denominator in `x/x` would discard the domain restriction at zero. [Mathematical semantics](docs/semantics.md)

@@ -23,4 +23,6 @@ To reproduce staging, supply the two successful push-run IDs and the full commit
 
 ### Residual limitations
 
+On Windows x64, two packaging passes from a clean checkout at commit `e1eff69` with the same toolchain and source timestamp produced byte-identical Python wheels, source distributions, Rust crates and npm tarballs. The two passes reused compiled outputs and wrote separate archives. This checks repeatability of packaging on that host. The hosted builds test the other supported operating systems and architectures.
+
 Coverage depends on the question and its rubric. Unseen paraphrases can overlap across evaluation partitions, and a normalized prompt split cannot establish independent mathematical truth. Automatic reward pipelines need explicit operational-failure policies. A second independent human review of natural disagreements and a multi-node, accelerator-backed veRL deployment are still open research tasks. [Current backlog](state.md#prioritized-backlog)
