@@ -1,13 +1,83 @@
 """Exercise the installed adapter against Datasets' Arrow writer and map cache."""
+import json
 import multiprocessing
 import os
 from pathlib import Path
+import subprocess
+import sys
 
 import pytest
 
 datasets = pytest.importorskip("datasets")
 from verimath import Verifier
 from verimath.hf_datasets import grade_dataset
+
+
+def test_mixed_rubrics_match_full_cli_verdicts_in_order(tmp_path):
+    source = Path(__file__).resolve().parents[1] / "examples/grading-rubrics.jsonl"
+    rows = [json.loads(line) for line in source.read_text(encoding="utf-8").splitlines()]
+    names = {name for row in rows for name in row}
+    data = datasets.Dataset.from_dict({name: [row.get(name) for row in rows] for name in names})
+    data = data.rename_column("unit", "question_unit")
+    rules = {name: name for name in ("require_unit", "extraction", "answer_type", "abs_tol", "variable", "choices")}
+    rules["unit"] = "question_unit"
+    result = grade_dataset(data, rubric_columns=rules, batch_size=5, num_proc=2)
+    cli = subprocess.run([sys.executable, "-Im", "verimath", "batch", source],
+                         capture_output=True, check=True, cwd=tmp_path)
+    for graded, raw in zip(result, cli.stdout.splitlines(), strict=True):
+        cli_row = json.loads(raw)
+        assert graded["id"] == cli_row["id"]
+        verdict = graded["verdict"].copy()
+        expected = {"equivalent": True, "not_equivalent": False, "review": None}
+        assert verdict.pop("equivalent") is expected[graded["expected_decision"]]
+        assert verdict == cli_row["result"]
+
+
+def test_mapped_defaults_alternatives_and_cache_identity(tmp_path):
+    raw = datasets.Dataset.from_dict({
+        "expected": [["1", "2"], ["1", "2"], ["3", "1/0"]], "actual": ["Final answer: 2", "2", "3"],
+        "policy": [None, "strict", "strict"], "must_label": [None, False, False],
+        "other_policy": ["strict", "strict", "strict"],
+    })
+    raw.save_to_disk(tmp_path / "source")
+    ds = datasets.load_from_disk(tmp_path / "source")
+    defaults = dict(alternatives=True, unit="m", require_unit=True, completion=True)
+    rules = {"extraction": "policy", "require_unit": "must_label"}
+    result = grade_dataset(ds, rubric_columns=rules, **defaults)
+    assert [(v["reference_index"], v["equivalent"], v["side"]) for v in result["verdict"]] == [
+        (1, None, "actual"), (2, True, None), (2, None, "expected")]
+    file = Path(result.cache_files[0]["filename"])
+    os.utime(file, (1_600_000_000, 1_600_000_000))
+    cached = grade_dataset(ds, rubric_columns=dict(reversed(list(rules.items()))), **defaults)
+    assert cached.cache_files == result.cache_files and file.stat().st_mtime == 1_600_000_000
+    changed = grade_dataset(ds, rubric_columns={**rules, "extraction": "other_policy"}, **defaults)
+    assert changed.cache_files != result.cache_files and changed[0]["verdict"] != result[0]["verdict"]
+
+
+def test_rubric_columns_only_read_selected_settings():
+    ds = datasets.Dataset.from_dict({"expected": ["2", "2"], "actual": ["2", "2"],
+                                     "units": ["m", "m"], "mandatory": [False, True],
+                                     "choices": ["not an alphabet", "not an alphabet"]})
+    result = grade_dataset(ds, require_unit=True,
+                           rubric_columns={"unit": "units", "require_unit": "mandatory"})
+    assert [v["equivalent"] for v in result["verdict"]] == [True, None]
+    assert [v["equivalent"] for v in grade_dataset(ds)["verdict"]] == [True, True]
+    empty = ds.select([])
+    assert grade_dataset(empty, require_unit=True, rubric_columns={"unit": "units"}).features["verdict"] == result.features["verdict"]
+    with pytest.raises(TypeError):
+        grade_dataset(empty, unsupported_option=True, rubric_columns={"unit": "units"})
+    for mapping, error, message in [
+            (["units"], TypeError, "must map"), ({"workers": "units"}, ValueError, "unknown per-row"),
+            ({"abs_tol": "missing"}, ValueError, "missing rubric column")]:
+        with pytest.raises(error, match=message):
+            grade_dataset(ds.select([]), rubric_columns=mapping)
+    for name, value, error in [("require_unit", "false", TypeError), ("unit", [], TypeError),
+                               ("extraction", "unknown", ValueError), ("abs_tol", "1" * 257, ValueError)]:
+        with pytest.raises(error, match="dataset index 1"):
+            grade_dataset(ds.add_column("rule", [None, value]), rubric_columns={name: "rule"})
+    with pytest.raises(ValueError, match="dataset index 1: choose either"):
+        grade_dataset(ds.add_column("policy", [None, "strict"]),
+                      rubric_columns={"extraction": "policy", "completion": "mandatory"})
 
 
 def test_typed_verdict_after_nulls_and_disk_round_trip(tmp_path):

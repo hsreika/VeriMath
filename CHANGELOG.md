@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0 RC59 (source)
+
+- Select per-question rules when grading a Hugging Face Dataset. The same adapter runs with the public RC58 wheel. On 169 reviewed OpenR1 submissions it reproduced every CLI verdict, including the diagnostics. [Python example](docs/huggingface-datasets.md#grade-a-split-with-per-question-rules) · [Benchmark and recording](benchmarks/dataset-map.md#per-question-rules)
+
 ## 0.1.0 RC58
 
 - Grade factorials on counting questions. A box used as a factor after a factorial now goes to review in completion mode. [Counting examples](docs/python.md#grading-factorials) · [Reviewed submissions and recording](benchmarks/factorial-counts.md)

@@ -1,5 +1,26 @@
 # Grading a disk-backed Hugging Face Dataset
 
+## Per-question rules
+
+We compared two calls on the same 169 reviewed OpenR1 responses. The first used completion grading for every row. The second also read each question’s answer type, unit, tolerance or choice alphabet from trusted columns. It matched the command-line grader on every field of all 169 verdicts. Of 143 responses previously sent to review, 106 earned credit, two were rejected and 35 still needed review. One previously rejected approximation earned credit under the question's declared tolerance. All 134 decisions agreed with the independent labels. This selected sample covers 13 rubrics. [Row selection and independent calculations](mixed-rewards.md#field-evaluation)
+
+The 23 published grading examples also matched the CLI on both engines. One submission of `2` against a key of `2` moved from credit to review because its question required a unit. [Python example](../docs/huggingface-datasets.md#grade-a-split-with-per-question-rules) · [Terminal recording](../examples/dataset-rubrics.cast) · [Video](../examples/dataset-rubrics.mp4)
+
+| Median time for 169 disk-backed rows | RC58 with standalone adapter | RC59 installed adapter |
+| --- | ---: | ---: |
+| Grade and write a fresh result | 31.50 ms | 31.14 ms |
+| Reopen the cached result | 6.19 ms | 6.42 ms |
+
+Each run used one warm-up and eleven fresh/cache pairs on Windows 11, CPython 3.12.16, Datasets 5.2.0 and PyArrow 26.0.1. One native worker graded batches of 128. Timings cover the map call including disk access. Loading the input and comparing the full output with the CLI happened outside the timer. Cached trials verified both the filename and modification time. [RC58 results and hashes](dataset-rubrics-rc58-results.json) · [RC59 results and hashes](dataset-rubrics-results.json)
+
+Run the small fixture with `python benchmarks/dataset_rubrics.py`. For the field replay, install SymPy 1.14.0 for the independent labels and supply the two pinned train shards. Add `--standalone` when using public RC58 from the checkout. [Shard downloads](mixed-rewards.md#field-evaluation) · [Benchmark driver](dataset_rubrics.py)
+
+~~~sh
+python benchmarks/dataset_rubrics.py --shards shard0.parquet shard1.parquet --output results.json
+~~~
+
+## Single grading rule
+
 The RC41 adapter graded 5,276 archived GSM8K model responses in a median of 62.25 ms with one worker. Mapping the same VeriMath grader one row at a time took 179.81 ms. All four paths preserved every row ID, verdict and diagnostic. [Integration guide](../docs/huggingface-datasets.md) · [Raw measurements](dataset-map-results.json) · [Recorded run](../examples/hf-datasets.cast)
 
 | Method | Median per split, ms | p95 per split, ms |

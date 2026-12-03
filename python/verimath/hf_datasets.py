@@ -1,5 +1,7 @@
 """Grade a Hugging Face Dataset against text or lists of acceptable answers."""
+from collections.abc import Mapping
 from contextlib import AbstractContextManager, nullcontext
+from functools import lru_cache
 from importlib.metadata import version
 from pathlib import Path
 from typing import Any
@@ -99,17 +101,93 @@ class _GradeAlternatives(_GradeBatch):
         return {self.column: grades}
 
 
+_RULE_TYPES = {"answer_type": str, "choices": str, "variable": str, "unit": str,
+               "require_unit": bool, "abs_tol": str, "extraction": str, "completion": bool}
+
+
+def _rule_columns(mapping, dataset):
+    if mapping is None:
+        return ()
+    if not isinstance(mapping, Mapping):
+        raise TypeError("rubric_columns must map grading settings to dataset column names")
+    for name, column in mapping.items():
+        if name not in _RULE_TYPES:
+            raise ValueError(f"unknown per-row grading setting {name!r}")
+        if not isinstance(column, str) or column not in dataset.column_names:
+            raise ValueError(f"missing rubric column {column!r} for {name!r}")
+    return tuple(sorted(mapping.items()))
+
+
+class _GradeByRubric:
+    def __init__(self, mapper_type, column, options, revision, fields):
+        self.mapper_type = mapper_type
+        self.column = column
+        self.options = options
+        self.revision = revision
+        self.fields = fields
+        self.feature = mapper_type.feature
+
+        @lru_cache(maxsize=8)
+        def configured(values):
+            overrides = {name: value for (name, _), value in zip(fields, values, strict=True)
+                         if value is not None}
+            config = options.copy()
+            if "extraction" in overrides and "completion" in overrides:
+                raise ValueError("choose either completion or extraction")
+            if "extraction" in overrides:
+                config.pop("completion", None)
+            if "completion" in overrides:
+                config.pop("extraction", None)
+            config.update(overrides)
+            return mapper_type(column, config, revision)
+
+        self.configured = configured
+
+    def __reduce__(self):
+        return type(self), (self.mapper_type, self.column, self.options, self.revision, self.fields)
+
+    def __call__(self, keys, answers, *columns_and_indices):
+        *columns, indices = columns_and_indices
+        groups = {}
+        for i, values in enumerate(zip(*columns, strict=True)):
+            for (name, source), value in zip(self.fields, values, strict=True):
+                if value is None:
+                    continue
+                if not isinstance(value, _RULE_TYPES[name]):
+                    raise TypeError(f"{source!r} at dataset index {indices[i]} must be "
+                                    f"{_RULE_TYPES[name].__name__} or None for {name}")
+                if isinstance(value, str) and len(value) > 256:
+                    raise ValueError(f"{source!r} at dataset index {indices[i]} exceeds 256 characters")
+            groups.setdefault(values, []).append(i)
+        ordered = [None] * len(keys)
+        for values, positions in groups.items():
+            try:
+                mapper = self.configured(values)
+            except (TypeError, ValueError) as error:
+                raise ValueError(f"invalid grading settings at dataset index {indices[positions[0]]}: {error}") from error
+            if len(groups) == 1:
+                return mapper(keys, answers, indices)
+            grades = mapper([keys[i] for i in positions], [answers[i] for i in positions],
+                            [indices[i] for i in positions])[self.column]
+            for i, grade in zip(positions, grades, strict=True):
+                ordered[i] = grade
+        return {self.column: ordered}
+
+
 def grade_dataset(dataset: Dataset, *, expected: str = "expected", actual: str = "actual",
                   alternatives: bool = False, column: str = "verdict", batch_size: int = 128,
                   workers: int = 1, num_proc: int | None = None,
+                  rubric_columns: Mapping[str, str] | None = None,
                   cache_revision: str | None = None, **verifier_options: Any) -> Dataset:
     """Append a typed verdict column, keeping the original rows, columns and order.
 
     With alternatives=True, expected names a column of 1–64 accepted strings
     per row. The verdict also records the selected one-based reference_index.
     The actual column always contains submission text. Additional keywords configure
-    a Verifier shared across batches in each map process. workers defaults to one
-    native grading thread per process. A disk-backed Dataset can reuse grades for
+    fixed grading options. rubric_columns maps settings such as "unit" to trusted
+    dataset column names. Non-null cells override the corresponding fixed option.
+    A row may select an extraction policy using "extraction" or "completion".
+    workers defaults to one native grading thread per verifier. A disk-backed Dataset can reuse grades for
     the same inputs, settings and engine version. Set a new cache_revision to
     regrade while keeping an earlier result open.
     """
@@ -129,8 +207,16 @@ def grade_dataset(dataset: Dataset, *, expected: str = "expected", actual: str =
     if type(alternatives) is not bool:
         raise TypeError("alternatives must be a boolean")
     mapper_type = _GradeAlternatives if alternatives else _GradeBatch
-    mapper = mapper_type(column, {"workers": workers, **verifier_options}, (version("verimath"), cache_revision))
+    fields = _rule_columns(rubric_columns, dataset)
+    options = {"workers": workers, **verifier_options}
+    revision = (version("verimath"), cache_revision)
+    mapper = (_GradeByRubric(mapper_type, column, options, revision, fields) if fields
+              else mapper_type(column, options, revision))
     if len(dataset) == 0:
+        if fields:
+            # No row can complete a partial rule (e.g. a required unit supplied
+            # by a column), but fixed execution settings must still be valid.
+            Verifier(**{k: v for k, v in options.items() if k not in _RULE_TYPES})
         return dataset.add_column(column, [], feature=mapper.feature)
 
     # Grade stored strings even if the caller displays examples as tensors or Arrow.
@@ -143,7 +229,7 @@ def grade_dataset(dataset: Dataset, *, expected: str = "expected", actual: str =
         guard = FileLock(Path(source.cache_files[0]["filename"]).with_name(f"verimath-{identity}.lock"))
     with guard:
         graded = source.map(mapper, batched=True, batch_size=batch_size, with_indices=True,
-                            input_columns=[expected, actual], num_proc=num_proc,
+                            input_columns=[expected, actual, *(source_name for _, source_name in fields)], num_proc=num_proc,
                             features=Features({**source.features, column: mapper.feature}), desc="Grading answers")
     fmt = dataset.format
     return graded.with_format(fmt["type"], columns=[*fmt["columns"], column],

@@ -1,8 +1,15 @@
 {
   "name": "verimath-node",
-  "version": "0.1.0-rc.58",
+  "version": "0.1.0-rc.59",
   "private": true,
   "description": "Exact mathematical answer grading in Node.js",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hsreika/VeriMath.git",
+    "directory": "bindings-node"
+  },
+  "homepage": "https://github.com/hsreika/VeriMath/blob/main/docs/node.md",
+  "files": ["verimath.js", "verimath.d.ts", "verimath_bg.wasm", "verimath_bg.wasm.d.ts", "THIRD-PARTY-NOTICES.txt"],
   "type": "commonjs",
   "main": "./verimath.js",
   "types": "./verimath.d.ts",

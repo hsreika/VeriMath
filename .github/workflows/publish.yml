@@ -1,0 +1,94 @@
+name: Publish a tested registry package
+on:
+  workflow_dispatch:
+    inputs:
+      registry:
+        description: Registry to publish to
+        required: true
+        type: choice
+        options: [pypi, crates-io]
+      commit:
+        description: Full commit SHA approved for publication
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: publish-${{ inputs.registry }}
+  cancel-in-progress: false
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      verify-run: ${{ steps.check.outputs.verify_run }}
+      python-version: ${{ steps.check.outputs.version }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - id: check
+        env:
+          APPROVED_COMMIT: ${{ inputs.commit }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$GITHUB_REF" = refs/heads/main
+          test "$GITHUB_SHA" = "$APPROVED_COMMIT"
+          for workflow in ci.yml node.yml; do
+            run=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$workflow/runs?event=push&branch=main&head_sha=$GITHUB_SHA&status=success" --jq '.workflow_runs[0].id // empty')
+            test -n "$run" || { echo "Missing successful $workflow run for $GITHUB_SHA"; exit 1; }
+            if [ "$workflow" = ci.yml ]; then echo "verify_run=$run" >> "$GITHUB_OUTPUT"; fi
+          done
+          python3 -c 'import tomllib; print("version=" + tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])' >> "$GITHUB_OUTPUT"
+  pypi:
+    needs: checks
+    if: inputs.registry == 'pypi'
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      actions: read
+      id-token: write
+    steps:
+      - name: Download wheels from the successful verification run
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          run-id: ${{ needs.checks.outputs.verify-run }}
+          github-token: ${{ github.token }}
+          pattern: verimath-${{ needs.checks.outputs.python-version }}-*.whl
+          path: dist
+          merge-multiple: true
+          skip-decompress: true
+      - name: Download the tested source distribution
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          run-id: ${{ needs.checks.outputs.verify-run }}
+          github-token: ${{ github.token }}
+          name: verimath-${{ needs.checks.outputs.python-version }}.tar.gz
+          path: dist
+          skip-decompress: true
+      - name: Check the four platforms and three Python ABI builds per platform
+        env:
+          VERSION: ${{ needs.checks.outputs.python-version }}
+        run: |
+          for platform in win_amd64 macosx_11_0_arm64 manylinux2014_x86_64.manylinux_2_17_x86_64 manylinux2014_aarch64.manylinux_2_17_aarch64; do
+            for abi in cp310-abi3 cp314-cp314t cp315-abi3.abi3t; do
+              test -s "dist/verimath-$VERSION-$abi-$platform.whl"
+            done
+          done
+          test -s "dist/verimath-$VERSION.tar.gz"
+          test "$(find dist -type f | wc -l)" -eq 13
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086
+        with:
+          skip-existing: true
+  crates-io:
+    needs: checks
+    if: inputs.registry == 'crates-io'
+    runs-on: ubuntu-latest
+    environment: crates-io
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - run: rustup default stable
+      - name: Publish the Rust library and command line tool
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+        run: cargo publish --locked --registry crates-io -p verimath

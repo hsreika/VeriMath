@@ -2,6 +2,8 @@
 
 ## Current release candidate
 
+RC59 source adds per-question rules to the Hugging Face Dataset adapter. On 169 reviewed submissions, 108 previously ungraded answers received a decision and one rejected approximation earned credit with its declared tolerance. The standalone adapter works with public RC58. [Dataset guide](huggingface-datasets.md#grade-a-split-with-per-question-rules) · [Field replay and timings](../benchmarks/dataset-map.md#per-question-rules)
+
 RC58 grades factorials on counting questions and withholds credit when a box marks only the factor after a factorial. On eight reviewed questions it accepted 14 submissions and rejected two. [Calculations, timing and recording](../benchmarks/factorial-counts.md)
 
 RC58 is available for Python, the standalone CLI, Node.js and browsers. The release includes the three new recordings, reviewed grading examples and the Linux benchmark report. [Release downloads](https://github.com/hsreika/VeriMath/releases/tag/v0.1.0-rc.58) · [Linux benchmark](https://github.com/hsreika/VeriMath/releases/download/v0.1.0-rc.58/benchmark.json)

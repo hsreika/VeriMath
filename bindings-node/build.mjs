@@ -32,5 +32,8 @@ if (browser) {
         .replace("__WASM_BASE64__", () => wasm).replace("__LICENSE_TEXT__", () => notices);
     writeFileSync(new URL("../verimath-checker.html", output), page);
 } else {
-    copyFileSync(new URL("./package.json", import.meta.url), new URL("package.json", output));
+    const manifest = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8"));
+    delete manifest.private;
+    writeFileSync(new URL("package.json", output), JSON.stringify(manifest, null, 2) + "\n");
+    copyFileSync(new URL("./README.md", import.meta.url), new URL("README.md", output));
 }

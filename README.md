@@ -105,7 +105,7 @@ To check a grading policy, download the [reviewed examples](https://github.com/h
 | Tool | How to use it | Build |
 | --- | --- | --- |
 | Polars | Find repeated multiple-choice questions whose keys point to different option text after shuffling. [Review answer keys in Parquet files](benchmarks/choice-key-review.md#run-the-review) | Example script pinned to RC33 |
-| Hugging Face Datasets | Grade a dataset split, keep the selected key for questions with several accepted answers, and reuse saved grades. [Grade a dataset split](docs/huggingface-datasets.md) | RC58 with the `datasets` extra |
+| Hugging Face Datasets | Grade a split, keep the selected answer key and reuse saved grades. Read each question’s unit, tolerance or answer type from trusted columns. [Dataset guide and example](docs/huggingface-datasets.md#grade-a-split-with-per-question-rules) | RC58 with the `datasets` extra. Per-question rules use the downloadable adapter. |
 | TRL | Pass `make_reward()` to `GRPOTrainer` or run a CPU step on a pretrained model’s own math answers. [Reward policies](docs/python.md#using-trl) · [Generated-answer example](docs/python.md#train-on-generated-numeric-choices) | RC51, including per-question rubric columns |
 | veRL | Grade across Ray workers, accept several keys or require a completed response. [Training with several keys](docs/verl.md#give-credit-for-any-accepted-answer) · [Check for EOS](docs/verl.md#require-a-completed-model-response) | RC58 and the callback file |
 | EleutherAI lm-eval | Run GSM8K and see separate rates for matching, different and ungraded answers. [Load the task and replay archived responses](docs/lm-eval.md) | RC58 and the two task files |

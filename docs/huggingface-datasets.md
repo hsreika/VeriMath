@@ -1,6 +1,6 @@
 # Grade a Hugging Face Dataset
 
-Use `grade_dataset` to compare a column of submissions to an answer column under one grading rule. A question can have a single key or several accepted alternatives. The result keeps row order, identifiers, source columns and the dataset's display format.
+Use `grade_dataset` to compare submissions with a single key or several accepted answers. You can apply a common rule or select trusted columns that describe each question's rule. The result keeps row order, identifiers, source columns and the dataset's display format.
 
 The RC58 Python wheel includes the adapter. Install it with the Datasets dependency in your Python environment.
 
@@ -9,6 +9,32 @@ python -m pip install -f https://github.com/hsreika/VeriMath/releases/expanded_a
 ~~~
 
 If you have a project pinned to RC33, install `datasets==5.2.0` and save the standalone adapter beside your script. Change the import below to `from hf_datasets import grade_dataset`. [Download the RC33-compatible adapter](https://raw.githubusercontent.com/hsreika/VeriMath/v0.1.0-rc.54/python/verimath/hf_datasets.py)
+
+## Grade a split with per-question rules
+
+Two questions can have the same numeric answer while only one asks the student to include a unit. With the public RC58 wheel installed, save `hf_datasets.py` beside your script and use the import below. RC59 source installs also expose this function as `verimath.hf_datasets.grade_dataset`. [Download the standalone adapter for RC58](https://raw.githubusercontent.com/hsreika/VeriMath/main/python/verimath/hf_datasets.py)
+
+~~~python
+from datasets import Dataset
+from hf_datasets import grade_dataset
+
+rows = Dataset.from_dict({
+    "expected": ["2", "2", "2"],
+    "actual": ["2", "2", "200 cm"],
+    "question_unit": ["m", "m", "m"],
+    "needs_label": [False, True, True],
+})
+graded = grade_dataset(rows, rubric_columns={
+    "unit": "question_unit",
+    "require_unit": "needs_label",
+})
+print([v["equivalent"] for v in graded["verdict"]])
+# [True, None, True]
+~~~
+
+The second answer goes to review because it omits the required unit. The third earns credit because 200 cm equals 2 m. With `alternatives=True`, the same rule is applied to all accepted keys on that row.
+
+Map any of `answer_type`, `choices`, `variable`, `unit`, `require_unit`, `abs_tol`, `extraction` or `completion` to columns supplied by the question author. Only named columns control grading. A null cell inherits the corresponding fixed option. Supply booleans for `require_unit` and `completion`, and text for the other settings, including tolerances such as `"0.01"`. A row can override a fixed extraction mode with either `completion` or `extraction`. Setting both on one row raises an error with its zero-based index. For mixed domains such as units and choices, put the domain settings in nullable columns. Worker counts and resource limits apply to the whole call. [Field replay and recording](../benchmarks/dataset-map.md#per-question-rules)
 
 ## Grade the AQuA test split
 
