@@ -1,6 +1,6 @@
 # Python API
 
-The quick start installs RC57. Run `python -m verimath --version` to check your installation. Each Python console example can run in a fresh session. Later additions have their own section with the earliest build that supports each one. [Install RC57](../README.md#get-your-first-verdict) · [Run the editable notebook](https://colab.research.google.com/github/hsreika/VeriMath/blob/main/examples/quickstart.ipynb) · [More grading rules](#more-grading-rules)
+The quick start installs RC58. Run `python -m verimath --version` to check your installation. Each Python console example can run in a fresh session. Later additions have their own section with the earliest build that supports each one. [Install RC58](../README.md#get-your-first-verdict) · [Run the editable notebook](https://colab.research.google.com/github/hsreika/VeriMath/blob/main/examples/quickstart.ipynb) · [More grading rules](#more-grading-rules)
 
 ## Choose a grading rule
 
@@ -719,9 +719,7 @@ True
 False
 ~~~
 
-## Features in the source build
-
-### Grading factorials
+## Grading factorials
 
 Use `answer_type="count"` when the question asks for a number of arrangements. In a strict math field, `5!` means 120. In prose, put a terminal factorial inside math delimiters so it is distinguishable from punctuation.
 
@@ -736,7 +734,7 @@ Use `answer_type="count"` when the question asks for a number of arrangements. I
 
 [Factorial rules](semantics.md#counting-questions) · [Review of eight original counting questions](../benchmarks/factorial-counts.md)
 
-### Grading volumes
+## Grading volumes
 
 RC58 accepts cubic metric units and converts them to litres exactly. Declare the unit the question requests. A bare key uses that unit, and `require_unit=True` sends a bare submission to review.
 

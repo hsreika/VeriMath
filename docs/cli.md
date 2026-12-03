@@ -2,7 +2,7 @@
 
 The standalone download includes `answers.jsonl`. Run `./verimath batch --completion answers.jsonl` from the extracted folder, or `.\verimath.exe batch --completion answers.jsonl` on Windows. [Get the standalone CLI](rust.md#run-the-standalone-cli)
 
-Install the RC57 wheel and download the example file into your working directory. From a repository checkout, the same file is at `examples/answers.jsonl`. The standalone Rust executable accepts the same arguments. [Installation](../README.md#get-your-first-verdict) · [Download the example](https://github.com/hsreika/VeriMath/releases/download/v0.1.0-rc.57/answers.jsonl)
+Install the RC58 wheel and download the example file into your working directory. From a repository checkout, the same file is at `examples/answers.jsonl`. The standalone Rust executable accepts the same arguments. [Installation](../README.md#get-your-first-verdict) · [Download the example](https://github.com/hsreika/VeriMath/releases/download/v0.1.0-rc.58/answers.jsonl)
 
 ~~~sh
 python -m verimath batch --completion answers.jsonl > verdicts.jsonl
@@ -139,7 +139,7 @@ Try `python -m verimath check-labels examples/openr1-key-echoes.jsonl` to see th
 
 ### Expecting human review
 
-In the RC58 source build, use `expected_decision` when the rubric sometimes calls for a person to review the answer. For example, a student submitted “2” on a question requiring a length and its unit.
+Since RC58, use `expected_decision` when the rubric sometimes calls for a person to review the answer. For example, a student submitted “2” on a question requiring a length and its unit.
 
 ~~~json
 {"expected":"2","actual":"2","unit":"m","require_unit":true,"expected_decision":"review"}

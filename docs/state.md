@@ -4,9 +4,9 @@
 
 RC58 grades factorials on counting questions and withholds credit when a box marks only the factor after a factorial. On eight reviewed questions it accepted 14 submissions and rejected two. [Calculations, timing and recording](../benchmarks/factorial-counts.md)
 
-RC57 is available for Python, the standalone CLI, Node.js and browsers. The offline checker can select the character flagged in either the answer key or the submission. The downloads include two recordings, both veRL callback files and the Linux benchmark report. [Browser walkthrough](browser.md#find-and-edit-a-flagged-character) · [Linux benchmark](https://github.com/hsreika/VeriMath/releases/download/v0.1.0-rc.57/benchmark.json) · [Release downloads](https://github.com/hsreika/VeriMath/releases/tag/v0.1.0-rc.57)
+RC58 is available for Python, the standalone CLI, Node.js and browsers. The release includes the three new recordings, reviewed grading examples and the Linux benchmark report. [Release downloads](https://github.com/hsreika/VeriMath/releases/tag/v0.1.0-rc.58) · [Linux benchmark](https://github.com/hsreika/VeriMath/releases/download/v0.1.0-rc.58/benchmark.json)
 
-The RC58 source build grades cubic metric units. It matched 12 volume submissions from seven reviewed questions and left two option letters ungraded. The default OpenR1 replay reproduced all 68,505 earlier verdict records. [Independent calculations and recording](../benchmarks/metric-volume.md)
+RC58 grades cubic metric units. It matched 12 volume submissions from seven reviewed questions and left two option letters ungraded. The default OpenR1 replay reproduced all 68,505 earlier verdict records. [Independent calculations and recording](../benchmarks/metric-volume.md)
 
 RC58 also supports an explicit review decision in labelled evaluation files. Exact grading reproduced 2,001 acceptances, 3,260 rejections and 15 requested reviews on GSM8K. [CLI usage](cli.md#expecting-human-review) · [Independent replay and recording](../benchmarks/check-labels.md#when-review-is-the-expected-decision)
 

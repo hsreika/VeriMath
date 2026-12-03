@@ -1,6 +1,6 @@
 # Check a math answer in your browser
 
-Download the RC57 HTML checker and open it directly in your browser. It includes the grader and its licenses. Your inputs stay on the device, and you can use it offline. [Download the HTML checker](https://github.com/hsreika/VeriMath/releases/download/v0.1.0-rc.57/verimath-checker.html)
+Download the RC58 HTML checker and open it directly in your browser. It includes the grader and its licenses. Your inputs stay on the device, and you can use it offline. [Download the HTML checker](https://github.com/hsreika/VeriMath/releases/download/v0.1.0-rc.58/verimath-checker.html)
 
 Choose **Angle conversion**. With degrees as the reference unit, the checker accepts `(pi/3) rad` for `60°`. Remove `rad` and choose **Check answer**. The verdict becomes **Needs review** because this question requires an explicit unit. Choose **View result JSON** to inspect the reason and diagnostic location. **Different** means the engine established a mismatch.
 
@@ -10,7 +10,7 @@ RC57 accepts slanted inclusive signs such as ⩽ and ⩾. If a worked answer to 
 
 ## Find and edit a flagged character
 
-The RC57 checker shows the line and column in the answer key or submission when the grader identifies a source position. Choose **Go to source** to select the character in its text box. Type a replacement or press Backspace, then choose **Check answer** again. A diagnostic at the end of the text places the caret there so you can finish the expression. The JSON includes the original UTF-8 byte offset. [Watch an extra parenthesis get corrected](../examples/browser-diagnostic.mp4) · [Checks on original responses](../benchmarks/browser-locations.md)
+The RC58 checker shows the line and column in the answer key or submission when the grader identifies a source position. Choose **Go to source** to select the character in its text box. Type a replacement or press Backspace, then choose **Check answer** again. A diagnostic at the end of the text places the caret there so you can finish the expression. The JSON includes the original UTF-8 byte offset. [Watch an extra parenthesis get corrected](../examples/browser-diagnostic.mp4) · [Checks on original responses](../benchmarks/browser-locations.md)
 
 For example, use `1/2` as the key, choose **Worked solution**, and paste the two lines below. The extra closing parenthesis is on line 2, column 22.
 
@@ -21,7 +21,7 @@ Final answer: (3 + 1)) / 8
 
 ## Use the grader in a web application
 
-Extract the RC57 browser module into a directory your app serves. Keep `verimath.js` and `verimath_bg.wasm` together. The archive also includes TypeScript declarations and license notices. Serve the Wasm file as `application/wasm`. [Download the browser module](https://github.com/hsreika/VeriMath/releases/download/v0.1.0-rc.57/verimath-browser-0.1.0-rc.57.zip)
+Extract the RC58 browser module into a directory your app serves. Keep `verimath.js` and `verimath_bg.wasm` together. The archive also includes TypeScript declarations and license notices. Serve the Wasm file as `application/wasm`. [Download the browser module](https://github.com/hsreika/VeriMath/releases/download/v0.1.0-rc.58/verimath-browser-0.1.0-rc.58.zip)
 
 In a browser module, initialize the engine once and reuse the grading function.
 

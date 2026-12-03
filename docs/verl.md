@@ -1,6 +1,6 @@
 # Grade a veRL rollout
 
-Use VeriMath as a file-based reward function for veRL 0.9.1’s `naive` reward manager. Each model response goes through completion extraction. The answer key uses strict parsing. The example works with the public RC57 wheel. [Reward callback](../examples/verl_reward.py) · [veRL reward function configuration](https://verl.readthedocs.io/en/latest/preparation/reward_function.html)
+Use VeriMath as a file-based reward function for veRL 0.9.1’s `naive` reward manager. Each model response goes through completion extraction. The answer key uses strict parsing. The example works with the public RC58 wheel. [Reward callback](../examples/verl_reward.py) · [veRL reward function configuration](https://verl.readthedocs.io/en/latest/preparation/reward_function.html)
 
 ## Connect an existing run
 
@@ -76,7 +76,7 @@ python examples/verl_policy_step.py --area-keys accepted
 From a checkout, use a fresh Python 3.12 environment. Install the public wheel and the pinned CPU dependencies, then run the manager without downloading a model.
 
 ~~~sh
-python -m pip install --no-index -f https://github.com/hsreika/VeriMath/releases/expanded_assets/v0.1.0-rc.57 verimath==0.1.0rc57
+python -m pip install --no-index -f https://github.com/hsreika/VeriMath/releases/expanded_assets/v0.1.0-rc.58 verimath==0.1.0rc58
 python -m pip install torch==2.11.0 --index-url https://download.pytorch.org/whl/cpu
 python -m pip install verl==0.9.1 transformers==5.9.0 ray==2.60.1
 python examples/verl_cpu_smoke.py
@@ -98,7 +98,7 @@ The example submits three differently sized responses to two workers. The config
 
 ## Require a completed model response
 
-For single-turn rollouts that retain the tokenizer’s end-of-sequence (EOS) token, use the EOS-aware manager. It distinguishes a numeric prefix cut off by the token budget from a completed answer. Copy the manager file alongside the existing reward callback and add these overrides. [Download the manager](https://github.com/hsreika/VeriMath/releases/download/v0.1.0-rc.57/verl_eos_manager.py) · [Download the callback](https://github.com/hsreika/VeriMath/releases/download/v0.1.0-rc.57/verl_reward.py)
+For single-turn rollouts that retain the tokenizer’s end-of-sequence (EOS) token, use the EOS-aware manager. It distinguishes a numeric prefix cut off by the token budget from a completed answer. Copy the manager file alongside the existing reward callback and add these overrides. [Download the manager](https://github.com/hsreika/VeriMath/releases/download/v0.1.0-rc.58/verl_eos_manager.py) · [Download the callback](https://github.com/hsreika/VeriMath/releases/download/v0.1.0-rc.58/verl_reward.py)
 
 ~~~sh
 reward.reward_manager.source=importlib \

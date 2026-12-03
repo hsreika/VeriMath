@@ -2,14 +2,14 @@
 
 VeriMath compares mathematical answers using exact arithmetic in Rust. Use it to grade model responses or audit an answer key. Each result distinguishes a match, a mathematical difference, and an answer that needs review.
 
-Try a fraction or paste a worked answer without installing Python. Download the HTML checker and open it in your browser. To edit and run Python examples online, open the notebook in Colab. [Download the offline checker](https://github.com/hsreika/VeriMath/releases/download/v0.1.0-rc.57/verimath-checker.html) · [Open the notebook](https://colab.research.google.com/github/hsreika/VeriMath/blob/main/examples/quickstart.ipynb)
+Try a fraction or paste a worked answer without installing Python. Download the HTML checker and open it in your browser. To edit and run Python examples online, open the notebook in Colab. [Download the offline checker](https://github.com/hsreika/VeriMath/releases/download/v0.1.0-rc.58/verimath-checker.html) · [Open the notebook](https://colab.research.google.com/github/hsreika/VeriMath/blob/main/examples/quickstart.ipynb)
 
 ## Get your first verdict
 
-In your Python environment, install the public RC57 wheel and grade a fraction. The download is available without signing in. [Set up an environment or add a project dependency](docs/install.md) · [Supported platforms and builds](#choose-a-build)
+In your Python environment, install the public RC58 wheel and grade a fraction. The download is available without signing in. [Set up an environment or add a project dependency](docs/install.md) · [Supported platforms and builds](#choose-a-build)
 
 ~~~sh
-python -m pip install --no-index -f https://github.com/hsreika/VeriMath/releases/expanded_assets/v0.1.0-rc.57 verimath==0.1.0rc57
+python -m pip install --no-index -f https://github.com/hsreika/VeriMath/releases/expanded_assets/v0.1.0-rc.58 verimath==0.1.0rc58
 python -m verimath "1/2" "0.5"
 ~~~
 
@@ -30,7 +30,7 @@ When `equivalent` is `None`, read `status` to distinguish unsupported math, a ma
 If you already have uv, try the CLI in one command. For a project you will share with others, save the release source in its dependency configuration. [Use uv in a project](docs/install.md#with-uv)
 
 ~~~sh
-uvx --no-index -f https://github.com/hsreika/VeriMath/releases/expanded_assets/v0.1.0-rc.57 verimath@0.1.0rc57 "1/2" "0.5"
+uvx --no-index -f https://github.com/hsreika/VeriMath/releases/expanded_assets/v0.1.0-rc.58 verimath@0.1.0rc58 "1/2" "0.5"
 ~~~
 
 To use VeriMath from a terminal, Rust, JavaScript or a browser, [choose a build](#choose-a-build).
@@ -55,7 +55,7 @@ assert results[1].status == "inconclusive"
 
 ## Grade a dataset
 
-Download the [four-question example](https://github.com/hsreika/VeriMath/releases/download/v0.1.0-rc.57/answers.jsonl) into your working directory. Grade every row, then inspect the ambiguous choice on line four.
+Download the [four-question example](https://github.com/hsreika/VeriMath/releases/download/v0.1.0-rc.58/answers.jsonl) into your working directory. Grade every row, then inspect the ambiguous choice on line four.
 
 ~~~sh
 python -m verimath batch --completion answers.jsonl > verdicts.jsonl
@@ -88,7 +88,7 @@ On 5,276 archived GSM8K responses, all 5,261 decisions agreed with the published
 
 ## Choose a build
 
-RC means **release candidate**. Each number identifies a newer snapshot of VeriMath. One installation includes the grading rules available in that version. The public download is RC57. It grades signed powers of ten and slanted inequality signs. Its offline checker can take you to the character that needs editing. [Release files](https://github.com/hsreika/VeriMath/releases/tag/v0.1.0-rc.57) · [Version history and examples](CHANGELOG.md)
+RC means **release candidate**. Each number identifies a newer snapshot of VeriMath. One installation includes the grading rules available in that version. The public download is RC58. It grades factorials on counting questions, converts cubic units and can check which submissions should go to human review. [Release files](https://github.com/hsreika/VeriMath/releases/tag/v0.1.0-rc.58) · [Version history and examples](CHANGELOG.md)
 
 | Where you want to grade | How to start |
 | --- | --- |
@@ -98,22 +98,24 @@ RC means **release candidate**. Each number identifies a newer snapshot of VeriM
 | Node.js or TypeScript | Install the release package in your project with npm. [Node.js quick start](docs/node.md) |
 | Web browser | Download the HTML checker and open it offline. A browser module is also available for apps. [Browser quick start](docs/browser.md) |
 
-The RC58 source build adds cubic metric units. For example, it accepts 1000 cm³ for one litre. To try it, clone the repository and run `python -m pip install .` with Rust and a native linker installed. Signed-in GitHub users can also download wheels built from `main`. [Volume examples](docs/python.md#grading-volumes) · [Builds and test results](https://github.com/hsreika/VeriMath/actions/workflows/ci.yml?query=branch%3Amain)
+To check a grading policy, download the [reviewed examples](https://github.com/hsreika/VeriMath/releases/download/v0.1.0-rc.58/grading-rubrics.jsonl) and run `python -m verimath check-labels grading-rubrics.jsonl`. The 23 rows include a missing required unit, a tolerance boundary and two different answers to a counting question. [Reading the report](docs/cli.md#expecting-human-review)
 
 ## Use in evaluation and training
 
 | Tool | How to use it | Build |
 | --- | --- | --- |
 | Polars | Find repeated multiple-choice questions whose keys point to different option text after shuffling. [Review answer keys in Parquet files](benchmarks/choice-key-review.md#run-the-review) | Example script pinned to RC33 |
-| Hugging Face Datasets | Grade a dataset split, keep the selected key for questions with several accepted answers, and reuse saved grades. [Grade a dataset split](docs/huggingface-datasets.md) | RC57 with the `datasets` extra |
+| Hugging Face Datasets | Grade a dataset split, keep the selected key for questions with several accepted answers, and reuse saved grades. [Grade a dataset split](docs/huggingface-datasets.md) | RC58 with the `datasets` extra |
 | TRL | Pass `make_reward()` to `GRPOTrainer` or run a CPU step on a pretrained model’s own math answers. [Reward policies](docs/python.md#using-trl) · [Generated-answer example](docs/python.md#train-on-generated-numeric-choices) | RC51, including per-question rubric columns |
-| veRL | Grade across Ray workers, accept several keys or require a completed response. [Training with several keys](docs/verl.md#give-credit-for-any-accepted-answer) · [Check for EOS](docs/verl.md#require-a-completed-model-response) | RC57 and the callback file |
-| EleutherAI lm-eval | Run GSM8K and see separate rates for matching, different and ungraded answers. [Load the task and replay archived responses](docs/lm-eval.md) | RC57 and the two task files |
-| Inspect AI | Add the `verimath/math_answer` scorer to a saved evaluation log. [Install and rescore](docs/inspect.md) | RC57 with the `inspect` extra |
+| veRL | Grade across Ray workers, accept several keys or require a completed response. [Training with several keys](docs/verl.md#give-credit-for-any-accepted-answer) · [Check for EOS](docs/verl.md#require-a-completed-model-response) | RC58 and the callback file |
+| EleutherAI lm-eval | Run GSM8K and see separate rates for matching, different and ungraded answers. [Load the task and replay archived responses](docs/lm-eval.md) | RC58 and the two task files |
+| Inspect AI | Add the `verimath/math_answer` scorer to a saved evaluation log. [Install and rescore](docs/inspect.md) | RC58 with the `inspect` extra |
 
 ## Field results
 
 Run the benchmark on your installed version to compare labelled grading outcomes, latency and throughput. The same guide links the dataset replays, memory measurements and competitor runs. [Run the benchmark suite](benchmarks/README.md#run-the-benchmark-suite)
+
+RC58 passed all 297 labelled checks. It accepted 14 of 16 reviewed counting submissions and rejected the two wrong answers. [Benchmark report](benchmarks/rc58-suite.json) · [Independent calculations and recording](benchmarks/factorial-counts.md)
 
 RC57 passed all 274 labelled benchmark cases. On a replay of 68,505 OpenR1 responses, it graded 28 additional inequality answers and preserved every earlier decision from RC56. [Benchmark report](benchmarks/rc57-suite.json) · [Endpoint checks and recording](benchmarks/slanted-relations.md)
 
