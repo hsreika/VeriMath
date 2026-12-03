@@ -1,0 +1,45 @@
+{
+  "dataset_revision": "3101c7d5072418e28b9008a6636bde82a006892c",
+  "source_sha256": {
+    "test.jsonl": "3730d312f6e3440559ace48831e51066acaca737f6eabec99bccb9e4b3c39d14",
+    "example_model_solutions.jsonl": "4bc62db838f8418365d51c627bd66294cbdca9fb7f01519cb13f0dce8c51580b"
+  },
+  "rows": 5276,
+  "input_sha256": "afc90edec4d6481117689b2c2d5dd9c888999129f4d617708a8311916ceb24b2",
+  "normalized_output_sha256": "a961b106246e098de164bfcac5997a72bb2720823d8f2067a093f59c32decaa1",
+  "statuses": {
+    "not_equivalent": 3260,
+    "equivalent": 2001,
+    "inconclusive": 11,
+    "parse_failure": 4
+  },
+  "system": "Windows-11-10.0.26200-SP0",
+  "processor": "AMD64 Family 25 Model 116 Stepping 1, AuthenticAMD",
+  "node": "v24.22.3",
+  "native": "verimath 0.1.0-rc.52",
+  "wasm_bytes": 550848,
+  "seconds": {
+    "node": [
+      0.13171999999758555,
+      0.13489609999669483,
+      0.13001359999907436,
+      0.1286162999967928,
+      0.13383259999682195,
+      0.12619750000158092,
+      0.12295309999899473
+    ],
+    "native": [
+      0.02988059999916004,
+      0.029736200005572755,
+      0.030590900001698174,
+      0.029962499997054692,
+      0.03117079999356065,
+      0.03141689999756636,
+      0.029838200003723614
+    ]
+  },
+  "median_seconds": {
+    "node": 0.13001359999907436,
+    "native": 0.029962499997054692
+  }
+}

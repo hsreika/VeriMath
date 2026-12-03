@@ -4,6 +4,8 @@
 
 RC52 fixes two conflicting-declaration cases that received full credit in the public RC51 wheel. On three OpenR1 shards the updated CLI reproduced all 33,770 original verdict records. The release review also measures RC51 against Math-Verify, MathHook, SymPy and a Python Decimal grader. [Results and recording](../benchmarks/rc51-comparison.md)
 
+The Node JSON Lines example accepts a filename or reads standard input from an installed project. The Windows Node package, standalone CLI and three browser engines agreed on all 5,276 archived GSM8K responses. [Installed-package replay and recording](../benchmarks/node-gsm8k.md#installable-rc52-package) · [Browser results](../benchmarks/browser-grading.md#rc52-build-downloads)
+
 The EleutherAI lm-eval task works with the public RC51 wheel. On 5,276 archived GSM8K responses, both VeriMath and the harness’s flexible filter credited 2,001 answers. VeriMath marked 15 for review. [Run the task and reproduce the comparison](lm-eval.md)
 
 The RC51 standalone CLI can be packaged for Windows x64, Apple Silicon macOS and both Linux architectures served by the Python wheels. On Windows, a freshly extracted binary graded the 92-case contract and reproduced all 33,770 OpenR1 verdicts with an empty executable search path. [Download guide](rust.md#run-the-standalone-cli) · [Measurements and recording](../benchmarks/standalone-cli.md)
@@ -124,7 +126,7 @@ RC16 grades physical quantities with an explicit question-level unit. It accepte
 
 RC15 adds an opt-in absolute tolerance for rational numerical answers. On 500 distinct OpenR1 questions, all 495 decisions agreed with an independent rational calculation under both exact and fixed-tolerance grading. Six selected natural key disagreements have independent recalculations. In a CPU GRPO optimizer step, an accepted approximation, outside value and unsupported answer received advantages of +0.5, −0.5 and 0, and the model weights changed. AddressSanitizer exercised 50,000 inputs with seed 109. [Benchmark and recording](../benchmarks/absolute-tolerance.md) · [User guide](python.md#grading-with-an-absolute-tolerance)
 
-## Public release candidate
+## RC14 release
 
 RC14 packages answer types and adds source diagnostics. Across 2,048 model responses the engine located 1,130 of 1,138 ungraded results. All 910 grading decisions and all 834 prior source locations agreed with RC13. The Windows release build passed 77 Python tests, 60 Python documentation examples, 12 Rust tests and the Rust documentation example. AddressSanitizer completed 50,000 fuzz inputs with seed 103. [Field audit and recording](../benchmarks/diagnostics.md) · [Release files](https://github.com/hsreika/VeriMath/releases/tag/v0.1.0-rc.14)
 

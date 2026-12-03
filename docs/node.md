@@ -45,7 +45,25 @@ const result = verify("#### 1200", "I added the costs.\nA: 1,200.00", "gsm8k");
 console.log(result.equivalent); // true
 ~~~
 
-Each result includes `status`, `message`, `side`, `offset` and `witness`. An offset counts UTF-8 bytes in the indicated operand. A string containing an isolated UTF-16 surrogate yields a diagnostic even when it occurs before a valid final answer. Calls run synchronously and reuse bounded reference caches within the Node worker. For a latency-sensitive server, run the grading loop in a worker thread. Custom resource limits and prepared keys are available in the Python and Rust APIs. [JSON Lines example](../examples/node-gsm8k.mjs) · [Python guide](python.md) · [Rust guide](rust.md)
+Each result includes `status`, `message`, `side`, `offset` and `witness`. An offset counts UTF-8 bytes in the indicated operand. A string containing an isolated UTF-16 surrogate yields a diagnostic even when it occurs before a valid final answer. Calls run synchronously and reuse bounded reference caches within the Node worker. For a latency-sensitive server, run the grading loop in a worker thread. Custom resource limits and prepared keys are available in the Python and Rust APIs. [Python guide](python.md) · [Rust guide](rust.md)
+
+### Grade a file of model responses
+
+Save the JSON Lines example as `node-gsm8k.mjs` in the project where you installed `verimath-node`. It reads a file or standard input and writes one JSON verdict per line, preserving each ID. [Download the example](https://raw.githubusercontent.com/hsreika/VeriMath/main/examples/node-gsm8k.mjs)
+
+For example, save these three rows as `responses.jsonl`.
+
+~~~jsonl
+{"id":"a","expected":"#### 3","actual":"A: 3"}
+{"id":"b","expected":"#### 3","actual":"A: 4"}
+{"id":"c","expected":"#### 3","actual":"I considered 3."}
+~~~
+
+~~~sh
+node node-gsm8k.mjs responses.jsonl
+~~~
+
+The `equivalent` values are `true`, `false` and `null`. The third response contains the right number but has no marked final answer. Omit the filename to read a stream from another process.
 
 ### Build from source
 

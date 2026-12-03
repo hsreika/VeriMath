@@ -72,12 +72,13 @@ jobs:
         run: |
           repo="$(pwd)"
           consumer="$(mktemp -d)"
-          cp tests/node-types.mts "$consumer/"
+          cp tests/node-types.mts examples/node-gsm8k.mjs "$consumer/"
           cd "$consumer"
           echo '{"name":"verimath-demo","private":true,"type":"module"}' > package.json
           npm install --offline --ignore-scripts --no-fund --no-audit "$repo"/dist/*.tgz
           npx --yes --package typescript@5.9.3 tsc --strict --module nodenext --target es2022 node-types.mts
           node node-types.mjs
+          node "$repo/tests/check_node_example.mjs"
   browser:
     needs: build
     runs-on: ubuntu-latest

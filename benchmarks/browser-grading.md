@@ -15,6 +15,10 @@ For throughput, every runtime reused one single-threaded grading function and th
 
 The recording opens the actual checker offline, switches among equivalent, different and conflicting answers, then removes a required angle unit. [Watch the recording](../examples/browser-checker.gif) · [Try the checker](../docs/browser.md)
 
+## RC52 build downloads
+
+We repeated the comparison using the HTML checker, browser module, Windows standalone CLI and Python wheel from the same tested commit. The three browser engines agreed with the native CLI on all 5,276 ordered verdicts and diagnostics. From a fresh offline context in an already-running browser, the median first verdict took 20.5 ms in Chromium, 104 ms in Firefox and 41 ms in WebKit. The downloaded HTML file was 870,949 bytes. The input, reporting boundary, seven trials and hardware are the same as above. Pass `--dist` to point the driver at a folder containing the downloaded HTML checker and the extracted `browser/` module. [RC52 timings and verdict digest](rc52-browser-gsm8k.json) · [Tested browser build](https://github.com/hsreika/VeriMath/actions/runs/47013547811) · [Native build](https://github.com/hsreika/VeriMath/actions/runs/47013547841)
+
 ## Reproduce
 
 Download the two pinned JSONL files linked above into one directory. Build the browser module and install its test browsers using the browser guide. Install a release-mode native binding from the same checkout in that Python environment, then run the comparison.

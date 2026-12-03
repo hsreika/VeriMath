@@ -5,8 +5,10 @@ from hashlib import sha256
 import json
 from pathlib import Path
 import platform
+import shutil
 from statistics import median
 import subprocess
+from tempfile import TemporaryDirectory
 from time import perf_counter
 
 from gsm8k import FILES, MODELS, REV, load_data
@@ -18,17 +20,27 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("dataset", type=Path, help="directory with the two pinned GSM8K JSONL files")
     parser.add_argument("native", type=Path, help="release-mode verimath executable")
+    parser.add_argument("--module-dir", type=Path, default=ROOT / "dist/node",
+                        help="built or installed verimath-node directory")
     parser.add_argument("--trials", type=int, default=7)
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
     if args.trials < 1:
         parser.error("--trials must be positive")
+    with TemporaryDirectory() as tmp:
+        project = Path(tmp)
+        shutil.copytree(args.module_dir, project / "node_modules/verimath-node")
+        sample = shutil.copyfile(ROOT / "examples/node-gsm8k.mjs", project / "node-gsm8k.mjs")
+        benchmark(args, sample)
+
+
+def benchmark(args, sample):
     rows = load_data(args.dataset)
     inputs = [{"id": f"{i // len(MODELS) + 1}/{MODELS[i % len(MODELS)]}",
                "expected": key, "actual": text} for i, (key, text, _, _) in enumerate(rows)]
     payload = "".join(json.dumps(row) + "\n" for row in inputs).encode()
     commands = {
-        "node": ["node", str(ROOT / "examples/node-gsm8k.mjs")],
+        "node": ["node", str(sample)],
         "native": [str(args.native.resolve()), "batch", "--gsm8k"],
     }
     times = {name: [] for name in commands}
@@ -61,7 +73,7 @@ def main():
         "system": platform.platform(), "processor": platform.processor(),
         "node": subprocess.check_output(["node", "--version"], text=True).strip(),
         "native": subprocess.check_output([commands["native"][0], "--version"], text=True).strip(),
-        "wasm_bytes": (ROOT / "dist/node/verimath_bg.wasm").stat().st_size,
+        "wasm_bytes": (args.module_dir / "verimath_bg.wasm").stat().st_size,
         "seconds": times, "median_seconds": {name: median(t) for name, t in times.items()},
     }
     output = json.dumps(report, indent=2) + "\n"

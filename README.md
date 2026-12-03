@@ -31,7 +31,7 @@ If you already have uv, try the CLI in one command. For a project you will share
 uvx --no-index -f https://github.com/hsreika/VeriMath/releases/expanded_assets/v0.1.0-rc.51 verimath@0.1.0rc51 "1/2" "0.5"
 ~~~
 
-For a terminal-only install, download the standalone grader for Windows, macOS or Linux from the public release. Rust and JavaScript have their own library quick starts. The offline HTML checker is available from a signed-in GitHub build. [Standalone CLI](docs/rust.md#run-the-standalone-cli) · [Rust library](docs/rust.md) · [Node.js and TypeScript](docs/node.md) · [Offline browser checker](docs/browser.md) · [Editable notebook](https://colab.research.google.com/github/hsreika/VeriMath/blob/main/examples/quickstart.ipynb)
+To use VeriMath from a terminal, Rust, JavaScript or a browser, [choose a build](#choose-a-build).
 
 ## Grade model answers
 
@@ -64,7 +64,7 @@ The first command writes two matches, one mismatch and one ungraded answer, pres
 
 Add `--review` to the batch command to rank mismatches, ungraded answers and row errors by reason. The report includes example line numbers you can open with `explain`. [Review a batch](docs/cli.md#review-a-batch)
 
-Before training, the RC40 source build can check the grader against independently labelled responses. Run `python -m verimath check-labels examples/reviewed-answers.jsonl` to see which correct answers would lose credit and which wrong answers would earn it. [Check a grading rubric](docs/cli.md#check-a-grader-against-reviewed-answers)
+Before training, you can check the grader against independently labelled responses. Run `python -m verimath check-labels examples/reviewed-answers.jsonl` to see which correct answers would lose credit and which wrong answers would earn it. [Check a grading rubric](docs/cli.md#check-a-grader-against-reviewed-answers)
 
 Add `--workers 4` to grade buffered records on several CPU cores while preserving output order. [CLI options and scaling measurements](docs/cli.md#grading-with-multiple-workers)
 
@@ -86,23 +86,17 @@ On 5,276 archived GSM8K responses, all 5,261 decisions agreed with the published
 
 ## Choose a build
 
-The public RC51 wheels support regular CPython 3.10+ and free-threaded CPython 3.14 and 3.15 on Windows x64, Apple Silicon macOS 11+, and Linux x86-64 or ARM64 with glibc 2.17+. RC51 grades exact fractions, square roots and π, one-variable polynomials, sets, intervals, tuples, choices, physical units and percentages. [Release files](https://github.com/hsreika/VeriMath/releases/tag/v0.1.0-rc.51) · [Public RC51 API](https://github.com/hsreika/VeriMath/blob/v0.1.0-rc.51/docs/python.md) · [Platform support and recording](benchmarks/free-threaded.md)
+RC means **release candidate**. Each number identifies a newer snapshot of VeriMath. One installation includes the grading rules available in that version. The public download is RC51. The source on `main` also fixes a case where conflicting final answers could receive credit. [Release files](https://github.com/hsreika/VeriMath/releases/tag/v0.1.0-rc.51) · [Fix and examples](benchmarks/rc51-comparison.md#conflicting-final-answers) · [Version history](CHANGELOG.md)
 
-| Included in RC51 | First available | Example |
-| --- | --- | --- |
-| Schoolbook mixed numbers, including quantities | RC34 for numbers, RC35 for quantities | [Grade a mixed fraction](docs/python.md#grading-mixed-numbers) |
-| A submitted answer explicitly marked as approximate | RC36 | [Read an approximate submission](docs/python.md#reading-an-approximate-submission) |
-| Factored polynomial products and TeX-sized parentheses | RC38 for products, RC39 for sized groups | [Compare factored forms](docs/semantics.md#factored-polynomials) |
-| Validate rewards against independent labels | RC40 | [Check a grader](docs/cli.md#check-a-grader-against-reviewed-answers) |
-| Degree and radian conversion | RC43 | [Grade angles](docs/python.md#grading-angles) |
-| Metric area conversion | RC45 | [Grade areas](docs/python.md#grading-areas) |
-| Several acceptable answers for a training question | RC46 | [Use a list of keys in TRL](docs/python.md#rewarding-any-of-several-accepted-answers) |
-| Reuse several accepted answers in a Python application | RC48 | [Prepare a question once](docs/python.md#reusing-several-accepted-answers) |
-| Grade or audit a file with several accepted answers per question | RC49 | [Use alternative keys in JSON Lines](docs/cli.md#grading-several-accepted-answers) |
-| Grade a Hugging Face dataset with several accepted answers per question | RC51 | [Grade a dataset split](docs/huggingface-datasets.md#grade-several-accepted-answers) |
-| Grade counting questions with exact binomial coefficients | RC50 | [Grade counts](docs/python.md#grading-counts) |
+| Where you want to grade | How to start |
+| --- | --- |
+| Python or a notebook | Install the public wheel with the command above. Regular CPython 3.10+ and free-threaded 3.14 and 3.15 have builds for Windows x64, Apple Silicon macOS 11+, and Linux x86-64 or ARM64 with glibc 2.17+. [Project installation](docs/install.md) · [Colab notebook](https://colab.research.google.com/github/hsreika/VeriMath/blob/main/examples/quickstart.ipynb) |
+| Terminal | Download the archive for your operating system, extract it and run the included executable. [Standalone downloads](docs/rust.md#run-the-standalone-cli) |
+| Rust | Add the tagged Git dependency with Cargo. The library exposes prepared keys, parallel batches and cancellation. [Rust quick start](docs/rust.md) |
+| Node.js or TypeScript | Install the package from a signed-in GitHub build. [Node.js quick start](docs/node.md) |
+| Web browser | Download the self-contained HTML checker from a signed-in build and open it offline. A browser module is also available for apps. [Browser quick start](docs/browser.md) |
 
-To install the source build, check out this repository and run `python -m pip install .` with Rust and a native linker available. For the standalone Rust CLI, use `cargo install --path . --locked`. Signed-in GitHub users can also download wheels from successful main CI runs. [Main builds](https://github.com/hsreika/VeriMath/actions/workflows/ci.yml?query=branch%3Amain)
+For the source build, clone the repository and run `python -m pip install .` with Rust and a native linker installed. Signed-in GitHub users can also download wheels built from `main`. [Builds and test results](https://github.com/hsreika/VeriMath/actions/workflows/ci.yml?query=branch%3Amain)
 
 ## Use in evaluation and training
 
