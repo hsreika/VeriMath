@@ -70,7 +70,7 @@ tar -xzf verimath-cli-*.tar.gz
 ./verimath batch --completion answers.jsonl
 ~~~
 
-The fraction prints `equivalent`. The batch writes two matches, one mismatch and one ungraded answer to standard output, plus a summary to standard error. Use `verimath explain` to inspect an individual decision. [CLI guide](cli.md) · [Download measurements and recording](../benchmarks/standalone-cli.md)
+The fraction prints `equivalent`. The batch writes two matches, one mismatch and one ungraded answer to standard output, plus a summary to standard error. Use `verimath explain` to inspect an individual decision. [CLI guide](https://hsreika.github.io/VeriMath/docs/cli.html) · [Download measurements and recording](https://hsreika.github.io/VeriMath/benchmarks/standalone-cli.html)
 
 If Cargo is installed, you can also compile the CLI directly from the public release tag. Cargo puts the executable in its installation directory.
 

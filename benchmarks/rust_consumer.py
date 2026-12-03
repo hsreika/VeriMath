@@ -31,6 +31,7 @@ def dependencies(app, flags):
 
 def benchmark(archive, trials, work):
     source = (work / archive.stem).resolve()
+    file_count = unpacked_bytes = 0
     with tarfile.open(archive) as bundle:
         for member in bundle:
             if member.isdir():
@@ -38,9 +39,13 @@ def benchmark(archive, trials, work):
             target = (work / member.name).resolve()
             if not member.isfile() or source not in target.parents:
                 raise ValueError(f"unexpected crate member: {member.name}")
+            file_count += 1
+            unpacked_bytes += member.size
             target.parent.mkdir(parents=True, exist_ok=True)
             with bundle.extractfile(member) as reader, target.open("xb") as writer:
                 shutil.copyfileobj(reader, writer)
+    archive_bytes = archive.stat().st_size
+    print(f"{archive_bytes:,} compressed bytes, {unpacked_bytes:,} bytes in {file_count} files", flush=True)
     guide = (source / "docs/rust.md").read_text(encoding="utf-8")
     example, = re.findall(r"^~~~rust\n(.+?)\n~~~$", guide, re.MULTILINE | re.DOTALL)
     app = work / "consumer"
@@ -73,6 +78,7 @@ serialize = ["verimath/serde"]
             raise ValueError(f"unexpected dependencies for {name}: {packages}")
     report = {
         "archive": archive.name, "archive_sha256": hashlib.sha256(archive.read_bytes()).hexdigest(),
+        "archive_bytes": archive_bytes, "unpacked_bytes": unpacked_bytes, "file_count": file_count,
         "consumer_lock_sha256": hashlib.sha256((app / "Cargo.lock").read_bytes()).hexdigest(),
         "platform": platform.platform(), "machine": platform.machine(), "processor": platform.processor(),
         "rustc": run(["rustc", "-Vv"], app), "cargo": run(["cargo", "-V"], app),

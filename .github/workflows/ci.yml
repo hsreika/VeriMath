@@ -50,6 +50,13 @@ jobs:
         run: |
           cargo package --locked --no-verify -p verimath
           python benchmarks/rust_consumer.py target/package/verimath-*.crate --trials 1
+      - name: Run Rust tests and compile benchmarks from the packaged source
+        if: matrix.os == 'ubuntu-latest' && matrix.python == '3.10'
+        run: |
+          unpacked=$(mktemp -d)
+          tar -xzf target/package/verimath-*.crate -C "$unpacked" --strip-components=1
+          cargo test --manifest-path "$unpacked/Cargo.toml" --locked --all-features
+          cargo check --manifest-path "$unpacked/Cargo.toml" --locked --benches
       - name: Save the verified Rust crate
         if: matrix.os == 'ubuntu-latest' && matrix.python == '3.10' && github.ref == 'refs/heads/main'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9

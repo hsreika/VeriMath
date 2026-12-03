@@ -1,0 +1,11 @@
+{"version": 2, "width": 100, "height": 18, "title": "VeriMath Rust crate: bytes and clean consumer builds", "timestamp": 1796311065}
+[0.0, "o", "> python -c \"from pathlib import Path; print(Path('.tools/package-size/before/package/verimath-0.1.0.crate').stat().st_size)\"\r\n"]
+[0.094, "o", "4174583\r\n"]
+[0.094, "o", "> python benchmarks/rust_consumer.py .tools\\package-size\\after\\package\\verimath-0.1.0.crate --trials 1 --output .tools\\package-size\\lean-consumer.json\r\n"]
+[0.281, "o", "75,487 compressed bytes, 377,205 bytes in 35 files\r\n"]
+[12.922, "o", "[equivalent] identical polynomial coefficients\r\n"]
+[12.922, "o", "[not_equivalent] polynomial coefficients differ\r\n"]
+[12.922, "o", "[unsupported_expression] division by a nonconstant would require a domain analysis\r\n"]
+[12.922, "o", "default  trial 1  11.655 s  23 external packages  803,328 bytes\r\n"]
+[20.75, "o", "library  trial 1  7.628 s  12 external packages  810,496 bytes\r\n"]
+[20.828, "o", "> "]

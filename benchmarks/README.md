@@ -154,6 +154,19 @@ python benchmarks/rust_consumer.py target/package/verimath-0.1.0-rc.24.crate --t
 
 The JSON records the archive measured before adding the report and recording, the consumer lockfile digest, compiler version, per-trial timings and executable sizes.
 
+### Rust package size after v0.1.0
+
+The v0.1.0 crate on crates.io is 4,197,702 bytes. In a before-and-after packaging run on Windows x64 with Cargo 1.100.1, the previous manifest at `87cafe1` produced a 4.17 MB crate with 428 files. The revised manifest produced a 75.5 kB crate with 35 files, a **98.2% reduction in compressed bytes**. These figures measure the library's source archive. Cargo downloads dependencies separately. [Published crate](https://crates.io/crates/verimath/0.1.0) · [Recorded measurement and consumer builds](../examples/rust-package-size.cast)
+
+The smaller archive includes the Rust library, CLI, guide, licences, contract fixtures, tests and allocation benchmark. A clean consumer built with the default features and again with `default-features = false`. Both returned a match, a difference and an ungraded result on the guide's three comparisons. The Python source distribution retains the offline guides, notebooks and recordings.
+
+To measure a checkout, run the commands below. The report records the archive's SHA-256, compressed size, total file bytes and file count.
+
+~~~sh
+cargo package --locked -p verimath
+python benchmarks/rust_consumer.py target/package/verimath-0.1.0.crate --trials 1 --output rust-build.json
+~~~
+
 ## Free-threaded CPython
 
 Compare one Python caller, four Python callers and native batches on regular and free-threaded builds of the same CPython version. [Results and reproduction](free-threaded.md)
