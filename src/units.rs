@@ -1,9 +1,12 @@
 use crate::{Budget, Fault, Status, algebra::Q, tolerance::Magnitude};
 
+const DAY_MS: u64 = 86_400_000;
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Dimension {
     Time,
     Length,
+    Speed,
     Area,
     Mass,
     Dimensionless,
@@ -52,6 +55,23 @@ impl LengthPower {
 
 impl Unit {
     pub(crate) fn parse(name: &str) -> Option<Self> {
+        if let Some((length, period)) = name.split_once('/').or_else(|| name.split_once(" per ")) {
+            let Self::Scaled(Dimension::Length, distance) =
+                Self::simple(length.trim_end_matches([' ', '\t']))?
+            else {
+                return None;
+            };
+            let Self::Scaled(Dimension::Time, duration) =
+                Self::simple(period.trim_start_matches([' ', '\t']))?
+            else {
+                return None;
+            };
+            // Every supported time unit divides a day. Even km/ms fits in u64
+            // when expressed in micrometres per day.
+            return DAY_MS
+                .is_multiple_of(duration)
+                .then(|| Self::Scaled(Dimension::Speed, distance * (DAY_MS / duration)));
+        }
         if let Some(length) = name.strip_prefix("square ") {
             return LengthPower::Square.unit(length);
         }
@@ -71,7 +91,7 @@ impl Unit {
             "s" | "second" | "seconds" => (Time, 1_000),
             "min" | "minute" | "minutes" => (Time, 60_000),
             "h" | "hour" | "hours" => (Time, 3_600_000),
-            "d" | "day" | "days" => (Time, 86_400_000),
+            "d" | "day" | "days" => (Time, DAY_MS),
             "µm" | "μm" | "micrometer" | "micrometers" | "micrometre" | "micrometres" => {
                 (Length, 1)
             }
@@ -156,11 +176,19 @@ fn split_label(s: &str) -> Option<(&str, Unit, &str)> {
     {
         (before, &label[before.len()..])
     } else {
-        let prefix =
-            label.trim_end_matches(|c: char| c.is_ascii_alphabetic() || matches!(c, 'µ' | 'μ'));
-        let before = prefix
-            .strip_suffix("square ")
-            .or_else(|| prefix.strip_suffix("cubic "))
+        let letter = |c: char| c.is_ascii_alphabetic() || matches!(c, 'µ' | 'μ');
+        let prefix = label.trim_end_matches(letter);
+        let speed_start = prefix
+            .trim_end_matches([' ', '\t'])
+            .strip_suffix('/')
+            .or_else(|| prefix.strip_suffix(" per "))
+            .map(|left| left.trim_end_matches([' ', '\t']).trim_end_matches(letter));
+        let before = speed_start
+            .or_else(|| {
+                prefix
+                    .strip_suffix("square ")
+                    .or_else(|| prefix.strip_suffix("cubic "))
+            })
             .unwrap_or(prefix);
         (before, &label[before.len()..])
     };

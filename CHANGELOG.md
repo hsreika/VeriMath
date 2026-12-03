@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Grade speeds in a declared length per time unit, including exact conversions between metres per second and kilometres per hour. [Example](docs/python.md#grade-a-speed) · [Reviewed model responses](benchmarks/metric-speeds.md)
+
 ## v0.1.0 · 3 December 2026
 
 - The Rust, Python, JavaScript and CLI interfaces share an explicit three-way grading contract. The public package name is `verimath` in every registry. [API and migration](docs/api.md)

@@ -197,6 +197,8 @@ The [mixed training evaluation](mixed-rewards.md) compares per-question rewards 
 
 The [physical quantities evaluation](units.md) covers 28 original OpenR1 responses, 84 controlled substitutions and a comparison with Pint.
 
+The speed evaluation covers ten original travel answers and checks all 900 ordered pairs of metric speed units against independently calculated scale factors. [Questions, timings and recording](metric-speeds.md)
+
 The [absolute tolerance evaluation](absolute-tolerance.md) checks 500 distinct questions and compares three methods on 256 exact boundary cases.
 
 The [source diagnostics report](diagnostics.md) checks original UTF-8 positions on 2,048 real responses and times a single-row inspection against a short Python script.

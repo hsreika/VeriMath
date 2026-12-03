@@ -1,0 +1,234 @@
+{
+  "revision": "e4e141ec9dea9f8326f4d347be56105859b2bd68",
+  "shard": 0,
+  "shard_sha256": "fc09ca74674fdb9b2586b562ec494b94a80b90a899e3550492b952a213e7e7aa",
+  "python": "3.12.16",
+  "platform": "Windows-11-10.0.26200-SP0",
+  "pyarrow": "26.0.1",
+  "cases": [
+    {
+      "row": 1149,
+      "generation": 0,
+      "key": "72"
+    },
+    {
+      "row": 1149,
+      "generation": 1,
+      "key": "72"
+    },
+    {
+      "row": 2069,
+      "generation": 0,
+      "key": "68/3"
+    },
+    {
+      "row": 2069,
+      "generation": 1,
+      "key": "68/3"
+    },
+    {
+      "row": 2592,
+      "generation": 0,
+      "key": "40"
+    },
+    {
+      "row": 2592,
+      "generation": 1,
+      "key": "40"
+    },
+    {
+      "row": 3449,
+      "generation": 0,
+      "key": "9"
+    },
+    {
+      "row": 3449,
+      "generation": 1,
+      "key": "9"
+    },
+    {
+      "row": 8050,
+      "generation": 0,
+      "key": "13"
+    },
+    {
+      "row": 8050,
+      "generation": 1,
+      "key": "13"
+    }
+  ],
+  "public": {
+    "version": "0.1.0",
+    "native_sha256": "a55c8373dcfb57a858a58d740438ccd4b9a4b5cc614119824a6e8baac0ecdb42",
+    "default": {
+      "statuses": [
+        "parse_failure",
+        "equivalent",
+        "parse_failure",
+        "parse_failure",
+        "parse_failure",
+        "parse_failure",
+        "parse_failure",
+        "parse_failure",
+        "parse_failure",
+        "parse_failure"
+      ],
+      "nearby": [
+        "parse_failure",
+        "not_equivalent",
+        "parse_failure",
+        "parse_failure",
+        "parse_failure",
+        "parse_failure",
+        "parse_failure",
+        "parse_failure",
+        "parse_failure",
+        "parse_failure"
+      ],
+      "sweep_ms": [
+        0.03852000008919276,
+        0.03584500009310432,
+        0.034729999970295466,
+        0.03933500011044089,
+        0.03364000003784895,
+        0.03641500006779097,
+        0.03568500014807796,
+        0.033990000156336464,
+        0.0348449999364675,
+        0.03575000009732321,
+        0.046130000009725336
+      ],
+      "median_ms": 0.03575000009732321
+    },
+    "speed": {
+      "configuration_error": "unknown declared unit"
+    },
+    "label_required": {
+      "configuration_error": "unknown declared unit"
+    }
+  },
+  "source": {
+    "version": "0.1.0",
+    "native_sha256": "05d0841119edc0accf74f8a6cff36fa2fbfa9f7894bf6b5902c8df7eeb175238",
+    "default": {
+      "statuses": [
+        "parse_failure",
+        "equivalent",
+        "parse_failure",
+        "parse_failure",
+        "parse_failure",
+        "parse_failure",
+        "parse_failure",
+        "parse_failure",
+        "parse_failure",
+        "parse_failure"
+      ],
+      "nearby": [
+        "parse_failure",
+        "not_equivalent",
+        "parse_failure",
+        "parse_failure",
+        "parse_failure",
+        "parse_failure",
+        "parse_failure",
+        "parse_failure",
+        "parse_failure",
+        "parse_failure"
+      ],
+      "sweep_ms": [
+        0.03669499983516289,
+        0.033150000126624946,
+        0.032420000025012996,
+        0.04063000014866702,
+        0.03753000000870088,
+        0.050924999959534034,
+        0.051015000099141616,
+        0.04738499992527068,
+        0.03698499986057868,
+        0.038424999911512714,
+        0.038705000042682514
+      ],
+      "median_ms": 0.038424999911512714
+    },
+    "speed": {
+      "statuses": [
+        "equivalent",
+        "equivalent",
+        "equivalent",
+        "equivalent",
+        "equivalent",
+        "equivalent",
+        "equivalent",
+        "equivalent",
+        "equivalent",
+        "equivalent"
+      ],
+      "nearby": [
+        "not_equivalent",
+        "not_equivalent",
+        "not_equivalent",
+        "not_equivalent",
+        "not_equivalent",
+        "not_equivalent",
+        "not_equivalent",
+        "not_equivalent",
+        "not_equivalent",
+        "not_equivalent"
+      ],
+      "sweep_ms": [
+        0.09298500008299015,
+        0.09622500001569279,
+        0.09388500002387445,
+        0.08452000001852866,
+        0.0804999999672873,
+        0.07877500011090888,
+        0.07674499993299833,
+        0.1108149999708985,
+        0.0861699998495169,
+        0.0820400000520749,
+        0.08054999998421408
+      ],
+      "median_ms": 0.08452000001852866
+    },
+    "label_required": {
+      "statuses": [
+        "equivalent",
+        "inconclusive",
+        "equivalent",
+        "equivalent",
+        "equivalent",
+        "equivalent",
+        "equivalent",
+        "equivalent",
+        "equivalent",
+        "equivalent"
+      ],
+      "nearby": [
+        "not_equivalent",
+        "inconclusive",
+        "not_equivalent",
+        "not_equivalent",
+        "not_equivalent",
+        "not_equivalent",
+        "not_equivalent",
+        "not_equivalent",
+        "not_equivalent",
+        "not_equivalent"
+      ],
+      "sweep_ms": [
+        0.10488499992789002,
+        0.09176999992632773,
+        0.08933499993872829,
+        0.0985200000286568,
+        0.07697500004724134,
+        0.07883500002208166,
+        0.08715499989193631,
+        0.08655000001454027,
+        0.08250499995483551,
+        0.08635499998490559,
+        0.10841500006790739
+      ],
+      "median_ms": 0.08715499989193631
+    }
+  }
+}
