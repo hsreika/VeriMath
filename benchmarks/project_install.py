@@ -31,7 +31,7 @@ from verimath import _native, verify
 if sysconfig.get_config_var("Py_GIL_DISABLED"):
     assert not sys._is_gil_enabled()
 v = Version(version("verimath"))
-assert v.is_prerelease and version("packaging") == "24.2"
+assert version("packaging") == "24.2"
 assert [verify("1", s).equivalent for s in ("1.0", "2", "x/x")] == [True, False, None]
 print(json.dumps([str(v), sha256(Path(_native.__file__).read_bytes()).hexdigest()]))
 """

@@ -17,9 +17,10 @@ from urllib.parse import unquote, urlsplit
 from urllib.request import urlopen
 
 
-SAMPLE_RELEASE = "https://github.com/hsreika/VeriMath/releases/download/v0.1.0-rc.58"
-VERSION = "0.1.0rc59"
-CLI_VERSION = "0.1.0-rc.59"
+SAMPLE_RELEASE = "https://raw.githubusercontent.com/hsreika/VeriMath/v0.1.0/examples"
+SAMPLE_SHA256 = "1da3ab161b05cd5a4ef0068655465cd2f5b685adb1f912b10e0147b8596cdcf7"
+VERSION = "0.1.0"
+CLI_VERSION = "0.1.0"
 PYPI_INDEX = "https://pypi.org/simple"
 SAMPLE = "answers.jsonl"
 
@@ -149,8 +150,7 @@ def main():
         links = None
         version = VERSION
         sums = public_wheel_hashes()
-        assets = {name: digest for digest, name in (line.split() for line in download("SHA256SUMS.txt").decode().splitlines())}
-        sums[SAMPLE] = assets[SAMPLE]
+        sums[SAMPLE] = SAMPLE_SHA256
         sample = download(SAMPLE)
         assert hashlib.sha256(sample).hexdigest() == sums[SAMPLE]
     trials = []

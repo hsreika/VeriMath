@@ -1,9 +1,9 @@
 # Grade an answer in Node.js
 
-In a Node.js 22 or later project, install VeriMath from npm. The package includes its WebAssembly engine and TypeScript declarations and has zero runtime package dependencies. Use `verimath@0.1.0-rc.59` to pin this exact release. [npm package](https://www.npmjs.com/package/verimath/v/0.1.0-rc.59)
+Download the [v0.1.0 package](https://github.com/hsreika/VeriMath/releases/download/v0.1.0/verimath-0.1.0.tgz) into your Node.js 22 or later project directory. It includes its WebAssembly engine and TypeScript declarations and has zero runtime package dependencies.
 
 ~~~sh
-npm install verimath
+npm install ./verimath-0.1.0.tgz
 ~~~
 
 Projects using the original `verimath-node` package can switch the dependency and import name to `verimath`. Both RC59 packages expose the same API.
@@ -69,7 +69,7 @@ The `equivalent` values are `true`, `false` and `null`. The third response conta
 
 ### Find a point where two solutions differ
 
-The v0.1.0 source adds `inspect(expected, actual, options?)`. It accepts the same options as `createVerifier`. Build and install the local package to use it. [Build from source](#build-from-source)
+v0.1.0 includes `inspect(expected, actual, options?)`. It accepts the same options as `createVerifier`.
 
 ~~~ts
 import { inspect } from "verimath";

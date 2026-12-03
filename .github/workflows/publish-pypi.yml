@@ -28,20 +28,28 @@ jobs:
       python-version: ${{ steps.check.outputs.version }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
       - id: check
         env:
           APPROVED_COMMIT: ${{ inputs.commit }}
           GH_TOKEN: ${{ github.token }}
         run: |
           test "$GITHUB_REF" = refs/heads/main
-          test "$GITHUB_SHA" = "$APPROVED_COMMIT"
+          [[ "$APPROVED_COMMIT" =~ ^[0-9a-f]{40}$ ]]
+          git merge-base --is-ancestor "$APPROVED_COMMIT" "$GITHUB_SHA"
+          git checkout --detach "$APPROVED_COMMIT"
+          version=$(python3 -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')
+          if [ "$GITHUB_SHA" != "$APPROVED_COMMIT" ]; then
+            test "$(git rev-parse "refs/tags/v$version^{commit}")" = "$APPROVED_COMMIT"
+          fi
           for workflow in ci.yml node.yml; do
-            run=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$workflow/runs?event=push&branch=main&head_sha=$GITHUB_SHA&status=success" --jq '.workflow_runs[0].id // empty')
-            test -n "$run" || { echo "Missing successful $workflow run for $GITHUB_SHA"; exit 1; }
+            run=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$workflow/runs?event=push&branch=main&head_sha=$APPROVED_COMMIT&status=success" --jq '.workflow_runs[0].id // empty')
+            test -n "$run" || { echo "Missing successful $workflow run for $APPROVED_COMMIT"; exit 1; }
             if [ "$workflow" = ci.yml ]; then echo "verify_run=$run" >> "$GITHUB_OUTPUT"; fi
             if [ "$workflow" = node.yml ]; then echo "node_run=$run" >> "$GITHUB_OUTPUT"; fi
           done
-          python3 -c 'import tomllib; print("version=" + tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])' >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
           python3 scripts/check_release.py
   npm:
     needs: checks
@@ -68,7 +76,7 @@ jobs:
           VERSION: ${{ needs.checks.outputs.python-version }}
         run: |
           tar -xOzf "dist/verimath-$VERSION.tgz" package/package.json | jq -e --arg v "$VERSION" '.name == "verimath" and .version == $v and .private != true'
-          npx --yes --package npm@12.2.3 -- npm publish "dist/verimath-$VERSION.tgz" --registry=https://registry.npmjs.org --access public --tag latest --provenance
+          npx --yes --package npm@12.2.3 -- npm publish "./dist/verimath-$VERSION.tgz" --registry=https://registry.npmjs.org --access public --tag latest --provenance
   pypi:
     needs: checks
     if: inputs.registry == 'pypi'
@@ -119,6 +127,8 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ inputs.commit }}
       - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc
         with:
           toolchain: '1.100.1'

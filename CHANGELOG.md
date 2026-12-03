@@ -1,6 +1,6 @@
 # Changelog
 
-## v0.1.0 — in preparation
+## v0.1.0 · 3 December 2026
 
 - The Rust, Python, JavaScript and CLI interfaces share an explicit three-way grading contract. The public package name is `verimath` in every registry. [API and migration](docs/api.md)
 - Migrate raw-text Math-Verify pipelines with `verimath.compat`, including the OpenR1/TRL `solution` reward column. [Compatibility and limits](docs/compat.md)

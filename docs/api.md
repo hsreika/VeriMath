@@ -1,6 +1,6 @@
 # Public API for v0.1.0
 
-The release target is v0.1.0. The published registry version is RC59. The exact result of a comparison has three meanings across languages.
+v0.1.0 is the first stable release. The exact result of a comparison has three meanings across languages.
 
 | Meaning | Rust | Python | JavaScript | Single-pair CLI |
 | --- | --- | --- | --- | --- |
@@ -25,4 +25,4 @@ Rust and Python expose configurable input, depth, token, coefficient, polynomial
 
 ### Migration
 
-Install the canonical `verimath` package on npm, PyPI or crates.io. Old npm RC59 installations can change their dependency and import from `verimath-node` to `verimath`. Both published versions of the legacy name carry a migration notice and pinned installs remain available. Python and Rust keep their existing names. Math-Verify callers can migrate at the boundary where they have the original answer text. [Math-Verify migration](compat.md)
+The canonical package name is `verimath` on npm, PyPI and crates.io. Old npm RC59 installations can change their dependency and import from `verimath-node` to `verimath`. Both published versions of the legacy name carry a migration notice and pinned installs remain available. Python and Rust keep their existing names. Math-Verify callers can migrate at the boundary where they have the original answer text. [Math-Verify migration](compat.md)

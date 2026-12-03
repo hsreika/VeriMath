@@ -1,9 +1,9 @@
 # Use VeriMath from Rust
 
-The Rust library grades on CPU and supports the same prepared keys, ordered batches and source diagnostics as the Python package. From your application directory, add the crate and commit the resulting `Cargo.lock`. To install just the command-line grader, run `cargo install verimath --version 0.1.0-rc.59 --locked`. [crates.io package](https://crates.io/crates/verimath/0.1.0-rc.59)
+The Rust library grades on CPU and supports the same prepared keys, ordered batches and source diagnostics as the Python package. From your application directory, add the crate and commit the resulting `Cargo.lock`. The stable tag pins the tested source. [Standalone CLI downloads](#run-the-standalone-cli)
 
 ~~~sh
-cargo add verimath@=0.1.0-rc.59 --no-default-features
+cargo add --git https://github.com/hsreika/VeriMath.git --tag v0.1.0 --no-default-features verimath
 ~~~
 
 Copy this into `src/main.rs` and run `cargo run --locked`.
@@ -44,19 +44,19 @@ These feature choices and standard error conversions are available from RC24. Us
 
 ## Run the standalone CLI
 
-The native download contains the `verimath` executable, a four-question dataset and the license notices. It runs without a Rust toolchain or Python installation. Download the archive for your machine below. The release also provides SHA-256 checksums and recorded examples. [Release files](https://github.com/hsreika/VeriMath/releases/tag/v0.1.0-rc.58)
+The native download contains the `verimath` executable, a four-question dataset and the license notices. It runs without a Rust toolchain or Python installation. Download the archive for your machine below. The release also provides SHA-256 checksums and a build manifest. [Release files](https://github.com/hsreika/VeriMath/releases/tag/v0.1.0)
 
-| Machine | RC58 archive |
+| Machine | v0.1.0 archive |
 | --- | --- |
-| Windows x64 | [verimath-cli-0.1.0-rc.58-windows-x86_64.zip](https://github.com/hsreika/VeriMath/releases/download/v0.1.0-rc.58/verimath-cli-0.1.0-rc.58-windows-x86_64.zip) |
-| Apple Silicon Mac | [verimath-cli-0.1.0-rc.58-macos-arm64.tar.gz](https://github.com/hsreika/VeriMath/releases/download/v0.1.0-rc.58/verimath-cli-0.1.0-rc.58-macos-arm64.tar.gz) |
-| Linux x86-64, glibc 2.17+ | [verimath-cli-0.1.0-rc.58-linux-x86_64.tar.gz](https://github.com/hsreika/VeriMath/releases/download/v0.1.0-rc.58/verimath-cli-0.1.0-rc.58-linux-x86_64.tar.gz) |
-| Linux ARM64, glibc 2.17+ | [verimath-cli-0.1.0-rc.58-linux-arm64.tar.gz](https://github.com/hsreika/VeriMath/releases/download/v0.1.0-rc.58/verimath-cli-0.1.0-rc.58-linux-arm64.tar.gz) |
+| Windows x64 | [verimath-cli-0.1.0-windows-x86_64.zip](https://github.com/hsreika/VeriMath/releases/download/v0.1.0/verimath-cli-0.1.0-windows-x86_64.zip) |
+| Apple Silicon Mac | [verimath-cli-0.1.0-macos-arm64.tar.gz](https://github.com/hsreika/VeriMath/releases/download/v0.1.0/verimath-cli-0.1.0-macos-arm64.tar.gz) |
+| Linux x86-64, glibc 2.17+ | [verimath-cli-0.1.0-linux-x86_64.tar.gz](https://github.com/hsreika/VeriMath/releases/download/v0.1.0/verimath-cli-0.1.0-linux-x86_64.tar.gz) |
+| Linux ARM64, glibc 2.17+ | [verimath-cli-0.1.0-linux-arm64.tar.gz](https://github.com/hsreika/VeriMath/releases/download/v0.1.0/verimath-cli-0.1.0-linux-arm64.tar.gz) |
 
 In PowerShell, open the folder containing the download and run the following commands.
 
 ~~~powershell
-Expand-Archive .\verimath-cli-0.1.0-rc.58-windows-x86_64.zip -DestinationPath .\verimath-cli
+Expand-Archive .\verimath-cli-0.1.0-windows-x86_64.zip -DestinationPath .\verimath-cli
 cd .\verimath-cli
 .\verimath.exe "1/2" ".5"
 .\verimath.exe batch --completion answers.jsonl
@@ -75,6 +75,6 @@ The fraction prints `equivalent`. The batch writes two matches, one mismatch and
 If Cargo is installed, you can also compile the CLI directly from the public release tag. Cargo puts the executable in its installation directory.
 
 ~~~sh
-cargo install --git https://github.com/hsreika/VeriMath.git --tag v0.1.0-rc.58 --locked verimath
+cargo install --git https://github.com/hsreika/VeriMath.git --tag v0.1.0 --locked verimath
 verimath "1/2" ".5"
 ~~~

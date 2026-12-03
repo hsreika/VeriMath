@@ -1,7 +1,7 @@
 {
-  "documentation": "0.1.0 preview",
-  "registry": "0.1.0-rc.59",
-  "browser": "0.1.0-rc.58",
-  "module_sha256": "e9accf665afd1349102b5a958cafd5086fba511eae95ee4ac8b4a46f3e78627e",
-  "checker_sha256": "7fc6e8b683bb73d7ce9d23625ea2a0572c5949f43eb5a659c85648cc5af98ba7"
+  "documentation": "0.1.0",
+  "registry": "PyPI 0.1.0",
+  "browser": "0.1.0",
+  "module_sha256": "82400031305e755424076b495b44cee352a2adcb879c8143347f150517549cb5",
+  "checker_sha256": "580b8395f8459549d762bd2fbe635c79a5186ddc6eb4703b1778f6c23e60d63e"
 }

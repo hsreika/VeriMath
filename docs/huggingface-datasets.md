@@ -5,7 +5,7 @@ Use `grade_dataset` to compare submissions with a single key or several accepted
 Install the RC59 Python package from PyPI with its Datasets dependency.
 
 ~~~sh
-python -m pip install "verimath[datasets]==0.1.0rc59"
+python -m pip install "verimath[datasets]==0.1.0"
 ~~~
 
 If you have a project pinned to RC33, install `datasets==5.2.0` and save the standalone adapter beside your script. Change the import below to `from hf_datasets import grade_dataset`. [Download the RC33-compatible adapter](https://raw.githubusercontent.com/hsreika/VeriMath/v0.1.0-rc.54/python/verimath/hf_datasets.py)

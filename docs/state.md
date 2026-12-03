@@ -1,10 +1,10 @@
 # Development state · 3 December 2026
 
-## First stable release in preparation
+## First stable release
 
 The development-only reference audit tested whether an unrecognized key could supply its own variable declaration. The rule misgraded incomplete and nonunique answers in labelled controls. Three reviewed unit declarations correctly graded six previously unsupported model responses. [Reference audit](../benchmarks/openr1-reference-audit.md)
 
-All source package manifests target v0.1.0. The JavaScript `inspect` API and offline checker give exact rational counterexamples for solution-set differences. The 204-case field check confirmed every returned point and ordinary verdict. [Stable release audit](release.md) · [Counterexample checks and timing](../benchmarks/membership-witness.md#javascript-and-the-browser-checker)
+[v0.1.0 on GitHub](https://github.com/hsreika/VeriMath/releases/tag/v0.1.0) contains 21 build artifacts, the release manifest and checksums. The JavaScript `inspect` API and offline checker give exact rational counterexamples for solution-set differences. The 204-case field check confirmed every returned point and ordinary verdict. [Stable release audit](release.md) · [Counterexample checks and timing](../benchmarks/membership-witness.md#javascript-and-the-browser-checker)
 
 RC59 uses the name `verimath` on PyPI, npm and crates.io. Its Hugging Face Dataset adapter reads per-question rules. On 169 reviewed submissions, 108 previously ungraded answers received a decision and one rejected approximation earned credit under its declared tolerance. [Public packages](../CHANGELOG.md#010-rc59) · [Field replay and timings](../benchmarks/dataset-map.md#per-question-rules)
 
