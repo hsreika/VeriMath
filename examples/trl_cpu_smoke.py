@@ -12,7 +12,7 @@ from verimath.trl import make_reward, make_reward_from_columns
 
 
 def main(*, choices=False, final_line=False, answer_type=None, tolerance=False, unit=False, mixed=False,
-         rounded_key=False, box_key=None):
+         rounded_key=False, box_key=None, openr1=False):
     torch.manual_seed(43)
     torch.set_num_threads(1)
     if box_key:
@@ -44,6 +44,11 @@ def main(*, choices=False, final_line=False, answer_type=None, tolerance=False, 
         truth = answers[0]
         reward = make_reward(choices="ABCD") if choices else make_reward()
     columns = {"prompt": ["answer"], "ground_truth": [truth]}
+    if openr1:
+        from verimath.compat import accuracy_reward
+
+        reward = accuracy_reward
+        columns["solution"] = columns.pop("ground_truth")
     if box_key:
         columns.update(unit=["cm²"], require_unit=[True])
     by_prompt = {"answer": answers}
@@ -110,6 +115,7 @@ if __name__ == "__main__":
     import argparse
     parser = argparse.ArgumentParser(description=__doc__)
     modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--openr1", action="store_true", help="train with the OpenR1 solution-column compatibility callback")
     modes.add_argument("--box-key", choices=("single", "alternatives"), help="compare rewards on the two feasible box areas")
     modes.add_argument("--mixed", action="store_true", help="grade two question types in one trainer step")
     modes.add_argument("--unit", action="store_true", help="require a labelled duration")

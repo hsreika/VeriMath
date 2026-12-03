@@ -244,6 +244,7 @@ jobs:
           python -m pip install . trl==1.19.0 transformers==5.25.0
           python examples/trl_cpu_smoke.py --box-key single
           python examples/trl_cpu_smoke.py --box-key alternatives
+          python examples/trl_cpu_smoke.py --openr1
   verl-reward:
     runs-on: ubuntu-latest
     env:
