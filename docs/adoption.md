@@ -4,7 +4,7 @@
 
 VeriMath v0.1.0 brings the same exact mathematical grading engine to Python, Rust, JavaScript and the command line. It handles declared mathematical domains, reports where parsing failed and lets evaluation pipelines keep uncertain answers separate from incorrect ones. The first complete OpenR1 baseline covers 456,559 responses to 225,129 question rows. The verifier decided 48.74% under its documented rules. Reproduce the result or try a pair in the published browser engine. [Baseline](../benchmarks/stable.md) · [Playground](https://hsreika.github.io/VeriMath/)
 
-The mobile walkthrough grades a difference, a match and an unsupported expression, then finds the migration guide in documentation search. [Play the walkthrough](../examples/stable-playground.mp4)
+The mobile walkthrough grades a difference, a match and an unsupported expression, then finds the migration guide in documentation search. [Play the walkthrough](https://raw.githubusercontent.com/hsreika/VeriMath/3624b99885f6f943c2e79d90108fee521429bd9b/examples/stable-playground.mp4)
 
 ### Proposed OpenR1 and TRL integration
 

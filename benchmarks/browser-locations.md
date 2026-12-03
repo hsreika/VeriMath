@@ -1,6 +1,6 @@
 # Finding a flagged character in the browser
 
-The offline checker on `main` can select the character identified by a grading diagnostic. On 72 original OpenR1 responses, Chromium, Firefox and WebKit each opened the correct input, displayed the correct line and column, and selected the expected range on every case. The RC54 public download and the preceding RC57 checker displayed byte offsets and offered no selection action. [Watch an edit in the checker](../examples/browser-diagnostic.mp4) · [Try the example](../docs/browser.md#find-and-edit-a-flagged-character)
+The offline checker on `main` can select the character identified by a grading diagnostic. On 72 original OpenR1 responses, Chromium, Firefox and WebKit each opened the correct input, displayed the correct line and column, and selected the expected range on every case. The RC54 public download and the preceding RC57 checker displayed byte offsets and offered no selection action. [Watch an edit in the checker](https://github.com/hsreika/VeriMath/releases/download/v0.1.0-rc.58/browser-diagnostic.mp4) · [Try the example](../docs/browser.md#find-and-edit-a-flagged-character)
 
 ## What was measured
 

@@ -74,7 +74,7 @@ python benchmarks/factored_replay.py shard0.jsonl shard1.jsonl shard19.jsonl --b
 
 ## Cost of sparse polynomial products
 
-RC55 grades `x^32-1` against `(x^16-1)*(x^16+1)` in 18.28 µs on this Windows machine, down from 225.25 µs with public RC54. The Rust multiplier skips rational arithmetic when either coefficient is zero. When the output coefficient is zero, it can also store the checked product directly. The verifier continues to charge two work units per coefficient pair. [Recorded CLI, tests and benchmark](../examples/sparse-products.mp4) · [Measured samples and binary hashes](sparse-products-results.json)
+RC55 grades `x^32-1` against `(x^16-1)*(x^16+1)` in 18.28 µs on this Windows machine, down from 225.25 µs with public RC54. The Rust multiplier skips rational arithmetic when either coefficient is zero. When the output coefficient is zero, it can also store the checked product directly. The verifier continues to charge two work units per coefficient pair. [Recorded CLI, tests and benchmark](https://raw.githubusercontent.com/hsreika/VeriMath/af7957141e70c56f194adc786136c43fec1b9bf8/examples/sparse-products.mp4) · [Measured samples and binary hashes](sparse-products-results.json)
 
 | Input | RC54 median / p95, µs | RC55 median / p95, µs |
 | --- | ---: | ---: |

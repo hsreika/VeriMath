@@ -15,6 +15,14 @@ def inspect_archive(path):
     with tarfile.open(path, "r:gz") as archive:
         files = {PurePosixPath(member.name): member for member in archive if member.isfile()}
         root, = {name.parts[0] for name in files}
+        contents = {name.relative_to(root) for name in files}
+        # These measured rollout records are inputs to test_trl_numeric_choices.
+        replay_inputs = {PurePosixPath("benchmarks") / name for name in
+                         ("trl-generated-results.json", "trl-device-results.json")}
+        if {name for name in contents if name.parts[0] == "benchmarks"} != replay_inputs:
+            raise ValueError("The source archive must include exactly the test suite's two rollout records")
+        if any(name.suffix in {".mp4", ".gif", ".cast"} for name in contents):
+            raise ValueError("Documentation media belongs in the versioned documentation")
         missing = []
         links = 0
         for name, member in files.items():

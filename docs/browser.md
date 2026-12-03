@@ -6,11 +6,11 @@ Choose **Angle conversion**. With degrees as the reference unit, the checker acc
 
 RC57 accepts slanted inclusive signs such as ⩽ and ⩾. If a worked answer to a scalar question ends in `2 ⩽ \boxed{3}`, the checker sends it to review because the box marks only one side of the inequality. [Examples and playback](../benchmarks/slanted-relations.md)
 
-![Offline grading of a fraction, a different choice, conflicting declarations and angle answers with and without a unit](../examples/browser-checker.gif)
+![Offline grading of a fraction, a different choice, conflicting declarations and angle answers with and without a unit](https://raw.githubusercontent.com/hsreika/VeriMath/af7957141e70c56f194adc786136c43fec1b9bf8/examples/browser-checker.gif)
 
 ## Find and edit a flagged character
 
-The checker shows the line and column in the answer key or submission when the grader identifies a source position. Choose **Go to source** to select the character in its text box. Type a replacement or press Backspace, then choose **Check answer** again. A diagnostic at the end of the text places the caret there so you can finish the expression. The JSON includes the original UTF-8 byte offset. [Watch an extra parenthesis get corrected](../examples/browser-diagnostic.mp4) · [Checks on original responses](../benchmarks/browser-locations.md)
+The checker shows the line and column in the answer key or submission when the grader identifies a source position. Choose **Go to source** to select the character in its text box. Type a replacement or press Backspace, then choose **Check answer** again. A diagnostic at the end of the text places the caret there so you can finish the expression. The JSON includes the original UTF-8 byte offset. [Watch an extra parenthesis get corrected](https://github.com/hsreika/VeriMath/releases/download/v0.1.0-rc.58/browser-diagnostic.mp4) · [Checks on original responses](../benchmarks/browser-locations.md)
 
 For example, use `1/2` as the key, choose **Worked solution**, and paste the two lines below. The extra closing parenthesis is on line 2, column 22.
 
@@ -21,7 +21,7 @@ Final answer: (3 + 1)) / 8
 
 ## See which endpoint differs
 
-In the v0.1.0 checker, choose **An interval endpoint**. The answer key is `x < 2/3` and the submitted answer is `x <= 2/3`. The result shows that `x = 2/3` satisfies only the submission. Delete the equals sign and choose **Check answer** to see the two sets agree. [Watch the edit](../examples/browser-counterexample.mp4) · [Build the checker](#build-and-test-locally)
+In the v0.1.0 checker, choose **An interval endpoint**. The answer key is `x < 2/3` and the submitted answer is `x <= 2/3`. The result shows that `x = 2/3` satisfies only the submission. Delete the equals sign and choose **Check answer** to see the two sets agree. [Watch the edit](https://raw.githubusercontent.com/hsreika/VeriMath/af7957141e70c56f194adc786136c43fec1b9bf8/examples/browser-counterexample.mp4) · [Build the checker](#build-and-test-locally)
 
 ## Use the grader in a web application
 

@@ -1,6 +1,6 @@
 # Slanted inequalities on model answers
 
-The public RC54 checker accepts `2 ⩽ \boxed{3}` for the scalar key `3`. RC57 sends that response to review. When the complete answer is itself an inequality, RC57 reads `⩽`, `⩾`, `\leqslant` and `\geqslant` as inclusive comparisons. For example, it accepts `[-1,4)` for `-1 \leqslant x < 4` and rejects `(-1,4)` because it excludes −1. [W3C operator names](https://www.w3.org/TR/MathML2/mmlalias.html) · [Recording](../examples/slanted-relations.mp4)
+The public RC54 checker accepts `2 ⩽ \boxed{3}` for the scalar key `3`. RC57 sends that response to review. When the complete answer is itself an inequality, RC57 reads `⩽`, `⩾`, `\leqslant` and `\geqslant` as inclusive comparisons. For example, it accepts `[-1,4)` for `-1 \leqslant x < 4` and rejects `(-1,4)` because it excludes −1. [W3C operator names](https://www.w3.org/TR/MathML2/mmlalias.html) · [Recording](https://github.com/hsreika/VeriMath/releases/download/v0.1.0-rc.58/slanted-relations.mp4)
 
 ## Results on OpenR1
 

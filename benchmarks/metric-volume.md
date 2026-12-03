@@ -1,6 +1,6 @@
 # Cubic volumes on geometry answers
 
-RC58 matched 12 of 14 original responses on seven reviewed OpenR1 volume questions. Public RC57 left all 14 ungraded under the same litre and millilitre rubrics. Both versions sent two answers containing only the choice letter D to review. For each of the 12 new matches, changing the reference by one unit produced a mismatch. [Measured results and row IDs](metric-volume-results.json) · [Watch the CLI comparison](../examples/metric-volume.mp4) · [Terminal transcript](../examples/metric-volume.cast)
+RC58 matched 12 of 14 original responses on seven reviewed OpenR1 volume questions. Public RC57 left all 14 ungraded under the same litre and millilitre rubrics. Both versions sent two answers containing only the choice letter D to review. For each of the 12 new matches, changing the reference by one unit produced a mismatch. [Measured results and row IDs](metric-volume-results.json) · [Watch the CLI comparison](https://github.com/hsreika/VeriMath/releases/download/v0.1.0-rc.58/metric-volume.mp4) · [Terminal transcript](../examples/metric-volume.cast)
 
 ## Independent references
 

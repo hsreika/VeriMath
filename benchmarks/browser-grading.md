@@ -13,7 +13,7 @@ Values are medians of seven trials on an AMD Ryzen 7 7840HS. For each startup tr
 
 For throughput, every runtime reused one single-threaded grading function and the same in-memory answer pairs. The driver checked the full browser results before timing the sweeps, then verified the match count after each sweep. Data transfer, disk I/O and result serialization outside the grading call fall outside the timed loops. These responses use the marked GSM8K numeric format. Symbolic workloads and other hardware have different costs. [Benchmark driver](browser_grading.py)
 
-The recording opens the actual checker offline, switches among equivalent, different and conflicting answers, then removes a required angle unit. [Watch the recording](../examples/browser-checker.gif) · [Try the checker](../docs/browser.md)
+The recording opens the actual checker offline, switches among equivalent, different and conflicting answers, then removes a required angle unit. [Watch the recording](https://raw.githubusercontent.com/hsreika/VeriMath/af7957141e70c56f194adc786136c43fec1b9bf8/examples/browser-checker.gif) · [Try the checker](../docs/browser.md)
 
 ## RC52 build downloads
 

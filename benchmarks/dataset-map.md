@@ -4,7 +4,7 @@
 
 We compared two calls on the same 169 reviewed OpenR1 responses. The first used completion grading for every row. The second also read each question’s answer type, unit, tolerance or choice alphabet from trusted columns. It matched the command-line grader on every field of all 169 verdicts. Of 143 responses previously sent to review, 106 earned credit, two were rejected and 35 still needed review. One previously rejected approximation earned credit under the question's declared tolerance. All 134 decisions agreed with the independent labels. This selected sample covers 13 rubrics. [Row selection and independent calculations](mixed-rewards.md#field-evaluation)
 
-The 23 published grading examples also matched the CLI on both engines. One submission of `2` against a key of `2` moved from credit to review because its question required a unit. [Python example](../docs/huggingface-datasets.md#grade-a-split-with-per-question-rules) · [Terminal recording](../examples/dataset-rubrics.cast) · [Video](../examples/dataset-rubrics.mp4)
+The 23 published grading examples also matched the CLI on both engines. One submission of `2` against a key of `2` moved from credit to review because its question required a unit. [Python example](../docs/huggingface-datasets.md#grade-a-split-with-per-question-rules) · [Terminal recording](../examples/dataset-rubrics.cast) · [Video](https://raw.githubusercontent.com/hsreika/VeriMath/af7957141e70c56f194adc786136c43fec1b9bf8/examples/dataset-rubrics.mp4)
 
 | Median time for 169 disk-backed rows | RC58 with standalone adapter | RC59 installed adapter |
 | --- | ---: | ---: |

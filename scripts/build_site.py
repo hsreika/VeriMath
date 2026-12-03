@@ -13,6 +13,7 @@ from urllib.request import urlopen
 from zipfile import ZipFile
 
 import markdown
+from markdown.extensions.toc import slugify_unicode
 
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / "website"
@@ -95,7 +96,8 @@ def main():
     for source, target in pages.items():
         text = (ROOT / source).read_text(encoding="utf-8")
         title = next(line[2:].strip() for line in text.splitlines() if line.startswith("# "))
-        rendered = markdown.markdown(text, extensions=["tables", "fenced_code", "toc", "sane_lists"])
+        rendered = markdown.markdown(text, extensions=["tables", "fenced_code", "toc", "sane_lists"],
+                                     extension_configs={"toc": {"slugify": slugify_unicode}})
         side = "".join(f'<a href="../docs/{slug}.html">{label}</a>' for label, slug in GUIDES.items())
         body = f'<div class="layout"><aside aria-label="Guides"><strong>Guides</strong>{side}</aside><article>{links(source, rendered, pages)}</article></div>'
         page = out / target

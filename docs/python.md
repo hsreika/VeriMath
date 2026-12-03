@@ -4,7 +4,7 @@ The quick start installs RC58. Run `python -m verimath --version` to check your 
 
 ## Choose a grading rule
 
-Choose the rule from the question before reading the submitted answer. For a bare `0.5` with a key of `50%`, use `unit="ratio"` when the question requests a proportion. Use `unit="percent"` when it asks for a percentage. Only the first convention gives credit for that bare number. [Watch both rules run in the notebook](../examples/percentage-rubric.gif)
+Choose the rule from the question before reading the submitted answer. For a bare `0.5` with a key of `50%`, use `unit="ratio"` when the question requests a proportion. Use `unit="percent"` when it asks for a percentage. Only the first convention gives credit for that bare number. [Watch both rules run in the notebook](https://raw.githubusercontent.com/hsreika/VeriMath/af7957141e70c56f194adc786136c43fec1b9bf8/examples/percentage-rubric.gif)
 
 | What the question provides or asks for | Python entry point | Worked example |
 | --- | --- | --- |
@@ -498,6 +498,8 @@ True
 Use `python -m verimath --completion --choices ABCD B "Final answer: C"` in a terminal. The JSON verdict is `not_equivalent` and the exit code is 1. Rust exposes `Verifier::with_choices(Config::default(), "ABCD")`. Different alphabets on independently prepared references return `inconclusive`. [Full answer-line grammar](semantics.md#single-choice-answers)
 
 ## Grading answers with π
+
+<span id="grading-answers-with"></span>
 
 The verifier accepts exact powers and multiples of π. The same expressions work with prepared references, batches and the CLI.
 

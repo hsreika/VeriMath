@@ -13,7 +13,7 @@ Eight reviewed counting questions contain factorials in their original OpenR1 an
 | 19 / 2833 | Order the three families and the three people within each family. There are (3!)⁴ = 1,296 orders. |
 | 19 / 3739 | Choose the pair of passengers and then the group of three. Assign each of the three groups to a distinct floor. C(9,2) × C(7,3) × 10 × 9 × 8 = 907,200. The first submission gave 1,260,000. |
 
-RC57 also awarded credit for 2 on the constructed submission `5!\boxed{2}` in completion mode. The box marks a factor of a larger expression. RC58 sends it to review. Under the original rules for 68,505 complete OpenR1 responses, every verdict and diagnostic reproduced the earlier output hashes. Those original rubrics did not request count grading. [CLI recording](../examples/factorial-counts.mp4) · [Terminal transcript](../examples/factorial-counts.cast)
+RC57 also awarded credit for 2 on the constructed submission `5!\boxed{2}` in completion mode. The box marks a factor of a larger expression. RC58 sends it to review. Under the original rules for 68,505 complete OpenR1 responses, every verdict and diagnostic reproduced the earlier output hashes. Those original rubrics did not request count grading. [CLI recording](https://github.com/hsreika/VeriMath/releases/download/v0.1.0-rc.58/factorial-counts.mp4) · [Terminal transcript](../examples/factorial-counts.cast)
 
 ## Timing and reproduction
 

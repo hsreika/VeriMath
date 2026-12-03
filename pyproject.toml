@@ -35,30 +35,20 @@ manifest-path = "bindings/Cargo.toml"
 python-source = "python"
 module-name = "verimath._native"
 exclude = ["python/verimath/*.pdb", "python/verimath/__pycache__/**"]
-# The Python source archive also carries the offline guides and their examples.
+# Ship the runnable Python tests, their inputs, and the editable quick start.
+# The core crate supplies the Rust sources, licences and shared contract fixture.
 include = [
-    { path = "README.md", format = "sdist" },
-    { path = "CHANGELOG.md", format = "sdist" },
-    { path = "CONTRIBUTING.md", format = "sdist" },
-    { path = "docs/*.md", format = "sdist" },
-    { path = "tests/*.py", format = "sdist" },
-    { path = "examples/*.ipynb", format = "sdist" },
-    { path = "examples/*.gif", format = "sdist" },
-    { path = "examples/*.mp4", format = "sdist" },
-    { path = "examples/*.cast", format = "sdist" },
-    { path = "examples/*.py", format = "sdist" },
-    { path = "examples/*.mjs", format = "sdist" },
-    { path = "examples/*.jsonl", format = "sdist" },
-    { path = "examples/lm_eval_gsm8k/*.py", format = "sdist" },
-    { path = "examples/lm_eval_gsm8k/*.yaml", format = "sdist" },
-    { path = "research/*.md", format = "sdist" },
-    { path = "research/*.py", format = "sdist" },
-    { path = "research/*.json", format = "sdist" },
-    { path = "benchmarks/*.md", format = "sdist" },
-    { path = "benchmarks/*.json", format = "sdist" },
-    { path = "benchmarks/*.py", format = "sdist" },
-    { path = "benchmarks/*.mjs", format = "sdist" },
-    { path = "benchmarks/*.txt", format = "sdist" },
+    { path = "tests/test_*.py", format = "sdist" },
+    { path = "fixtures/answer-headings.json", format = "sdist" },
+    { path = "fixtures/completions.json", format = "sdist" },
+    { path = "examples/quickstart.ipynb", format = "sdist" },
+    { path = "examples/grading-rubrics.jsonl", format = "sdist" },
+    { path = "examples/bounded_reference.py", format = "sdist" },
+    { path = "examples/review_choice_keys.py", format = "sdist" },
+    { path = "examples/trl_numeric_choices.py", format = "sdist" },
+    { path = "examples/verl_reward.py", format = "sdist" },
+    { path = "benchmarks/trl-generated-results.json", format = "sdist" },
+    { path = "benchmarks/trl-device-results.json", format = "sdist" },
 ]
 
 [tool.tox]

@@ -1,6 +1,6 @@
 # Grading signed integer powers
 
-The RC56 source build grades `6.12 × 10^(−2)` as exactly 0.0612. It can also compare a length written as `5 × 10^-3 mm` against a key in meters. A zero base with a negative exponent returns `inconclusive`. [Python examples](../docs/python.md#grading-powers-of-ten) · [17-second recording](../examples/signed-powers.mp4)
+The RC56 source build grades `6.12 × 10^(−2)` as exactly 0.0612. It can also compare a length written as `5 × 10^-3 mm` against a key in meters. A zero base with a negative exponent returns `inconclusive`. [Python examples](../docs/python.md#grading-powers-of-ten) · [17-second recording](https://raw.githubusercontent.com/hsreika/VeriMath/af7957141e70c56f194adc786136c43fec1b9bf8/examples/signed-powers.mp4)
 
 ## OpenR1 model responses
 

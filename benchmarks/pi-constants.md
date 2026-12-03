@@ -1,5 +1,7 @@
 # Grading exact answers that contain π
 
+<span id="grading-exact-answers-that-contain"></span>
+
 Three of the 11 known matching answers that RC18 abstained on in the stratified OpenR1 review contained π. RC19 accepts all three, bringing coverage from 25 to 28 decisions among 64 original submissions. All 28 agree with the prior labels. Eight labelled matches and all 28 unlabelled responses remain ungraded. We used this sample to choose the feature. [Prior labels](openr1-review.json) · [RC18 replay](openr1-reviewed-rc14-rc18.json)
 
 ## Two additional shards

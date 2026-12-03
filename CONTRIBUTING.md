@@ -34,7 +34,7 @@ For Python guide edits, use an environment with the wheel installed and run `pyt
 
 For coverage-guided testing install cargo-fuzz and a nightly Rust toolchain. Run `cargo +nightly fuzz run answers -- -max_total_time=60 -max_len=2048`. On Windows the x64 MSVC toolchain, SDK and matching x64 AddressSanitizer runtime must be discoverable in the developer shell. The target exercises completion extraction and exact reflexivity for successful strict parses.
 
-The CI matrix builds and installs wheels before testing them on Windows, Linux and macOS. The Linux packaging job also builds and installs the source archive, checks its local documentation links and executes its notebook from an empty directory against the installed package. Benchmark instructions and input provenance are in [benchmarks](benchmarks/README.md).
+The CI matrix builds and installs wheels before testing them on Windows, Linux and macOS. The Linux packaging job installs the source archive, runs its unpacked tests and executes its notebook from an empty directory. Keep the inputs used by those tests in the archive. Store larger recordings at a versioned documentation URL or release asset and check its digest before replacing a local link. [Package contents and reproduction](docs/repository-audit.md) · [Benchmark instructions and provenance](benchmarks/README.md)
 
 To exercise a real TRL trainer, use a separate Python 3.12 environment with the VeriMath wheel installed. From the repository root run the commands below. The smoke uses a local tokenizer, a randomly initialized GPT-2 and TRL's custom rollout hook. It checks the advantages passed to the loss and verifies that the optimizer changed model weights. The tested environment used Windows x64, PyTorch on CPU and a single process.
 

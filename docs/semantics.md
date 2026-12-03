@@ -149,6 +149,8 @@ Each reduced radicand numerator and denominator fits an unsigned 32-bit integer.
 
 ## Exact powers of π
 
+<span id="exact-powers-of"></span>
+
 RC19 accepts `pi`, `π` and `\pi` in exact scalar answers and in declared tuple or set entries. It represents a constant as a finite sum of terms `q * π^k * sqrt(d)`, with rational `q`, integer `k` and positive square-free `d`. Distinct powers of π are linearly independent over the algebraic numbers by the transcendence of π. Within each power, square-free radical coefficients have the independence described above. This makes equality of the normalized coefficients an exact test. [Lindemann, Ueber die Zahl π](https://doi.org/10.1007/BF01446522)
 
 The absolute value of every power is bounded by the verifier's degree limit. The 32-term cap applies across the entire constant. A divisor may contain one or two nonzero radical terms sharing the same power of π. For example, `1/(pi*(1+sqrt(2)))` reduces to `(sqrt(2)-1)/pi`. A zero divisor yields an inconclusive result. Multiple powers in a divisor, π-valued interval endpoints and nonrational variable coefficients are outside this fragment.
