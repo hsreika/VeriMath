@@ -41,3 +41,24 @@ python -m pip install . pyarrow==26.0.1
 python benchmarks/openr1_import.py shard0.parquet shard1.parquet --baseline-python PATH_TO_RC26_PYTHON --output local-openr1.json
 python benchmarks/openr1_import.py --holdout shard19.parquet --baseline-python PATH_TO_RC26_PYTHON --output local-holdout.json
 ~~~
+
+## All generations
+
+The RC54 importer exported 68,505 responses from 33,770 questions across shards 0, 1 and 19. The old default exported 33,770 responses. For each source question, we checked that the first exported record (apart from its new source position) and the first verdict, including diagnostics, agreed with RC53. For every later response we checked its full text, UUID, key, choice rubric, source row, generation and output order. [Importer guide](../docs/openr1.md#grade-every-response-to-a-question) · [Recorded CLI example](../examples/openr1-generations.cast)
+
+| Shard | Questions | Responses | First response differed or was ungraded, later response matched | First response matched, later response differed or was ungraded |
+| --- | ---: | ---: | ---: | ---: |
+| 0 | 11,257 | 22,809 | 582 | 600 |
+| 1 | 11,257 | 22,826 | 578 | 597 |
+| 19 | 11,256 | 22,870 | 600 | 569 |
+| **Total** | **33,770** | **68,505** | **1,760** | **1,766** |
+
+A match here means agreement with the stored key under VeriMath’s completion rules. Questions had between one and six generations. Restricting the evaluation to the first generation conceals both later matches and later attempts that need review or differ from the key. The counts describe these three shards.
+
+On the first 512 two-response questions from shard 0, exporting all 1,024 responses took **342 ms** median in one RC54 invocation. Exporting the same responses using two RC53 invocations took **841 ms** median. We checked the two files against the single export after each run. The two-invocation timing excludes combining its files. Both timings include process startup, Parquet reads and JSONL writes. Grading ran separately. The Windows 11 x64 host used a Ryzen 7 7840HS, CPython 3.12.16 and PyArrow 26.0.1. We warmed both workflows once and alternated their order over seven measured trials on the local filesystem. [Raw measurements, hashes and verdict counts](openr1-generations-results.json)
+
+To reproduce the replay, use two Python environments with PyArrow 26.0.1, one with VeriMath RC53 and one with RC54. Run from the RC54 checkout using its environment. Supply the three pinned Parquet shards in order. The driver checks their SHA-256 digests before grading. [Dataset revision](https://huggingface.co/datasets/open-r1/OpenR1-Math-220k/tree/e4e141ec9dea9f8326f4d347be56105859b2bd68/all) · [Benchmark driver](openr1_generations.py)
+
+~~~sh
+python benchmarks/openr1_generations.py shard0.parquet shard1.parquet shard19.parquet --baseline-python PATH_TO_RC53_PYTHON --output results.json
+~~~

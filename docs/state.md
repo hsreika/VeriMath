@@ -2,6 +2,8 @@
 
 ## Current source build
 
+RC54 can export all responses to each OpenR1 question. Across three shards it preserved the first-response verdict for all 33,770 questions and exported 34,735 additional attempts. In 1,760 questions a later attempt matched the stored key after the first had differed or gone ungraded. [Three-shard replay](../benchmarks/openr1-import.md#all-generations)
+
 RC53 fixes a false grade in final-line mode when an example code block is left open. The native CLI, Python reward and browser bindings send the incomplete response to review. All final-line verdicts and diagnostics on 68,505 original OpenR1 responses matched public RC51. [Comparison and recording](../benchmarks/extraction.md#final-markers-inside-unfinished-examples)
 
 The TRL numeric-choice example can award credit to either of two options with the same value. On four reviewed AQuA questions, this corrected three grades among 72 model-generated replies and changed the GPU training update on one of three seeds. It runs against the public RC51 wheel. [Questions, benchmark and recording](../benchmarks/mixed-rewards.md#when-two-choices-have-the-same-value)

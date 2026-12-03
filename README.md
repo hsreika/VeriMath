@@ -68,7 +68,7 @@ Before training, you can check the grader against independently labelled respons
 
 Add `--workers 4` to grade buffered records on several CPU cores while preserving output order. [CLI options and scaling measurements](docs/cli.md#grading-with-multiple-workers)
 
-Have an OpenR1 Parquet shard? The optional OpenR1 importer preserves the original responses and uses the question’s declared options to grade letter keys. [Import, grade and inspect a shard](docs/openr1.md)
+The OpenR1 importer reads original model responses from Parquet. To compare several attempts at the same question, the source importer can export every response in one pass with `--all-generations`. Its JSONL works with the public RC51 grader. [Import and grade every response](docs/openr1.md#grade-every-response-to-a-question)
 
 Stream a Python dataset by passing an iterable of answer pairs to `verify_iter`. For GSM8K, pass the original marked answer key and each model response.
 

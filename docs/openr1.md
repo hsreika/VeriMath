@@ -1,6 +1,6 @@
 # Grade an OpenR1 Parquet shard
 
-Use the optional OpenR1 importer on a local `OpenR1-Math-220k` Parquet shard. It exports one JSONL record per source row. The Python API and CLI use the same conversion. Install the RC51 wheel using the quick start, then add PyArrow to the same environment. [Public wheel installation](../README.md#get-your-first-verdict) · [OpenR1 dataset and schema](https://huggingface.co/datasets/open-r1/OpenR1-Math-220k/blob/e4e141ec9dea9f8326f4d347be56105859b2bd68/README.md)
+Use the optional OpenR1 importer on a local `OpenR1-Math-220k` Parquet shard. By default it exports the first response to each question. Install the public RC51 wheel using the quick start, then add PyArrow to the same environment. [Public wheel installation](../README.md#get-your-first-verdict) · [OpenR1 dataset and schema](https://huggingface.co/datasets/open-r1/OpenR1-Math-220k/blob/e4e141ec9dea9f8326f4d347be56105859b2bd68/README.md)
 
 ~~~sh
 python -m pip install "pyarrow>=20"
@@ -25,3 +25,17 @@ for row in records("shard0.parquet", generation=1, limit=10):
 The importer sets `choices` when an MCQ declares a single, complete A–D, A–E or A–F list in a recognized marker style and the entire reference is one of those labels. It recognizes plain and parenthesized labels and common TeX wrappers. Numeric keys and ambiguous lists use the ordinary math grader. The option selection uses the question and key. Dataset correctness flags and the model response play no part in it.
 
 The importer reads five Parquet columns in batches of 32 rows. Memory use depends on the lengths of the questions and generations in each batch. With `-o`, it replaces the destination only after all selected rows convert successfully. Without `-o`, it streams UTF-8 JSONL to stdout. A later error can leave a partial stream. Diagnostics identify missing columns, invalid fields and missing generations. Source row indices in importer errors start at zero. [PyArrow batch reader](https://arrow.apache.org/docs/python/generated/pyarrow.parquet.ParquetFile.html) · [Field results and recording](../benchmarks/openr1-import.md)
+
+## Grade every response to a question
+
+Use `--all-generations` with the RC54 importer when questions have different numbers of responses. In Python, use `records(path, generation=None)`. The limit counts source questions. A question with an empty list emits no records. An invalid list or a non-text response raises an error.
+
+~~~sh
+python -m verimath.openr1 shard0.parquet --all-generations --limit 15 -o all.jsonl
+python -m verimath explain --line 29 all.jsonl
+python -m verimath explain --line 30 all.jsonl
+~~~
+
+With public RC51 installed, you can run the same export from an RC54 checkout using `python python/verimath/openr1.py` in place of `python -m verimath.openr1`. The RC51 grading commands read that JSONL directly.
+
+Each export row carries the original UUID and two zero-based positions, `source_row` and `generation`. Use the verdict’s one-based `line` to find that pair in the export, even when UUIDs repeat or are missing. On pinned shard 0, lines 29 and 30 come from source row 14. Both submissions have key `34`. The first needs review and the second matches. [Three-shard replay and timing](../benchmarks/openr1-import.md#all-generations)

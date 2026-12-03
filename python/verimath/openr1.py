@@ -48,10 +48,14 @@ def _choices(problem: str, key: str) -> str | None:
     return alphabet if alphabet in complete and letter in alphabet else None
 
 
-def records(path: str | Path, *, generation: int = 0,
+def records(path: str | Path, *, generation: int | None = 0,
             limit: int | None = None) -> Iterator[dict[str, str | int | bool | None]]:
-    """Yield one completion-mode batch record per source row, preserving order and UUID."""
-    if generation < 0 or (limit is not None and limit < 0):
+    """Yield a selected generation or, with generation=None, every response in source order.
+
+    limit counts source questions. In all-generations mode each record carries
+    its zero-based source_row and generation, including when UUIDs repeat.
+    """
+    if (generation is not None and generation < 0) or (limit is not None and limit < 0):
         raise ValueError("generation and limit must be nonnegative")
     try:
         import pyarrow.parquet as pq
@@ -72,21 +76,27 @@ def records(path: str | Path, *, generation: int = 0,
                 if not isinstance(row[column], str):
                     raise ValueError(f"source row {index}: {column} must be a string")
             generations = row["generations"]
-            if (not isinstance(generations, list) or generation >= len(generations)
-                    or not isinstance(generations[generation], str)):
+            if not isinstance(generations, list):
+                raise ValueError(f"source row {index}: generations must be a list")
+            if generation is not None and generation >= len(generations):
                 raise ValueError(f"source row {index}: missing string at generations[{generation}]")
-            record: dict[str, str | int | bool | None] = {
-                "id": row["uuid"], "expected": row["answer"], "actual": generations[generation],
-                "generation": generation, "completion": True,
-            }
-            if row["question_type"] == "MCQ":
-                alphabet = _choices(row["problem"], row["answer"])
+            alphabet = _choices(row["problem"], row["answer"]) if row["question_type"] == "MCQ" else None
+            for position in (range(len(generations)) if generation is None else (generation,)):
+                actual = generations[position]
+                if not isinstance(actual, str):
+                    raise ValueError(f"source row {index}: missing string at generations[{position}]")
+                record: dict[str, str | int | bool | None] = {
+                    "id": row["uuid"], "expected": row["answer"], "actual": actual,
+                    "generation": position, "completion": True,
+                }
+                if generation is None:
+                    record["source_row"] = index
                 if alphabet is not None:
                     record["choices"] = alphabet
-            yield record
+                yield record
 
 
-def _write(stream: BinaryIO, path: Path, generation: int, limit: int | None) -> None:
+def _write(stream: BinaryIO, path: Path, generation: int | None, limit: int | None) -> None:
     for row in records(path, generation=generation, limit=limit):
         stream.write(json.dumps(row, ensure_ascii=False, separators=(",", ":")).encode("utf8") + b"\n")
 
@@ -94,7 +104,11 @@ def _write(stream: BinaryIO, path: Path, generation: int, limit: int | None) -> 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("shard", type=Path)
-    parser.add_argument("--generation", type=int, default=0, help="zero-based generation index (default 0)")
+    selection = parser.add_mutually_exclusive_group()
+    selection.add_argument("--generation", type=int, help="zero-based generation index (default 0)")
+    selection.add_argument("--all-generations", dest="generation", action="store_const", const=None,
+                           help="export every available response in question and generation order")
+    parser.set_defaults(generation=0)
     parser.add_argument("--limit", type=int, help="number of source rows to export")
     parser.add_argument("-o", "--output", type=Path, help="replace this JSONL file on success (default stdout)")
     args = parser.parse_args()

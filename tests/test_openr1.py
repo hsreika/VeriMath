@@ -57,6 +57,39 @@ def test_routing_uses_a_complete_list_and_a_single_key(tmp_path):
     assert [r.get("choices") for r in records(path)] == [labels for _, _, labels in table]
 
 
+def test_export_every_generation_and_locate_its_grade(tmp_path):
+    options = "A: one\nB: two\nC: three\nD: four"
+    rows = [question("A", options, ["A", "B"]), question("4", "", []),
+            question("8", "", ["4+4"]), question("3", "", ["1", "3", "2+1"])]
+    rows[2]["uuid"] = None
+    path = tmp_path / "shard.parquet"
+    pq.write_table(pa.Table.from_pylist(rows), path, row_group_size=1)
+    emitted = list(records(path, generation=None))
+    assert [(r["source_row"], r["generation"], r["actual"]) for r in emitted] == [
+        (index, position, text) for index, row in enumerate(rows)
+        for position, text in enumerate(row["generations"])]
+    assert [r["id"] for r in emitted] == [rows[r["source_row"]]["uuid"] for r in emitted]
+    assert [r.get("choices") for r in emitted] == ["ABCD", "ABCD", None, None, None, None]
+    assert list(records(path, generation=None, limit=2)) == emitted[:2]
+    cmd = [sys.executable, "-Im", "verimath.openr1", str(path), "--all-generations"]
+    exported = subprocess.check_output(cmd, cwd=tmp_path)
+    assert list(map(json.loads, exported.splitlines())) == emitted
+    graded = subprocess.check_output([sys.executable, "-Im", "verimath", "batch"],
+                                     input=exported, cwd=tmp_path)
+    assert [(r["line"], r["result"]["status"]) for r in map(json.loads, graded.splitlines())] == [
+        (1, "equivalent"), (2, "not_equivalent"), (3, "equivalent"), (4, "not_equivalent"),
+        (5, "equivalent"), (6, "equivalent")]
+    assert subprocess.run([*cmd, "--generation", "0"], capture_output=True).returncode == 2
+
+    rows[-1]["generations"][2] = None
+    pq.write_table(pa.Table.from_pylist(rows), path)
+    dest = tmp_path / "retained.jsonl"
+    dest.write_bytes(b"previous export\n")
+    failure = subprocess.run([*cmd, "-o", str(dest)], capture_output=True)
+    assert failure.returncode == 2 and b"source row 3: missing string at generations[2]" in failure.stderr
+    assert dest.read_bytes() == b"previous export\n"
+
+
 def test_failed_conversion_preserves_existing_output(tmp_path):
     src, out = tmp_path / "source.parquet", tmp_path / "out.jsonl"
     rows = [question("2", "Q?", ["1", "2"]), question("3", "Q?", ["3"])]
