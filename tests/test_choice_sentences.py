@@ -39,7 +39,8 @@ def test_choose_after_a_calculation_on_the_same_line():
 @pytest.mark.parametrize("key,first,options", [("B", "A", {"choices": "AB"}), ("2", "1", {})])
 def test_an_earlier_explicit_answer_in_prose_cannot_be_overwritten(key, first, options):
     prepared = Verifier(completion=True, **options).prepare(key)
-    for separator in (". ", "!\t", "?  ", "; "):
+    for separator in (". ", "!\t", "?  ", "; ", ".\u00a0", "!\u202f", "?\u2009", ";\u3000",
+                      "。", "． ", "！", "？", "；"):
         earlier = f"π checked{separator}The correct answer is {first}."
         for last in (f"Final answer: {key}", rf"\boxed{{{key}}}", f"### Final Answer\n{key}"):
             result = prepared.verify(earlier + "\n" + last)
@@ -47,7 +48,7 @@ def test_an_earlier_explicit_answer_in_prose_cannot_be_overwritten(key, first, o
         # The marked final-line protocol explicitly allows earlier reasoning.
         assert Verifier(extraction="final_line", **options).verify(
             key, earlier + "\nFinal answer: " + key).equivalent
-    conflict = "π checked. The correct answer is " + first + ".\n" + rf"\boxed{{{key}}}"
+    conflict = "π checked.\u00a0The correct answer is " + first + ".\n" + rf"\boxed{{{key}}}"
     assert prepared.verify(conflict).offset == conflict.encode().index(b"\\boxed")
     assert prepared.verify(f"π checked. **Final Answer:** {first}.\nFinal answer: {key}").equivalent is None
     assert prepared.verify("<think>" + conflict + "</think>\nFinal answer: " + key).equivalent

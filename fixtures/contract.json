@@ -637,6 +637,20 @@
     "completion": false
   },
   {
+    "expected": "3",
+    "actual": "I checked.\u00a0The correct answer is 2.\nFinal answer: 3",
+    "status": "inconclusive",
+    "reason": "a nonbreaking space separates an earlier explicit answer from the working",
+    "completion": true
+  },
+  {
+    "expected": "3",
+    "actual": "計算終了。**Final Answer:** 2\nFinal answer: 3",
+    "status": "inconclusive",
+    "reason": "an ideographic full stop starts an earlier answer declaration",
+    "completion": true
+  },
+  {
     "expected": "1",
     "actual": "2^99999999999",
     "status": "resource_limit_exceeded",

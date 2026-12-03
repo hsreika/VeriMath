@@ -5,17 +5,6 @@ use crate::units::Suffix;
 use crate::{Domain, Extraction, Fault, Status};
 use approximation::{approximate_box_history, completion_declaration, marked_approximation};
 
-const ANSWER_LEADS: &[&str] = &[
-    "final answer:",
-    "answer:",
-    "final:",
-    "the final answer is",
-    "the correct answer is",
-    "the answer is",
-    "my final answer is",
-    "my answer is",
-];
-
 fn declaration<'a>(line: &'a str, domain: &Domain) -> Option<&'a str> {
     let trimmed = line.trim();
     if trimmed.starts_with('#') {
@@ -33,7 +22,18 @@ fn declaration<'a>(line: &'a str, domain: &Domain) -> Option<&'a str> {
 }
 
 fn plain_declaration<'a>(line: &'a str, domain: &Domain) -> Option<&'a str> {
-    let value = ANSWER_LEADS.iter().find_map(|lead| {
+    let leads: &[&str] = match line.as_bytes().first().map(u8::to_ascii_lowercase) {
+        Some(b'a') => &["answer:"],
+        Some(b'f') => &["final answer:", "final:"],
+        Some(b't') => &[
+            "the final answer is",
+            "the correct answer is",
+            "the answer is",
+        ],
+        Some(b'm') => &["my final answer is", "my answer is"],
+        _ => &[],
+    };
+    let value = leads.iter().find_map(|lead| {
         let (head, rest) = line.split_at_checked(lead.len())?;
         if !head.eq_ignore_ascii_case(lead) {
             return None;
@@ -54,7 +54,13 @@ fn plain_declaration<'a>(line: &'a str, domain: &Domain) -> Option<&'a str> {
 }
 
 fn without_connector(line: &str) -> &str {
-    for prefix in ["therefore,", "thus,", "hence,", "so,"] {
+    let prefixes: &[&str] = match line.as_bytes().first().map(u8::to_ascii_lowercase) {
+        Some(b't') => &["therefore,", "thus,"],
+        Some(b'h') => &["hence,"],
+        Some(b's') => &["so,"],
+        _ => return line,
+    };
+    for prefix in prefixes {
         if let Some((head, rest)) = line.split_at_checked(prefix.len())
             && head.eq_ignore_ascii_case(prefix)
         {
@@ -66,13 +72,15 @@ fn without_connector(line: &str) -> &str {
 
 // A decimal point or punctuation inside a word does not start an answer sentence.
 fn sentence_starts(line: &str) -> impl DoubleEndedIterator<Item = (&str, &str)> {
-    line.match_indices(['.', '!', '?', ';'])
-        .filter_map(|(i, _)| {
-            let (before, after) = line.split_at(i + 1);
-            after
-                .starts_with([' ', '\t'])
-                .then(|| (before, after.trim_start_matches([' ', '\t'])))
-        })
+    line.char_indices().filter_map(|(i, mark)| {
+        let wide = matches!(mark, '。' | '．' | '！' | '？' | '；');
+        if !wide && !matches!(mark, '.' | '!' | '?' | ';') {
+            return None;
+        }
+        let (before, after) = line.split_at(i + mark.len_utf8());
+        let tail = after.trim_start();
+        (wide || after.len() != tail.len()).then_some((before, tail))
+    })
 }
 
 fn inline_choice<'a>(text: &'a str, line: &'a str, domain: &Domain) -> Option<(&'a str, &'a str)> {

@@ -36,4 +36,4 @@ python -m playwright install --with-deps --only-shell chromium firefox webkit
 python tests/check_browser.py
 ~~~
 
-The tests operate the HTML file with networking disabled, then check 260 grading decisions per engine by loading the ES module and Wasm from a local HTTP server. [Browser test source](https://github.com/hsreika/VeriMath/blob/main/tests/check_browser.py)
+The tests operate the HTML file with networking disabled, then check the shared math and completion fixtures in each browser engine by loading the ES module and Wasm from a local HTTP server. [Browser test source](https://github.com/hsreika/VeriMath/blob/main/tests/check_browser.py)
