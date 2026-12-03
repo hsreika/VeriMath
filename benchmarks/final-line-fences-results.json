@@ -1,0 +1,77 @@
+{
+  "versions": [
+    "verimath 0.1.0-rc.51",
+    "verimath 0.1.0-rc.53"
+  ],
+  "python": "3.12.16",
+  "platform": "Windows-11-10.0.26200-SP0",
+  "openr1": {
+    "counts": {
+      "inconclusive": 35076,
+      "unsupported_expression": 32879,
+      "parse_failure": 347,
+      "resource_limit_exceeded": 186,
+      "equivalent": 17
+    },
+    "verdict_sha256": "7f15ad8526faab6da210a27142abac3cbd58a2a741433f17e617cf4b8ad30f03"
+  },
+  "controls": {
+    "baseline": {
+      "plain": {
+        "not_equivalent": 3260,
+        "equivalent": 2001
+      },
+      "open": {
+        "not_equivalent": 3260,
+        "equivalent": 2001
+      },
+      "closed": {
+        "not_equivalent": 3260,
+        "equivalent": 2001
+      }
+    },
+    "candidate": {
+      "plain": {
+        "not_equivalent": 3260,
+        "equivalent": 2001
+      },
+      "open": {
+        "inconclusive": 5261
+      },
+      "closed": {
+        "not_equivalent": 3260,
+        "equivalent": 2001
+      }
+    }
+  },
+  "timed_rows": 930,
+  "timed_input_sha256": "a0394e8147bcc19ccb2d36caced9481f72f24aca29c9360664dc66c6278bf0ce",
+  "sweep_ns": [
+    [
+      17126500,
+      16538500,
+      17769600,
+      17863700,
+      16102500,
+      16375500,
+      16525100,
+      15263400,
+      17736500,
+      15674700,
+      15778600
+    ],
+    [
+      17925300,
+      17333400,
+      17907700,
+      18103500,
+      17782400,
+      16743700,
+      16452400,
+      18426500,
+      17886400,
+      15933600,
+      17915100
+    ]
+  ]
+}

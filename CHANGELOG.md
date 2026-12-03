@@ -2,6 +2,7 @@
 
 ## Main
 
+- RC53 sends a final answer line inside an unfinished fenced code example to review. Its diagnostic points to the opening fence. [Replay and recording](benchmarks/extraction.md#final-markers-inside-unfinished-examples)
 - RC52 sends conflicting final answers to review across nonbreaking spaces and fullwidth sentence punctuation. Diagnostics point to the later declaration. [Release comparison and recording](benchmarks/rc51-comparison.md#conflicting-final-answers)
 
 - RC51 adds `alternatives=True` to Hugging Face Dataset grading. Each verdict records the position of the selected key. The standalone adapter also supports public RC33. [Grade several accepted answers](docs/huggingface-datasets.md#grade-several-accepted-answers)

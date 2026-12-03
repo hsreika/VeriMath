@@ -41,3 +41,25 @@ python benchmarks/extraction.py train-00000-of-00020.parquet train-00001-of-0002
 ~~~
 
 The timestamped recording captures a rejected box, an exact square-root submission, the three-way TRL reward, the Python test suite and a fresh benchmark run. [Terminal transcript](../examples/completions.cast) · [Download the MP4](https://github.com/hsreika/VeriMath/releases/download/v0.1.0-rc.12/verimath-rc12-verification.mp4)
+
+## Final markers inside unfinished examples
+
+The public RC51 command-line grader awarded credit for a matching `Final answer: 7` inside an unfinished Markdown code example. It also issued a mathematical mismatch when the number in that example differed from the key. Source RC53 returns `inconclusive` in both cases and reports the opening fence’s byte offset. A final answer submitted after a closed example still receives its ordinary grade. [Terminal recording](../examples/final-line-fences.cast) · [Python example](../docs/python.md#grading-a-final-answer-line)
+
+We took the 5,261 GSM8K model responses whose submitted decimals could be independently compared with the key. We preserved the working and constructed three endings per response. Each used the same final number. For the unfinished case, an explicit “Example output only” line and an opening fence preceded the marker. The closed control put a sample expression inside the fence and submitted the number after the closer. [Pinned GSM8K data](https://github.com/openai/grade-school-math/tree/3101c7d5072418e28b9008a6636bde82a006892c/grade_school_math/data)
+
+| Ending | RC51 matches / differences / ungraded | RC53 matches / differences / ungraded |
+| --- | ---: | ---: |
+| Ordinary final line | 2,001 / 3,260 / 0 | 2,001 / 3,260 / 0 |
+| Final line inside unfinished example | 2,001 / 3,260 / 0 | 0 / 0 / 5,261 |
+| Final line after closed example | 2,001 / 3,260 / 0 | 2,001 / 3,260 / 0 |
+
+In a separate replay, both builds produced byte-identical JSON Lines output for all 68,505 original generations in OpenR1 training shards 0, 1 and 19 under final-line grading. Only 70 original responses ended with the required marker, and 17 received a match under that protocol. The unfinished examples above are controlled edits. [OpenR1 shards](https://huggingface.co/datasets/open-r1/OpenR1-Math-220k/tree/e4e141ec9dea9f8326f4d347be56105859b2bd68/all) · [Counts, output hash and timings](final-line-fences-results.json)
+
+On a Ryzen 7 7840HS running Windows 11 x64, the median for 930 controls was 16.525 ms for RC51 and 17.886 ms for RC53. The 95th percentiles were 17.864 and 18.427 ms. Each measurement covered starting the native release-mode CLI, sending the batch, receiving its output and waiting for exit. We selected all three controls from every seventeenth eligible source index, warmed both versions once, alternated their order over 11 timed sweeps and checked every timed output against the warm-up.
+
+The driver checks the source file hashes. Supply the two standalone binaries, the directory containing the original GSM8K files and the three OpenR1 Parquet files in shard order. Use Python 3.11+ with PyArrow and the VeriMath Python package installed. [Benchmark driver](final_line_fences.py)
+
+~~~sh
+python benchmarks/final_line_fences.py path/to/rc51/verimath path/to/candidate/verimath gsm8k train-00000-of-00020.parquet train-00001-of-00020.parquet train-00019-of-00020.parquet --output results.json
+~~~

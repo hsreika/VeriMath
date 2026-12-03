@@ -86,7 +86,7 @@ On 5,276 archived GSM8K responses, all 5,261 decisions agreed with the published
 
 ## Choose a build
 
-RC means **release candidate**. Each number identifies a newer snapshot of VeriMath. One installation includes the grading rules available in that version. The public download is RC51. The source on `main` also fixes a case where conflicting final answers could receive credit. [Release files](https://github.com/hsreika/VeriMath/releases/tag/v0.1.0-rc.51) · [Fix and examples](benchmarks/rc51-comparison.md#conflicting-final-answers) · [Version history](CHANGELOG.md)
+RC means **release candidate**. Each number identifies a newer snapshot of VeriMath. One installation includes the grading rules available in that version. The public download is RC51. The source on `main` also catches conflicting final answers separated by Unicode punctuation and final answer lines inside unfinished code examples. [Release files](https://github.com/hsreika/VeriMath/releases/tag/v0.1.0-rc.51) · [Version history and examples](CHANGELOG.md)
 
 | Where you want to grade | How to start |
 | --- | --- |
@@ -111,7 +111,7 @@ For the source build, clone the repository and run `python -m pip install .` wit
 
 ## Field results
 
-The public RC51 wheel took 0.336 ms to grade 128 short fraction and polynomial pairs through a Python loop, compared with 69.432 ms for Math-Verify 0.9.0 on the same workload. RC51 can award credit when a nonbreaking space hides a conflicting final answer. The fix is available on main in RC52. [Benchmarks, limitations and recordings](benchmarks/rc51-comparison.md)
+The public RC51 wheel took 0.336 ms to grade 128 short fraction and polynomial pairs through a Python loop, compared with 69.432 ms for Math-Verify 0.9.0 on the same workload. RC51 can award credit when a nonbreaking space hides a conflicting final answer. RC52 introduced the fix. [Benchmarks, limitations and recordings](benchmarks/rc51-comparison.md)
 
 On AQuA's validation split, the RC42 source build read a final choice in 192 of 254 annotated rationales, up from 107 in RC41. Each of the 192 agreed with an independent reading of the submitted letter. [Coverage, timings and nine training-label disagreements](benchmarks/choice-records.md)
 

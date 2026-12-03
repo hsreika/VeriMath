@@ -303,6 +303,8 @@ True
 
 If you write the model prompt, ask it to end with exactly one line of the form `Final answer: <expression>`. Select `final_line` to enforce that format. Missing or repeated final markers abstain. This works with scalar results, prepared references, batches and TRL.
 
+Starting with source RC53, a response that ends inside a fenced code example gets an `inconclusive` verdict. The byte offset identifies the opening fence. A final answer after the fence closes can be graded. Public RC51 can score the marker inside an unfinished example. [Recorded comparison](../benchmarks/extraction.md#final-markers-inside-unfinished-examples)
+
 ~~~pycon
 >>> from verimath import Verifier
 >>> from verimath.trl import make_reward
@@ -313,6 +315,8 @@ True
 'inconclusive'
 >>> key.verify("Final answer: 2\nFinal answer: 3").equivalent is None
 True
+>>> key.verify("Example only:\n~~~text\nFinal answer: 3").status
+'inconclusive'
 >>> make_reward(extraction="final_line")(["Final answer: 3", "Final answer: 2", "3"], ["3"] * 3)
 [1.0, 0.0, None]
 

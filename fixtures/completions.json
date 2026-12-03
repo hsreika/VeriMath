@@ -1,4 +1,7 @@
 [
+  {"id":"marked-unfinished-example","expected":"7","actual":"Example output:\n```text\nFinal answer: 7","completion":null,"final_line":null},
+  {"id":"marked-short-closer","expected":"B","actual":"~~~~\n~~~\nFinal answer: A","completion":null,"final_line":null,"choices":"ABCD"},
+  {"id":"marked-after-closed-example","expected":"7","actual":"Worked example:\n```text\n2 + 2 = 4\n```\nFinal answer: 7","completion":true,"final_line":true},
   {"id":"reject","expected":"3","actual":"Do not submit $\\boxed{3}$.","completion":null,"final_line":null},
   {"id":"negative","expected":"3","actual":"The answer is not \\boxed{3}.","completion":null,"final_line":null},
   {"id":"reject-wrong","expected":"3","actual":"Do not choose $\\boxed{4}$.","completion":null,"final_line":null},

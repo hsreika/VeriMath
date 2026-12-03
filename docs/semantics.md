@@ -57,6 +57,8 @@ A completed line after a heading counts as answer content when the verifier enco
 
 Final-line mode reserves a single ASCII case-insensitive `Final answer:` marker at the start of the last nonempty line, after trimming whitespace. It consumes the whole payload as a strict expression, optionally followed by a sentence period. One closed leading reasoning block is skipped. Earlier boxes are allowed. Missing, empty or repeated marker lines abstain. In both candidate modes, stray or nested reasoning tags are inconclusive. These two modes and strict mode read references as complete mathematical answers.
 
+Starting with RC53, final-line mode also checks whether a fenced code block is still open at the marker. A fence opens with at least three backticks or tildes after up to three spaces. A closer uses the same character at least as many times, followed only by whitespace. An unfinished fence makes the submission inconclusive and the diagnostic reports the original byte offset of the opener.
+
 ### Approximate declarations
 
 A positive `abs_tol` enables the prefix `approximately` in a declared completion or final-line answer. For example, `Final answer: approximately 7.01` supplies the numerical expression `7.01`. Strict references still require a complete mathematical expression. Zero tolerance uses the exact declaration rules.

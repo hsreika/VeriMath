@@ -533,9 +533,9 @@ fn boxed_completion<'a>(
 }
 
 // A truncated fenced example can end in what looks like a real answer.
-fn unfinished_fence(s: &str) -> Option<usize> {
+fn check_code_fences(input: &str, s: &str) -> Result<(), Fault> {
     if !s.contains("```") && !s.contains("~~~") {
-        return None;
+        return Ok(());
     }
     let mut open = None;
     for line in s.lines() {
@@ -556,12 +556,15 @@ fn unfinished_fence(s: &str) -> Option<usize> {
                 open = None;
             }
             None if mark == b'~' || !rest.contains('`') => {
-                open = Some((mark, width, pos(s, fence)))
+                open = Some((mark, width, pos(input, fence)))
             }
             _ => {}
         }
     }
-    open.map(|(_, _, offset)| offset)
+    match open {
+        Some((_, _, offset)) => Err(ambiguous("unfinished code fence in final text").at(offset)),
+        None => Ok(()),
+    }
 }
 
 fn gsm_marker(line: &str) -> Option<&str> {
@@ -600,9 +603,7 @@ pub(crate) fn gsm8k(
             );
         }
     };
-    if let Some(at) = unfinished_fence(s) {
-        return Err(ambiguous("unfinished code fence in final text").at(pos(input, s) + at));
-    }
+    check_code_fences(input, s)?;
 
     let magnitude = value.strip_prefix(['+', '-']).unwrap_or(value);
     let (whole, fraction) = magnitude
@@ -669,12 +670,11 @@ pub(crate) fn extract<'a>(
                 ambiguous("multiple final answer declarations").at(pos(input, last.trim_start()))
             );
         }
+        check_code_fences(input, s)?;
         let answer = marked_approximation(answer, domain).unwrap_or(answer);
         return strict(input, declared_value(answer, domain), units);
     }
-    if let Some(offset) = unfinished_fence(s) {
-        return Err(ambiguous("unfinished code fence in final text").at(pos(input, s) + offset));
-    }
+    check_code_fences(input, s)?;
     if let Some(i) = s.rfind(r"\boxed{") {
         let s = if last.trim_start().starts_with('#') && declaration(last, domain).is_some() {
             without_closing_hashes(s)

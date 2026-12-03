@@ -2,6 +2,8 @@
 
 ## Current source build
 
+RC53 fixes a false grade in final-line mode when an example code block is left open. The native CLI, Python reward and browser bindings send the incomplete response to review. All final-line verdicts and diagnostics on 68,505 original OpenR1 responses matched public RC51. [Comparison and recording](../benchmarks/extraction.md#final-markers-inside-unfinished-examples)
+
 The TRL numeric-choice example can award credit to either of two options with the same value. On four reviewed AQuA questions, this corrected three grades among 72 model-generated replies and changed the GPU training update on one of three seeds. It runs against the public RC51 wheel. [Questions, benchmark and recording](../benchmarks/mixed-rewards.md#when-two-choices-have-the-same-value)
 
 The public RC51 wheel graded 72 model-generated replies during three single-GPU TRL training steps and another 72 during the CPU comparison. All 144 training advantages were checked. The GPU runs used at most 2.759 GiB of PyTorch tensor memory. [Timings, outputs and recording](../benchmarks/mixed-rewards.md#training-on-one-laptop-gpu)

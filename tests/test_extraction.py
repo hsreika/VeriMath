@@ -46,6 +46,11 @@ def test_references_remain_strict_and_offsets_address_original_utf8():
         result = Verifier(completion=True).verify("3", source)
         assert result.side == "actual" and result.offset == source.encode().index(marker)
     assert verify("3", "Final answer: 3").equivalent is None
+    source = "<think>~~~</think>\r\n数学\r\n  ~~~~text\r\n~~~\r\nFinal answer: 3"
+    for mode in ("completion", "final_line"):
+        failure = Verifier(extraction=mode).verify("3", source)
+        assert (failure.status, failure.side, failure.offset) == (
+            "inconclusive", "actual", source.encode().index(b"~~~~text"))
     with pytest.raises(ValueError, match="extraction"):
         Verifier(extraction="unrecognized")
     with pytest.raises(ValueError, match="either"):
