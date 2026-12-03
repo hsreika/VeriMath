@@ -130,12 +130,24 @@ This prints three issues to stdout and the following summary to stderr. Each iss
 | Exit | Interpretation |
 | --- | --- |
 | 0 | Every label received its intended decision. |
-| 1 | At least one label disagreed or the grader abstained. |
+| 1 | At least one observed decision differed from its label. |
 | 2 | Empty input, an invalid record, an unusable reference, an execution failure or an I/O error. This takes precedence over disagreement. |
 
-`ungraded_correct` and `ungraded_incorrect` count candidate or pair-level abstentions by label. `invalid_reference` identifies a key the grader could not use under its current rubric. `execution_failure` includes time and resource limits. `invalid_record` covers malformed input, invalid settings and missing or nonboolean labels. Categories with zero rows are omitted. Agreement with known labels measures the examples you supplied. [GSM8K and OpenR1 results](../benchmarks/check-labels.md)
+`ungraded_correct` and `ungraded_incorrect` count abstentions on submissions labelled correct and incorrect. `invalid_reference` identifies an unusable key. `execution_failure` includes time and resource limits. `invalid_record` covers malformed input, invalid settings and missing or invalid labels. The summary omits categories with zero rows. [GSM8K and OpenR1 results](../benchmarks/check-labels.md)
 
 Try `python -m verimath check-labels examples/openr1-key-echoes.jsonl` to see three false accepts caused by erroneous keys. The command exits with status 1 and identifies all three rows. The source review also exports 15 labelled full responses and a separate question-only packet for independent annotation. [OpenR1 key review](../benchmarks/rational-key-review.md)
+
+### Expecting human review
+
+In the RC58 source build, use `expected_decision` when the rubric sometimes calls for a person to review the answer. For example, a student submitted “2” on a question requiring a length and its unit.
+
+~~~json
+{"expected":"2","actual":"2","unit":"m","require_unit":true,"expected_decision":"review"}
+~~~
+
+This counts as `correct_review` and exits with code 0. If the grader awards credit, the issue is `unexpected_accept`. If it rejects the answer, the issue is `unexpected_reject`. A broken key or an execution failure still exits with code 2.
+
+Each row takes exactly one label. Use `is_correct` with a boolean, or `expected_decision` with `"equivalent"`, `"not_equivalent"` or `"review"`. You can mix the two formats on different rows. To try 19 labelled examples, run `python -m verimath check-labels examples/grading-rubrics.jsonl` from a source checkout. [Examples and grading rationales](../examples/grading-rubrics.jsonl) · [Recorded demonstration and results](../benchmarks/check-labels.md#when-review-is-the-expected-decision)
 
 ## Absolute error for a numerical question
 

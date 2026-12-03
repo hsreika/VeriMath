@@ -27,30 +27,62 @@ def contract_report():
     from verimath import Verifier
 
     @functools.lru_cache(maxsize=32)
-    def grader(extraction, choices):
-        return Verifier(extraction=extraction, choices=choices) if choices else Verifier(extraction=extraction)
+    def grader(**options):
+        return Verifier(**options)
 
-    reports = {}
-    for name in ("contract", "completions", "answer-headings"):
-        content = (ROOT / "fixtures" / f"{name}.json").read_text(encoding="utf-8").encode("utf-8")
-        counts = collections.Counter()
-        outcomes = {key: collections.Counter() for key in ("match", "different", "ungraded")}
-        decision = {True: "match", False: "different", None: "ungraded"}
-        differences = []
-        for index, row in enumerate(json.loads(content)):
+    def fixture_checks(name, rows):
+        for index, row in enumerate(rows):
+            settings = {"choices": row["choices"]} if "choices" in row else {}
             if name == "contract":
                 labels = [("completion" if row["completion"] else "strict", row["status"])]
             else:
                 labels = [(mode, row[mode]) for mode in ("completion", "final_line")]
             for mode, label in labels:
-                result = grader(mode, row.get("choices")).verify(row["expected"], row["actual"])
+                result = grader(extraction=mode, **settings).verify(row["expected"], row["actual"])
                 actual = result.status if name == "contract" else result.equivalent
-                expected = {"equivalent": True, "not_equivalent": False}.get(label) if name == "contract" else label
-                outcomes[decision[expected]][decision[result.equivalent]] += 1
-                counts[result.status] += 1
-                if actual != label:
-                    differences.append({"case": row.get("id", index), "mode": mode,
-                                        "label": label, "observed": actual})
+                yield row.get("id", index), mode, label, actual, result.status, result.equivalent
+
+    def rubric_checks(rows):
+        for row in rows:
+            options = {k: row[k] for k in ("extraction", "choices", "answer_type", "unit",
+                                           "require_unit", "variable", "abs_tol") if k in row}
+            mode = options.get("extraction", "strict")
+            try:
+                verifier = grader(**options)
+            except (ValueError, TypeError):
+                # An older installed version may not implement a rubric in this checkout.
+                yield row["id"], mode, row["expected_decision"], "invalid_rubric", "invalid_rubric", "error"
+                continue
+            result = verifier.verify(row["expected"], row["actual"])
+            actual = result.status
+            observed = result.equivalent
+            if observed is None:
+                if actual in ("inconclusive", "parse_failure", "unsupported_expression"):
+                    actual = "invalid_reference" if result.side == "expected" else "review"
+                if actual != "review":
+                    observed = "error"
+            yield row["id"], mode, row["expected_decision"], actual, result.status, observed
+
+    reports = {}
+    buckets = {True: "match", False: "different", "equivalent": "match",
+               "not_equivalent": "different", "error": "error"}
+    for name in ("contract", "completions", "answer-headings", "rubrics"):
+        if name == "rubrics":
+            path = ROOT / "examples" / "grading-rubrics.jsonl"
+            content = path.read_text(encoding="utf-8").encode("utf-8")
+            checks = rubric_checks(map(json.loads, content.splitlines()))
+        else:
+            path = ROOT / "fixtures" / f"{name}.json"
+            content = path.read_text(encoding="utf-8").encode("utf-8")
+            checks = fixture_checks(name, json.loads(content))
+        counts = collections.Counter()
+        outcomes = {key: collections.Counter() for key in ("match", "different", "ungraded")}
+        differences = []
+        for case, mode, label, actual, status, observed in checks:
+            counts[status] += 1
+            outcomes[buckets.get(label, "ungraded")][buckets.get(observed, "ungraded")] += 1
+            if actual != label:
+                differences.append({"case": case, "mode": mode, "label": label, "observed": actual})
         reports[name] = {"sha256": hashlib.sha256(content).hexdigest(), "checks": sum(counts.values()),
                          "statuses": counts, "expected_by_observed": outcomes, "differences": differences}
     return reports

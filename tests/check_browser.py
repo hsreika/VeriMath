@@ -160,7 +160,17 @@ def check_module(browser, origin):
         ))""", declarations)
         for row, result in zip(declarations, results, strict=True):
             assert result == [row["completion"], row["final_line"]], row["id"]
-        return len(contract) + 2 * len(declarations)
+        rows = [json.loads(line) for line in
+                (ROOT / "examples/grading-rubrics.jsonl").read_text(encoding="utf-8").splitlines()]
+        page.route(origin + "/rubric-verdict.mjs", lambda route: route.fulfill(
+            path=ROOT / "tests/rubric-verdict.mjs", content_type="text/javascript"))
+        decisions = page.evaluate("""async rows => {
+            const { rubricVerdict } = await import("./rubric-verdict.mjs");
+            return rows.map(row => rubricVerdict(verimath.createVerifier, row));
+        }""", rows)
+        for row, decision in zip(rows, decisions, strict=True):
+            assert decision == row["expected_decision"], row["id"]
+        return len(contract) + 2 * len(declarations) + len(rows)
 
 
 def main():

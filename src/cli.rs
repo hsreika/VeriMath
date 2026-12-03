@@ -170,13 +170,13 @@ fn invalid(message: &str) -> io::Result<u8> {
 const LABEL_HELP: &str = "Usage: verimath check-labels [OPTIONS] [FILE|-]
 
 Check a grader against reviewed answers before using it for evaluation or training.
-Use the batch JSONL format and add is_correct (true or false) to each row.
-The label states whether the submitted answer deserves credit under the question's rubric.
+Use the batch JSONL format and add one label per row: is_correct (true or false),
+or expected_decision (equivalent, not_equivalent or review).
 Options: --completion, --final-line, --gsm8k, --variable LETTER, --choices LABELS,
 --answer-type TYPE, --unit UNIT, --require-unit and --abs-tol DECIMAL. Row settings override flags.
-Write disagreements, abstentions and errors to stdout with physical line numbers.
+Write disagreements and errors to stdout with physical line numbers.
 Write the final JSON counts to stderr. Absent categories have zero rows.
-Exit 0 when every label is reproduced, 1 for a disagreement or abstention,
+Exit 0 when every label is reproduced, 1 for a disagreement,
 or 2 for empty input, an invalid row or key, or an execution or I/O failure.";
 
 fn dataset(args: &[String], check_labels: bool) -> io::Result<u8> {

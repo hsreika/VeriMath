@@ -1,16 +1,66 @@
 use std::collections::BTreeMap;
 use std::io::{self, BufReader, Read, Write};
 
-use serde::{Deserialize, Serialize};
+use serde::de::IntoDeserializer;
+use serde::{Deserialize, Deserializer, Serialize};
 
 use super::{
     EXECUTION_FAILURES, Graders, Outcome, Output, Record, RecordError, Settings, decode,
     read_record,
 };
 
+#[derive(Clone, Copy, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+enum Decision {
+    Equivalent,
+    NotEquivalent,
+    Review,
+}
+
+#[derive(Clone, Copy, Serialize)]
+#[serde(rename_all = "snake_case")]
+enum Label {
+    IsCorrect(bool),
+    ExpectedDecision(Decision),
+}
+
+impl Label {
+    fn decision(self) -> Decision {
+        match self {
+            Self::IsCorrect(true) => Decision::Equivalent,
+            Self::IsCorrect(false) => Decision::NotEquivalent,
+            Self::ExpectedDecision(decision) => decision,
+        }
+    }
+}
+
+// A missing label field is allowed, an explicit null is a data error.
+fn present<'de, T: Deserialize<'de>, D: Deserializer<'de>>(d: D) -> Result<Option<T>, D::Error> {
+    T::deserialize(d).map(Some)
+}
+
+fn decision_label<'de, D: Deserializer<'de>>(d: D) -> Result<Option<Decision>, D::Error> {
+    // Accept a JSON string only. Serde also decodes enum variants from objects.
+    Decision::deserialize(String::deserialize(d)?.into_deserializer()).map(Some)
+}
+
 #[derive(Deserialize)]
-struct Label {
-    is_correct: bool,
+struct LabelFields {
+    #[serde(default, deserialize_with = "present")]
+    is_correct: Option<bool>,
+    #[serde(default, deserialize_with = "decision_label")]
+    expected_decision: Option<Decision>,
+}
+
+fn read_label(text: &str) -> Result<Label, RecordError> {
+    let fields: LabelFields = decode(text)?;
+    match (fields.is_correct, fields.expected_decision) {
+        (Some(correct), None) => Ok(Label::IsCorrect(correct)),
+        (None, Some(decision)) => Ok(Label::ExpectedDecision(decision)),
+        _ => Err(RecordError::invalid(
+            "provide exactly one of is_correct or expected_decision",
+        )),
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
@@ -18,6 +68,9 @@ struct Label {
 enum Finding {
     CorrectAccept,
     CorrectReject,
+    CorrectReview,
+    UnexpectedAccept,
+    UnexpectedReject,
     FalseAccept,
     FalseReject,
     UngradedCorrect,
@@ -28,20 +81,30 @@ enum Finding {
 }
 
 impl Finding {
-    fn classify(outcome: &Outcome, label: bool) -> Self {
+    fn agrees(&self) -> bool {
+        matches!(
+            self,
+            Self::CorrectAccept | Self::CorrectReject | Self::CorrectReview
+        )
+    }
+
+    fn classify(outcome: &Outcome, label: Decision) -> Self {
         let Outcome::Result(graded) = outcome else {
             return Self::InvalidRecord;
         };
         let verdict = &graded.result;
         match (verdict.equivalent(), label) {
-            (Some(true), true) => Self::CorrectAccept,
-            (Some(false), false) => Self::CorrectReject,
-            (Some(true), false) => Self::FalseAccept,
-            (Some(false), true) => Self::FalseReject,
+            (Some(true), Decision::Equivalent) => Self::CorrectAccept,
+            (Some(false), Decision::NotEquivalent) => Self::CorrectReject,
+            (Some(true), Decision::NotEquivalent) => Self::FalseAccept,
+            (Some(false), Decision::Equivalent) => Self::FalseReject,
+            (Some(true), Decision::Review) => Self::UnexpectedAccept,
+            (Some(false), Decision::Review) => Self::UnexpectedReject,
             (None, _) if EXECUTION_FAILURES.contains(&verdict.status) => Self::ExecutionFailure,
             (None, _) if verdict.side == Some("expected") => Self::InvalidReference,
-            (None, true) => Self::UngradedCorrect,
-            (None, false) => Self::UngradedIncorrect,
+            (None, Decision::Equivalent) => Self::UngradedCorrect,
+            (None, Decision::NotEquivalent) => Self::UngradedIncorrect,
+            (None, Decision::Review) => Self::CorrectReview,
         }
     }
 }
@@ -61,11 +124,7 @@ impl LabelSummary {
                 .any(|key| self.counts.contains_key(key))
         {
             2
-        } else if self
-            .counts
-            .keys()
-            .all(|k| matches!(k, CorrectAccept | CorrectReject))
-        {
+        } else if self.counts.keys().all(Finding::agrees) {
             0
         } else {
             1
@@ -77,8 +136,8 @@ impl LabelSummary {
 struct Issue {
     #[serde(flatten)]
     row: Output,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    is_correct: Option<bool>,
+    #[serde(flatten)]
+    label: Option<Label>,
     finding: Finding,
 }
 
@@ -92,7 +151,7 @@ fn labeled_record(text: &str) -> Result<LabeledRecord<'_>, RecordError> {
     // command and skip unrelated fields without building a JSON value tree.
     Ok(LabeledRecord {
         row: decode(text)?,
-        label: decode(text),
+        label: read_label(text),
     })
 }
 
@@ -115,8 +174,8 @@ pub(in crate::cli) fn check_labels(
                 label: Ok(label),
             }) => {
                 let outcome = graders.verify(&row, default);
-                let finding = Finding::classify(&outcome, label.is_correct);
-                (row.id, Some(label.is_correct), outcome, finding)
+                let finding = Finding::classify(&outcome, label.decision());
+                (row.id, Some(label), outcome, finding)
             }
             Ok(LabeledRecord {
                 row,
@@ -130,7 +189,7 @@ pub(in crate::cli) fn check_labels(
             Err(error) => (None, None, Outcome::Error { error }, Finding::InvalidRecord),
         };
         *summary.counts.entry(finding).or_default() += 1;
-        if !matches!(finding, Finding::CorrectAccept | Finding::CorrectReject) {
+        if !finding.agrees() {
             let row = Output {
                 line: summary.rows,
                 id,
@@ -140,7 +199,7 @@ pub(in crate::cli) fn check_labels(
                 &mut *writer,
                 &Issue {
                     row,
-                    is_correct: label,
+                    label,
                     finding,
                 },
             )?;

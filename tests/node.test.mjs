@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import test from "node:test";
 import { createVerifier, verify } from "../dist/node/verimath.js";
+import { rubricVerdict } from "./rubric-verdict.mjs";
 
 const require = createRequire(import.meta.url);
 const fixture = name => JSON.parse(readFileSync(new URL(`../fixtures/${name}.json`, import.meta.url)));
@@ -37,6 +38,14 @@ test("every completion and heading fixture uses the declared question rules", ()
             if (!graders.has(key)) graders.set(key, createVerifier(options));
             assert.equal(graders.get(key)(row.expected, row.actual).equivalent, row[policy], row.id);
         }
+    }
+});
+
+test("question-specific grades agree with the reviewed CLI corpus", () => {
+    const input = readFileSync(new URL("../examples/grading-rubrics.jsonl", import.meta.url), "utf8");
+    for (const line of input.trimEnd().split("\n")) {
+        const row = JSON.parse(line);
+        assert.equal(rubricVerdict(createVerifier, row), row.expected_decision, row.id);
     }
 });
 

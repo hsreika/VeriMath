@@ -329,6 +329,46 @@ def test_check_labels_recovers_from_errors_and_requires_independent_booleans(com
     assert run(b"\n".join(rows[:4]), "batch").returncode == 0
 
 
+def test_check_labels_audits_review_decisions(command, tmp_path):
+    corpus = Path(__file__).resolve().parents[1] / "examples" / "grading-rubrics.jsonl"
+    checked = subprocess.run([*command, "check-labels", corpus], cwd=tmp_path, capture_output=True)
+    assert checked.returncode == 0 and checked.stdout == b""
+    assert json.loads(checked.stderr) == {"rows": 19, "counts": {
+        "correct_accept": 9, "correct_reject": 6, "correct_review": 4}}
+
+    rows = [{"expected": "1", "actual": v, "expected_decision": "review"}
+            for v in ["1", "0", "1+", "2^999999"]]
+    rows.append({"expected": "1/0", "actual": "1+", "expected_decision": "review"})
+    rows.append({"expected": "1", "actual": "1", "is_correct": True})
+    def run(records):
+        return subprocess.run([*command, "check-labels", "-"], capture_output=True,
+                              input=b"\n".join(json.dumps(r).encode() for r in records))
+    disagreements = run(rows[:3])
+    assert disagreements.returncode == 1
+    errors = run(rows)
+    assert errors.returncode == 2
+    issues = list(map(json.loads, errors.stdout.splitlines()))
+    assert [(r["line"], r["finding"]) for r in issues] == [
+        (1, "unexpected_accept"), (2, "unexpected_reject"), (4, "execution_failure"), (5, "invalid_reference")]
+    assert all(r["expected_decision"] == "review" and "is_correct" not in r for r in issues)
+    assert json.loads(errors.stderr)["counts"]["correct_review"] == 1
+
+
+def test_check_labels_rejects_malformed_decision_labels(command):
+    fields = ['"expected_decision":"typo"', '"expected_decision":true', '"expected_decision":null',
+              '"expected_decision":{"review":null}', '"expected_decision":"review","is_correct":false',
+              '"expected_decision":null,"is_correct":true', '"is_correct":null,"expected_decision":"review"',
+              '"expected_decision":"review","expected_decision":"review"', '"is_correct":"review"']
+    data = "\n".join('{"id":"item","expected":"1","actual":"1",' + f + "}" for f in fields).encode()
+    checked = subprocess.run([*command, "check-labels", "-"], input=data, capture_output=True)
+    assert checked.returncode == 2
+    assert json.loads(checked.stderr) == {"rows": len(fields), "counts": {"invalid_record": len(fields)}}
+    assert all(r["id"] == "item" and "expected_decision" not in r and "is_correct" not in r
+               for r in map(json.loads, checked.stdout.splitlines()))
+    batch = subprocess.run([*command, "batch", "-"], input=data, capture_output=True)
+    assert batch.returncode == 0 and len(batch.stdout.splitlines()) == len(fields)
+
+
 def test_review_accepts_empty_runs_and_respects_end_of_options(command, tmp_path):
     only_match = tmp_path / "--review"
     only_match.write_bytes(b'{"expected":"1","actual":"1"}\n')

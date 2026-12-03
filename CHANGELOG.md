@@ -2,6 +2,7 @@
 
 ## 0.1.0 RC58 (source)
 
+- Declare when a grading rubric requires human review. `check-labels` now detects accidental credit or rejection on those submissions. [CLI example](docs/cli.md#expecting-human-review) · [Benchmark and recording](benchmarks/check-labels.md#when-review-is-the-expected-decision)
 - Grade cubic metric units against litres and millilitres, including volumes expressed as multiples of π. [Python examples](docs/python.md#grading-volumes) · [OpenR1 comparison and recording](benchmarks/metric-volume.md)
 
 ## 0.1.0 RC57

@@ -6,6 +6,8 @@ RC57 is available for Python, the standalone CLI, Node.js and browsers. The offl
 
 The RC58 source build grades cubic metric units. It matched 12 volume submissions from seven reviewed questions and left two option letters ungraded. The default OpenR1 replay reproduced all 68,505 earlier verdict records. [Independent calculations and recording](../benchmarks/metric-volume.md)
 
+RC58 also supports an explicit review decision in labelled evaluation files. Exact grading reproduced 2,001 acceptances, 3,260 rejections and 15 requested reviews on GSM8K. [CLI usage](cli.md#expecting-human-review) · [Independent replay and recording](../benchmarks/check-labels.md#when-review-is-the-expected-decision)
+
 RC57 adds slanted inequality signs and checks the endpoints on newly graded OpenR1 answers. The scalar benchmark can now run with a selected engine and report disagreements against the checkout’s labelled fixtures. [Field results](../benchmarks/slanted-relations.md) · [Benchmark suite](../benchmarks/README.md#run-the-benchmark-suite)
 
 RC56 reads signed integer exponents. On 68,505 OpenR1 responses, it added four decisions and preserved all 33,411 earlier decisions. An independent ratio calculation also identified an incorrect AQuA choice key. [Calculations, performance and recording](../benchmarks/signed-powers.md)

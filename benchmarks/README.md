@@ -13,6 +13,7 @@ The JSON records the package versions, machine, fixture hashes, cold initializat
 
 | What you want to measure | Workload and instructions |
 | --- | --- |
+| Check a question-specific grading policy | The suite includes [19 labelled rubrics](../examples/grading-rubrics.jsonl) covering units, tolerance, answer types and intentional review. The RC58 CLI can also run this file directly. [Review labels on 5,276 real submissions](check-labels.md#when-review-is-the-expected-decision) |
 | Compare engines on exact math | Install the [benchmark dependencies](requirements.txt) and omit both `--engine` arguments to run VeriMath, Math-Verify, MathHook, SymPy, Fraction and TeXForm. TeXForm measures parsing only. [Pinned source comparisons and methods](#reproduce) |
 | Check wrong credit, coverage and abstentions on real answers | [Labelled GSM8K model responses](gsm8k.md#reproduce) · [Inequality replay and endpoint checks](slanted-relations.md) · [Audit disagreements with dataset keys](rational-key-review.md) |
 | Measure throughput, memory and worker scaling | [Native versus Python JSONL batches](parallel-jsonl.md) · [Streaming datasets](stream.md) · [Native allocations](../benches/allocations.rs) |
