@@ -36,12 +36,22 @@ def invoke(command, work, args, code=0, **kwargs):
 
 
 def smoke(archive, work):
+    expected_files = {EXE, "LICENSE", "THIRD-PARTY-NOTICES.txt", "answers.jsonl"}
     if archive.name.endswith(".tar.gz"):
         with tarfile.open(archive, "r:gz") as bundle:
-            bundle.extractall(work, filter="data")
+            names = []
+            for member in bundle:
+                if member.isdir() and member.name == ".":
+                    continue
+                name = member.name.removeprefix("./")
+                if not member.isfile() or name not in expected_files or name in names:
+                    raise ValueError(f"unexpected CLI archive member: {member.name!r}")
+                names.append(name)
+            assert set(names) == expected_files
+        subprocess.run(["tar", "-xzf", archive, "-C", work], check=True)
     else:
         shutil.unpack_archive(archive, work, format="zip")
-    assert {p.name for p in work.iterdir()} == {EXE, "LICENSE", "THIRD-PARTY-NOTICES.txt", "answers.jsonl"}
+    assert {p.name for p in work.iterdir()} == expected_files
     for name in ("LICENSE", "THIRD-PARTY-NOTICES.txt", "answers.jsonl"):
         # A Windows checkout can use CRLF. Compare the distributed text.
         source = ROOT / ("examples" if name == "answers.jsonl" else "") / name
