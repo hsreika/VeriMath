@@ -4,6 +4,8 @@
 
 RC52 fixes two conflicting-declaration cases that received full credit in the public RC51 wheel. On three OpenR1 shards the updated CLI reproduced all 33,770 original verdict records. The release review also measures RC51 against Math-Verify, MathHook, SymPy and a Python Decimal grader. [Results and recording](../benchmarks/rc51-comparison.md)
 
+The EleutherAI lm-eval task works with the public RC51 wheel. On 5,276 archived GSM8K responses, both VeriMath and the harness’s flexible filter credited 2,001 answers. VeriMath marked 15 for review. [Run the task and reproduce the comparison](lm-eval.md)
+
 The RC51 standalone CLI can be packaged for Windows x64, Apple Silicon macOS and both Linux architectures served by the Python wheels. On Windows, a freshly extracted binary graded the 92-case contract and reproduced all 33,770 OpenR1 verdicts with an empty executable search path. [Download guide](rust.md#run-the-standalone-cli) · [Measurements and recording](../benchmarks/standalone-cli.md)
 
 RC51 grades Hugging Face Dataset rows with lists of accepted answers. The standalone adapter brings the same workflow to public RC33. Both engines accepted the two valid box areas and agreed on the selected reference and diagnostic for all 5,573 numeric DROP rows. [Dataset guide](huggingface-datasets.md#grade-several-accepted-answers) · [Benchmark and recording](../benchmarks/dataset-map.md#several-accepted-answers)

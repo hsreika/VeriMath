@@ -11,7 +11,7 @@ license = "Apache-2.0"
 description = "Rust-native mathematical answer verification for model evaluation and training, with exact grading and structured diagnostics"
 readme = "README.md"
 repository = "https://github.com/hsreika/VeriMath"
-include = ["/src/**", "/Cargo.toml", "/Cargo.lock", "/README.md", "/LICENSE", "/THIRD-PARTY-NOTICES.txt", "/docs/**", "/tests/*.rs", "/tests/check_python_guide.py", "/fixtures/*.json", "/examples/quickstart.ipynb", "/examples/percentage-rubric.gif", "/examples/browser-checker.gif", "/examples/*.py", "/examples/*.mjs", "/examples/*.jsonl", "/examples/*.cast", "/research/*.py", "/research/*.md", "/research/*.json", "/benches/*.rs", "/benchmarks/*.md", "/benchmarks/*.json", "/benchmarks/*.py", "/benchmarks/*.mjs", "/benchmarks/*.txt", "/CONTRIBUTING.md", "/SECURITY.md", "/CHANGELOG.md"]
+include = ["/src/**", "/Cargo.toml", "/Cargo.lock", "/README.md", "/LICENSE", "/THIRD-PARTY-NOTICES.txt", "/docs/**", "/tests/*.rs", "/tests/check_python_guide.py", "/fixtures/*.json", "/examples/quickstart.ipynb", "/examples/percentage-rubric.gif", "/examples/browser-checker.gif", "/examples/*.py", "/examples/lm_eval_gsm8k/*.py", "/examples/lm_eval_gsm8k/*.yaml", "/examples/*.mjs", "/examples/*.jsonl", "/examples/*.cast", "/research/*.py", "/research/*.md", "/research/*.json", "/benches/*.rs", "/benchmarks/*.md", "/benchmarks/*.json", "/benchmarks/*.py", "/benchmarks/*.mjs", "/benchmarks/*.txt", "/CONTRIBUTING.md", "/SECURITY.md", "/CHANGELOG.md"]
 
 [features]
 default = ["cli"]

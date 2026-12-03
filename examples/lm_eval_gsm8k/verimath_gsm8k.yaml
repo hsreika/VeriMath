@@ -1,0 +1,34 @@
+task: verimath_gsm8k
+dataset_path: openai/gsm8k
+dataset_name: main
+dataset_kwargs:
+  revision: 740312add88f781978c0658806c59bc2815b9866
+output_type: generate_until
+training_split: train
+fewshot_split: train
+test_split: test
+doc_to_text: "Question: {{question}}\nAnswer:"
+doc_to_target: "{{answer}}"
+process_results: !function score.process_results
+metric_list:
+  - metric: answer_match
+    aggregation: mean
+    higher_is_better: true
+  - metric: answer_mismatch
+    aggregation: mean
+    higher_is_better: null
+  - metric: answer_ungraded
+    aggregation: mean
+    higher_is_better: null
+generation_kwargs:
+  until: ["Question:", "</s>", "<|im_end|>"]
+  do_sample: false
+  temperature: 0.0
+repeats: 1
+num_fewshot: 5
+filter_list:
+  - name: raw
+    filter:
+      - function: take_first
+metadata:
+  version: 1.0

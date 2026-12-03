@@ -1,0 +1,274 @@
+{
+  "archive_revision": "3101c7d5072418e28b9008a6636bde82a006892c",
+  "input_sha256": {
+    "test.jsonl": "3730d312f6e3440559ace48831e51066acaca737f6eabec99bccb9e4b3c39d14",
+    "example_model_solutions.jsonl": "4bc62db838f8418365d51c627bd66294cbdca9fb7f01519cb13f0dce8c51580b"
+  },
+  "questions": 1319,
+  "responses": 5276,
+  "python": "3.12.16",
+  "platform": "Windows-11-10.0.26200-SP0",
+  "packages": {
+    "lm_eval": "0.4.13",
+    "verimath": "0.1.0rc51",
+    "datasets": "5.2.0"
+  },
+  "controls": {
+    "reference": [
+      true,
+      false,
+      true,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "raw": [
+      true,
+      false,
+      true,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "strict-match": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      true
+    ],
+    "flexible-extract": [
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      true,
+      true,
+      false
+    ]
+  },
+  "runs": {
+    "verimath": {
+      "replay_seconds": 4.293,
+      "filters": {
+        "raw": {
+          "counts": {
+            "true_credit": 2001,
+            "true_rejection": 3260,
+            "false_credit": 0,
+            "false_rejection": 0,
+            "ungraded": 15
+          },
+          "by_model": {
+            "6b_finetuning": {
+              "true_credit": 286,
+              "true_rejection": 1027,
+              "false_credit": 0,
+              "false_rejection": 0,
+              "ungraded": 6
+            },
+            "6b_verification": {
+              "true_credit": 515,
+              "true_rejection": 803,
+              "false_credit": 0,
+              "false_rejection": 0,
+              "ungraded": 1
+            },
+            "175b_finetuning": {
+              "true_credit": 458,
+              "true_rejection": 854,
+              "false_credit": 0,
+              "false_rejection": 0,
+              "ungraded": 7
+            },
+            "175b_verification": {
+              "true_credit": 742,
+              "true_rejection": 576,
+              "false_credit": 0,
+              "false_rejection": 0,
+              "ungraded": 1
+            }
+          }
+        }
+      }
+    },
+    "stock": {
+      "replay_seconds": 11.827,
+      "filters": {
+        "strict-match": {
+          "counts": {
+            "true_credit": 0,
+            "true_rejection": 3275,
+            "false_credit": 0,
+            "false_rejection": 2001,
+            "ungraded": 0
+          },
+          "by_model": {
+            "6b_finetuning": {
+              "true_credit": 0,
+              "true_rejection": 1033,
+              "false_credit": 0,
+              "false_rejection": 286,
+              "ungraded": 0
+            },
+            "6b_verification": {
+              "true_credit": 0,
+              "true_rejection": 804,
+              "false_credit": 0,
+              "false_rejection": 515,
+              "ungraded": 0
+            },
+            "175b_finetuning": {
+              "true_credit": 0,
+              "true_rejection": 861,
+              "false_credit": 0,
+              "false_rejection": 458,
+              "ungraded": 0
+            },
+            "175b_verification": {
+              "true_credit": 0,
+              "true_rejection": 577,
+              "false_credit": 0,
+              "false_rejection": 742,
+              "ungraded": 0
+            }
+          }
+        },
+        "flexible-extract": {
+          "counts": {
+            "true_credit": 2001,
+            "true_rejection": 3275,
+            "false_credit": 0,
+            "false_rejection": 0,
+            "ungraded": 0
+          },
+          "by_model": {
+            "6b_finetuning": {
+              "true_credit": 286,
+              "true_rejection": 1033,
+              "false_credit": 0,
+              "false_rejection": 0,
+              "ungraded": 0
+            },
+            "6b_verification": {
+              "true_credit": 515,
+              "true_rejection": 804,
+              "false_credit": 0,
+              "false_rejection": 0,
+              "ungraded": 0
+            },
+            "175b_finetuning": {
+              "true_credit": 458,
+              "true_rejection": 861,
+              "false_credit": 0,
+              "false_rejection": 0,
+              "ungraded": 0
+            },
+            "175b_verification": {
+              "true_credit": 742,
+              "true_rejection": 577,
+              "false_credit": 0,
+              "false_rejection": 0,
+              "ungraded": 0
+            }
+          }
+        }
+      }
+    },
+    "stock_marker_normalized": {
+      "replay_seconds": 8.936,
+      "filters": {
+        "strict-match": {
+          "counts": {
+            "true_credit": 2001,
+            "true_rejection": 3275,
+            "false_credit": 0,
+            "false_rejection": 0,
+            "ungraded": 0
+          },
+          "by_model": {
+            "6b_finetuning": {
+              "true_credit": 286,
+              "true_rejection": 1033,
+              "false_credit": 0,
+              "false_rejection": 0,
+              "ungraded": 0
+            },
+            "6b_verification": {
+              "true_credit": 515,
+              "true_rejection": 804,
+              "false_credit": 0,
+              "false_rejection": 0,
+              "ungraded": 0
+            },
+            "175b_finetuning": {
+              "true_credit": 458,
+              "true_rejection": 861,
+              "false_credit": 0,
+              "false_rejection": 0,
+              "ungraded": 0
+            },
+            "175b_verification": {
+              "true_credit": 742,
+              "true_rejection": 577,
+              "false_credit": 0,
+              "false_rejection": 0,
+              "ungraded": 0
+            }
+          }
+        },
+        "flexible-extract": {
+          "counts": {
+            "true_credit": 2001,
+            "true_rejection": 3275,
+            "false_credit": 0,
+            "false_rejection": 0,
+            "ungraded": 0
+          },
+          "by_model": {
+            "6b_finetuning": {
+              "true_credit": 286,
+              "true_rejection": 1033,
+              "false_credit": 0,
+              "false_rejection": 0,
+              "ungraded": 0
+            },
+            "6b_verification": {
+              "true_credit": 515,
+              "true_rejection": 804,
+              "false_credit": 0,
+              "false_rejection": 0,
+              "ungraded": 0
+            },
+            "175b_finetuning": {
+              "true_credit": 458,
+              "true_rejection": 861,
+              "false_credit": 0,
+              "false_rejection": 0,
+              "ungraded": 0
+            },
+            "175b_verification": {
+              "true_credit": 742,
+              "true_rejection": 577,
+              "false_credit": 0,
+              "false_rejection": 0,
+              "ungraded": 0
+            }
+          }
+        }
+      }
+    }
+  }
+}

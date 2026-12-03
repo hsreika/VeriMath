@@ -119,6 +119,11 @@ jobs:
         run: |
           python -m pip install "pyarrow==20.0.0"
           python -m pytest -q tests/test_openr1.py
+      - name: Replay marked answers through EleutherAI's evaluation harness
+        if: matrix.os == 'ubuntu-latest' && matrix.python == '3.13'
+        run: |
+          python -m pip install "lm-eval==0.4.13"
+          HF_HUB_OFFLINE=1 python benchmarks/lm_eval_gsm8k.py
       - name: Rescore a saved Inspect AI evaluation
         if: matrix.os == 'ubuntu-latest' && matrix.python == '3.13'
         run: |
