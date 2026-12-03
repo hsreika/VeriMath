@@ -1,9 +1,9 @@
 # Use VeriMath from Rust
 
-The Rust library grades on CPU and supports the same prepared keys, ordered batches and source diagnostics as the Python package. Add the Git dependency from your application directory. This command selects the public RC33 tag. Commit your application’s `Cargo.lock` to keep the resolved revision and dependencies.
+The Rust library grades on CPU and supports the same prepared keys, ordered batches and source diagnostics as the Python package. Add the Git dependency from your application directory. This command selects the public RC51 tag. Commit your application’s `Cargo.lock` to keep the resolved revision and dependencies.
 
 ~~~sh
-cargo add verimath --git https://github.com/hsreika/VeriMath.git --tag v0.1.0-rc.33 --no-default-features
+cargo add verimath --git https://github.com/hsreika/VeriMath.git --tag v0.1.0-rc.51 --no-default-features
 ~~~
 
 Copy this into `src/main.rs` and run `cargo run --locked`.
@@ -44,14 +44,14 @@ These feature choices and standard error conversions are available from RC24. Us
 
 ## Run the standalone CLI
 
-The native download contains the `verimath` executable, a four-question dataset and the license notices. It runs without a Rust toolchain or Python installation. While signed in to GitHub, open a successful main build, scroll to **Artifacts** and download the archive for your machine. [Main builds](https://github.com/hsreika/VeriMath/actions/workflows/ci.yml?query=branch%3Amain)
+The native download contains the `verimath` executable, a four-question dataset and the license notices. It runs without a Rust toolchain or Python installation. Download the archive for your machine below. The release also provides SHA-256 checksums and a recording of the Windows example. [Release files](https://github.com/hsreika/VeriMath/releases/tag/v0.1.0-rc.51)
 
 | Machine | RC51 archive |
 | --- | --- |
-| Windows x64 | `verimath-cli-0.1.0-rc.51-windows-x86_64.zip` |
-| Apple Silicon Mac | `verimath-cli-0.1.0-rc.51-macos-arm64.tar.gz` |
-| Linux x86-64, glibc 2.17+ | `verimath-cli-0.1.0-rc.51-linux-x86_64.tar.gz` |
-| Linux ARM64, glibc 2.17+ | `verimath-cli-0.1.0-rc.51-linux-arm64.tar.gz` |
+| Windows x64 | [verimath-cli-0.1.0-rc.51-windows-x86_64.zip](https://github.com/hsreika/VeriMath/releases/download/v0.1.0-rc.51/verimath-cli-0.1.0-rc.51-windows-x86_64.zip) |
+| Apple Silicon Mac | [verimath-cli-0.1.0-rc.51-macos-arm64.tar.gz](https://github.com/hsreika/VeriMath/releases/download/v0.1.0-rc.51/verimath-cli-0.1.0-rc.51-macos-arm64.tar.gz) |
+| Linux x86-64, glibc 2.17+ | [verimath-cli-0.1.0-rc.51-linux-x86_64.tar.gz](https://github.com/hsreika/VeriMath/releases/download/v0.1.0-rc.51/verimath-cli-0.1.0-rc.51-linux-x86_64.tar.gz) |
+| Linux ARM64, glibc 2.17+ | [verimath-cli-0.1.0-rc.51-linux-arm64.tar.gz](https://github.com/hsreika/VeriMath/releases/download/v0.1.0-rc.51/verimath-cli-0.1.0-rc.51-linux-arm64.tar.gz) |
 
 In PowerShell, open the folder containing the download and run the following commands.
 
@@ -75,6 +75,6 @@ The fraction prints `equivalent`. The batch writes two matches, one mismatch and
 If Cargo is installed, you can also compile the CLI directly from the public release tag. Cargo puts the executable in its installation directory.
 
 ~~~sh
-cargo install --git https://github.com/hsreika/VeriMath.git --tag v0.1.0-rc.33 --locked verimath
+cargo install --git https://github.com/hsreika/VeriMath.git --tag v0.1.0-rc.51 --locked verimath
 verimath "1/2" ".5"
 ~~~

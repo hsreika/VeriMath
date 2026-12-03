@@ -62,7 +62,11 @@ RC34 adds opt-in mixed-number grading. On 118 complete OpenR1 submissions, the g
 
 ## Current release
 
-RC33 is the public GitHub prerelease. All 18 hosted checks passed on the tagged commit. Anonymous downloads of the 12 wheels matched their CI checksums. Fresh public Windows installs on CPython 3.10, 3.14t, 3.15 and 3.15t each reproduced all 5,276 archived GSM8K verdicts and diagnostics. [Release, wheels and recording](https://github.com/hsreika/VeriMath/releases/tag/v0.1.0-rc.33) · [Tagged commit CI](https://github.com/hsreika/VeriMath/actions/runs/46905108789)
+RC51 is the public GitHub prerelease. All 24 jobs passed on the tagged commit. Anonymous downloads of all four CLI archives and 12 Python wheels matched their CI checksums. The Windows downloads reproduced every recorded verdict on 33,770 OpenR1 responses. The release includes the benchmark recording and a four-question dataset. [Release downloads](https://github.com/hsreika/VeriMath/releases/tag/v0.1.0-rc.51) · [Platform checks](https://github.com/hsreika/VeriMath/actions/runs/47006095723) · [Node and browser checks](https://github.com/hsreika/VeriMath/actions/runs/47006095731)
+
+## Earlier public builds
+
+RC33 was published with 12 Python wheels. All 18 hosted checks passed on the tagged commit. Anonymous downloads of the 12 wheels matched their CI checksums. Fresh public Windows installs on CPython 3.10, 3.14t, 3.15 and 3.15t each reproduced all 5,276 archived GSM8K verdicts and diagnostics. [Release, wheels and recording](https://github.com/hsreika/VeriMath/releases/tag/v0.1.0-rc.33) · [Tagged commit CI](https://github.com/hsreika/VeriMath/actions/runs/46905108789)
 
 RC33 adds wheels for free-threaded CPython 3.14 and 3.15. Tests cover concurrent list replacement, shared prepared keys, cache eviction, diagnostics and witness generation. [Compatibility checks, measurements and recording](../benchmarks/free-threaded.md)
 

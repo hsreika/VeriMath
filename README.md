@@ -4,10 +4,10 @@ VeriMath compares mathematical answers using exact arithmetic in Rust. Use it to
 
 ## Get your first verdict
 
-In your Python environment, install the public RC33 wheel and grade a fraction. The download is available without signing in. [Set up an environment or add a project dependency](docs/install.md) · [Supported platforms and builds](#choose-a-build)
+In your Python environment, install the public RC51 wheel and grade a fraction. The download is available without signing in. [Set up an environment or add a project dependency](docs/install.md) · [Supported platforms and builds](#choose-a-build)
 
 ~~~sh
-python -m pip install --no-index -f https://github.com/hsreika/VeriMath/releases/expanded_assets/v0.1.0-rc.33 verimath==0.1.0rc33
+python -m pip install --no-index -f https://github.com/hsreika/VeriMath/releases/expanded_assets/v0.1.0-rc.51 verimath==0.1.0rc51
 python -m verimath "1/2" "0.5"
 ~~~
 
@@ -28,10 +28,10 @@ When `equivalent` is `None`, read `status` to distinguish unsupported math, a ma
 If you already have uv, try the CLI in one command. For a project you will share with others, save the release source in its dependency configuration. [Use uv in a project](docs/install.md#with-uv)
 
 ~~~sh
-uvx --no-index -f https://github.com/hsreika/VeriMath/releases/expanded_assets/v0.1.0-rc.33 verimath@0.1.0rc33 "1/2" "0.5"
+uvx --no-index -f https://github.com/hsreika/VeriMath/releases/expanded_assets/v0.1.0-rc.51 verimath@0.1.0rc51 "1/2" "0.5"
 ~~~
 
-For a terminal-only install, download the standalone grader for Windows, macOS or Linux. Rust and JavaScript have their own library quick starts. The offline HTML checker is available from a signed-in GitHub build. [Standalone CLI](docs/rust.md#run-the-standalone-cli) · [Rust library](docs/rust.md) · [Node.js and TypeScript](docs/node.md) · [Offline browser checker](docs/browser.md) · [Editable notebook](https://colab.research.google.com/github/hsreika/VeriMath/blob/main/examples/quickstart.ipynb)
+For a terminal-only install, download the standalone grader for Windows, macOS or Linux from the public release. Rust and JavaScript have their own library quick starts. The offline HTML checker is available from a signed-in GitHub build. [Standalone CLI](docs/rust.md#run-the-standalone-cli) · [Rust library](docs/rust.md) · [Node.js and TypeScript](docs/node.md) · [Offline browser checker](docs/browser.md) · [Editable notebook](https://colab.research.google.com/github/hsreika/VeriMath/blob/main/examples/quickstart.ipynb)
 
 ## Grade model answers
 
@@ -53,7 +53,7 @@ assert results[1].status == "inconclusive"
 
 ## Grade a dataset
 
-Download the [four-question example](https://github.com/hsreika/VeriMath/releases/download/v0.1.0-rc.33/answers.jsonl) into your working directory. Grade every row, then inspect the ambiguous choice on line four.
+Download the [four-question example](https://github.com/hsreika/VeriMath/releases/download/v0.1.0-rc.51/answers.jsonl) into your working directory. Grade every row, then inspect the ambiguous choice on line four.
 
 ~~~sh
 python -m verimath batch --completion answers.jsonl > verdicts.jsonl
@@ -86,9 +86,9 @@ On 5,276 archived GSM8K responses, all 5,261 decisions agreed with the published
 
 ## Choose a build
 
-The public RC33 wheels support regular CPython 3.10+ and free-threaded CPython 3.14 and 3.15 on Windows x64, Apple Silicon macOS 11+, and Linux x86-64 or ARM64 with glibc 2.17+. RC33 grades exact fractions, square roots and π, one-variable polynomials, sets, intervals, tuples, choices, physical units and percentages. [Release files](https://github.com/hsreika/VeriMath/releases/tag/v0.1.0-rc.33) · [Public RC33 API](https://github.com/hsreika/VeriMath/blob/v0.1.0-rc.33/docs/python.md) · [Platform support and recording](benchmarks/free-threaded.md)
+The public RC51 wheels support regular CPython 3.10+ and free-threaded CPython 3.14 and 3.15 on Windows x64, Apple Silicon macOS 11+, and Linux x86-64 or ARM64 with glibc 2.17+. RC51 grades exact fractions, square roots and π, one-variable polynomials, sets, intervals, tuples, choices, physical units and percentages. [Release files](https://github.com/hsreika/VeriMath/releases/tag/v0.1.0-rc.51) · [Public RC51 API](https://github.com/hsreika/VeriMath/blob/v0.1.0-rc.51/docs/python.md) · [Platform support and recording](benchmarks/free-threaded.md)
 
-| When you need a newer build | First source build | Example |
+| Included in RC51 | First available | Example |
 | --- | --- | --- |
 | Schoolbook mixed numbers, including quantities | RC34 for numbers, RC35 for quantities | [Grade a mixed fraction](docs/python.md#grading-mixed-numbers) |
 | A submitted answer explicitly marked as approximate | RC36 | [Read an approximate submission](docs/python.md#reading-an-approximate-submission) |
@@ -99,6 +99,7 @@ The public RC33 wheels support regular CPython 3.10+ and free-threaded CPython 3
 | Several acceptable answers for a training question | RC46 | [Use a list of keys in TRL](docs/python.md#rewarding-any-of-several-accepted-answers) |
 | Reuse several accepted answers in a Python application | RC48 | [Prepare a question once](docs/python.md#reusing-several-accepted-answers) |
 | Grade or audit a file with several accepted answers per question | RC49 | [Use alternative keys in JSON Lines](docs/cli.md#grading-several-accepted-answers) |
+| Grade a Hugging Face dataset with several accepted answers per question | RC51 | [Grade a dataset split](docs/huggingface-datasets.md#grade-several-accepted-answers) |
 | Grade counting questions with exact binomial coefficients | RC50 | [Grade counts](docs/python.md#grading-counts) |
 
 To install the source build, check out this repository and run `python -m pip install .` with Rust and a native linker available. For the standalone Rust CLI, use `cargo install --path . --locked`. Signed-in GitHub users can also download wheels from successful main CI runs. [Main builds](https://github.com/hsreika/VeriMath/actions/workflows/ci.yml?query=branch%3Amain)
@@ -107,11 +108,11 @@ To install the source build, check out this repository and run `python -m pip in
 
 | Tool | How to use it | Build |
 | --- | --- | --- |
-| Polars | Find repeated multiple-choice questions whose keys point to different option text after shuffling. [Review answer keys in Parquet files](benchmarks/choice-key-review.md#run-the-review) | Public RC33 and the example script |
-| Hugging Face Datasets | Grade a dataset split, keep the selected key for questions with several accepted answers, and reuse saved grades. [Grade a dataset split](docs/huggingface-datasets.md) | Public RC33 with the adapter file, or the `datasets` extra (RC41 for text keys, RC51 for alternatives) |
-| TRL | Pass `make_reward()` to `GRPOTrainer` or run a CPU step on a pretrained model’s own math answers. [Reward policies](docs/python.md#using-trl) · [Generated-answer example](docs/python.md#train-on-generated-numeric-choices) | RC33, including per-question rubric columns |
-| veRL | Grade across Ray workers with a fixed rule or per-question answer keys. Carry rewards into a CPU policy update. [Configuration and example](docs/verl.md#train-on-questions-with-different-grading-rules) | RC33 and the callback file |
-| Inspect AI | Add the `verimath/math_answer` scorer to a saved evaluation log. [Install and rescore](docs/inspect.md) | RC33 with the `inspect` extra |
+| Polars | Find repeated multiple-choice questions whose keys point to different option text after shuffling. [Review answer keys in Parquet files](benchmarks/choice-key-review.md#run-the-review) | Example script pinned to RC33 |
+| Hugging Face Datasets | Grade a dataset split, keep the selected key for questions with several accepted answers, and reuse saved grades. [Grade a dataset split](docs/huggingface-datasets.md) | RC51 with the `datasets` extra |
+| TRL | Pass `make_reward()` to `GRPOTrainer` or run a CPU step on a pretrained model’s own math answers. [Reward policies](docs/python.md#using-trl) · [Generated-answer example](docs/python.md#train-on-generated-numeric-choices) | RC51, including per-question rubric columns |
+| veRL | Grade across Ray workers with a fixed rule or per-question answer keys. Carry rewards into a CPU policy update. [Configuration and example](docs/verl.md#train-on-questions-with-different-grading-rules) | RC51 and the callback file |
+| Inspect AI | Add the `verimath/math_answer` scorer to a saved evaluation log. [Install and rescore](docs/inspect.md) | RC51 with the `inspect` extra |
 
 ## Field results
 

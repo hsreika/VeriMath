@@ -2,7 +2,7 @@
 
 The standalone download includes `answers.jsonl`. Run `./verimath batch --completion answers.jsonl` from the extracted folder, or `.\verimath.exe batch --completion answers.jsonl` on Windows. [Get the standalone CLI](rust.md#run-the-standalone-cli)
 
-Install the RC33 wheel and download the example file into your working directory. From a repository checkout, the same file is at `examples/answers.jsonl`. The standalone Rust executable accepts the same arguments. [Installation](../README.md#get-your-first-verdict) · [Download the example](https://github.com/hsreika/VeriMath/releases/download/v0.1.0-rc.33/answers.jsonl)
+Install the RC51 wheel and download the example file into your working directory. From a repository checkout, the same file is at `examples/answers.jsonl`. The standalone Rust executable accepts the same arguments. [Installation](../README.md#get-your-first-verdict) · [Download the example](https://github.com/hsreika/VeriMath/releases/download/v0.1.0-rc.51/answers.jsonl)
 
 ~~~sh
 python -m verimath batch --completion answers.jsonl > verdicts.jsonl
@@ -113,7 +113,7 @@ Follow the example with `python -m verimath explain --completion --line 4 answer
 
 ## Check a grader against reviewed answers
 
-Use `check-labels` from the RC40 source build before assigning rewards with a new key or rubric. Give it ordinary batch rows with one additional boolean, `is_correct`. A reviewer or an independent calculation supplies that label by deciding whether the submitted answer deserves credit for the question. Include both correct answers and plausible wrong answers.
+Use `check-labels` (available since RC40) before assigning rewards with a new key or rubric. Give it ordinary batch rows with one additional boolean, `is_correct`. A reviewer or an independent calculation supplies that label by deciding whether the submitted answer deserves credit for the question. Include both correct answers and plausible wrong answers.
 
 For example, a question starts with a population of 6 billion. If its key mistakenly starts at 60, the checker can flag both a good answer that loses credit and a wrong answer that earns it. The example also includes a rounded probability key. [Four reviewed rows](../examples/reviewed-answers.jsonl)
 

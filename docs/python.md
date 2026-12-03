@@ -1,6 +1,6 @@
 # Python API
 
-The quick start installs RC33. Run `python -m verimath --version` to check your installation. Each Python console example can run in a fresh session. Later additions have their own section with the earliest build that supports each one. [Install RC33](../README.md#get-your-first-verdict) · [Run the editable notebook](https://colab.research.google.com/github/hsreika/VeriMath/blob/main/examples/quickstart.ipynb) · [Features in the source build](#features-in-the-source-build)
+The quick start installs RC51. Run `python -m verimath --version` to check your installation. Each Python console example can run in a fresh session. Later additions have their own section with the earliest build that supports each one. [Install RC51](../README.md#get-your-first-verdict) · [Run the editable notebook](https://colab.research.google.com/github/hsreika/VeriMath/blob/main/examples/quickstart.ipynb) · [More grading rules](#more-grading-rules)
 
 ## Choose a grading rule
 
@@ -514,11 +514,11 @@ False
 
 Rationalized results can be reused as rational coefficients in polynomials. A square root that depends on a variable, such as `sqrt(x^2)`, requires a different domain analysis and remains ungraded. [Supported arithmetic and limits](semantics.md#exact-square-root-constants)
 
-## Features in the source build
+## More grading rules
 
 ### Grading counts
 
-When a question asks how many selections are possible, set `answer_type="count"`. The RC50 source build and CI wheels accept exact counts in TeX or decimal notation.
+When a question asks how many selections are possible, set `answer_type="count"`. Since RC50, the grader accepts exact counts in TeX or decimal notation.
 
 ~~~pycon
 >>> from verimath import Verifier, verify

@@ -2,13 +2,13 @@
 
 Use `grade_dataset` to compare a column of submissions to an answer column under one grading rule. A question can have a single key or several accepted alternatives. The result keeps row order, identifiers, source columns and the dataset's display format.
 
-With Rust and a native linker installed, run this in the VeriMath checkout.
+RC51 includes the adapter in its Python wheel. Install it with the Datasets dependency in your Python environment.
 
 ~~~sh
-python -m pip install ".[datasets]"
+python -m pip install -f https://github.com/hsreika/VeriMath/releases/expanded_assets/v0.1.0-rc.51 "verimath[datasets]==0.1.0rc51"
 ~~~
 
-You can also use the public RC33 wheel. Follow the public install, run `python -m pip install "datasets==5.2.0"`, and save `hf_datasets.py` beside your script. In the example below, change the import to `from hf_datasets import grade_dataset`. The installed wheel determines which mathematics and answer formats the grader supports. [Public install](../README.md#get-your-first-verdict) · [Download the adapter](https://raw.githubusercontent.com/hsreika/VeriMath/main/python/verimath/hf_datasets.py)
+If you have a project pinned to RC33, install `datasets==5.2.0` and save the standalone adapter beside your script. Change the import below to `from hf_datasets import grade_dataset`. [Download the RC33-compatible adapter](https://raw.githubusercontent.com/hsreika/VeriMath/v0.1.0-rc.51/python/verimath/hf_datasets.py)
 
 ## Grade the AQuA test split
 
