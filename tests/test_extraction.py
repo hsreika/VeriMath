@@ -16,6 +16,17 @@ CASES = json.loads((FIXTURES / "completions.json").read_bytes()) + json.loads(
 )
 
 
+@pytest.mark.parametrize("spacing", [r"\,", r"\:", r"\;", r"\!", r"\, \;\!"])
+def test_spacing_before_a_box_preserves_the_operator_and_offset(spacing):
+    grade = Verifier(unit="cm", completion=True, require_unit=True)
+    for span in (r"\boxed{3}", r"$\boxed{3}$", r"\(\boxed{3}\)"):
+        text = "解答\n" + r"2 \cdot" + spacing + " " + span + " cm."
+        result = grade.verify("3", text)
+        assert (result.status, result.side, result.offset) == (
+            "inconclusive", "actual", text.encode().index(b"\\boxed"))
+    assert grade.verify("6", r"Final answer: \(\boxed{(2\cdot3)}\) cm.").equivalent is True
+
+
 @pytest.mark.parametrize("mode", ["completion", "final_line"])
 def test_policies_across_scalar_prepared_batch_and_reward(mode):
     for alphabet in (None, "ABCD"):

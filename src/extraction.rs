@@ -350,6 +350,19 @@ fn ends_in_single_letter(s: &str) -> bool {
         && !chars.next().is_some_and(char::is_alphabetic)
 }
 
+// TeX control symbols for spacing are invisible. Keep a slice of the original
+// input so diagnostics still point to the submitted box.
+fn before_tex_spacing(mut s: &str) -> &str {
+    while let Some(prefix) = s
+        .trim_end()
+        .strip_suffix([',', ':', ';', '!'])
+        .and_then(|p| p.strip_suffix('\\'))
+    {
+        s = prefix;
+    }
+    s
+}
+
 fn ends_in_factorial(line: &str) -> bool {
     let Some(prefix) = line.trim_end().strip_suffix('!') else {
         return false;
@@ -449,28 +462,32 @@ fn boxed_completion<'a>(
             );
         }
     };
-    if open.is_empty() {
-        if prefix.ends_with('$') {
+    // With an explicit closing delimiter, the box must fill the math span.
+    let before = prefix.strip_suffix(open).ok_or_else(operand)?;
+    if open.starts_with('$') && before.ends_with('$') {
+        return Err(Fault::parse("mismatched dollar delimiter around final box").at(box_offset));
+    }
+    let raw_context = if open.is_empty() { leading } else { before };
+    let context = before_tex_spacing(raw_context);
+    let before = context.trim_end();
+    let spaced = context.len() != raw_context.len();
+    if open.is_empty() || spaced {
+        if open.is_empty() && before.ends_with('$') {
             return Err(
                 Fault::parse("expected closing dollar delimiter after final box").at(box_offset),
             );
         }
         // An unwrapped box appended to a number, a group, or an identifier
         // can be a factor in a larger product rather than a final answer.
-        let attached = leading.len() == prefix.len() && prefix.ends_with(char::is_alphanumeric);
+        let attached =
+            !spaced && context.len() == before.len() && before.ends_with(char::is_alphanumeric);
         if attached
-            || ends_in_single_letter(prefix)
-            || prefix.ends_with(|c: char| c.is_ascii_digit() || matches!(c, ')' | ']' | '}'))
+            || ends_in_single_letter(before)
+            || before.ends_with(|c: char| c.is_ascii_digit() || matches!(c, ')' | ']' | '}'))
         {
             return Err(operand());
         }
     }
-    // With an explicit closing delimiter, the box must fill the math span.
-    let before = prefix.strip_suffix(open).ok_or_else(operand)?;
-    if open.starts_with('$') && before.ends_with('$') {
-        return Err(Fault::parse("mismatched dollar delimiter around final box").at(box_offset));
-    }
-    let context = if open.is_empty() { leading } else { before };
     let approximate_history = approximate_box_history(context, domain);
     if approximate_history.is_none() && qualified_intro(context) {
         return Err(
@@ -521,12 +538,11 @@ fn boxed_completion<'a>(
     if markdown_declaration(intro) == Some("") || choice_heading {
         return Ok(answer);
     }
-    let before = before.trim_end();
     // A terminal TeX control word or a mathematical operator can apply
     // to the box even if the evaluator does not implement that operation.
     if before.ends_with([
-        '+', '-', '−', '*', '×', '/', '^', '<', '>', '=', '≤', '≥', '⩽', '⩾', '≠', '(', '{', '|',
-        '∈', '∪', '[',
+        '+', '-', '−', '*', '×', '·', '/', '⁄', '^', '<', '>', '=', '≤', '≥', '⩽', '⩾', '≠', '(',
+        '{', '|', '∈', '∪', '[',
     ]) || before.ends_with("sqrt")
         || before.ends_with('π')
         || before

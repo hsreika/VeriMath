@@ -63,3 +63,24 @@ The driver checks the source file hashes. Supply the two standalone binaries, th
 ~~~sh
 python benchmarks/final_line_fences.py path/to/rc51/verimath path/to/candidate/verimath gsm8k train-00000-of-00020.parquet train-00001-of-00020.parquet train-00019-of-00020.parquet --output results.json
 ~~~
+
+## When a box marks only one factor
+
+PyPI v0.1.0 accepted `2 \cdot\, \boxed{3}` for a key of 3 and rejected it for a key of 6. The product is 6. The thin space between the multiplication sign and the box hid the surrounding operation from completion-mode grading. The source build sends both comparisons to review. Writing `\boxed{2 \cdot 3}` submits the whole product and earns credit for 6. [Recorded public and source CLI runs](../examples/boxed-factors.cast)
+
+Ten labelled controls cover invisible TeX spacing, a middle dot, a fraction slash, an unclosed display, a conflicting declaration and two complete submissions. Seven partial or malformed cases received a decision in v0.1.0 (six acceptances and one rejection). The source build withheld all seven, continued to withhold the conflict, and accepted both complete answers. The installed unit tests also check UTF-8 diagnostic offsets with bare, dollar-wrapped and parenthesized boxes. [Controls](../fixtures/completions.json) · [Offset and unit tests](../tests/test_extraction.py)
+
+On the pinned OpenR1 split, all 20 shard fingerprints matched the stable baseline across 456,559 original generations. The controlled cases demonstrate a reproducible grading error. This replay found no natural verdict changes. [Full replay instructions and reference fingerprints](stable.md#openr1-all-questions-and-generations)
+
+On Windows 11 x64 (Ryzen 7 7840HS, CPython 3.12.16), 320 comparisons took a median 0.461 ms on v0.1.0 and 0.464 ms on the source build. The respective p95s were 0.578 and 0.549 ms. Each process warmed its verifier before 21 sweeps over the same ten cases repeated 32 times. Run the following from this checkout with each installed engine. [Timing implementation](grade_completions.py)
+
+~~~python
+import json
+from pathlib import Path
+from benchmarks.grade_completions import measure
+
+fixtures = json.loads(Path("fixtures/completions.json").read_bytes())
+cases = [dict(row, label=row["completion"]) for row in fixtures if row["id"].startswith("box-context-")]
+result = measure("verimath", {"field": cases * 32}, None)
+print(result["field"]["decisions"][:len(cases)], result["median_ms"], result["p95_ms"])
+~~~

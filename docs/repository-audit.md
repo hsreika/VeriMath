@@ -22,7 +22,7 @@ Historical results explicitly named for a release candidate remain available alo
 
 Fourteen MP4/GIF files accounted for 3,604,516 bytes. Thirteen are individually downloadable from GitHub Releases. Five were already present and eight were added to releases whose tagged source contains the exact recording. The current walkthrough was recorded after v0.1.0; the documentation links to the later commit containing those bytes. Every destination was downloaded and matched by SHA-256. All pre-existing release assets retained their IDs, digests, sizes and modification times. [Current walkthrough](adoption.md) · [v0.1.0 downloads](https://github.com/hsreika/VeriMath/releases/tag/v0.1.0)
 
-The main tree contains zero MP4s or GIFs. The 75 lightweight terminal recordings stay with their examples. Existing tags retain the original paths. Full clones retain historical blobs. The reduction applies to the current source tree and shallow checkouts.
+At the [audit commit](https://github.com/hsreika/VeriMath/tree/ef7d9c7e201d7a9302d5f5cc36a18d46825832d1), the main tree contained zero MP4s or GIFs and retained all 75 lightweight terminal recordings with their examples. Existing tags retain the original paths. Full clones retain historical blobs. The reduction applies to the source tree and shallow checkouts.
 
 ## Distribution contents
 
@@ -43,7 +43,7 @@ The published v0.1.0 Python source distribution has 479 files and 4,279,974 byte
 
 ~~~sh
 python scripts/audit_tree.py 1d81215 --output before.csv
-python scripts/audit_tree.py HEAD --output after.csv
+python scripts/audit_tree.py ef7d9c7 --output after.csv
 cargo package --list --locked -p verimath
 cargo package --locked -p verimath
 python benchmarks/rust_consumer.py target/package/verimath-0.1.0.crate --trials 1
