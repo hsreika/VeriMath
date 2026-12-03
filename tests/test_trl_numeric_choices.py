@@ -33,8 +33,12 @@ def test_each_row_uses_its_own_options_and_key():
     assert grade(["A"], [[2]], ["A"], options[:1]) == [1]
 
 
-def test_replay_generated_replies_and_change_the_option_table():
-    archive = Path(__file__).resolve().parents[1] / "benchmarks" / "trl-generated-results.json"
+@pytest.mark.parametrize(("filename", "expected_decided", "expected_value_replies"), [
+    ("trl-generated-results.json", 30, 28),
+    ("trl-device-results.json", 54, 46),
+])
+def test_replay_generated_replies_and_change_the_option_table(filename, expected_decided, expected_value_replies):
+    archive = Path(__file__).resolve().parents[1] / "benchmarks" / filename
     report = json.loads(archive.read_bytes())
     grade = make_numeric_choice_reward(2)  # EOS in the pinned SmolLM2 snapshot.
     decided = value_replies = 0
@@ -46,9 +50,10 @@ def test_replay_generated_replies_and_change_the_option_table():
             # table, independently of the callback's parser and reward receipt.
             spellings = {}
             for letter, value in zip("ABCD", options, strict=True):
-                for bare in (letter, f"{letter}.", f"The correct answer is {letter}."):
+                for bare in (letter, f"{letter}.", f"The correct answer is {letter}.", f"The answer is {letter}."):
                     spellings[bare] = (letter, False)
-                for numbered in (f"{letter}. {value}", f"{letter}. {value}.", f"Answer: {letter}. {value}"):
+                for numbered in (f"{letter}. {value}", f"{letter}. {value}.", f"Answer: {letter}. {value}",
+                                 f"The correct answer is {letter}. {value}"):
                     spellings[numbered] = (letter, True)
             letter, has_value = spellings.get(reply.strip(), (None, False))
             expected = None if ids[-1] != 2 or letter is None else float(letter == key)
@@ -60,4 +65,4 @@ def test_replay_generated_replies_and_change_the_option_table():
                     value_replies += 1
                     rotated = options[1:] + options[:1]
                     assert grade([reply], [ids], [key], [rotated]) == [None]
-    assert (decided, value_replies) == (30, 28)
+    assert (decided, value_replies) == (expected_decided, expected_value_replies)

@@ -440,6 +440,16 @@ python examples/trl_generated_step.py
 
 The trainer samples six replies per question and updates the final transformer block on CPU. The example checks all 24 advantages at the loss function, including replies TRL shuffled. [Trainer example](../examples/trl_generated_step.py) · [Benchmark and recording](../benchmarks/mixed-rewards.md#training-on-model-generated-replies)
 
+To run the same example on one NVIDIA GPU, install a CUDA build of PyTorch in a fresh environment with the public VeriMath wheel. These commands use the versions tested on Windows x64 with an 8 GB RTX 4060 Laptop GPU.
+
+~~~sh
+python -m pip install torch==2.11.0 --index-url https://download.pytorch.org/whl/cu128
+python -m pip install trl==1.19.0 transformers==5.25.0 accelerate==1.16.0 datasets==5.2.0 tokenizers==0.23.3
+python examples/trl_generated_step.py --device cuda --seeds 43 44 45 --output gpu-results.json
+~~~
+
+The JSON records the generated answers, token IDs, grades, training advantages, elapsed time and peak GPU memory allocated by PyTorch. Pass `--device cpu` to run the same configuration on the CPU. Each trial starts from the original weights. [CPU and GPU results](../benchmarks/mixed-rewards.md#training-on-one-laptop-gpu)
+
 ## Training on mixed question types
 
 Use `make_reward_from_columns()` when questions in a training dataset have different rubrics. Pass the callback as `GRPOTrainer(..., reward_funcs=reward)`. Keep `ground_truth` and the rubric fields in the dataset. GRPO passes those columns alongside each group of completions. [TRL reward-function interface](https://huggingface.co/docs/trl/grpo_trainer#using-a-custom-reward-function)

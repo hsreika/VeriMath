@@ -1,4 +1,4 @@
-"""Take a CPU GRPO step on replies sampled from a local SmolLM2-135M-Instruct snapshot."""
+"""Take a GRPO step on replies sampled from a local SmolLM2-135M-Instruct snapshot."""
 
 import argparse
 from collections import Counter
@@ -46,11 +46,18 @@ def dataset(tokenizer):
     return Dataset.from_list(rows)
 
 
-def run(model_dir, seed):
+def run(model_dir, seed, device="cpu"):
     torch.set_num_threads(4)
     torch.manual_seed(seed)
+    cuda = device == "cuda"
+    if cuda and not torch.cuda.is_available():
+        raise RuntimeError("--device cuda requires a CUDA-capable GPU and a CUDA build of PyTorch")
     tokenizer = AutoTokenizer.from_pretrained(model_dir, local_files_only=True)
-    model = AutoModelForCausalLM.from_pretrained(model_dir, dtype=torch.float32, local_files_only=True)
+    # The offline snapshot contains the weights and tokenizer. Use PyTorch's
+    # built-in operators during generation and training on either device.
+    model = AutoModelForCausalLM.from_pretrained(model_dir, dtype=torch.float32, local_files_only=True,
+                                                 use_kernels=False)
+    model.to(device)
     model.requires_grad_(False)
     last_layer = model.model.layers[-1]
     last_layer.requires_grad_(True)
@@ -88,7 +95,7 @@ def run(model_dir, seed):
     with TemporaryDirectory() as directory:
         trainer = CheckedTrainer(
             model=model, processing_class=tokenizer, reward_funcs=reward, train_dataset=data,
-            args=GRPOConfig(output_dir=directory, use_cpu=True, bf16=False, fp16=False,
+            args=GRPOConfig(output_dir=directory, use_cpu=not cuda, bf16=False, fp16=False,
                             per_device_train_batch_size=24, num_generations=6, max_steps=1,
                             max_completion_length=16, temperature=0.9, top_p=1.0,
                             scale_rewards="none", beta=0, learning_rate=1e-5, weight_decay=0,
@@ -96,9 +103,16 @@ def run(model_dir, seed):
                             disable_tqdm=True, seed=seed),
         )
         trainer.remove_callback(PrinterCallback)
+        assert trainer.accelerator.device.type == weight.device.type == device
+        if cuda:
+            torch.cuda.reset_peak_memory_stats()
+            torch.cuda.synchronize()
         start = perf_counter_ns()
         result = trainer.train()
+        if cuda:
+            torch.cuda.synchronize()
         training_ns = perf_counter_ns() - start
+        peak_bytes = torch.cuda.max_memory_allocated() if cuda else None
     assert result.global_step == 1 and len(records) == 24
 
     plain = make_reward(choices="ABCD")
@@ -123,7 +137,9 @@ def run(model_dir, seed):
     counts = Counter({name: 0 for name in ("correct", "wrong", "ungraded")})
     for row in records:
         counts[{1: "correct", 0: "wrong", None: "ungraded"}[row["score"]]] += 1
-    return dict(seed=seed, packages={n: version(n) for n in ("verimath", "trl", "torch", "transformers",
+    return dict(seed=seed, device=device, gpu=torch.cuda.get_device_name() if cuda else None,
+                cuda_runtime=torch.version.cuda if cuda else None, peak_cuda_allocated_bytes=peak_bytes,
+                packages={n: version(n) for n in ("verimath", "trl", "torch", "transformers",
                      "accelerate", "datasets", "tokenizers")}, python=platform.python_version(),
                 platform=platform.platform(), counts=dict(counts), scoring_ns=scoring_ns, training_ns=training_ns,
                 clipped=sum(not r["ended"] for r in records), trainable_parameters=sum(p.numel() for p in
@@ -133,6 +149,7 @@ def run(model_dir, seed):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model-dir", type=Path, help="use an existing local snapshot for offline training")
+    parser.add_argument("--device", choices=("cpu", "cuda"), default="cpu")
     parser.add_argument("--seeds", type=int, nargs="+", default=[43])
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
@@ -145,8 +162,8 @@ def main():
         digest = hashlib.file_digest(weights, "sha256").hexdigest()
     reports = []
     for seed in args.seeds:
-        print(f"Sampling 24 replies and taking one CPU optimizer step (seed {seed}).", flush=True)
-        report = run(model_dir, seed)
+        print(f"Sampling 24 replies and taking one {args.device.upper()} optimizer step (seed {seed}).", flush=True)
+        report = run(model_dir, seed, args.device)
         reports.append(report)
         for score in (1.0, 0.0, None):
             row = next((r for r in report["samples"] if r["score"] == score), None)
@@ -156,6 +173,8 @@ def main():
         print(f"{report['counts']}, {report['clipped']} reached the token limit")
         print(f"Checked all 24 training advantages. Max weight change {report['max_query_weight_change']:.8f}.")
         print(f"Trainer {report['training_ns']/1e9:.2f} s, grading {report['scoring_ns']/1e6:.3f} ms.")
+        if report["gpu"]:
+            print(f"{report['gpu']}, peak PyTorch allocation {report['peak_cuda_allocated_bytes']/2**30:.3f} GiB.")
     if args.output:
         result = dict(weights_sha256=digest, questions=QUESTIONS, runs=reports)
         args.output.write_text(json.dumps(result, indent=2) + "\n", encoding="utf8")

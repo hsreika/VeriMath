@@ -47,3 +47,19 @@ Each trial starts from the same pretrained weights and uses one optimizer step, 
 ~~~sh
 python examples/trl_generated_step.py --seeds 43 44 45 --output local-generated-results.json
 ~~~
+
+## Training on one laptop GPU
+
+The public RC51 wheel graded SmolLM2’s own replies during six TRL training runs. We ran the same four questions on a four-thread Ryzen 7 7840HS and on an RTX 4060 Laptop GPU. Both used the same Windows environment, model weights, 24-reply batch size and 16-token limit. Each trial reset the model, sampled six replies per question and updated its last transformer block once. [Model and rubric](#training-on-model-generated-replies) · [Installation and commands](../docs/python.md#train-on-generated-numeric-choices)
+
+| Seed | CPU trainer | GPU trainer | GPU grading | GPU correct / wrong / ungraded | GPU peak allocation |
+| --- | ---: | ---: | ---: | --- | ---: |
+| 43 | 7.356 s | 1.301 s | 0.428 ms | 3 / 3 / 18 | 2.758 GiB |
+| 44 | 7.067 s | 0.986 s | 0.172 ms | 2 / 6 / 16 | 2.759 GiB |
+| 45 | 7.190 s | 0.990 s | 0.198 ms | 1 / 9 / 14 | 2.756 GiB |
+
+Median time for the training step was 7.190 s on CPU and 0.990 s on GPU. The GPU accelerated model execution. VeriMath graded on the CPU in both configurations. The devices sampled different replies, including at the same seed. These timings describe this training workload. They include checking the advantages and exclude model loading, trainer construction and downloads.
+
+All 144 advantages entering the loss agreed with an independent calculation from the scores. An ungraded reply received zero advantage and was excluded from its question’s mean. For example, one GPU batch on seed 45 contained both `A. 12` and `B. 7` for “What is 3 times 4?” Their advantages were +0.5 and −0.5. The tracked query weight changed in all six trials. The sample establishes that the rewards reach a real update. Measuring learning quality requires held-out questions and longer training. [Replies, token IDs and measurements](trl-device-results.json) · [Independent rubric replay](../tests/test_trl_numeric_choices.py) · [Terminal recording](../examples/trl-cuda.cast)
+
+The recorded run used CPython 3.12.16, PyTorch 2.11.0+cu128, NVIDIA driver 621.40, Transformers 5.25.0 and TRL 1.19.0. Each device ran three seeds sequentially in a fresh process without a separate warm-up. The timer surrounded `trainer.train()` with CUDA synchronization at both boundaries on GPU. Peak memory is PyTorch’s maximum allocated tensor memory during that call. The model was in float32. We disabled optional Hub kernels so both generation and training could run entirely from the saved snapshot.

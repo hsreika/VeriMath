@@ -2,6 +2,8 @@
 
 ## Current source build
 
+The public RC51 wheel graded 72 model-generated replies during three single-GPU TRL training steps and another 72 during the CPU comparison. All 144 training advantages were checked. The GPU runs used at most 2.759 GiB of PyTorch tensor memory. [Timings, outputs and recording](../benchmarks/mixed-rewards.md#training-on-one-laptop-gpu)
+
 RC52 fixes two conflicting-declaration cases that received full credit in the public RC51 wheel. On three OpenR1 shards the updated CLI reproduced all 33,770 original verdict records. The release review also measures RC51 against Math-Verify, MathHook, SymPy and a Python Decimal grader. [Results and recording](../benchmarks/rc51-comparison.md)
 
 The veRL callback can grade a list of accepted answers using the public RC51 wheel. Both independently derived surface areas earned credit in the original OpenR1 responses. A CPU training step checked the change in advantage, and two local Ray workers retained the selected key positions. [Benchmark and recording](../benchmarks/verl-rewards.md#several-accepted-answers)
@@ -167,7 +169,7 @@ RC3 corrects a completion-grading false positive found by checking the shipped R
 - The Python suite includes 600 generated chain comparisons and 200 positive scaling/reversal checks. The Rust suite verifies a 74-case labelled corpus. Formatting, Clippy and cargo-deny checks run alongside the tests. See the [benchmark report](../benchmarks/README.md) for measurements.
 - Booted Alpine 3.24.4 with kernel 6.18.60 in QEMU on Windows. All eight Rust tests passed, including CLI subprocess exit codes and ordered batches. CPython 3.14.10 installed the x86_64 musllinux 1.2 wheel with its package index disabled. All nine Python tests passed there, including the independent affine oracle and differential checks. This run exercises Linux userspace and kernel behavior under CPU emulation.
 - Tested the x86_64 manylinux 2.17 wheel under the same emulated Linux kernel with Debian 12.15 userspace, glibc 2.36 and CPython 3.13.18. Pip installed the wheel and its test dependencies offline. All nine Python tests passed. The Debian filesystem came from the official python:3.13-slim-bookworm image, amd64 manifest sha256:1284ed9f6807edb3fb05db99bce501971395b964ea445bc6d19d4eb5712ffeb6. The oldest glibc version exercised was 2.36. [Python official image](https://hub.docker.com/_/python)
-- Ran one optimizer step with TRL 1.19.0 on CPU. With an unscaled group baseline the correct, incorrect and ungraded rows received advantages +0.5, −0.5 and 0. The test checks that the model weights changed. The rollout uses three fixed completions; GPU training remains untested. [Trainer smoke](../examples/trl_cpu_smoke.py)
+- Ran one optimizer step with TRL 1.19.0 on CPU. With an unscaled group baseline the correct, incorrect and ungraded rows received advantages +0.5, −0.5 and 0. The test checks that the model weights changed using three fixed completions. [Trainer smoke](../examples/trl_cpu_smoke.py)
 - Reviewed 64 OpenR1 answer pairs sampled across the training split and recorded labels before grading. All 20 decisions agreed with the review. Sixteen further labelled matches fell outside what the verifier could grade on those inputs. The sample contained one labelled mismatch. [Review and method](../benchmarks/README.md)
 - Measured native allocations in three scalar workloads. The degree-16 equality used 28 allocations for two fresh parses, 14 for a prepared reference and zero for two prepared operands. [Allocation benchmark](../benches/allocations.rs)
 

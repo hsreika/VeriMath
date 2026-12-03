@@ -1,0 +1,1523 @@
+{
+  "weights_sha256": "5af571cbf074e6d21a03528d2330792e532ca608f24ac70a143f6b369968ab8c",
+  "questions": [
+    [
+      "What is 3 times 4?",
+      [
+        "12",
+        "7",
+        "9",
+        "16"
+      ],
+      "A"
+    ],
+    [
+      "Which fraction equals one half?",
+      [
+        "1/4",
+        "2/4",
+        "3/4",
+        "4/4"
+      ],
+      "B"
+    ],
+    [
+      "What is 15 minus 6?",
+      [
+        "6",
+        "8",
+        "9",
+        "21"
+      ],
+      "C"
+    ],
+    [
+      "How many minutes are in two hours?",
+      [
+        "30",
+        "60",
+        "90",
+        "120"
+      ],
+      "D"
+    ]
+  ],
+  "runs": [
+    {
+      "seed": 43,
+      "device": "cpu",
+      "gpu": null,
+      "cuda_runtime": null,
+      "peak_cuda_allocated_bytes": null,
+      "packages": {
+        "verimath": "0.1.0rc51",
+        "trl": "1.19.0",
+        "torch": "2.11.0+cu128",
+        "transformers": "5.25.0",
+        "accelerate": "1.16.0",
+        "datasets": "5.2.0",
+        "tokenizers": "0.23.3"
+      },
+      "python": "3.12.16",
+      "platform": "Windows-11-10.0.26200-SP0",
+      "counts": {
+        "correct": 2,
+        "wrong": 9,
+        "ungraded": 13
+      },
+      "scoring_ns": 306300,
+      "training_ns": 7355894900,
+      "clipped": 12,
+      "trainable_parameters": 3540096,
+      "max_query_weight_change": 1.0013580322265625e-05,
+      "samples": [
+        {
+          "question": 0,
+          "reply": "D. 16",
+          "ids": [52, 30, 216, 33, 38, 2],
+          "ended": true,
+          "score": 0.0,
+          "letter_only_score": null,
+          "advantage": -0.5
+        },
+        {
+          "question": 0,
+          "reply": "The correct answer, D. 16, is not in the options provided",
+          "ids": [504, 2887, 2988, 28, 422, 30, 216, 33, 38, 28, 314, 441, 281, 260, 3416, 2711],
+          "ended": false,
+          "score": null,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 0,
+          "reply": "A. 12",
+          "ids": [49, 30, 216, 33, 34, 2],
+          "ended": true,
+          "score": 1.0,
+          "letter_only_score": null,
+          "advantage": 0.5
+        },
+        {
+          "question": 0,
+          "reply": "A. 12\nSince A - A = 1 (and also",
+          "ids": [49, 30, 216, 33, 34, 198, 7230, 330, 731, 330, 446, 216, 33, 365, 397, 597],
+          "ended": false,
+          "score": null,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 0,
+          "reply": "Eighth Most Likely Answer: 3 times 4 = 12",
+          "ids": [53, 11935, 3529, 36795, 572, 19842, 42, 216, 35, 1711, 216, 36, 446, 216, 33, 34],
+          "ended": false,
+          "score": null,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 0,
+          "reply": "B. 7\n\nI think you should pick up A as the correct",
+          "ids": [50, 30, 216, 39, 198, 198, 57, 1510, 346, 868, 4491, 614, 330, 347, 260, 2887],
+          "ended": false,
+          "score": null,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 1,
+          "reply": "D. 4/4",
+          "ids": [52, 30, 216, 36, 31, 36, 2],
+          "ended": true,
+          "score": 0.0,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 1,
+          "reply": "A. 1/4 is equatable with one half.",
+          "ids": [49, 30, 216, 33, 31, 36, 314, 1220, 22683, 351, 582, 2745, 30, 2],
+          "ended": true,
+          "score": null,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 1,
+          "reply": "A. 2/4\n\nAs a fraction equal to one half,",
+          "ids": [49, 30, 216, 34, 31, 36, 198, 198, 1653, 253, 10236, 4037, 288, 582, 2745, 28],
+          "ended": false,
+          "score": null,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 1,
+          "reply": "D. 4/4\n\nFor the given fractions, A, B",
+          "ids": [52, 30, 216, 36, 31, 36, 198, 198, 2193, 260, 1836, 17161, 28, 330, 28, 389],
+          "ended": false,
+          "score": null,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 1,
+          "reply": "A. 1/4\n\nNow let's attack these fractions individually using",
+          "ids": [49, 30, 216, 33, 31, 36, 198, 198, 2696, 1303, 506, 3414, 623, 17161, 13785, 1015],
+          "ended": false,
+          "score": null,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 1,
+          "reply": "B. 2/4\n\nWe have fractions one half and two four",
+          "ids": [50, 30, 216, 34, 31, 36, 198, 198, 1882, 457, 17161, 582, 2745, 284, 827, 1876],
+          "ended": false,
+          "score": null,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 3,
+          "reply": "E. 120\n\nThe correct answer is D. 1",
+          "ids": [53, 30, 216, 33, 34, 32, 198, 198, 504, 2887, 2988, 314, 422, 30, 216, 33],
+          "ended": false,
+          "score": null,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 3,
+          "reply": "The correct answer is B.",
+          "ids": [504, 2887, 2988, 314, 389, 30, 2],
+          "ended": true,
+          "score": 0.0,
+          "letter_only_score": 0.0,
+          "advantage": -0.333333
+        },
+        {
+          "question": 3,
+          "reply": "Three hours because you should also include 30 minutes in one of the answer",
+          "ids": [16705, 2737, 975, 346, 868, 597, 1453, 216, 35, 32, 3487, 281, 582, 282, 260, 2988],
+          "ended": false,
+          "score": null,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 3,
+          "reply": "D. 120",
+          "ids": [52, 30, 216, 33, 34, 32, 2],
+          "ended": true,
+          "score": 1.0,
+          "letter_only_score": null,
+          "advantage": 0.666667
+        },
+        {
+          "question": 3,
+          "reply": "B. 60",
+          "ids": [50, 30, 216, 38, 32, 2],
+          "ended": true,
+          "score": 0.0,
+          "letter_only_score": null,
+          "advantage": -0.333333
+        },
+        {
+          "question": 3,
+          "reply": "A. 30\nB. 60\nC. 9",
+          "ids": [49, 30, 216, 35, 32, 198, 50, 30, 216, 38, 32, 198, 51, 30, 216, 41],
+          "ended": false,
+          "score": null,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 2,
+          "reply": "B. 8\n\nThere are only three choices for each answer. The",
+          "ids": [50, 30, 216, 40, 198, 198, 2122, 359, 805, 1296, 4975, 327, 971, 2988, 30, 378],
+          "ended": false,
+          "score": null,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 2,
+          "reply": "Answer: A. 6",
+          "ids": [21350, 42, 330, 30, 216, 38, 2],
+          "ended": true,
+          "score": 0.0,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 2,
+          "reply": "D. 21",
+          "ids": [52, 30, 216, 34, 33, 2],
+          "ended": true,
+          "score": 0.0,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 2,
+          "reply": "D. 21",
+          "ids": [52, 30, 216, 34, 33, 2],
+          "ended": true,
+          "score": 0.0,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 2,
+          "reply": "D. 21.",
+          "ids": [52, 30, 216, 34, 33, 30, 2],
+          "ended": true,
+          "score": 0.0,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 2,
+          "reply": "A. 6",
+          "ids": [49, 30, 216, 38, 2],
+          "ended": true,
+          "score": 0.0,
+          "letter_only_score": null,
+          "advantage": 0.0
+        }
+      ]
+    },
+    {
+      "seed": 44,
+      "device": "cpu",
+      "gpu": null,
+      "cuda_runtime": null,
+      "peak_cuda_allocated_bytes": null,
+      "packages": {
+        "verimath": "0.1.0rc51",
+        "trl": "1.19.0",
+        "torch": "2.11.0+cu128",
+        "transformers": "5.25.0",
+        "accelerate": "1.16.0",
+        "datasets": "5.2.0",
+        "tokenizers": "0.23.3"
+      },
+      "python": "3.12.16",
+      "platform": "Windows-11-10.0.26200-SP0",
+      "counts": {
+        "correct": 1,
+        "wrong": 11,
+        "ungraded": 12
+      },
+      "scoring_ns": 148800,
+      "training_ns": 7067135800,
+      "clipped": 9,
+      "trainable_parameters": 3540096,
+      "max_query_weight_change": 1.0013580322265625e-05,
+      "samples": [
+        {
+          "question": 0,
+          "reply": "#### A\n3 times 4 equals 12.",
+          "ids": [1229, 330, 198, 35, 1711, 216, 36, 16473, 216, 33, 34, 30, 2],
+          "ended": true,
+          "score": null,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 0,
+          "reply": "To solve this math problem, we need to convert the number to a mixed number",
+          "ids": [2068, 5482, 451, 4119, 1732, 28, 392, 737, 288, 7728, 260, 1230, 288, 253, 6468, 1230],
+          "ended": false,
+          "score": null,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 0,
+          "reply": "B. 7",
+          "ids": [50, 30, 216, 39, 2],
+          "ended": true,
+          "score": 0.0,
+          "letter_only_score": null,
+          "advantage": -0.25
+        },
+        {
+          "question": 0,
+          "reply": "A. 12",
+          "ids": [49, 30, 216, 33, 34, 2],
+          "ended": true,
+          "score": 1.0,
+          "letter_only_score": null,
+          "advantage": 0.75
+        },
+        {
+          "question": 0,
+          "reply": "Answer: B. 7",
+          "ids": [21350, 42, 389, 30, 216, 39, 2],
+          "ended": true,
+          "score": 0.0,
+          "letter_only_score": null,
+          "advantage": -0.25
+        },
+        {
+          "question": 0,
+          "reply": "D. 16",
+          "ids": [52, 30, 216, 33, 38, 2],
+          "ended": true,
+          "score": 0.0,
+          "letter_only_score": null,
+          "advantage": -0.25
+        },
+        {
+          "question": 3,
+          "reply": "A. 60\n\n60 minutes can be determined by dividing 6",
+          "ids": [49, 30, 216, 38, 32, 1116, 38, 32, 3487, 416, 325, 5250, 411, 15213, 216, 38],
+          "ended": false,
+          "score": null,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 3,
+          "reply": " A. 30",
+          "ids": [330, 30, 216, 35, 32, 2],
+          "ended": true,
+          "score": 0.0,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 3,
+          "reply": "A. 30\n\nThe full day (60 seconds) is",
+          "ids": [49, 30, 216, 35, 32, 198, 198, 504, 2073, 1194, 365, 38, 32, 7345, 25, 314],
+          "ended": false,
+          "score": null,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 3,
+          "reply": "A. 30\n\nTwo hours has no minutes since every minute is",
+          "ids": [49, 30, 216, 35, 32, 198, 198, 10345, 2737, 553, 787, 3487, 1675, 897, 8427, 314],
+          "ended": false,
+          "score": null,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 3,
+          "reply": "A. 30\nB. 60\nC. 9",
+          "ids": [49, 30, 216, 35, 32, 198, 50, 30, 216, 38, 32, 198, 51, 30, 216, 41],
+          "ended": false,
+          "score": null,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 3,
+          "reply": "A. 30\n\nExplanation: To find out how many minutes are",
+          "ids": [49, 30, 216, 35, 32, 198, 198, 35092, 42, 1626, 1042, 578, 638, 800, 3487, 359],
+          "ended": false,
+          "score": null,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 1,
+          "reply": "A. 1/4\n\nTo find the correct answer, we need",
+          "ids": [49, 30, 216, 33, 31, 36, 198, 198, 2068, 1042, 260, 2887, 2988, 28, 392, 737],
+          "ended": false,
+          "score": null,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 1,
+          "reply": "A. 1/4\n\nSince the fraction 1/4 equals",
+          "ids": [49, 30, 216, 33, 31, 36, 198, 198, 7230, 260, 10236, 216, 33, 31, 36, 16473],
+          "ended": false,
+          "score": null,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 1,
+          "reply": "A. 1/4",
+          "ids": [49, 30, 216, 33, 31, 36, 2],
+          "ended": true,
+          "score": 0.0,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 1,
+          "reply": "D. 4/4",
+          "ids": [52, 30, 216, 36, 31, 36, 2],
+          "ended": true,
+          "score": 0.0,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 1,
+          "reply": "A. 1/4",
+          "ids": [49, 30, 216, 33, 31, 36, 2],
+          "ended": true,
+          "score": 0.0,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 1,
+          "reply": "D. 4/4",
+          "ids": [52, 30, 216, 36, 31, 36, 2],
+          "ended": true,
+          "score": 0.0,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 2,
+          "reply": "15 minus 6 equals 7.",
+          "ids": [33, 37, 18253, 216, 38, 16473, 216, 39, 30, 2],
+          "ended": true,
+          "score": null,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 2,
+          "reply": "D. 21",
+          "ids": [52, 30, 216, 34, 33, 2],
+          "ended": true,
+          "score": 0.0,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 2,
+          "reply": "A. 6",
+          "ids": [49, 30, 216, 38, 2],
+          "ended": true,
+          "score": 0.0,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 2,
+          "reply": "B. 8\n\nA. 6\n\nD. 2",
+          "ids": [50, 30, 216, 40, 198, 198, 49, 30, 216, 38, 198, 198, 52, 30, 216, 34],
+          "ended": false,
+          "score": null,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 2,
+          "reply": "A. 6",
+          "ids": [49, 30, 216, 38, 2],
+          "ended": true,
+          "score": 0.0,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 2,
+          "reply": "Answer A.",
+          "ids": [21350, 330, 30, 2],
+          "ended": true,
+          "score": null,
+          "letter_only_score": 0.0,
+          "advantage": 0.0
+        }
+      ]
+    },
+    {
+      "seed": 45,
+      "device": "cpu",
+      "gpu": null,
+      "cuda_runtime": null,
+      "peak_cuda_allocated_bytes": null,
+      "packages": {
+        "verimath": "0.1.0rc51",
+        "trl": "1.19.0",
+        "torch": "2.11.0+cu128",
+        "transformers": "5.25.0",
+        "accelerate": "1.16.0",
+        "datasets": "5.2.0",
+        "tokenizers": "0.23.3"
+      },
+      "python": "3.12.16",
+      "platform": "Windows-11-10.0.26200-SP0",
+      "counts": {
+        "correct": 1,
+        "wrong": 6,
+        "ungraded": 17
+      },
+      "scoring_ns": 165300,
+      "training_ns": 7190213700,
+      "clipped": 14,
+      "trainable_parameters": 3540096,
+      "max_query_weight_change": 1.0013580322265625e-05,
+      "samples": [
+        {
+          "question": 3,
+          "reply": "Because the question states \"Two hours are in two hours\", we identify that it",
+          "ids": [8653, 260, 1962, 2496, 476, 10345, 2737, 359, 281, 827, 2737, 1002, 392, 2669, 338, 357],
+          "ended": false,
+          "score": null,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 3,
+          "reply": "I need to find out how long it takes to walk 120 minutes",
+          "ids": [57, 737, 288, 1042, 578, 638, 986, 357, 2933, 288, 4549, 216, 33, 34, 32, 3487],
+          "ended": false,
+          "score": null,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 3,
+          "reply": "Since we are looking for the minutes in two hours, we should be looking for",
+          "ids": [7230, 392, 359, 3012, 327, 260, 3487, 281, 827, 2737, 28, 392, 868, 325, 3012, 327],
+          "ended": false,
+          "score": null,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 3,
+          "reply": "B. 60",
+          "ids": [50, 30, 216, 38, 32, 2],
+          "ended": true,
+          "score": 0.0,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 3,
+          "reply": "C. 90",
+          "ids": [51, 30, 216, 41, 32, 2],
+          "ended": true,
+          "score": 0.0,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 3,
+          "reply": "D. 120\n\nThe correct answer is not A, B",
+          "ids": [52, 30, 216, 33, 34, 32, 198, 198, 504, 2887, 2988, 314, 441, 330, 28, 389],
+          "ended": false,
+          "score": null,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 0,
+          "reply": "To find the answer to this multi-choice math question, let's analyze the",
+          "ids": [2068, 1042, 260, 2988, 288, 451, 4785, 29, 17207, 4119, 1962, 28, 1303, 506, 6524, 260],
+          "ended": false,
+          "score": null,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 0,
+          "reply": "C. 9",
+          "ids": [51, 30, 216, 41, 2],
+          "ended": true,
+          "score": 0.0,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 0,
+          "reply": "The correct answer, \"C.\"",
+          "ids": [504, 2887, 2988, 28, 476, 51, 1270, 2],
+          "ended": true,
+          "score": null,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 0,
+          "reply": "We don't have the information yet to determine the correct answer, but upon checking",
+          "ids": [1882, 1326, 982, 457, 260, 1096, 2408, 288, 3346, 260, 2887, 2988, 28, 564, 1980, 11160],
+          "ended": false,
+          "score": null,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 0,
+          "reply": "If 12 to the power of 3 means 12 to the",
+          "ids": [1937, 216, 33, 34, 288, 260, 1149, 282, 216, 35, 1530, 216, 33, 34, 288, 260],
+          "ended": false,
+          "score": null,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 0,
+          "reply": "This is the right answer! Three times 4 is 12.",
+          "ids": [1348, 314, 260, 1048, 2988, 17, 8696, 1711, 216, 36, 314, 216, 33, 34, 30, 2],
+          "ended": true,
+          "score": null,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 1,
+          "reply": "B. 2/4\n\nTo solve for the fraction that equals one",
+          "ids": [50, 30, 216, 34, 31, 36, 198, 198, 2068, 5482, 327, 260, 10236, 338, 16473, 582],
+          "ended": false,
+          "score": null,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 1,
+          "reply": "B. 2/4\n\nThis fraction is equivalent to one half,",
+          "ids": [50, 30, 216, 34, 31, 36, 198, 198, 1348, 10236, 314, 7492, 288, 582, 2745, 28],
+          "ended": false,
+          "score": null,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 1,
+          "reply": "D. 4/4\n\nYes, A, B, C,",
+          "ids": [52, 30, 216, 36, 31, 36, 198, 198, 10539, 28, 330, 28, 389, 28, 340, 28],
+          "ended": false,
+          "score": null,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 1,
+          "reply": "A\nThis fraction equals one half because one-half equals a repeating decimal,",
+          "ids": [49, 198, 1348, 10236, 16473, 582, 2745, 975, 582, 29, 16713, 16473, 253, 18731, 17948, 28],
+          "ended": false,
+          "score": null,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 1,
+          "reply": "C. 3/4\n\nHere is the correct answer choices:\n",
+          "ids": [51, 30, 216, 35, 31, 36, 198, 198, 4590, 314, 260, 2887, 2988, 4975, 42, 198],
+          "ended": false,
+          "score": null,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 1,
+          "reply": "A. 1/4",
+          "ids": [49, 30, 216, 33, 31, 36, 2],
+          "ended": true,
+          "score": 0.0,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 2,
+          "reply": "Since 15 minus 6 equals 7, this indicates that the correct",
+          "ids": [7230, 216, 33, 37, 18253, 216, 38, 16473, 216, 39, 28, 451, 6773, 338, 260, 2887],
+          "ended": false,
+          "score": null,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 2,
+          "reply": "To solve this, let's first identify the answer choices. Since none of the",
+          "ids": [2068, 5482, 451, 28, 1303, 506, 808, 2669, 260, 2988, 4975, 30, 4311, 7182, 282, 260],
+          "ended": false,
+          "score": null,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 2,
+          "reply": "number of options is 5",
+          "ids": [7979, 282, 3416, 314, 216, 37, 2],
+          "ended": true,
+          "score": null,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 2,
+          "reply": "B. 8",
+          "ids": [50, 30, 216, 40, 2],
+          "ended": true,
+          "score": 0.0,
+          "letter_only_score": null,
+          "advantage": -0.333333
+        },
+        {
+          "question": 2,
+          "reply": "C.",
+          "ids": [51, 30, 2],
+          "ended": true,
+          "score": 1.0,
+          "letter_only_score": 1.0,
+          "advantage": 0.666667
+        },
+        {
+          "question": 2,
+          "reply": "A. 6",
+          "ids": [49, 30, 216, 38, 2],
+          "ended": true,
+          "score": 0.0,
+          "letter_only_score": null,
+          "advantage": -0.333333
+        }
+      ]
+    },
+    {
+      "seed": 43,
+      "device": "cuda",
+      "gpu": "NVIDIA GeForce RTX 4060 Laptop GPU",
+      "cuda_runtime": "12.8",
+      "peak_cuda_allocated_bytes": 2961432576,
+      "packages": {
+        "verimath": "0.1.0rc51",
+        "trl": "1.19.0",
+        "torch": "2.11.0+cu128",
+        "transformers": "5.25.0",
+        "accelerate": "1.16.0",
+        "datasets": "5.2.0",
+        "tokenizers": "0.23.3"
+      },
+      "python": "3.12.16",
+      "platform": "Windows-11-10.0.26200-SP0",
+      "counts": {
+        "correct": 3,
+        "wrong": 3,
+        "ungraded": 18
+      },
+      "scoring_ns": 427800,
+      "training_ns": 1301130000,
+      "clipped": 14,
+      "trainable_parameters": 3540096,
+      "max_query_weight_change": 1.0013580322265625e-05,
+      "samples": [
+        {
+          "question": 0,
+          "reply": "The answer is A.",
+          "ids": [504, 2988, 314, 330, 30, 2],
+          "ended": true,
+          "score": 1.0,
+          "letter_only_score": 1.0,
+          "advantage": 0.0
+        },
+        {
+          "question": 0,
+          "reply": "In this problem, we will use the sequence of numbers 3, 6",
+          "ids": [788, 451, 1732, 28, 392, 523, 722, 260, 5972, 282, 2966, 216, 35, 28, 216, 38],
+          "ended": false,
+          "score": null,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 0,
+          "reply": "A. 12\n\nYou are given the following math problem:\n\n",
+          "ids": [49, 30, 216, 33, 34, 198, 198, 2683, 359, 1836, 260, 1695, 4119, 1732, 42, 1116],
+          "ended": false,
+          "score": null,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 0,
+          "reply": "Option D.",
+          "ids": [30129, 422, 30, 2],
+          "ended": true,
+          "score": null,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 0,
+          "reply": "A. 12",
+          "ids": [49, 30, 216, 33, 34, 2],
+          "ended": true,
+          "score": 1.0,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 0,
+          "reply": "A. 12\n\nFirst, convert the fraction 12 to",
+          "ids": [49, 30, 216, 33, 34, 198, 198, 5345, 28, 7728, 260, 10236, 216, 33, 34, 288],
+          "ended": false,
+          "score": null,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 1,
+          "reply": "To determine the fractions, we need to evaluate each one individually.\n\nA",
+          "ids": [2068, 3346, 260, 17161, 28, 392, 737, 288, 6611, 971, 582, 13785, 30, 198, 198, 49],
+          "ended": false,
+          "score": null,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 1,
+          "reply": "B. 2/4\n\nFirst, we need to simplify the fraction",
+          "ids": [50, 30, 216, 34, 31, 36, 198, 198, 5345, 28, 392, 737, 288, 21000, 260, 10236],
+          "ended": false,
+          "score": null,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 1,
+          "reply": "C. 4/4\n\nTo answer the question, we need to",
+          "ids": [51, 30, 216, 36, 31, 36, 198, 198, 2068, 2988, 260, 1962, 28, 392, 737, 288],
+          "ended": false,
+          "score": null,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 1,
+          "reply": "Option A: 1/4\nIn this fraction, half represents 1",
+          "ids": [30129, 330, 42, 216, 33, 31, 36, 198, 788, 451, 10236, 28, 2745, 4669, 216, 33],
+          "ended": false,
+          "score": null,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 1,
+          "reply": "A. The answer is \"4/4.\"",
+          "ids": [49, 30, 378, 2988, 314, 476, 36, 31, 36, 1270, 2],
+          "ended": true,
+          "score": null,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 1,
+          "reply": "D. 4/4",
+          "ids": [52, 30, 216, 36, 31, 36, 2],
+          "ended": true,
+          "score": 0.0,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 3,
+          "reply": "B. 60",
+          "ids": [50, 30, 216, 38, 32, 2],
+          "ended": true,
+          "score": 0.0,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 3,
+          "reply": "A. 30\n\nExplanation: Two hours is 2 x ",
+          "ids": [49, 30, 216, 35, 32, 198, 198, 35092, 42, 5713, 2737, 314, 216, 34, 1792, 216],
+          "ended": false,
+          "score": null,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 3,
+          "reply": "Question: How many minutes are in 2 hours?\n\nOption A:",
+          "ids": [17872, 42, 1073, 800, 3487, 359, 281, 216, 34, 2737, 47, 198, 198, 30129, 330, 42],
+          "ended": false,
+          "score": null,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 3,
+          "reply": "B. 60\nTo convert from hours to minutes, divide the total",
+          "ids": [50, 30, 216, 38, 32, 198, 2068, 7728, 429, 2737, 288, 3487, 28, 10335, 260, 2719],
+          "ended": false,
+          "score": null,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 3,
+          "reply": "D. 120\n\nThere are 60 minutes in an",
+          "ids": [52, 30, 216, 33, 34, 32, 198, 198, 2122, 359, 216, 38, 32, 3487, 281, 354],
+          "ended": false,
+          "score": null,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 3,
+          "reply": "120\n\nThe answer is A.",
+          "ids": [33, 34, 32, 198, 198, 504, 2988, 314, 330, 30, 2],
+          "ended": true,
+          "score": null,
+          "letter_only_score": 0.0,
+          "advantage": 0.0
+        },
+        {
+          "question": 2,
+          "reply": "To find 15 minus 6, we need to consider both sides of",
+          "ids": [2068, 1042, 216, 33, 37, 18253, 216, 38, 28, 392, 737, 288, 1771, 1062, 5882, 282],
+          "ended": false,
+          "score": null,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 2,
+          "reply": "B. 8\n\nD. 21",
+          "ids": [50, 30, 216, 40, 198, 198, 52, 30, 216, 34, 33, 2],
+          "ended": true,
+          "score": null,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 2,
+          "reply": "To solve this problem, we need to isolate one variable in the given equation ",
+          "ids": [2068, 5482, 451, 1732, 28, 392, 737, 288, 21016, 582, 5811, 281, 260, 1836, 8345, 216],
+          "ended": false,
+          "score": null,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 2,
+          "reply": "A. 6",
+          "ids": [49, 30, 216, 38, 2],
+          "ended": true,
+          "score": 0.0,
+          "letter_only_score": null,
+          "advantage": -0.5
+        },
+        {
+          "question": 2,
+          "reply": "A. 6\n\nThe problem asks for the result of subtracting two numbers",
+          "ids": [49, 30, 216, 38, 198, 198, 504, 1732, 11421, 327, 260, 966, 282, 32679, 827, 2966],
+          "ended": false,
+          "score": null,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 2,
+          "reply": "C.",
+          "ids": [51, 30, 2],
+          "ended": true,
+          "score": 1.0,
+          "letter_only_score": 1.0,
+          "advantage": 0.5
+        }
+      ]
+    },
+    {
+      "seed": 44,
+      "device": "cuda",
+      "gpu": "NVIDIA GeForce RTX 4060 Laptop GPU",
+      "cuda_runtime": "12.8",
+      "peak_cuda_allocated_bytes": 2962186240,
+      "packages": {
+        "verimath": "0.1.0rc51",
+        "trl": "1.19.0",
+        "torch": "2.11.0+cu128",
+        "transformers": "5.25.0",
+        "accelerate": "1.16.0",
+        "datasets": "5.2.0",
+        "tokenizers": "0.23.3"
+      },
+      "python": "3.12.16",
+      "platform": "Windows-11-10.0.26200-SP0",
+      "counts": {
+        "correct": 2,
+        "wrong": 6,
+        "ungraded": 16
+      },
+      "scoring_ns": 172000,
+      "training_ns": 986247700,
+      "clipped": 13,
+      "trainable_parameters": 3540096,
+      "max_query_weight_change": 1.0013580322265625e-05,
+      "samples": [
+        {
+          "question": 0,
+          "reply": "D. 16",
+          "ids": [52, 30, 216, 33, 38, 2],
+          "ended": true,
+          "score": 0.0,
+          "letter_only_score": null,
+          "advantage": -0.333333
+        },
+        {
+          "question": 0,
+          "reply": "I'll give you the correct options. Option A: 3 times 4",
+          "ids": [57, 3060, 1928, 346, 260, 2887, 3416, 30, 29033, 330, 42, 216, 35, 1711, 216, 36],
+          "ended": false,
+          "score": null,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 0,
+          "reply": "When we have to apply a multi-digit multiplication, we should focus on the",
+          "ids": [2427, 392, 457, 288, 3777, 253, 4785, 29, 23141, 17385, 28, 392, 868, 1593, 335, 260],
+          "ended": false,
+          "score": null,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 0,
+          "reply": "A. 12",
+          "ids": [49, 30, 216, 33, 34, 2],
+          "ended": true,
+          "score": 1.0,
+          "letter_only_score": null,
+          "advantage": 0.666667
+        },
+        {
+          "question": 0,
+          "reply": "D. 16",
+          "ids": [52, 30, 216, 33, 38, 2],
+          "ended": true,
+          "score": 0.0,
+          "letter_only_score": null,
+          "advantage": -0.333333
+        },
+        {
+          "question": 0,
+          "reply": "Answer: B. 7\nExplanation: \nA. 12",
+          "ids": [21350, 42, 389, 30, 216, 39, 198, 35092, 42, 216, 198, 49, 30, 216, 33, 34],
+          "ended": false,
+          "score": null,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 3,
+          "reply": "A. 30\n\nLower case letters:\n1. two hours",
+          "ids": [49, 30, 216, 35, 32, 198, 198, 32556, 1671, 5073, 42, 198, 33, 30, 827, 2737],
+          "ended": false,
+          "score": null,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 3,
+          "reply": "Choose the correct answer to answer the question of how many minutes are in two hours",
+          "ids": [21197, 260, 2887, 2988, 288, 2988, 260, 1962, 282, 638, 800, 3487, 359, 281, 827, 2737],
+          "ended": false,
+          "score": null,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 3,
+          "reply": "Pick one of the options to choose the correct answer from the given options for the",
+          "ids": [31413, 582, 282, 260, 3416, 288, 3525, 260, 2887, 2988, 429, 260, 1836, 3416, 327, 260],
+          "ended": false,
+          "score": null,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 3,
+          "reply": "A. 30",
+          "ids": [49, 30, 216, 35, 32, 2],
+          "ended": true,
+          "score": 0.0,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 3,
+          "reply": "A. 30\n\nTo find the number of minutes, divide ",
+          "ids": [49, 30, 216, 35, 32, 198, 198, 2068, 1042, 260, 1230, 282, 3487, 28, 10335, 216],
+          "ended": false,
+          "score": null,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 3,
+          "reply": "A. 30",
+          "ids": [49, 30, 216, 35, 32, 2],
+          "ended": true,
+          "score": 0.0,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 1,
+          "reply": "A. 1/4\n\nThis answer is correct because 1 /",
+          "ids": [49, 30, 216, 33, 31, 36, 198, 198, 1348, 2988, 314, 2887, 975, 216, 33, 2272],
+          "ended": false,
+          "score": null,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 1,
+          "reply": "A. \n\nThe answer is: A.",
+          "ids": [49, 30, 3717, 198, 504, 2988, 314, 42, 330, 30, 2],
+          "ended": true,
+          "score": null,
+          "letter_only_score": 0.0,
+          "advantage": 0.0
+        },
+        {
+          "question": 1,
+          "reply": "To determine the fraction that equals one half, we need to divide the whole number",
+          "ids": [2068, 3346, 260, 10236, 338, 16473, 582, 2745, 28, 392, 737, 288, 10335, 260, 2444, 1230],
+          "ended": false,
+          "score": null,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 1,
+          "reply": "Since the question asks for a fraction to equal one half, we need to analyze",
+          "ids": [7230, 260, 1962, 11421, 327, 253, 10236, 288, 4037, 582, 2745, 28, 392, 737, 288, 6524],
+          "ended": false,
+          "score": null,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 1,
+          "reply": "A.",
+          "ids": [49, 30, 2],
+          "ended": true,
+          "score": 0.0,
+          "letter_only_score": 0.0,
+          "advantage": 0.0
+        },
+        {
+          "question": 1,
+          "reply": "A. 1/4\nD. 4/4\nSince ",
+          "ids": [49, 30, 216, 33, 31, 36, 198, 52, 30, 216, 36, 31, 36, 198, 7230, 216],
+          "ended": false,
+          "score": null,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 2,
+          "reply": "To solve this, we need to convert both the number 15 and ",
+          "ids": [2068, 5482, 451, 28, 392, 737, 288, 7728, 1062, 260, 1230, 216, 33, 37, 284, 216],
+          "ended": false,
+          "score": null,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 2,
+          "reply": "A. 6\nB. 8\nC. 9",
+          "ids": [49, 30, 216, 38, 198, 50, 30, 216, 40, 198, 51, 30, 216, 41, 2],
+          "ended": true,
+          "score": null,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 2,
+          "reply": "A. 6\n\nAs the answer you provided, answer correctly only one",
+          "ids": [49, 30, 216, 38, 198, 198, 1653, 260, 2988, 346, 2711, 28, 2988, 7536, 805, 582],
+          "ended": false,
+          "score": null,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 2,
+          "reply": "C.",
+          "ids": [51, 30, 2],
+          "ended": true,
+          "score": 1.0,
+          "letter_only_score": 1.0,
+          "advantage": 0.5
+        },
+        {
+          "question": 2,
+          "reply": "F. 21",
+          "ids": [54, 30, 216, 34, 33, 2],
+          "ended": true,
+          "score": null,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 2,
+          "reply": "B. 8",
+          "ids": [50, 30, 216, 40, 2],
+          "ended": true,
+          "score": 0.0,
+          "letter_only_score": null,
+          "advantage": -0.5
+        }
+      ]
+    },
+    {
+      "seed": 45,
+      "device": "cuda",
+      "gpu": "NVIDIA GeForce RTX 4060 Laptop GPU",
+      "cuda_runtime": "12.8",
+      "peak_cuda_allocated_bytes": 2959489024,
+      "packages": {
+        "verimath": "0.1.0rc51",
+        "trl": "1.19.0",
+        "torch": "2.11.0+cu128",
+        "transformers": "5.25.0",
+        "accelerate": "1.16.0",
+        "datasets": "5.2.0",
+        "tokenizers": "0.23.3"
+      },
+      "python": "3.12.16",
+      "platform": "Windows-11-10.0.26200-SP0",
+      "counts": {
+        "correct": 1,
+        "wrong": 9,
+        "ungraded": 14
+      },
+      "scoring_ns": 198300,
+      "training_ns": 990051500,
+      "clipped": 13,
+      "trainable_parameters": 3540096,
+      "max_query_weight_change": 1.0013580322265625e-05,
+      "samples": [
+        {
+          "question": 3,
+          "reply": "A. 30\n\nMultiple-choice math problem: 30",
+          "ids": [49, 30, 216, 35, 32, 198, 198, 28421, 29, 17207, 4119, 1732, 42, 216, 35, 32],
+          "ended": false,
+          "score": null,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 3,
+          "reply": "B. 60\n\nExplanation: Both A and B are options,",
+          "ids": [50, 30, 216, 38, 32, 198, 198, 35092, 42, 5148, 330, 284, 389, 359, 3416, 28],
+          "ended": false,
+          "score": null,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 3,
+          "reply": "B. 60\n\nAnswer the multiple-choice math question with just",
+          "ids": [50, 30, 216, 38, 32, 198, 198, 21350, 260, 2701, 29, 17207, 4119, 1962, 351, 915],
+          "ended": false,
+          "score": null,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 3,
+          "reply": "A. 30\nB. 60\nC. 9",
+          "ids": [49, 30, 216, 35, 32, 198, 50, 30, 216, 38, 32, 198, 51, 30, 216, 41],
+          "ended": false,
+          "score": null,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 3,
+          "reply": "2\n\nA. 30\n\nB. 60\n",
+          "ids": [34, 198, 198, 49, 30, 216, 35, 32, 198, 198, 50, 30, 216, 38, 32, 198],
+          "ended": false,
+          "score": null,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 3,
+          "reply": "B. 60\n\nThe answer is A.",
+          "ids": [50, 30, 216, 38, 32, 198, 198, 504, 2988, 314, 330, 30, 2],
+          "ended": true,
+          "score": null,
+          "letter_only_score": 0.0,
+          "advantage": 0.0
+        },
+        {
+          "question": 0,
+          "reply": "D. 16\n\nExplanation:\n\n1. Express your answer as",
+          "ids": [52, 30, 216, 33, 38, 198, 198, 35092, 42, 1116, 33, 30, 16405, 469, 2988, 347],
+          "ended": false,
+          "score": null,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 0,
+          "reply": "A. 12",
+          "ids": [49, 30, 216, 33, 34, 2],
+          "ended": true,
+          "score": 1.0,
+          "letter_only_score": null,
+          "advantage": 0.5
+        },
+        {
+          "question": 0,
+          "reply": "To solve this problem, we can use an algebraic approach. Let's start by",
+          "ids": [2068, 5482, 451, 1732, 28, 392, 416, 722, 354, 26850, 2424, 30, 2959, 506, 1120, 411],
+          "ended": false,
+          "score": null,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 0,
+          "reply": "B. 7",
+          "ids": [50, 30, 216, 39, 2],
+          "ended": true,
+          "score": 0.0,
+          "letter_only_score": null,
+          "advantage": -0.5
+        },
+        {
+          "question": 0,
+          "reply": "Athoni sho na ra kudhi ka thohi e nipur",
+          "ids": [49, 2792, 89, 14541, 15486, 689, 501, 413, 6004, 30019, 295, 1299, 89, 297, 304, 41719],
+          "ended": false,
+          "score": null,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 0,
+          "reply": "3 times 4 is a classic problem that can be easily solved with four distinct",
+          "ids": [35, 1711, 216, 36, 314, 253, 8170, 1732, 338, 416, 325, 3152, 14168, 351, 1876, 4073],
+          "ended": false,
+          "score": null,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 1,
+          "reply": "B. 2/4\nTo find fractions of two equal parts, we",
+          "ids": [50, 30, 216, 34, 31, 36, 198, 2068, 1042, 17161, 282, 827, 4037, 2391, 28, 392],
+          "ended": false,
+          "score": null,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 1,
+          "reply": "D. 4/4",
+          "ids": [52, 30, 216, 36, 31, 36, 2],
+          "ended": true,
+          "score": 0.0,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 1,
+          "reply": "A. 1/4",
+          "ids": [49, 30, 216, 33, 31, 36, 2],
+          "ended": true,
+          "score": 0.0,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 1,
+          "reply": "A. 1/4\n\nTo find the fraction that reduces to one",
+          "ids": [49, 30, 216, 33, 31, 36, 198, 198, 2068, 1042, 260, 10236, 338, 7071, 288, 582],
+          "ended": false,
+          "score": null,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 1,
+          "reply": "The correct answer is D. 4/4",
+          "ids": [504, 2887, 2988, 314, 422, 30, 216, 36, 31, 36, 2],
+          "ended": true,
+          "score": 0.0,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 1,
+          "reply": "A. 1/4",
+          "ids": [49, 30, 216, 33, 31, 36, 2],
+          "ended": true,
+          "score": 0.0,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 2,
+          "reply": "D. 21.",
+          "ids": [52, 30, 216, 34, 33, 30, 2],
+          "ended": true,
+          "score": 0.0,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 2,
+          "reply": "A. 6\n\nThe approach is the correct option, and it is",
+          "ids": [49, 30, 216, 38, 198, 198, 504, 2424, 314, 260, 2887, 4622, 28, 284, 357, 314],
+          "ended": false,
+          "score": null,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 2,
+          "reply": "A. 6",
+          "ids": [49, 30, 216, 38, 2],
+          "ended": true,
+          "score": 0.0,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 2,
+          "reply": "The correct answer is A.",
+          "ids": [504, 2887, 2988, 314, 330, 30, 2],
+          "ended": true,
+          "score": 0.0,
+          "letter_only_score": 0.0,
+          "advantage": 0.0
+        },
+        {
+          "question": 2,
+          "reply": "A. 6 is correct. 15 minus 6 equals 6",
+          "ids": [49, 30, 216, 38, 314, 2887, 30, 216, 33, 37, 18253, 216, 38, 16473, 216, 38],
+          "ended": false,
+          "score": null,
+          "letter_only_score": null,
+          "advantage": 0.0
+        },
+        {
+          "question": 2,
+          "reply": "The correct answer is A.",
+          "ids": [504, 2887, 2988, 314, 330, 30, 2],
+          "ended": true,
+          "score": 0.0,
+          "letter_only_score": 0.0,
+          "advantage": 0.0
+        }
+      ]
+    }
+  ]
+}
