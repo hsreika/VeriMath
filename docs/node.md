@@ -1,9 +1,9 @@
 # Grade an answer in Node.js
 
-Download `verimath-node-0.1.0-rc.54.tgz` from a successful main build while signed in to GitHub. In a project using Node.js 22 or later, run the command below from the directory containing the download. The package includes the Rust engine and TypeScript declarations and has zero runtime package dependencies. [Node.js builds](https://github.com/hsreika/VeriMath/actions/workflows/node.yml?query=branch%3Amain)
+In a Node.js 22 or later project, install the RC54 package directly from the public GitHub release. It includes the Rust engine and TypeScript declarations and has zero runtime package dependencies.
 
 ~~~sh
-npm install ./verimath-node-0.1.0-rc.54.tgz
+npm install https://github.com/hsreika/VeriMath/releases/download/v0.1.0-rc.54/verimath-node-0.1.0-rc.54.tgz
 ~~~
 
 Save this as `grade.mjs` and run `node grade.mjs`.

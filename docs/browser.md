@@ -1,6 +1,6 @@
 # Check a math answer in your browser
 
-While signed in to GitHub, open a successful main build, scroll to **Artifacts** and download **verimath-checker.html**. Open the file directly in your browser. It contains the grader and its licenses. Your inputs stay on the device, and you can use it after disconnecting. [Browser builds](https://github.com/hsreika/VeriMath/actions/workflows/node.yml?query=branch%3Amain)
+Download the RC54 HTML checker and open it directly in your browser. It includes the grader and its licenses. Your inputs stay on the device, and you can use it offline. [Download the HTML checker](https://github.com/hsreika/VeriMath/releases/download/v0.1.0-rc.54/verimath-checker.html)
 
 Choose **Angle conversion**. With degrees as the reference unit, the checker accepts `(pi/3) rad` for `60°`. Remove `rad` and choose **Check answer**. The verdict becomes **Needs review** because this question requires an explicit unit. Choose **View result JSON** to inspect the reason and diagnostic location. **Different** means the engine established a mismatch.
 
@@ -8,7 +8,7 @@ Choose **Angle conversion**. With degrees as the reference unit, the checker acc
 
 ## Use the grader in a web application
 
-Download **verimath-browser** from the same build and extract its contents into a directory your app serves. Keep `verimath.js` and `verimath_bg.wasm` together. The archive also includes TypeScript declarations and license notices. Serve the Wasm file as `application/wasm`.
+Extract the RC54 browser module into a directory your app serves. Keep `verimath.js` and `verimath_bg.wasm` together. The archive also includes TypeScript declarations and license notices. Serve the Wasm file as `application/wasm`. [Download the browser module](https://github.com/hsreika/VeriMath/releases/download/v0.1.0-rc.54/verimath-browser-0.1.0-rc.54.zip)
 
 In a browser module, initialize the engine once and reuse the grading function.
 

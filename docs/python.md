@@ -1,6 +1,6 @@
 # Python API
 
-The quick start installs RC51. Run `python -m verimath --version` to check your installation. Each Python console example can run in a fresh session. Later additions have their own section with the earliest build that supports each one. [Install RC51](../README.md#get-your-first-verdict) · [Run the editable notebook](https://colab.research.google.com/github/hsreika/VeriMath/blob/main/examples/quickstart.ipynb) · [More grading rules](#more-grading-rules)
+The quick start installs RC54. Run `python -m verimath --version` to check your installation. Each Python console example can run in a fresh session. Later additions have their own section with the earliest build that supports each one. [Install RC54](../README.md#get-your-first-verdict) · [Run the editable notebook](https://colab.research.google.com/github/hsreika/VeriMath/blob/main/examples/quickstart.ipynb) · [More grading rules](#more-grading-rules)
 
 ## Choose a grading rule
 
@@ -303,7 +303,7 @@ True
 
 If you write the model prompt, ask it to end with exactly one line of the form `Final answer: <expression>`. Select `final_line` to enforce that format. Missing or repeated final markers abstain. This works with scalar results, prepared references, batches and TRL.
 
-Public RC51 can score a final marker inside an unfinished code example. RC53 sends that case to review. [RC53 example](#features-in-the-source-build)
+RC54 sends a final marker inside an unfinished code example to review. [Example](#unfinished-code-examples)
 
 ~~~pycon
 >>> from verimath import Verifier
@@ -679,9 +679,9 @@ True
 
 Use `abs_tol` when the question allows an absolute error. A tolerance of `".01"` with `unit="m²"` permits a difference of exactly 100 cm². [Area grammar](semantics.md#physical-quantities) · [Measured coverage](../benchmarks/metric-area.md)
 
-## Features in the source build
+## Unfinished code examples
 
-With RC53, a final answer inside an unfinished Markdown code example receives an `inconclusive` verdict. The byte offset points to the opening fence. Close the fence before giving the answer to have it graded. [Recorded comparison](../benchmarks/extraction.md#final-markers-inside-unfinished-examples)
+Starting in RC53, a final answer inside an unfinished Markdown code example receives an `inconclusive` verdict. The byte offset points to the opening fence. Close the fence before giving the answer to have it graded. [Recorded comparison](../benchmarks/extraction.md#final-markers-inside-unfinished-examples)
 
 ~~~pycon
 >>> from verimath import Verifier

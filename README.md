@@ -4,10 +4,10 @@ VeriMath compares mathematical answers using exact arithmetic in Rust. Use it to
 
 ## Get your first verdict
 
-In your Python environment, install the public RC51 wheel and grade a fraction. The download is available without signing in. [Set up an environment or add a project dependency](docs/install.md) · [Supported platforms and builds](#choose-a-build)
+In your Python environment, install the public RC54 wheel and grade a fraction. The download is available without signing in. [Set up an environment or add a project dependency](docs/install.md) · [Supported platforms and builds](#choose-a-build)
 
 ~~~sh
-python -m pip install --no-index -f https://github.com/hsreika/VeriMath/releases/expanded_assets/v0.1.0-rc.51 verimath==0.1.0rc51
+python -m pip install --no-index -f https://github.com/hsreika/VeriMath/releases/expanded_assets/v0.1.0-rc.54 verimath==0.1.0rc54
 python -m verimath "1/2" "0.5"
 ~~~
 
@@ -28,7 +28,7 @@ When `equivalent` is `None`, read `status` to distinguish unsupported math, a ma
 If you already have uv, try the CLI in one command. For a project you will share with others, save the release source in its dependency configuration. [Use uv in a project](docs/install.md#with-uv)
 
 ~~~sh
-uvx --no-index -f https://github.com/hsreika/VeriMath/releases/expanded_assets/v0.1.0-rc.51 verimath@0.1.0rc51 "1/2" "0.5"
+uvx --no-index -f https://github.com/hsreika/VeriMath/releases/expanded_assets/v0.1.0-rc.54 verimath@0.1.0rc54 "1/2" "0.5"
 ~~~
 
 To use VeriMath from a terminal, Rust, JavaScript or a browser, [choose a build](#choose-a-build).
@@ -53,7 +53,7 @@ assert results[1].status == "inconclusive"
 
 ## Grade a dataset
 
-Download the [four-question example](https://github.com/hsreika/VeriMath/releases/download/v0.1.0-rc.51/answers.jsonl) into your working directory. Grade every row, then inspect the ambiguous choice on line four.
+Download the [four-question example](https://github.com/hsreika/VeriMath/releases/download/v0.1.0-rc.54/answers.jsonl) into your working directory. Grade every row, then inspect the ambiguous choice on line four.
 
 ~~~sh
 python -m verimath batch --completion answers.jsonl > verdicts.jsonl
@@ -68,7 +68,7 @@ Before training, you can check the grader against independently labelled respons
 
 Add `--workers 4` to grade buffered records on several CPU cores while preserving output order. [CLI options and scaling measurements](docs/cli.md#grading-with-multiple-workers)
 
-The OpenR1 importer reads original model responses from Parquet. To compare several attempts at the same question, the source importer can export every response in one pass with `--all-generations`. Its JSONL works with the public RC51 grader. [Import and grade every response](docs/openr1.md#grade-every-response-to-a-question)
+The OpenR1 importer reads original model responses from Parquet. To compare several attempts at the same question, use `--all-generations` to export every response in one pass. [Import and grade every response](docs/openr1.md#grade-every-response-to-a-question)
 
 Stream a Python dataset by passing an iterable of answer pairs to `verify_iter`. For GSM8K, pass the original marked answer key and each model response.
 
@@ -86,15 +86,15 @@ On 5,276 archived GSM8K responses, all 5,261 decisions agreed with the published
 
 ## Choose a build
 
-RC means **release candidate**. Each number identifies a newer snapshot of VeriMath. One installation includes the grading rules available in that version. The public download is RC51. The source on `main` also catches conflicting final answers separated by Unicode punctuation and final answer lines inside unfinished code examples. [Release files](https://github.com/hsreika/VeriMath/releases/tag/v0.1.0-rc.51) · [Version history and examples](CHANGELOG.md)
+RC means **release candidate**. Each number identifies a newer snapshot of VeriMath. One installation includes the grading rules available in that version. The public download is RC54. It catches conflicting final answers separated by Unicode punctuation and final answer lines inside unfinished code examples. [Release files](https://github.com/hsreika/VeriMath/releases/tag/v0.1.0-rc.54) · [Version history and examples](CHANGELOG.md)
 
 | Where you want to grade | How to start |
 | --- | --- |
 | Python or a notebook | Install the public wheel with the command above. Regular CPython 3.10+ and free-threaded 3.14 and 3.15 have builds for Windows x64, Apple Silicon macOS 11+, and Linux x86-64 or ARM64 with glibc 2.17+. [Project installation](docs/install.md) · [Colab notebook](https://colab.research.google.com/github/hsreika/VeriMath/blob/main/examples/quickstart.ipynb) |
 | Terminal | Download the archive for your operating system, extract it and run the included executable. [Standalone downloads](docs/rust.md#run-the-standalone-cli) |
 | Rust | Add the tagged Git dependency with Cargo. The library exposes prepared keys, parallel batches and cancellation. [Rust quick start](docs/rust.md) |
-| Node.js or TypeScript | Install the package from a signed-in GitHub build. [Node.js quick start](docs/node.md) |
-| Web browser | Download the self-contained HTML checker from a signed-in build and open it offline. A browser module is also available for apps. [Browser quick start](docs/browser.md) |
+| Node.js or TypeScript | Install the release package in your project with npm. [Node.js quick start](docs/node.md) |
+| Web browser | Download the HTML checker and open it offline. A browser module is also available for apps. [Browser quick start](docs/browser.md) |
 
 For the source build, clone the repository and run `python -m pip install .` with Rust and a native linker installed. Signed-in GitHub users can also download wheels built from `main`. [Builds and test results](https://github.com/hsreika/VeriMath/actions/workflows/ci.yml?query=branch%3Amain)
 
@@ -103,15 +103,15 @@ For the source build, clone the repository and run `python -m pip install .` wit
 | Tool | How to use it | Build |
 | --- | --- | --- |
 | Polars | Find repeated multiple-choice questions whose keys point to different option text after shuffling. [Review answer keys in Parquet files](benchmarks/choice-key-review.md#run-the-review) | Example script pinned to RC33 |
-| Hugging Face Datasets | Grade a dataset split, keep the selected key for questions with several accepted answers, and reuse saved grades. [Grade a dataset split](docs/huggingface-datasets.md) | RC51 with the `datasets` extra |
+| Hugging Face Datasets | Grade a dataset split, keep the selected key for questions with several accepted answers, and reuse saved grades. [Grade a dataset split](docs/huggingface-datasets.md) | RC54 with the `datasets` extra |
 | TRL | Pass `make_reward()` to `GRPOTrainer` or run a CPU step on a pretrained model’s own math answers. [Reward policies](docs/python.md#using-trl) · [Generated-answer example](docs/python.md#train-on-generated-numeric-choices) | RC51, including per-question rubric columns |
-| veRL | Grade across Ray workers and give credit for any accepted answer. [Training with several keys](docs/verl.md#give-credit-for-any-accepted-answer) · [Per-question rules](docs/verl.md#train-on-questions-with-different-grading-rules) | RC51 and the callback file |
-| EleutherAI lm-eval | Run GSM8K and see separate rates for matching, different and ungraded answers. [Load the task and replay archived responses](docs/lm-eval.md) | RC51 and the two task files |
-| Inspect AI | Add the `verimath/math_answer` scorer to a saved evaluation log. [Install and rescore](docs/inspect.md) | RC51 with the `inspect` extra |
+| veRL | Grade across Ray workers, accept several keys or require a completed response. [Training with several keys](docs/verl.md#give-credit-for-any-accepted-answer) · [Check for EOS](docs/verl.md#require-a-completed-model-response) | RC54 and the callback file |
+| EleutherAI lm-eval | Run GSM8K and see separate rates for matching, different and ungraded answers. [Load the task and replay archived responses](docs/lm-eval.md) | RC54 and the two task files |
+| Inspect AI | Add the `verimath/math_answer` scorer to a saved evaluation log. [Install and rescore](docs/inspect.md) | RC54 with the `inspect` extra |
 
 ## Field results
 
-The public RC51 wheel took 0.336 ms to grade 128 short fraction and polynomial pairs through a Python loop, compared with 69.432 ms for Math-Verify 0.9.0 on the same workload. RC51 can award credit when a nonbreaking space hides a conflicting final answer. RC52 introduced the fix. [Benchmarks, limitations and recordings](benchmarks/rc51-comparison.md)
+The RC51 wheel took 0.336 ms to grade 128 short fraction and polynomial pairs through a Python loop, compared with 69.432 ms for Math-Verify 0.9.0 on the same workload. RC51 can award credit when a nonbreaking space hides a conflicting final answer. RC52 introduced the fix. [Benchmarks, limitations and recordings](benchmarks/rc51-comparison.md)
 
 On AQuA's validation split, the RC42 source build read a final choice in 192 of 254 annotated rationales, up from 107 in RC41. Each of the 192 agreed with an independent reading of the submitted letter. [Coverage, timings and nine training-label disagreements](benchmarks/choice-records.md)
 

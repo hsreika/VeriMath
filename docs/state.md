@@ -1,6 +1,8 @@
 # Development state · 3 December 2026
 
-## Current source build
+## Current release candidate
+
+RC54 is available for Python, the standalone CLI, Node.js and browsers. The release includes both veRL callback files. [Release downloads](https://github.com/hsreika/VeriMath/releases/tag/v0.1.0-rc.54)
 
 The optional veRL reward manager checks the last generated token before grading. On a laptop GPU it withheld all 72 one-token replies from three policy updates and preserved the 67 decisions on eight-token rollouts. [Training comparison and recording](../benchmarks/verl-rewards.md#grading-token-limited-generations)
 

@@ -1,6 +1,6 @@
 # Grade an OpenR1 Parquet shard
 
-Use the optional OpenR1 importer on a local `OpenR1-Math-220k` Parquet shard. By default it exports the first response to each question. Install the public RC51 wheel using the quick start, then add PyArrow to the same environment. [Public wheel installation](../README.md#get-your-first-verdict) · [OpenR1 dataset and schema](https://huggingface.co/datasets/open-r1/OpenR1-Math-220k/blob/e4e141ec9dea9f8326f4d347be56105859b2bd68/README.md)
+Use the optional OpenR1 importer on a local `OpenR1-Math-220k` Parquet shard. By default it exports the first response to each question. Install the public RC54 wheel using the quick start, then add PyArrow to the same environment. [Public wheel installation](../README.md#get-your-first-verdict) · [OpenR1 dataset and schema](https://huggingface.co/datasets/open-r1/OpenR1-Math-220k/blob/e4e141ec9dea9f8326f4d347be56105859b2bd68/README.md)
 
 ~~~sh
 python -m pip install "pyarrow>=20"
@@ -36,6 +36,6 @@ python -m verimath explain --line 29 all.jsonl
 python -m verimath explain --line 30 all.jsonl
 ~~~
 
-With public RC51 installed, you can run the same export from an RC54 checkout using `python python/verimath/openr1.py` in place of `python -m verimath.openr1`. The RC51 grading commands read that JSONL directly.
+With an older RC51 installation, you can run the same export from an RC54 checkout using `python python/verimath/openr1.py` in place of `python -m verimath.openr1`. The RC51 grading commands read that JSONL directly.
 
 Each export row carries the original UUID and two zero-based positions, `source_row` and `generation`. Use the verdict’s one-based `line` to find that pair in the export, even when UUIDs repeat or are missing. On pinned shard 0, lines 29 and 30 come from source row 14. Both submissions have key `34`. The first needs review and the second matches. [Three-shard replay and timing](../benchmarks/openr1-import.md#all-generations)

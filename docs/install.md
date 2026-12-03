@@ -1,6 +1,6 @@
 # Install VeriMath in a Python project
 
-The public RC51 release provides wheels for regular CPython 3.10+ and free-threaded CPython 3.14 and 3.15 on Windows x64, Apple Silicon macOS 11+, and Linux x86-64 or ARM64 with glibc 2.17+. The wheels include the Python library and the command-line grader. [Release files and checksums](https://github.com/hsreika/VeriMath/releases/tag/v0.1.0-rc.51) · [Build options and features](../README.md#choose-a-build)
+The public RC54 release provides wheels for regular CPython 3.10+ and free-threaded CPython 3.14 and 3.15 on Windows x64, Apple Silicon macOS 11+, and Linux x86-64 or ARM64 with glibc 2.17+. The wheels include the Python library and the command-line grader. [Release files and checksums](https://github.com/hsreika/VeriMath/releases/tag/v0.1.0-rc.54) · [Build options and features](../README.md#choose-a-build)
 
 ## With pip
 
@@ -9,8 +9,8 @@ In a new project, run `python -m venv .venv`. Activate it with `.\.venv\Scripts\
 Add these two lines to the project's `requirements.txt`. The first tells pip where the released wheels are. Keep any existing dependencies in the file.
 
 ~~~text
---find-links https://github.com/hsreika/VeriMath/releases/expanded_assets/v0.1.0-rc.51
-verimath==0.1.0rc51
+--find-links https://github.com/hsreika/VeriMath/releases/expanded_assets/v0.1.0-rc.54
+verimath==0.1.0rc54
 ~~~
 
 ~~~sh
@@ -30,13 +30,13 @@ verimath = { index = "verimath-release" }
 
 [[tool.uv.index]]
 name = "verimath-release"
-url = "https://github.com/hsreika/VeriMath/releases/expanded_assets/v0.1.0-rc.51"
+url = "https://github.com/hsreika/VeriMath/releases/expanded_assets/v0.1.0-rc.54"
 format = "flat"
 explicit = true
 ~~~
 
 ~~~sh
-uv add verimath==0.1.0rc51
+uv add verimath==0.1.0rc54
 uv run --locked python -m verimath "1/2" "0.5"
 ~~~
 

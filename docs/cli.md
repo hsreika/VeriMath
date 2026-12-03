@@ -2,7 +2,7 @@
 
 The standalone download includes `answers.jsonl`. Run `./verimath batch --completion answers.jsonl` from the extracted folder, or `.\verimath.exe batch --completion answers.jsonl` on Windows. [Get the standalone CLI](rust.md#run-the-standalone-cli)
 
-Install the RC51 wheel and download the example file into your working directory. From a repository checkout, the same file is at `examples/answers.jsonl`. The standalone Rust executable accepts the same arguments. [Installation](../README.md#get-your-first-verdict) · [Download the example](https://github.com/hsreika/VeriMath/releases/download/v0.1.0-rc.51/answers.jsonl)
+Install the RC54 wheel and download the example file into your working directory. From a repository checkout, the same file is at `examples/answers.jsonl`. The standalone Rust executable accepts the same arguments. [Installation](../README.md#get-your-first-verdict) · [Download the example](https://github.com/hsreika/VeriMath/releases/download/v0.1.0-rc.54/answers.jsonl)
 
 ~~~sh
 python -m verimath batch --completion answers.jsonl > verdicts.jsonl
