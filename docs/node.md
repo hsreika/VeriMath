@@ -6,8 +6,6 @@ Install [VeriMath v0.1.0 from npm](https://www.npmjs.com/package/verimath/v/0.1.
 npm install verimath
 ~~~
 
-Projects using the original `verimath-node` package can switch the dependency and import name to `verimath`. The earlier RC59 release stays installable under both names. v0.1.0 ships under `verimath`.
-
 Save this as `grade.mjs` and run `node grade.mjs`.
 
 ~~~js
