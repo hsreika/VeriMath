@@ -6,7 +6,6 @@ pub(crate) enum Dimension {
     Length,
     Area,
     Mass,
-    Volume,
     Dimensionless,
 }
 
@@ -14,32 +13,53 @@ pub(crate) enum Dimension {
 pub(crate) enum Unit {
     /// Scale in the smallest supported unit (percent for dimensionless values).
     Scaled(Dimension, u64),
+    /// Edge length in micrometres of a cube containing one unit of volume.
+    Cubic(u64),
     Degrees,
     Radians,
 }
 
-fn strip_square_power(text: &str) -> Option<&str> {
-    text.strip_suffix('²')
-        .or_else(|| text.strip_suffix("^2"))
-        .or_else(|| text.strip_suffix("^{2}"))
+#[derive(Clone, Copy)]
+enum LengthPower {
+    Square,
+    Cube,
+}
+
+impl LengthPower {
+    fn suffix(text: &str) -> Option<(&str, Self)> {
+        [
+            ("²", Self::Square),
+            ("^2", Self::Square),
+            ("^{2}", Self::Square),
+            ("³", Self::Cube),
+            ("^3", Self::Cube),
+            ("^{3}", Self::Cube),
+        ]
+        .into_iter()
+        .find_map(|(suffix, power)| Some((text.strip_suffix(suffix)?, power)))
+    }
+
+    fn unit(self, name: &str) -> Option<Unit> {
+        let Unit::Scaled(Dimension::Length, scale) = Unit::simple(name)? else {
+            return None;
+        };
+        Some(match self {
+            Self::Square => Unit::Scaled(Dimension::Area, scale * scale),
+            Self::Cube => Unit::Cubic(scale),
+        })
+    }
 }
 
 impl Unit {
-    fn squared(self) -> Option<Self> {
-        match self {
-            Self::Scaled(Dimension::Length, scale) => {
-                Some(Self::Scaled(Dimension::Area, scale * scale))
-            }
-            _ => None,
-        }
-    }
-
     pub(crate) fn parse(name: &str) -> Option<Self> {
-        if let Some(length) = name
-            .strip_prefix("square ")
-            .or_else(|| strip_square_power(name))
-        {
-            return Self::simple(length)?.squared();
+        if let Some(length) = name.strip_prefix("square ") {
+            return LengthPower::Square.unit(length);
+        }
+        if let Some(length) = name.strip_prefix("cubic ") {
+            return LengthPower::Cube.unit(length);
+        }
+        if let Some((length, power)) = LengthPower::suffix(name) {
+            return power.unit(length);
         }
         Self::simple(name)
     }
@@ -57,6 +77,7 @@ impl Unit {
             }
             "mm" | "millimeter" | "millimeters" | "millimetre" | "millimetres" => (Length, 1_000),
             "cm" | "centimeter" | "centimeters" | "centimetre" | "centimetres" => (Length, 10_000),
+            "dm" | "decimeter" | "decimeters" | "decimetre" | "decimetres" => (Length, 100_000),
             "m" | "meter" | "meters" | "metre" | "metres" => (Length, 1_000_000),
             "km" | "kilometer" | "kilometers" | "kilometre" | "kilometres" => {
                 (Length, 1_000_000_000)
@@ -65,9 +86,11 @@ impl Unit {
             "g" | "gram" | "grams" => (Mass, 1_000),
             "kg" | "kilogram" | "kilograms" => (Mass, 1_000_000),
             "mL" | "ml" | "milliliter" | "milliliters" | "millilitre" | "millilitres" => {
-                (Volume, 1)
+                return Some(Self::Cubic(10_000)); // 1 mL = 1 cm³
             }
-            "L" | "l" | "liter" | "liters" | "litre" | "litres" => (Volume, 1_000),
+            "L" | "l" | "liter" | "liters" | "litre" | "litres" => {
+                return Some(Self::Cubic(100_000)); // 1 L = 1 dm³
+            }
             "%" | r"\%" | "％" | "percent" => (Dimensionless, 1),
             "ratio" => (Dimensionless, 100),
             "deg" | "degree" | "degrees" | "°" | r"^\circ" | r"^{\circ}" => {
@@ -92,6 +115,11 @@ impl Unit {
             (Self::Scaled(a, from), Self::Scaled(b, to)) if a == b => {
                 value.scale(Q::new(from.into(), to.into()), budget)
             }
+            (Self::Cubic(from), Self::Cubic(to)) => {
+                // The largest supported edge is 10^9 µm. Its cube fits in u128.
+                let cube = |edge: u64| u128::from(edge).pow(3);
+                value.scale(Q::new(cube(from).into(), cube(to).into()), budget)
+            }
             (Self::Degrees, Self::Radians) => value.convert_angle(true, budget),
             (Self::Radians, Self::Degrees) => value.convert_angle(false, budget),
             _ => Err(Fault::new(
@@ -104,6 +132,66 @@ impl Unit {
             )),
         }
     }
+}
+
+fn split_label(s: &str) -> Option<(&str, Unit, &str)> {
+    // TeX can place the exponent outside the unit command, as in \mathrm{cm}^{2}.
+    let power_suffix = LengthPower::suffix(s);
+    let label = power_suffix.map_or(s, |(stem, _)| stem).trim_end();
+    let (before, word) = if let Some(before) = label
+        .strip_suffix(r"^{\circ}")
+        .or_else(|| label.strip_suffix(r"^\circ"))
+        .or_else(|| label.strip_suffix('°'))
+    {
+        (before, &label[before.len()..])
+    } else if let Some(end) = label.strip_suffix('}') {
+        let (command, body) = end.rsplit_once('{')?;
+        let before = command
+            .strip_suffix(r"\text")
+            .or_else(|| command.strip_suffix(r"\mathrm"))?;
+        (before, body.trim().trim_start_matches('~').trim_start())
+    } else if let Some(before) = label
+        .strip_suffix(r"\%")
+        .or_else(|| label.strip_suffix(['%', '％']))
+    {
+        (before, &label[before.len()..])
+    } else {
+        let prefix =
+            label.trim_end_matches(|c: char| c.is_ascii_alphabetic() || matches!(c, 'µ' | 'μ'));
+        let before = prefix
+            .strip_suffix("square ")
+            .or_else(|| prefix.strip_suffix("cubic "))
+            .unwrap_or(prefix);
+        (before, &label[before.len()..])
+    };
+    let unit = if let Some((_, power)) = power_suffix {
+        power.unit(word)
+    } else {
+        Unit::parse(word)
+    };
+    Some((before, unit?, word))
+}
+
+// A model can put the number and its unit in separate math spans. Consume the
+// trailing span only when its entire content is a single recognized label.
+fn separate_label(s: &str) -> Option<(&str, Unit, &str)> {
+    let (open, close) = if s.ends_with(r"\)") {
+        (r"\(", r"\)")
+    } else if s.ends_with(r"\]") {
+        (r"\[", r"\]")
+    } else if s.ends_with("$$") {
+        ("$$", "$$")
+    } else if s.ends_with('$') {
+        ("$", "$")
+    } else {
+        return None;
+    };
+    let (before, body) = s.strip_suffix(close)?.rsplit_once(open)?;
+    if !before.is_empty() && !before.ends_with(char::is_whitespace) {
+        return None;
+    }
+    let (remainder, unit, word) = split_label(body.trim())?;
+    remainder.trim().is_empty().then_some((before, unit, word))
 }
 
 pub(crate) struct Suffix<'a> {
@@ -128,43 +216,7 @@ impl<'a> Suffix<'a> {
             return Ok(text);
         }
         let s = text.trim_end();
-        // TeX can place the exponent outside the unit command, as in \mathrm{cm}^{2}.
-        let stem = strip_square_power(s);
-        let label = stem.unwrap_or(s).trim_end();
-        let (before, word) = if let Some(before) = label
-            .strip_suffix(r"^{\circ}")
-            .or_else(|| label.strip_suffix(r"^\circ"))
-            .or_else(|| label.strip_suffix('°'))
-        {
-            (before, &label[before.len()..])
-        } else if let Some(end) = label.strip_suffix('}') {
-            let Some((command, body)) = end.rsplit_once('{') else {
-                return Ok(text);
-            };
-            let Some(before) = command
-                .strip_suffix(r"\text")
-                .or_else(|| command.strip_suffix(r"\mathrm"))
-            else {
-                return Ok(text);
-            };
-            (before, body.trim().trim_start_matches('~').trim_start())
-        } else if let Some(before) = label
-            .strip_suffix(r"\%")
-            .or_else(|| label.strip_suffix(['%', '％']))
-        {
-            (before, &label[before.len()..])
-        } else {
-            let prefix =
-                label.trim_end_matches(|c: char| c.is_ascii_alphabetic() || matches!(c, 'µ' | 'μ'));
-            let before = prefix.strip_suffix("square ").unwrap_or(prefix);
-            (before, &label[before.len()..])
-        };
-        let unit = if stem.is_some() {
-            Unit::simple(word).and_then(Unit::squared)
-        } else {
-            Unit::parse(word)
-        };
-        let Some(unit) = unit else {
+        let Some((before, unit, word)) = split_label(s).or_else(|| separate_label(s)) else {
             return Ok(text);
         };
         let offset = word.as_ptr() as usize - self.input.as_ptr() as usize;

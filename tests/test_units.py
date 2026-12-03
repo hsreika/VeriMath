@@ -66,10 +66,10 @@ def test_unit_binding_and_original_offsets():
         r"$2 \times \boxed{45} \text{min}$",
         r"\boxed{45} or \boxed{1} hours",
         r"\boxed{45}\text{oops} min",
-        "45 m³",
     ]:
         assert g.verify("45", invalid).equivalent is None, invalid
     assert g.verify("45", "45 m²").equivalent is False
+    assert g.verify("45", "45 m³").equivalent is False
     for ctor in (
         {"unit": "ounces"},
         {"unit": "KM"},
@@ -85,10 +85,11 @@ def test_all_scale_pairs_against_rational_factors():
     # Independent factors in seconds, metres, grams and litres.
     for factors in (
         {"ms": Fraction(1, 1000), "s": 1, "min": 60, "h": 3600, "d": 86400},
-        {"µm": Fraction(1, 10**6), "mm": Fraction(1, 1000), "cm": Fraction(1, 100), "m": 1, "km": 1000},
-        {"μm²": Fraction(1, 10**12), "mm²": Fraction(1, 10**6), "cm²": Fraction(1, 10**4), "m²": 1, "km²": 10**6},
+        {"µm": Fraction(1, 10**6), "mm": Fraction(1, 1000), "cm": Fraction(1, 100), "dm": Fraction(1, 10), "m": 1, "km": 1000},
+        {"μm²": Fraction(1, 10**12), "mm²": Fraction(1, 10**6), "cm²": Fraction(1, 10**4), "dm²": Fraction(1, 100), "m²": 1, "km²": 10**6},
         {"mg": Fraction(1, 1000), "g": 1, "kg": 1000},
-        {"mL": Fraction(1, 1000), "L": 1},
+        {"µm³": Fraction(1, 10**15), "mm³": Fraction(1, 10**6), "cm³": Fraction(1, 1000),
+         "dm³": 1, "m³": 1000, "km³": 10**12, "mL": Fraction(1, 1000), "L": 1},
     ):
         for target, basis in factors.items():
             g = Verifier(unit=target)
@@ -112,17 +113,50 @@ def test_metric_area_spelling_dimensions_and_offsets():
     actual = "答\n" + r"Final answer: $\boxed{1}\,\mathrm{cm}$"
     result = grade.verify(actual)
     assert (result.equivalent, result.side, result.offset) == (False, "actual", actual.encode().index(b"cm"))
-    for invalid in ["1 cm^3", "1 cm²/s", "1 cm²²", "1 square square meters", "1 square kg",
+    assert grade.verify("1 cm^3").equivalent is False
+    for invalid in ["1 cm^4", "1 cm²/s", "1 cm²²", "1 square square meters", "1 square kg",
                     r"\boxed{1 cm²} m²", r"do not submit \boxed{1} square centimeters.",
                     r"\boxed{1} yuan per square meter.", "1/0 cm", "1+2 cm²"]:
         assert grade.verify(invalid).equivalent is None, invalid
-    for label in ["s²", "square kg", "m^3", "cm²²"]:
+    for label in ["s²", "square kg", "m^4", "cm²²"]:
         with pytest.raises(ValueError):
             Verifier(unit=label)
     assert Verifier(unit="cm²", abs_tol=".01").verify("1", "101 mm²").equivalent is True
     assert Verifier(unit="cm²", abs_tol=".01").verify("1", "101.00001 mm²").equivalent is False
     assert Verifier(unit="µm²", bits=16).verify("1", "1 km²").status == "resource_limit_exceeded"
     assert Verifier(variable="m").verify("m^2", "m*m").equivalent is True
+
+
+def test_cubic_units_in_model_answers():
+    volume = Verifier(unit="litres", completion=True, require_unit=True).prepare("1")
+    for answer in ["1 cubic decimetre", "1000 cm^3", "1000000 mm³",
+                   r"Final answer: $\boxed{1000}\,\mathrm{cm}^{3}$",
+                   r"Thus \(\boxed{.001}\) cubic meters.", r"1000 \text{cm^3}"]:
+        assert volume.verify(answer).equivalent is True, answer
+    actual = "答\n" + r"Final answer: $\boxed{1000}\,\mathrm{cm}^{2}$"
+    result = volume.verify(actual)
+    assert (result.equivalent, result.offset) == (False, actual.encode().index(b"cm"))
+    for answer in ["1", r"\boxed{1 cm³} L", "1 cubic kg", "1 cm³/s", "1 cm³³",
+                   "1 square cubic metres", r"Do not submit \boxed{1} cubic decimetre."]:
+        assert volume.verify(answer).equivalent is None, answer
+    assert Verifier(unit="L", abs_tol=".001").verify("1", "1001 cm³").equivalent is True
+    assert Verifier(unit="L", abs_tol=".001").verify("1", "1001.01 cm³").equivalent is False
+    assert Verifier(unit="µm³", bits=16).verify("1", "1 km³").status == "resource_limit_exceeded"
+    assert Verifier(variable="m").verify("m^3", "m*m*m").equivalent is True
+
+
+def test_volumes_with_pi_and_a_separately_wrapped_unit():
+    for completion in (False, True):
+        grade = Verifier(unit="mL", completion=completion, require_unit=True).prepare("2*pi")
+        for answer in [r"\(\boxed{2\pi}\) \(\text{cm}^3\)", r"$2π$ $cm³$"]:
+            assert grade.verify(answer).equivalent is True
+        assert grade.verify(r"\[2π\] \[\mathrm{cm}^{3}\]").equivalent is True
+        assert grade.verify("4π/2 cm³").equivalent is True
+        assert grade.verify("2 * π cm³").equivalent is True
+        assert grade.verify("−2π cm³").equivalent is False
+        for text in ["2\nπ cm³", r"\(2π\) \(2 \text{cm}^3\)", r"\(2π\) \(cm³/s\)",
+                     r"\(2π\) \(cm³ mL\)", r"\(2π\) \(cm³\]", r"$2π$ $$cm³$"]:
+            assert grade.verify(text).equivalent is None, text
 
 
 def test_angle_conversion_and_label_policy():

@@ -47,6 +47,9 @@ test("a reusable rubric keeps units, tolerance and answer types local to the que
     const area = createVerifier({ unit: "square centimeters", requireUnit: true });
     assert.equal(area("1", "100 mm²").equivalent, true);
     assert.equal(area("1", "1 cm").equivalent, false);
+    const volume = createVerifier({ unit: "L", requireUnit: true });
+    assert.equal(volume("1", "1000 cm³").equivalent, true);
+    assert.equal(volume("1", "1000 cm²").equivalent, false);
     assert.equal(createVerifier({ unit: "m", absTol: ".01" })("1", "101 cm").equivalent, true);
     assert.equal(createVerifier({ absTol: ".01" })("1", "1.01001").equivalent, false);
     assert.equal(createVerifier({ answerType: "mixed_number", unit: "h" })("1 3/4", "105 min").equivalent, true);

@@ -427,8 +427,32 @@ impl<'a> Parser<'a, '_, '_> {
             return Ok(Magnitude::Rational(value));
         }
         let mut magnitude = self.signed(0)?;
+        let sign = usize::from(matches!(self.tokens[0].kind, Kind::Plus | Kind::Minus));
+        let coefficient =
+            self.cursor == sign + 1 && matches!(self.tokens[sign].kind, Kind::Number(_));
+        let mut scientific = false;
+        if coefficient {
+            // A numerical coefficient can scale π or a literal power of ten.
+            let operator = self.offset();
+            let pi = match self.peek() {
+                Kind::Pi => self.follows_on_same_line(),
+                Kind::Mul => {
+                    let mut rhs = self.tokens[self.cursor + 1..].iter().map(|t| t.kind);
+                    let first = rhs.next();
+                    scientific = first == Some(Kind::Number("10")) && rhs.next() == Some(Kind::Pow);
+                    first == Some(Kind::Pi)
+                }
+                _ => false,
+            };
+            if pi || scientific {
+                self.take(Kind::Mul);
+                magnitude = magnitude
+                    .calculate(Arithmetic::Multiply, self.signed(0)?, self.budget)
+                    .map_err(|e| e.at(operator))?;
+            }
+        }
         let operator = self.offset();
-        if self.take(Kind::Div) {
+        if !scientific && self.take(Kind::Div) {
             if let Some(position) = attached_unit {
                 return Err(
                     Fault::unsupported("separate a written fraction from its unit").at(position),
@@ -440,20 +464,6 @@ impl<'a> Parser<'a, '_, '_> {
             magnitude = magnitude
                 .calculate(Arithmetic::Divide, self.signed(0)?, self.budget)
                 .map_err(|e| e.at(operator))?;
-        } else if self.peek() == Kind::Mul {
-            // A signed decimal times a literal power of ten is one written magnitude.
-            let sign = usize::from(matches!(self.tokens[0].kind, Kind::Plus | Kind::Minus));
-            let mut scale = self.tokens[self.cursor + 1..].iter().map(|t| t.kind);
-            if self.cursor == sign + 1
-                && matches!(self.tokens[sign].kind, Kind::Number(_))
-                && scale.next() == Some(Kind::Number("10"))
-                && scale.next() == Some(Kind::Pow)
-            {
-                self.cursor += 1;
-                magnitude = magnitude
-                    .calculate(Arithmetic::Multiply, self.signed(0)?, self.budget)
-                    .map_err(|e| e.at(operator))?;
-            }
         }
         if self.peek() != Kind::End {
             return Err(Fault::unsupported("group the magnitude before its unit").at(self.offset()));

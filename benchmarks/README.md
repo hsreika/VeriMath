@@ -22,6 +22,8 @@ The full Windows run includes two pinned Math-Verify source checkouts. The two r
 
 ## Measured changes
 
+RC58 matched 12 original submissions with cubic units against independently calculated volumes and rejected each comparison when the reference changed by one litre or millilitre. [Calculations, timing and recording](metric-volume.md)
+
 RC57 correctly graded 28 additional original inequality responses and sent a boxed operand in a slanted comparison to review. [Endpoint calculations, full replay and recording](slanted-relations.md)
 
 RC56 recovered four exact comparisons on original OpenR1 responses written with negative exponents. On 25 numerical AQuA options, a specialized Python fraction reader was faster. [Calculations, timings and recording](signed-powers.md)

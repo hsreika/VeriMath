@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0 RC58 (source)
+
+- Grade cubic metric units against litres and millilitres, including volumes expressed as multiples of π. [Python examples](docs/python.md#grading-volumes) · [OpenR1 comparison and recording](benchmarks/metric-volume.md)
+
 ## 0.1.0 RC57
 
 - The offline HTML checker shows the line and column of a diagnostic and can select the flagged character for editing. [Browser example and recording](docs/browser.md#find-and-edit-a-flagged-character)

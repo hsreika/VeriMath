@@ -98,7 +98,7 @@ RC means **release candidate**. Each number identifies a newer snapshot of VeriM
 | Node.js or TypeScript | Install the release package in your project with npm. [Node.js quick start](docs/node.md) |
 | Web browser | Download the HTML checker and open it offline. A browser module is also available for apps. [Browser quick start](docs/browser.md) |
 
-For the source build, clone the repository and run `python -m pip install .` with Rust and a native linker installed. Signed-in GitHub users can also download wheels built from `main`. [Builds and test results](https://github.com/hsreika/VeriMath/actions/workflows/ci.yml?query=branch%3Amain)
+The RC58 source build adds cubic metric units. For example, it accepts 1000 cm³ for one litre. To try it, clone the repository and run `python -m pip install .` with Rust and a native linker installed. Signed-in GitHub users can also download wheels built from `main`. [Volume examples](docs/python.md#grading-volumes) · [Builds and test results](https://github.com/hsreika/VeriMath/actions/workflows/ci.yml?query=branch%3Amain)
 
 ## Use in evaluation and training
 

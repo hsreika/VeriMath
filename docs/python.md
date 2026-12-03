@@ -718,3 +718,23 @@ True
 >>> verify("x ⩾ 3/2", "x > 3/2").equivalent
 False
 ~~~
+
+## Features in the source build
+
+### Grading volumes
+
+RC58 accepts cubic metric units and converts them to litres exactly. Declare the unit the question requests. A bare key uses that unit, and `require_unit=True` sends a bare submission to review.
+
+~~~pycon
+>>> from verimath import Verifier
+>>> litre = Verifier(unit="L", require_unit=True).prepare("1")
+>>> [litre.verify(text).equivalent for text in ("1000 cm³", "1000 cm²", "1000")]
+[True, False, None]
+>>> box = Verifier(unit="mL", completion=True, require_unit=True)
+>>> box.verify("60", r"The prism holds \(\boxed{60}\) cubic centimeters.").status
+'equivalent'
+>>> box.verify("2*pi", r"\(\boxed{2\pi}\) \(\mathrm{cm}^{3}\).").equivalent
+True
+~~~
+
+The tolerance, if supplied, is also in the declared unit. With `unit="L"` and `abs_tol=".001"`, an error of exactly one cubic centimetre lies on the accepted boundary. [Volume definitions](semantics.md#physical-quantities) · [Original responses and recording](../benchmarks/metric-volume.md)

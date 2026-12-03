@@ -176,10 +176,10 @@ Use a declared unit to grade a single supported numerical magnitude. A bare key 
 | Dimension | Accepted symbols | Scale relationships |
 | --- | --- | --- |
 | Time | `ms`, `s`, `min`, `h`, `d` | 1 s = 1000 ms, 1 min = 60 s, 1 h = 60 min, 1 d = 24 h |
-| Length | `µm` or `μm`, `mm`, `cm`, `m`, `km` | 1 mm = 1000 µm, 1 cm = 10 mm, 1 m = 100 cm, 1 km = 1000 m |
-| Area (RC45) | `µm²` or `μm²`, `mm²`, `cm²`, `m²`, `km²` | 1 cm² = 100 mm², 1 m² = 10,000 cm², 1 km² = 1,000,000 m² |
+| Length | `µm` or `μm`, `mm`, `cm`, `dm` (RC58), `m`, `km` | 1 mm = 1000 µm, 1 dm = 10 cm, 1 m = 100 cm, 1 km = 1000 m |
+| Area (RC45) | `µm²` or `μm²`, `mm²`, `cm²`, `dm²` (RC58), `m²`, `km²` | 1 cm² = 100 mm², 1 m² = 10,000 cm², 1 km² = 1,000,000 m² |
 | Mass | `mg`, `g`, `kg` | 1 g = 1000 mg, 1 kg = 1000 g |
-| Volume | `mL` or `ml`, `L` or `l` | 1 L = 1000 mL |
+| Volume | `mL` or `ml`, `L` or `l`. RC58 also accepts `µm³` or `μm³`, `mm³`, `cm³`, `dm³`, `m³`, `km³` | 1 mL = 1 cm³, 1 L = 1 dm³ = 1000 mL, 1 m³ = 1000 L |
 | Plane angle (RC43) | `deg`, `°`, `rad` | 180° = π rad |
 
 Degree labels include `degree`, `degrees`, `^\circ` and `^{\circ}`. Radian labels include `radian` and `radians`. Conversion multiplies a degree value by π/180 or a radian value by 180/π, using exact constant arithmetic and the existing degree, coefficient and work budgets. Angle measures keep their sign and winding. A difference of 360° is one full turn. An absolute tolerance uses the configured angle unit. [NIST definition of the degree](https://www.nist.gov/pml/special-publication-330/sp-330-section-4) · [Examples](python.md#grading-angles)
@@ -187,6 +187,8 @@ Degree labels include `degree`, `degrees`, `^\circ` and `^{\circ}`. Radian label
 Lowercase singular and plural English names work, including *metre* and *litre* spellings. Unit symbols are case sensitive. [NIST metric prefixes](https://www.nist.gov/pml/owm/metric-si-prefixes) · [NIST units accepted for use with SI](https://www.nist.gov/pml/special-publication-330/sp-330-section-4)
 
 Area labels accept a supported metric length with `²`, `^2` or `^{2}`, or a name such as `square centimeters`. TeX may put the exponent after the unit command, as in `\mathrm{cm}^{2}`. Squaring the exact linear scale gives the conversion factor. With ordinary algebra and the variable `m`, `m^2` still denotes a polynomial. [NIST area units](https://www.nist.gov/pml/owm/metric-si/si-units-area)
+
+RC58 applies the cube of the linear scale for labels such as `cm³`, `cm^3`, `\mathrm{cm}^{3}` and `cubic centimetres`. A decimal coefficient can multiply π in a quantity such as `2π cm³` or `2 * pi cm³`. A separate trailing math span can contain a single unit, as in `\(\boxed{2\pi}\) \(\text{cm}^3\)`. [BIPM definition of the litre](https://www.bipm.org/en/committees/cg/cgpm/12-1964/resolution-6) · [Volume examples](python.md#grading-volumes)
 
 Put one label after the magnitude, inside the final box or directly after it. A label may be plain text or enclosed in `\text{...}` or `\mathrm{...}`. Write a space in a slash fraction such as `3/4 h`, or use `\frac{3}{4}\,\mathrm{h}`. Group arithmetic before appending a unit, as in `(1 - 1/4) h`. Multiple-unit quantities such as `1 h 30 min`, compound rates, other unit powers and unknown labels are outside this grammar. The parser reads units only in the explicitly selected quantity domain.
 

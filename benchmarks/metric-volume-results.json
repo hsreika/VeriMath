@@ -1,0 +1,245 @@
+{
+  "revision": "e4e141ec9dea9f8326f4d347be56105859b2bd68",
+  "shard_sha256": {
+    "0": "fc09ca74674fdb9b2586b562ec494b94a80b90a899e3550492b952a213e7e7aa",
+    "1": "9c3aa4f99ccc3c3a9a3ca7e9da5d88335fc4a062e1f2972d9099b7cacf56b7ea",
+    "19": "578fa30d9685b7781904305c3c4f122e86f2ac4e9a9408cb72b6e08c0f53eaa8"
+  },
+  "python": "3.12.16",
+  "platform": "Windows-11-10.0.26200-SP0",
+  "processor": "AMD64 Family 25 Model 116 Stepping 1, AuthenticAMD",
+  "pyarrow": "20.0.0",
+  "cases": [
+    {
+      "shard": 0,
+      "row": 2317,
+      "uuid": "ac7e0e1a-edcb-52a1-901f-fd576f3cfc55",
+      "generation": 0,
+      "unit": "L",
+      "reference": "240000"
+    },
+    {
+      "shard": 0,
+      "row": 2317,
+      "uuid": "ac7e0e1a-edcb-52a1-901f-fd576f3cfc55",
+      "generation": 1,
+      "unit": "L",
+      "reference": "240000"
+    },
+    {
+      "shard": 0,
+      "row": 7123,
+      "uuid": "70a662ee-1329-5138-bec5-cfd87b6c6ee3",
+      "generation": 0,
+      "unit": "mL",
+      "reference": "20"
+    },
+    {
+      "shard": 0,
+      "row": 7123,
+      "uuid": "70a662ee-1329-5138-bec5-cfd87b6c6ee3",
+      "generation": 1,
+      "unit": "mL",
+      "reference": "20"
+    },
+    {
+      "shard": 0,
+      "row": 8558,
+      "uuid": "99a44ed8-dcb9-59fe-9ee5-d1cfad2bca22",
+      "generation": 0,
+      "unit": "mL",
+      "reference": "12288*pi"
+    },
+    {
+      "shard": 0,
+      "row": 8558,
+      "uuid": "99a44ed8-dcb9-59fe-9ee5-d1cfad2bca22",
+      "generation": 1,
+      "unit": "mL",
+      "reference": "12288*pi"
+    },
+    {
+      "shard": 1,
+      "row": 1695,
+      "uuid": "ee480c0c-8f8a-5067-8c8a-6ae273038ec0",
+      "generation": 0,
+      "unit": "mL",
+      "reference": "60"
+    },
+    {
+      "shard": 1,
+      "row": 1695,
+      "uuid": "ee480c0c-8f8a-5067-8c8a-6ae273038ec0",
+      "generation": 1,
+      "unit": "mL",
+      "reference": "60"
+    },
+    {
+      "shard": 1,
+      "row": 4363,
+      "uuid": "14e3c0d0-d37e-541d-a20a-37655de32bad",
+      "generation": 0,
+      "unit": "L",
+      "reference": "7200"
+    },
+    {
+      "shard": 1,
+      "row": 4363,
+      "uuid": "14e3c0d0-d37e-541d-a20a-37655de32bad",
+      "generation": 1,
+      "unit": "L",
+      "reference": "7200"
+    },
+    {
+      "shard": 1,
+      "row": 10353,
+      "uuid": "42379198-c5f4-571f-b6e5-ea2fc908caa5",
+      "generation": 0,
+      "unit": "mL",
+      "reference": "90"
+    },
+    {
+      "shard": 1,
+      "row": 10353,
+      "uuid": "42379198-c5f4-571f-b6e5-ea2fc908caa5",
+      "generation": 1,
+      "unit": "mL",
+      "reference": "90"
+    },
+    {
+      "shard": 19,
+      "row": 6262,
+      "uuid": "492932c9-1365-5be7-87a4-020400e028ee",
+      "generation": 0,
+      "unit": "mL",
+      "reference": "pi/9"
+    },
+    {
+      "shard": 19,
+      "row": 6262,
+      "uuid": "492932c9-1365-5be7-87a4-020400e028ee",
+      "generation": 1,
+      "unit": "mL",
+      "reference": "pi/9"
+    }
+  ],
+  "engines": {
+    "public": {
+      "version": "0.1.0rc57",
+      "native_sha256": "f8437ed710a60c16a37d8f1f8a12d57e03044cffacfcff4e4486efaf809f3621",
+      "statuses": [
+        "parse_failure",
+        "parse_failure",
+        "parse_failure",
+        "parse_failure",
+        "parse_failure",
+        "parse_failure",
+        "parse_failure",
+        "parse_failure",
+        "unsupported_expression",
+        "unsupported_expression",
+        "parse_failure",
+        "parse_failure",
+        "parse_failure",
+        "parse_failure"
+      ],
+      "nearby": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "sweep_ms": [
+        0.12413,
+        0.06914,
+        0.09209,
+        0.06912,
+        0.07253,
+        0.07102,
+        0.067045,
+        0.081895,
+        0.08131,
+        0.08052,
+        0.07356
+      ],
+      "median_ms": 0.07356
+    },
+    "candidate": {
+      "version": "0.1.0rc58",
+      "native_sha256": "909e35a8c6048eb66178cf94e263a9fb5f5e7cf1252f6bd6f19968cf17fac27b",
+      "statuses": [
+        "equivalent",
+        "equivalent",
+        "equivalent",
+        "equivalent",
+        "equivalent",
+        "equivalent",
+        "equivalent",
+        "equivalent",
+        "unsupported_expression",
+        "unsupported_expression",
+        "equivalent",
+        "equivalent",
+        "equivalent",
+        "equivalent"
+      ],
+      "nearby": [
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        null,
+        null,
+        false,
+        false,
+        false,
+        false
+      ],
+      "sweep_ms": [
+        0.1931,
+        0.14029,
+        0.13912,
+        0.13495,
+        0.126405,
+        0.12674,
+        0.12889,
+        0.13314,
+        0.145,
+        0.14557,
+        0.155225
+      ],
+      "median_ms": 0.13912
+    }
+  },
+  "default_replay": {
+    "0": {
+      "rows": 22809,
+      "input_sha256": "c5f550b63ac0f650c0b456218736e0789b7743c144ec33df8ffe3a2738eaa252",
+      "verdict_sha256": "5849f621ac6c6f98a9a67f36fc5ab50b3fbf8f1d8118661455036e838a355923"
+    },
+    "1": {
+      "rows": 22826,
+      "input_sha256": "f7a5fed5324b8327a1630cdb9e14b2326d494fec17530c24c00046c16f87ce59",
+      "verdict_sha256": "085abf9eeb7957199b1329c73649625dd99de9796282260d6cc71787c04e6b65"
+    },
+    "19": {
+      "rows": 22870,
+      "input_sha256": "5d84a5b66d13451f61cffbc14df53090b8040b4071831f4fed58da1218bcf326",
+      "verdict_sha256": "f358902add5df526821eba56f716bc53e30f96d45f2e638ebd52f7edabf13f46"
+    }
+  }
+}
