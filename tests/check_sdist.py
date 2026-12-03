@@ -21,7 +21,7 @@ def inspect_archive(path):
                          ("trl-generated-results.json", "trl-device-results.json")}
         if {name for name in contents if name.parts[0] == "benchmarks"} != replay_inputs:
             raise ValueError("The source archive must include exactly the test suite's two rollout records")
-        if any(name.suffix in {".mp4", ".gif", ".cast"} for name in contents):
+        if any(name.suffix.lower() in {".mp4", ".gif", ".cast"} for name in contents):
             raise ValueError("Documentation media belongs in the versioned documentation")
         missing = []
         links = 0

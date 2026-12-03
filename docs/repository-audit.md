@@ -20,7 +20,9 @@ The starting tree contained 519 files and 6,942,478 bytes of file content. The a
 
 Historical results explicitly named for a release candidate remain available alongside the benchmark programs. Two Math-Verify JSON files contain identical bytes but record separate executions against the release and an upstream checkout. Keeping both filenames preserves those observations and their references. [Upstream validation](../research/validation.md)
 
-Fourteen MP4/GIF files accounted for 3,604,516 bytes. Five already had byte-identical GitHub Release assets. Eight others are served from the v0.1.0 commit. The final walkthrough changed after the release, so its link uses the later commit containing that exact recording. Every destination was downloaded and matched by SHA-256 before removing the working-tree copies. The 75 small terminal recordings stay with their examples. Existing tags retain the original paths. Full clones retain historical blobs; the reduction applies to the current source tree and shallow checkouts.
+Fourteen MP4/GIF files accounted for 3,604,516 bytes. Thirteen are individually downloadable from GitHub Releases. Five were already present and eight were added to releases whose tagged source contains the exact recording. The current walkthrough was recorded after v0.1.0; the documentation links to the later commit containing those bytes. Every destination was downloaded and matched by SHA-256. All pre-existing release assets retained their IDs, digests, sizes and modification times. [Current walkthrough](adoption.md) · [v0.1.0 downloads](https://github.com/hsreika/VeriMath/releases/tag/v0.1.0)
+
+The main tree contains zero MP4s or GIFs. The 75 lightweight terminal recordings stay with their examples. Existing tags retain the original paths. Full clones retain historical blobs. The reduction applies to the current source tree and shallow checkouts.
 
 ## Distribution contents
 
@@ -28,8 +30,8 @@ These are compressed bytes from local Windows x64 builds with Rust 1.100.1 and M
 
 | Distribution | Files before | Files after | Bytes before | Bytes after |
 | --- | ---: | ---: | ---: | ---: |
-| Python source | 489 | 96 | 4,260,463 | 164,457 |
-| Rust crate | 35 | 33 | 75,749 | 73,920 |
+| Python source | 489 | 96 | 4,260,463 | 164,473 |
+| Rust crate | 35 | 33 | 75,749 | 73,923 |
 | Python wheel, Windows x64 ABI3 | 19 | 19 | 637,391 | 637,391 |
 | npm tarball | 8 | 8 | 194,292 | 194,292 |
 

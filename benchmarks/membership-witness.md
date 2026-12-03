@@ -38,7 +38,7 @@ python benchmarks/membership_witness.py shard0.parquet shard1.parquet --output l
 
 ## JavaScript and the browser checker
 
-The locally packed RC60 JavaScript build returned the same six ordinary verdict fields with and without inspection on all 204 cases. SymPy independently confirmed the returned point and its membership on both sides for each of the two original mismatches and all 102 one-endpoint controls. The 100 equivalent pairs returned a null counterexample. [Raw samples, build and input hashes](node-membership-results.json) · [Offline checker recording](https://raw.githubusercontent.com/hsreika/VeriMath/af7957141e70c56f194adc786136c43fec1b9bf8/examples/browser-counterexample.mp4)
+The locally packed RC60 JavaScript build returned the same six ordinary verdict fields with and without inspection on all 204 cases. SymPy independently confirmed the returned point and its membership on both sides for each of the two original mismatches and all 102 one-endpoint controls. The 100 equivalent pairs returned a null counterexample. [Raw samples, build and input hashes](node-membership-results.json) · [Offline checker recording](https://github.com/hsreika/VeriMath/releases/download/v0.1.0/browser-counterexample.mp4)
 
 On Windows x64 with Node.js 24.22.3, a sweep over 204 responses took 10.97 ms median with reusable grading functions and 11.60 ms with `inspect`. The latter validates the question options on each call. One warmup preceded 31 timed sweeps per method, alternating their order. The inputs were in memory and the harness checked the full returned records outside the timer. These timings cover JavaScript and WebAssembly execution, excluding file I/O and rendering.
 

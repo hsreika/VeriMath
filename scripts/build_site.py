@@ -60,6 +60,8 @@ def links(source, rendered, pages):
         if target in pages:
             dest = posixpath.relpath(pages[target], posixpath.dirname(pages[source]) or ".")
         else:
+            if not (ROOT / target).exists():
+                raise ValueError(f"{source} links to missing repository path {target}")
             media = attr == "src" or target.endswith((".mp4", ".gif", ".cast"))
             dest = (f"https://raw.githubusercontent.com/hsreika/VeriMath/main/" if media else f"{REPO}/blob/main/") + target
         if url.query:

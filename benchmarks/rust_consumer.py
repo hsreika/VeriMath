@@ -39,6 +39,8 @@ def benchmark(archive, trials, work):
             target = (work / member.name).resolve()
             if not member.isfile() or source not in target.parents:
                 raise ValueError(f"unexpected crate member: {member.name}")
+            if target.suffix.lower() in {".mp4", ".gif", ".cast"}:
+                raise ValueError(f"documentation media in Rust crate: {member.name}")
             file_count += 1
             unpacked_bytes += member.size
             target.parent.mkdir(parents=True, exist_ok=True)

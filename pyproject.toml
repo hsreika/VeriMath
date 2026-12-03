@@ -34,7 +34,7 @@ Issues = "https://github.com/hsreika/VeriMath/issues"
 manifest-path = "bindings/Cargo.toml"
 python-source = "python"
 module-name = "verimath._native"
-exclude = ["python/verimath/*.pdb", "python/verimath/__pycache__/**"]
+exclude = ["python/verimath/*.pdb", "python/verimath/__pycache__/**", "**/*.mp4", "**/*.gif", "**/*.cast"]
 # Ship the runnable Python tests, their inputs, and the editable quick start.
 # The core crate supplies the Rust sources, licences and shared contract fixture.
 include = [

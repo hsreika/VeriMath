@@ -12,7 +12,7 @@ description = "Rust-native mathematical answer verification for model evaluation
 readme = "docs/crates-io.md"
 repository = "https://github.com/hsreika/VeriMath"
 include = [
-    "/src/**", "/Cargo.toml", "/Cargo.lock",
+    "/src/**/*.rs", "/Cargo.toml", "/Cargo.lock",
     "/docs/crates-io.md", "/docs/rust.md", "/examples/answers.jsonl",
     "/tests/*.rs", "/fixtures/contract.json", "/benches/*.rs",
     "/LICENSE", "/THIRD-PARTY-NOTICES.txt", "/CITATION.cff", "/SECURITY.md",

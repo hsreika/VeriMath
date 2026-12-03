@@ -15,7 +15,7 @@ A fresh project installed the 184,248-byte RC52 Node archive offline and ran the
 
 ## RC59 from npm and crates.io
 
-The `verimath` npm package and the CLI installed from crates.io returned identical verdicts and diagnostics on all 5,276 responses. Both accepted 2,001 responses and rejected 3,260. Eleven were inconclusive and four failed to parse. Across seven fresh-process runs on Windows x64, Node took 203.2 ms median and the Rust CLI took 48.7 ms. [Raw trials and hashes](rc59-npm-gsm8k.json) · [Recorded registry installs](https://raw.githubusercontent.com/hsreika/VeriMath/af7957141e70c56f194adc786136c43fec1b9bf8/examples/registry-install.mp4)
+The `verimath` npm package and the CLI installed from crates.io returned identical verdicts and diagnostics on all 5,276 responses. Both accepted 2,001 responses and rejected 3,260. Eleven were inconclusive and four failed to parse. Across seven fresh-process runs on Windows x64, Node took 203.2 ms median and the Rust CLI took 48.7 ms. [Raw trials and hashes](rc59-npm-gsm8k.json) · [Recorded registry installs](https://github.com/hsreika/VeriMath/releases/download/v0.1.0/registry-install.mp4)
 
 ## Reproduce the benchmark
 

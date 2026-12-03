@@ -10,7 +10,7 @@
 - Migrate raw-text Math-Verify pipelines with `verimath.compat`, including the OpenR1/TRL `solution` reward column. [Compatibility and limits](docs/compat.md)
 - Reproduce the full OpenR1 baseline, held-out results and pinned competitor comparison. [Benchmark report](benchmarks/stable.md)
 
-- Inspect two solution sets from Node.js, TypeScript or the offline browser checker and see an exact point belonging to just one side. [JavaScript example](docs/node.md#find-a-point-where-two-solutions-differ) · [Browser recording](https://raw.githubusercontent.com/hsreika/VeriMath/af7957141e70c56f194adc786136c43fec1b9bf8/examples/browser-counterexample.mp4)
+- Inspect two solution sets from Node.js, TypeScript or the offline browser checker and see an exact point belonging to just one side. [JavaScript example](docs/node.md#find-a-point-where-two-solutions-differ) · [Browser recording](https://github.com/hsreika/VeriMath/releases/download/v0.1.0/browser-counterexample.mp4)
 
 ## 0.1.0 RC59
 
