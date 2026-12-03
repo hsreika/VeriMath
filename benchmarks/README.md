@@ -1,5 +1,7 @@
 # VeriMath benchmarks
 
+The standalone Windows CLI took 5.86 ms from process launch through one verdict, compared with 65.50 ms through the installed Python CLI. Both produced identical output for 33,770 model responses. [Standalone CLI measurements](standalone-cli.md)
+
 Eight OpenR1 responses received exact verdicts under a counting rubric. A review of the original questions also found a matrix equation that uses the same notation for a column vector. [Count grading, timings and recording](binomial-counts.md)
 
 Grading two original OpenR1 solutions with both valid keys took 10.97 µs per response in RC47, down from 16.17 µs in RC46. The benchmark also measures later matches in longer lists and replays DROP and GSM8K. [Installed-wheel comparison](shared-candidate.md)

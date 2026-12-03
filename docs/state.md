@@ -2,6 +2,8 @@
 
 ## Current source build
 
+The RC51 standalone CLI can be packaged for Windows x64, Apple Silicon macOS and both Linux architectures served by the Python wheels. On Windows, a freshly extracted binary graded the 92-case contract and reproduced all 33,770 OpenR1 verdicts with an empty executable search path. [Download guide](rust.md#run-the-standalone-cli) · [Measurements and recording](../benchmarks/standalone-cli.md)
+
 RC51 grades Hugging Face Dataset rows with lists of accepted answers. The standalone adapter brings the same workflow to public RC33. Both engines accepted the two valid box areas and agreed on the selected reference and diagnostic for all 5,573 numeric DROP rows. [Dataset guide](huggingface-datasets.md#grade-several-accepted-answers) · [Benchmark and recording](../benchmarks/dataset-map.md#several-accepted-answers)
 
 RC50 adds an explicit counting rubric. It graded eight previously ungraded OpenR1 responses and preserved the default output on all 33,770 replayed records, including a matrix question that used binomial notation for a column vector. [Field review, timings and recording](../benchmarks/binomial-counts.md)

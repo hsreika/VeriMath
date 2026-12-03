@@ -31,7 +31,7 @@ If you already have uv, try the CLI in one command. For a project you will share
 uvx --no-index -f https://github.com/hsreika/VeriMath/releases/expanded_assets/v0.1.0-rc.33 verimath@0.1.0rc33 "1/2" "0.5"
 ~~~
 
-Rust and JavaScript have their own quick starts. The offline HTML checker is available from a signed-in GitHub build. The Python notebook runs in Colab. [Rust](docs/rust.md) · [Node.js and TypeScript](docs/node.md) · [Offline browser checker](docs/browser.md) · [Editable notebook](https://colab.research.google.com/github/hsreika/VeriMath/blob/main/examples/quickstart.ipynb)
+For a terminal-only install, download the standalone grader for Windows, macOS or Linux. Rust and JavaScript have their own library quick starts. The offline HTML checker is available from a signed-in GitHub build. [Standalone CLI](docs/rust.md#run-the-standalone-cli) · [Rust library](docs/rust.md) · [Node.js and TypeScript](docs/node.md) · [Offline browser checker](docs/browser.md) · [Editable notebook](https://colab.research.google.com/github/hsreika/VeriMath/blob/main/examples/quickstart.ipynb)
 
 ## Grade model answers
 

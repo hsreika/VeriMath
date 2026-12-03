@@ -41,3 +41,40 @@ The batch prints an `equivalent`, a `not_equivalent` and an `unsupported_express
 | Default features | Also builds the JSON command-line interface when installing the binary |
 
 These feature choices and standard error conversions are available from RC24. Use `cargo doc -p verimath --open` in your application to browse the API locally. [Cargo features](https://doc.rust-lang.org/cargo/reference/features.html)
+
+## Run the standalone CLI
+
+The native download contains the `verimath` executable, a four-question dataset and the license notices. It runs without a Rust toolchain or Python installation. While signed in to GitHub, open a successful main build, scroll to **Artifacts** and download the archive for your machine. [Main builds](https://github.com/hsreika/VeriMath/actions/workflows/ci.yml?query=branch%3Amain)
+
+| Machine | RC51 archive |
+| --- | --- |
+| Windows x64 | `verimath-cli-0.1.0-rc.51-windows-x86_64.zip` |
+| Apple Silicon Mac | `verimath-cli-0.1.0-rc.51-macos-arm64.tar.gz` |
+| Linux x86-64, glibc 2.17+ | `verimath-cli-0.1.0-rc.51-linux-x86_64.tar.gz` |
+| Linux ARM64, glibc 2.17+ | `verimath-cli-0.1.0-rc.51-linux-arm64.tar.gz` |
+
+In PowerShell, open the folder containing the download and run the following commands.
+
+~~~powershell
+Expand-Archive .\verimath-cli-0.1.0-rc.51-windows-x86_64.zip -DestinationPath .\verimath-cli
+cd .\verimath-cli
+.\verimath.exe "1/2" ".5"
+.\verimath.exe batch --completion answers.jsonl
+~~~
+
+On macOS or Linux, place the matching archive in an empty folder and run these commands there.
+
+~~~sh
+tar -xzf verimath-cli-*.tar.gz
+./verimath "1/2" ".5"
+./verimath batch --completion answers.jsonl
+~~~
+
+The fraction prints `equivalent`. The batch writes two matches, one mismatch and one ungraded answer to standard output, plus a summary to standard error. Use `verimath explain` to inspect an individual decision. [CLI guide](cli.md) · [Download measurements and recording](../benchmarks/standalone-cli.md)
+
+If Cargo is installed, you can also compile the CLI directly from the public release tag. Cargo puts the executable in its installation directory.
+
+~~~sh
+cargo install --git https://github.com/hsreika/VeriMath.git --tag v0.1.0-rc.33 --locked verimath
+verimath "1/2" ".5"
+~~~
