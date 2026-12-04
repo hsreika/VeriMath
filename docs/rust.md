@@ -1,9 +1,9 @@
 # Use VeriMath from Rust
 
-The Rust library grades on CPU and supports the same prepared keys, ordered batches and source diagnostics as the Python package. From your application directory, add the crate and commit the resulting `Cargo.lock`. For the CLI, run `cargo install verimath --version 0.1.0 --locked`. [crates.io package](https://crates.io/crates/verimath/0.1.0) · [Standalone CLI downloads](#run-the-standalone-cli)
+The Rust library grades on CPU and supports the same prepared keys, ordered batches and source diagnostics as the Python package. From your application directory, add the crate and commit the resulting `Cargo.lock`. For the CLI, run `cargo install verimath --locked`. [crates.io package](https://docs.rs/verimath/0.1.0/verimath/) · [Standalone CLI downloads](#run-the-standalone-cli)
 
 ~~~sh
-cargo add verimath@0.1.0 --no-default-features
+cargo add verimath --no-default-features
 ~~~
 
 Copy this into `src/main.rs` and run `cargo run --locked`.
@@ -40,7 +40,7 @@ The batch prints an `equivalent`, a `not_equivalent` and an `unsupported_express
 | `default-features = false, features = ["serde"]` | Also implements `serde::Serialize` for `Status`, `Verdict` and `MembershipWitness` |
 | Default features | Also builds the JSON command-line interface when installing the binary |
 
-These feature choices and standard error conversions are available from RC24. Use `cargo doc -p verimath --open` in your application to browse the API locally. [Cargo features](https://doc.rust-lang.org/cargo/reference/features.html)
+Use `cargo doc -p verimath --open` in your application to browse the API locally. [Cargo features](https://doc.rust-lang.org/cargo/reference/features.html)
 
 ## Run the standalone CLI
 
@@ -72,9 +72,9 @@ tar -xzf verimath-cli-*.tar.gz
 
 The fraction prints `equivalent`. The batch writes two matches, one mismatch and one ungraded answer to standard output, plus a summary to standard error. Use `verimath explain` to inspect an individual decision. [CLI guide](https://hsreika.github.io/VeriMath/docs/cli.html) · [Download measurements and recording](https://hsreika.github.io/VeriMath/benchmarks/standalone-cli.html)
 
-If Cargo is installed, you can also compile the CLI directly from the public release tag. Cargo puts the executable in its installation directory.
+If Cargo is installed, you can also compile the CLI directly from crates.io. Cargo puts the executable in its installation directory.
 
 ~~~sh
-cargo install --git https://github.com/hsreika/VeriMath.git --tag v0.1.0 --locked verimath
+cargo install verimath --locked
 verimath "1/2" ".5"
 ~~~

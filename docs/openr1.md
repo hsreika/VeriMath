@@ -28,7 +28,7 @@ The importer reads five Parquet columns in batches of 32 rows. Memory use depend
 
 ## Grade every response to a question
 
-Use `--all-generations` with importer RC54 or later when questions have different numbers of responses. In Python, use `records(path, generation=None)`. The limit counts source questions. A question with an empty list emits no records. An invalid list or a non-text response raises an error.
+Use `--all-generations` with the stable importer when questions have different numbers of responses. In Python, use `records(path, generation=None)`. The limit counts source questions. A question with an empty list emits no records. An invalid list or a non-text response raises an error.
 
 ~~~sh
 python -m verimath.openr1 shard0.parquet --all-generations --limit 15 -o all.jsonl

@@ -37,6 +37,7 @@ def api(path, *, download=False):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--branch", choices=("main", "release/0.1.x"), default="main")
     parser.add_argument("--sha", required=True)
     parser.add_argument("--version", required=True)
     parser.add_argument("--verify-run", required=True, type=int)
@@ -45,6 +46,8 @@ def main():
     args = parser.parse_args()
     if not re.fullmatch(r"[0-9a-f]{40}", args.sha) or not re.fullmatch(r"\d+\.\d+\.\d+", args.version):
         parser.error("Specify a full Git SHA and stable package version")
+    if args.branch == "release/0.1.x" and not args.version.startswith("0.1."):
+        parser.error("The maintenance branch stages only 0.1 releases")
     if args.out.exists():
         parser.error("Choose a new destination for the verified release bundle")
     args.out.parent.mkdir(parents=True, exist_ok=True)
@@ -66,8 +69,8 @@ def collect(args, staged):
     for workflow, number in (("ci.yml", args.verify_run), ("node.yml", args.node_run)):
         run = api(f"actions/runs/{number}")
         identity = (run["path"], run["head_sha"], run["head_branch"], run["event"], run["conclusion"])
-        if identity != (".github/workflows/" + workflow, args.sha, "main", "push", "success"):
-            raise ValueError(f"Run {number} does not verify the selected commit on main")
+        if identity != (".github/workflows/" + workflow, args.sha, args.branch, "push", "success"):
+            raise ValueError(f"Run {number} does not verify the selected release commit")
         assets = api(f"actions/runs/{number}/artifacts?per_page=100")["artifacts"]
         selected = [a for a in assets if a["name"] in expected[workflow]]
         if len(selected) != len(expected[workflow]) or {a["name"] for a in selected} != expected[workflow]:

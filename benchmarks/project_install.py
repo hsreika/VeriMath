@@ -63,6 +63,9 @@ def sync_checkout(author, directory, env, command, expected):
 
 def trial(work, manifest, compare_launchers, console_first):
     requirements, pip, uv = documented_commands()
+    assert requirements.strip() == "verimath" and uv[0] == ["uv", "add", "verimath"]
+    requirements = f"verimath=={VERSION}\n"
+    uv[0][-1] = f"verimath=={VERSION}"
     env = {k: v for k, v in os.environ.items()
            if not k.startswith(("PIP_", "UV_")) and k not in ("VIRTUAL_ENV", "PYTHONPATH")}
     env.update(PIP_DISABLE_PIP_VERSION_CHECK="1", PIP_CONFIG_FILE=os.devnull, PIP_NO_CACHE_DIR="1",

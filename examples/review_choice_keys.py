@@ -1,13 +1,6 @@
 # /// script
 # requires-python = ">=3.11"
-# dependencies = ["polars==2.2.0", "verimath==0.1.0rc33"]
-# [tool.uv.sources]
-# verimath = { index = "verimath-release" }
-# [[tool.uv.index]]
-# name = "verimath-release"
-# url = "https://github.com/hsreika/VeriMath/releases/expanded_assets/v0.1.0-rc.33"
-# format = "flat"
-# explicit = true
+# dependencies = ["polars==2.2.0", "verimath==0.1.0"]
 # ///
 """Find repeated multiple-choice questions whose keys select different option text."""
 import argparse

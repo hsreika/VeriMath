@@ -58,7 +58,7 @@ jobs:
           cargo test --manifest-path "$unpacked/Cargo.toml" --locked --all-features
           cargo check --manifest-path "$unpacked/Cargo.toml" --locked --benches
       - name: Save the verified Rust crate
-        if: matrix.os == 'ubuntu-latest' && matrix.python == '3.10' && github.ref == 'refs/heads/main'
+        if: matrix.os == 'ubuntu-latest' && matrix.python == '3.10' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/release/0.1.x')
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           path: target/package/verimath-*.crate
@@ -211,7 +211,7 @@ jobs:
           cd "$RUNNER_TEMP/unpacked-sdist"
           python -m pytest -q tests
       - name: Save the tested Python source distribution
-        if: matrix.os == 'ubuntu-latest' && matrix.python == '3.13' && github.ref == 'refs/heads/main'
+        if: matrix.os == 'ubuntu-latest' && matrix.python == '3.13' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/release/0.1.x')
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           path: dist/verimath-*.tar.gz
@@ -223,14 +223,14 @@ jobs:
           python -m pip install uv==0.13.10
           uvx --python 3.13 tox -- tests/test_choices.py
       - name: Make the tested wheel available for download
-        if: (matrix.python == '3.10' || endsWith(matrix.python, 't')) && github.ref == 'refs/heads/main'
+        if: (matrix.python == '3.10' || endsWith(matrix.python, 't')) && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/release/0.1.x')
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           path: dist/*.whl
           archive: false
           if-no-files-found: error
       - name: Make the tested standalone archive available for download
-        if: matrix.python == '3.10' && github.ref == 'refs/heads/main'
+        if: matrix.python == '3.10' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/release/0.1.x')
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           path: dist/cli/verimath-cli-*

@@ -3,7 +3,7 @@
 Grade mathematical answers from Python using exact arithmetic in Rust. A verdict distinguishes a match, a mathematical difference and a submission that needs review.
 
 ```sh
-python -m pip install verimath==0.1.0
+python -m pip install verimath
 python -m verimath "1/2" "0.5"
 ```
 

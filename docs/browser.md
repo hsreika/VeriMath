@@ -4,7 +4,7 @@ Download the v0.1.0 HTML checker and open it directly in your browser. It includ
 
 Choose **Angle conversion**. With degrees as the reference unit, the checker accepts `(pi/3) rad` for `60°`. Remove `rad` and choose **Check answer**. The verdict becomes **Needs review** because this question requires an explicit unit. Choose **View result JSON** to inspect the reason and diagnostic location. **Different** means the engine established a mismatch.
 
-RC57 accepts slanted inclusive signs such as ⩽ and ⩾. If a worked answer to a scalar question ends in `2 ⩽ \boxed{3}`, the checker sends it to review because the box marks only one side of the inequality. [Examples and playback](../benchmarks/slanted-relations.md)
+The stable checker accepts slanted inclusive signs such as ⩽ and ⩾. If a worked answer to a scalar question ends in `2 ⩽ \boxed{3}`, the checker sends it to review because the box marks only one side of the inequality. [Examples and playback](../benchmarks/slanted-relations.md)
 
 ![Offline grading of a fraction, a different choice, conflicting declarations and angle answers with and without a unit](https://github.com/hsreika/VeriMath/releases/download/v0.1.0-rc.51/browser-checker.gif)
 

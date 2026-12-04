@@ -1,6 +1,6 @@
 # Grade a veRL rollout
 
-Use VeriMath as a file-based reward function for veRL 0.9.1’s `naive` reward manager. Each model response goes through completion extraction. The answer key uses strict parsing. The example works with the RC59 PyPI wheel. [Reward callback](../examples/verl_reward.py) · [veRL reward function configuration](https://verl.readthedocs.io/en/latest/preparation/reward_function.html)
+Use VeriMath as a file-based reward function for veRL 0.9.1’s `naive` reward manager. Each model response goes through completion extraction. The answer key uses strict parsing. The example works with the stable PyPI package. [Reward callback](../examples/verl_reward.py) · [veRL reward function configuration](https://verl.readthedocs.io/en/latest/preparation/reward_function.html)
 
 ## Connect an existing run
 
@@ -50,7 +50,7 @@ In the CPU environment below, run `python examples/verl_policy_step.py`. It load
 
 ## Give credit for any accepted answer
 
-The callback from this checkout works with the public RC51 wheel. Pass a list of 1–64 strings as the fixed callback’s `ground_truth` or as the rubric’s `expected` field. For example, a box with integer side lengths can have either of two surface areas under the conditions in the question. [Question and derivation](../benchmarks/metric-area.md#a-single-key-misses-a-possible-area)
+Pass a list of 1–64 strings as the fixed callback’s `ground_truth` or as the rubric’s `expected` field. For example, a box with integer side lengths can have either of two surface areas under the conditions in the question. [Question and derivation](../benchmarks/metric-area.md#a-single-key-misses-a-possible-area)
 
 ~~~json
 {"expected": ["22", "94"], "unit": "cm²", "require_unit": true}
@@ -76,7 +76,7 @@ python examples/verl_policy_step.py --area-keys accepted
 From a checkout, use a fresh Python 3.12 environment. Install the public wheel and the pinned CPU dependencies, then run the manager without downloading a model.
 
 ~~~sh
-python -m pip install verimath==0.1.0
+python -m pip install verimath
 python -m pip install torch==2.11.0 --index-url https://download.pytorch.org/whl/cpu
 python -m pip install verl==0.9.1 transformers==5.9.0 ray==2.60.1
 python examples/verl_cpu_smoke.py

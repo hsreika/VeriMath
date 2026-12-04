@@ -1,6 +1,6 @@
 # Python API
 
-The quick start installs RC58. Run `python -m verimath --version` to check your installation. Each Python console example can run in a fresh session. Later additions have their own section with the earliest build that supports each one. [Install RC58](../README.md#get-your-first-verdict) · [Run the editable notebook](https://colab.research.google.com/github/hsreika/VeriMath/blob/main/examples/quickstart.ipynb) · [More grading rules](#more-grading-rules)
+Install the stable Python package from PyPI. Run `python -m verimath --version` to identify your installed grader. Each console example starts in a fresh session. [Install VeriMath](install.md) · [More grading rules](#more-grading-rules)
 
 ## Choose a grading rule
 
@@ -181,7 +181,7 @@ True
 
 ~~~
 
-With RC20, the reference and submission can also contain square roots and powers of π. Set the tolerance in the units of the question. With a unit suffix, put a compound magnitude in parentheses.
+The reference and submission can also contain square roots and powers of π. Set the tolerance in the units of the question. With a unit suffix, put a compound magnitude in parentheses.
 
 ~~~pycon
 >>> from verimath import Verifier
@@ -197,7 +197,7 @@ True
 
 Use `make_reward(abs_tol="0.01")` for a TRL rollout that shares a bound. For a dataset with different policies per question, supply `abs_tol` in the relevant JSONL rows. [CLI examples](cli.md#absolute-error-for-a-numerical-question) · [Supported operands and boundaries](semantics.md#absolute-error)
 
-For a submitted answer explicitly marked as approximate, see the [RC36 extraction rules](#reading-an-approximate-submission).
+For a submitted answer explicitly marked as approximate, see the [extraction rules](#reading-an-approximate-submission).
 
 ### When the reference is approximate
 
@@ -303,7 +303,7 @@ True
 
 If you write the model prompt, ask it to end with exactly one line of the form `Final answer: <expression>`. Select `final_line` to enforce that format. Missing or repeated final markers abstain. This works with scalar results, prepared references, batches and TRL.
 
-RC54 sends a final marker inside an unfinished code example to review. [Example](#unfinished-code-examples)
+The verifier sends a final marker inside an unfinished code example to review. [Example](#unfinished-code-examples)
 
 ~~~pycon
 >>> from verimath import Verifier
@@ -338,7 +338,7 @@ False
 
 ~~~
 
-Starting with RC23, an integer or decimal coefficient can sit directly before the declared variable. Powers apply to the variable first. A slash earlier in the same product requires explicit multiplication. Use an explicit `*` with a variable named e.
+An integer or decimal coefficient can sit directly before the declared variable. Powers apply to the variable first. A slash earlier in the same product requires explicit multiplication. Use an explicit `*` with a variable named e.
 
 ~~~pycon
 >>> from verimath import Verifier
@@ -379,11 +379,11 @@ False
 
 Use `python -m verimath --answer-type set "{1,2}" "{2,1}"` for a single pair. Use `"answer_type":"tuple"` in a JSON Lines record for a coordinate question. Each tuple or finite set accepts up to 64 numeric entries. [Full grammar](semantics.md#declaring-the-answer-type) · [Model-answer evaluation](../benchmarks/answer-types.md)
 
-For whole numbers followed by fractions, see [mixed numbers in RC34](#grading-mixed-numbers) and [mixed quantities in RC35](#mixed-numbers-with-units-or-a-tolerance).
+For whole numbers followed by fractions, see [mixed numbers](#grading-mixed-numbers) and [mixed quantities](#mixed-numbers-with-units-or-a-tolerance).
 
 ## Grading ordered ratios
 
-Use RC25 or newer when the question specifies relative amounts in a known order. For a recipe that lists flour, sugar and butter in that order, positive rescaling preserves the answer.
+Use an ordered ratio when the question specifies relative amounts in a known order. For a recipe that lists flour, sugar and butter in that order, positive rescaling preserves the answer.
 
 ~~~pycon
 >>> from verimath import Verifier
@@ -538,7 +538,7 @@ Rationalized results can be reused as rational coefficients in polynomials. A sq
 
 ### Grading counts
 
-When a question asks how many selections are possible, set `answer_type="count"`. Since RC50, the grader accepts exact counts in TeX or decimal notation.
+When a question asks how many selections are possible, set `answer_type="count"`. The grader accepts exact counts in TeX or decimal notation.
 
 ~~~pycon
 >>> from verimath import Verifier, verify
@@ -575,7 +575,7 @@ Install the current checkout or its CI wheel for these examples. Each section na
 
 ### Rewarding any of several accepted answers
 
-RC46 accepts a list of reference strings for each question in a TRL `ground_truth` column. Use this when the question permits any one of the listed answers. Choose `answer_type="set"` with a single set-valued key when the student must give every member.
+The verifier accepts a list of reference strings for each question in a TRL `ground_truth` column. Use this when the question permits any one of the listed answers. Choose `answer_type="set"` with a single set-valued key when the student must give every member.
 
 ~~~pycon
 >>> from verimath.trl import make_reward_from_columns
@@ -593,7 +593,7 @@ The grader checks the reference answers before awarding credit. Any match earns 
 
 ### Grading mixed numbers
 
-In RC34, set `answer_type="mixed_number"` when an answer key or a worksheet uses schoolbook fractions. A clock problem asks for the number of minutes before 16:00 and gives its key as a mixed number. The model can give an improper fraction or an exact arithmetic expression.
+Set `answer_type="mixed_number"` when an answer key or a worksheet uses schoolbook fractions. A clock problem asks for the number of minutes before 16:00 and gives its key as a mixed number. The model can give an improper fraction or an exact arithmetic expression.
 
 ~~~pycon
 >>> from verimath import Verifier
@@ -612,7 +612,7 @@ Use `python -m verimath --answer-type mixed_number "2 1/4" "9/4"` from the CLI. 
 
 ### Mixed numbers with units or a tolerance
 
-RC35 can use the mixed-number spelling with a question's declared unit. For the basement pump problem, the key is in hours. The two submissions below give the same duration.
+The verifier can use the mixed-number spelling with a question's declared unit. For the basement pump problem, the key is in hours. The two submissions below give the same duration.
 
 ~~~pycon
 >>> from verimath import Verifier
@@ -633,7 +633,7 @@ Use `abs_tol="0.01"` if the question permits an absolute error of 0.01 hours. Th
 
 ### Reading an approximate submission
 
-RC36 accepts the word `approximately` at the start of a declared answer when `abs_tol` is positive. The configured tolerance determines the grade. Use `extraction="final_line"` when you control the response format and `completion=True` for supported prose declarations.
+The verifier accepts the word `approximately` at the start of a declared answer when `abs_tol` is positive. The configured tolerance determines the grade. Use `extraction="final_line"` when you control the response format and `completion=True` for supported prose declarations.
 
 ~~~pycon
 >>> from verimath import Verifier
@@ -651,7 +651,7 @@ The value may be inline, on the next line, or boxed. For an integral or sum, the
 
 ### Grading angles
 
-RC43 accepts degree and radian measures. When a geometry question allows either unit, require a label on the final answer. The reference can still use the unit declared by the question.
+The verifier accepts degree and radian measures. When a geometry question allows either unit, require a label on the final answer. The reference can still use the unit declared by the question.
 
 ~~~pycon
 >>> from verimath import Verifier
@@ -667,7 +667,7 @@ If the question specifies a unit for bare numbers, declare it and omit `require_
 
 ### Grading areas
 
-In RC45, choose the area unit requested by the question. One square meter contains 10,000 square centimeters. An answer in centimeters alone has the wrong dimension. With a required label, a bare number needs review.
+Choose the area unit requested by the question. One square meter contains 10,000 square centimeters. An answer in centimeters alone has the wrong dimension. With a required label, a bare number needs review.
 
 ~~~pycon
 >>> from verimath import Verifier
@@ -683,7 +683,7 @@ Use `abs_tol` when the question allows an absolute error. A tolerance of `".01"`
 
 ## Unfinished code examples
 
-Starting in RC53, a final answer inside an unfinished Markdown code example receives an `inconclusive` verdict. The byte offset points to the opening fence. Close the fence before giving the answer to have it graded. [Recorded comparison](../benchmarks/extraction.md#final-markers-inside-unfinished-examples)
+A final answer inside an unfinished Markdown code example receives an `inconclusive` verdict. The byte offset points to the opening fence. Close the fence before giving the answer to have it graded. [Recorded comparison](../benchmarks/extraction.md#final-markers-inside-unfinished-examples)
 
 ~~~pycon
 >>> from verimath import Verifier
@@ -696,7 +696,7 @@ Starting in RC53, a final answer inside an unfinished Markdown code example rece
 
 ## Grading powers of ten
 
-RC56 reads an integer exponent written with a sign, including in a measured quantity. For example, a five-micrometer length can be submitted in scientific notation using meters or millimeters.
+The verifier reads an integer exponent written with a sign, including in a measured quantity. For example, a five-micrometer length can be submitted in scientific notation using meters or millimeters.
 
 ~~~pycon
 >>> from verimath import Verifier, verify
@@ -711,7 +711,7 @@ True
 
 ## Inclusive inequality signs
 
-RC57 accepts the slanted forms of ≤ and ≥ in Unicode and TeX. The endpoint belongs to the solution set.
+The verifier accepts the slanted forms of ≤ and ≥ in Unicode and TeX. The endpoint belongs to the solution set.
 
 ~~~pycon
 >>> from verimath import verify
@@ -738,7 +738,7 @@ Use `answer_type="count"` when the question asks for a number of arrangements. I
 
 ## Grading volumes
 
-RC58 accepts cubic metric units and converts them to litres exactly. Declare the unit the question requests. A bare key uses that unit, and `require_unit=True` sends a bare submission to review.
+The verifier accepts cubic metric units and converts them to litres exactly. Declare the unit the question requests. A bare key uses that unit, and `require_unit=True` sends a bare submission to review.
 
 ~~~pycon
 >>> from verimath import Verifier

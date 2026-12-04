@@ -1,6 +1,6 @@
 # v0.1.0 release audit
 
-The first stable release is [v0.1.0 on GitHub](https://github.com/hsreika/VeriMath/releases/tag/v0.1.0). Its manifest identifies all tested artifacts and the exact release commit. Clean public installs verified version 0.1.0 from [PyPI](https://pypi.org/project/verimath/0.1.0/), [npm](https://www.npmjs.com/package/verimath/v/0.1.0) and [crates.io](https://crates.io/crates/verimath/0.1.0). The PyPI and Cargo packages used GitHub Actions. The npm owner confirmed publication of the matching CI tarball. The public quick starts point to packages people can install today. The playground identifies its published engine version independently of the documentation version. [Public interface contract](api.md) · [Release evidence](../benchmarks/stable.md)
+The first stable release is [v0.1.0 on GitHub](https://github.com/hsreika/VeriMath/releases/tag/v0.1.0). Its manifest identifies all tested artifacts and the exact release commit. Clean public installs verified version 0.1.0 from [PyPI](https://pypi.org/project/verimath/0.1.0/), [npm](https://www.npmjs.com/package/verimath/v/0.1.0) and [crates.io](https://crates.io/api/v1/crates/verimath/0.1.0). The PyPI and Cargo packages used GitHub Actions. The npm owner confirmed publication of the matching CI tarball. The public quick starts point to packages people can install today. The playground identifies its published engine version independently of the documentation version. [Public interface contract](api.md) · [Release evidence](../benchmarks/stable.md)
 
 | Area | Evidence and boundaries |
 | --- | --- |
@@ -26,3 +26,9 @@ To reproduce staging, supply the two successful push-run IDs and the full commit
 On Windows x64, two packaging passes from a clean checkout at commit `e1eff69` with the same toolchain and source timestamp produced byte-identical Python wheels, source distributions, Rust crates and npm tarballs. The two passes reused compiled outputs and wrote separate archives. This checks repeatability of packaging on that host. The hosted builds test the other supported operating systems and architectures.
 
 Coverage depends on the question and its rubric. Unseen paraphrases can overlap across evaluation partitions, and a normalized prompt split cannot establish independent mathematical truth. Automatic reward pipelines need explicit operational-failure policies. A second independent human review of natural disagreements and a multi-node, accelerator-backed veRL deployment are still open research tasks. [Current backlog](state.md#prioritized-backlog)
+
+## v0.1.1 maintenance preparation
+
+The `release/0.1.x` branch carries the terminal-box extraction correction. Reproduce it with the [boxed-factor controls](../benchmarks/extraction.md#when-a-box-marks-only-one-factor). Metric-speed support belongs to the development branch. The public package and playground version is listed on the [installation page](install.md).
+
+Stage maintenance artifacts with `--branch release/0.1.x` and the two successful push runs for the same full SHA. After approval, dispatch the registry workflow from that maintenance branch at its reviewed head. The workflow checks the version family, exact commit and both CI runs before any registry upload.

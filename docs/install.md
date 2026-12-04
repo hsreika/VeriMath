@@ -9,7 +9,7 @@ In a new project, run `python -m venv .venv`. Activate it with `.\.venv\Scripts\
 Add VeriMath to the project's `requirements.txt` alongside its other dependencies.
 
 ~~~text
-verimath==0.1.0
+verimath
 ~~~
 
 ~~~sh
@@ -17,14 +17,14 @@ python -m pip install -r requirements.txt
 python -m verimath "1/2" "0.5"
 ~~~
 
-Commit `requirements.txt` so a fresh environment can install the same release. [Pip requirements files](https://pip.pypa.io/en/stable/reference/requirements-file-format/)
+For reproducible research, pin the tested version in your requirements and record the interpreter and platform. [Pip requirements files](https://pip.pypa.io/en/stable/reference/requirements-file-format/)
 
 ## With uv
 
 Start in a directory with a `pyproject.toml`, or use `uv init --bare` to create a project.
 
 ~~~sh
-uv add verimath==0.1.0
+uv add verimath
 uv run --locked python -m verimath "1/2" "0.5"
 ~~~
 

@@ -35,16 +35,19 @@ jobs:
           APPROVED_COMMIT: ${{ inputs.commit }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          test "$GITHUB_REF" = refs/heads/main
+          case "$GITHUB_REF_NAME" in main|release/0.1.x) ;; *) exit 1 ;; esac
           [[ "$APPROVED_COMMIT" =~ ^[0-9a-f]{40}$ ]]
           git merge-base --is-ancestor "$APPROVED_COMMIT" "$GITHUB_SHA"
           git checkout --detach "$APPROVED_COMMIT"
           version=$(python3 -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')
-          if [ "$GITHUB_SHA" != "$APPROVED_COMMIT" ]; then
+          if [ "$GITHUB_REF_NAME" = release/0.1.x ]; then
+            [[ "$version" =~ ^0\.1\.[0-9]+$ ]]
+            test "$GITHUB_SHA" = "$APPROVED_COMMIT"
+          elif [ "$GITHUB_SHA" != "$APPROVED_COMMIT" ]; then
             test "$(git rev-parse "refs/tags/v$version^{commit}")" = "$APPROVED_COMMIT"
           fi
           for workflow in ci.yml node.yml; do
-            run=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$workflow/runs?event=push&branch=main&head_sha=$APPROVED_COMMIT&status=success" --jq '.workflow_runs[0].id // empty')
+            run=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$workflow/runs?event=push&branch=$GITHUB_REF_NAME&head_sha=$APPROVED_COMMIT&status=success" --jq '.workflow_runs[0].id // empty')
             test -n "$run" || { echo "Missing successful $workflow run for $APPROVED_COMMIT"; exit 1; }
             if [ "$workflow" = ci.yml ]; then echo "verify_run=$run" >> "$GITHUB_OUTPUT"; fi
             if [ "$workflow" = node.yml ]; then echo "node_run=$run" >> "$GITHUB_OUTPUT"; fi

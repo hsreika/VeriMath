@@ -41,7 +41,8 @@ def main():
     readme = (Path(__file__).resolve().parents[1] / "README.md").read_text(encoding="utf-8")
     line, = (line for line in readme.splitlines() if line.startswith("uvx "))
     command = shlex.split(line)
-    assert command == ["uvx", f"verimath@{VERSION}", "1/2", "0.5"]
+    assert command == ["uvx", "verimath", "1/2", "0.5"]
+    command[1] = f"verimath@{VERSION}"  # Pin the measured release independently of onboarding.
     uv, _ = run(["uvx", "--version"], Path.cwd())
     trials = []
     for index in range(args.trials):
@@ -50,7 +51,7 @@ def main():
         trials.append(row)
         print(f"Trial {index + 1}: empty cache {row['empty_cache_seconds']:.3f} s, "
               f"repeat {row['repeat_seconds']:.3f} s; offline version and exit codes passed.", flush=True)
-    report = {"command": line, "uv": uv.stdout.decode().strip(), "python": platform.python_version(),
+    report = {"command": " ".join(command), "uv": uv.stdout.decode().strip(), "python": platform.python_version(),
               "platform": platform.platform(), "architecture": platform.machine(), "trials": trials,
               "median_seconds": {k: median(row[k] for row in trials) for k in trials[0]}}
     if args.output:

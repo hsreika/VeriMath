@@ -156,7 +156,7 @@ The JSON records the archive measured before adding the report and recording, th
 
 ### Rust package size after v0.1.0
 
-The v0.1.0 crate on crates.io is 4,197,702 bytes. In a before-and-after packaging run on Windows x64 with Cargo 1.100.1, the previous manifest at `87cafe1` produced a 4.17 MB crate with 428 files. The revised manifest produced a 75.5 kB crate with 35 files, a **98.2% reduction in compressed bytes**. These figures measure the library's source archive. Cargo downloads dependencies separately. [Published crate](https://crates.io/crates/verimath/0.1.0) · [Recorded measurement and consumer builds](../examples/rust-package-size.cast)
+The v0.1.0 crate on crates.io is 4,197,702 bytes. In a before-and-after packaging run on Windows x64 with Cargo 1.100.1, the previous manifest at `87cafe1` produced a 4.17 MB crate with 428 files. The revised manifest produced a 75.5 kB crate with 35 files, a **98.2% reduction in compressed bytes**. These figures measure the library's source archive. Cargo downloads dependencies separately. [Published crate](https://crates.io/api/v1/crates/verimath/0.1.0) · [Recorded measurement and consumer builds](../examples/rust-package-size.cast)
 
 The smaller archive includes the Rust library, CLI, guide, licences, contract fixtures, tests and allocation benchmark. A clean consumer built with the default features and again with `default-features = false`. Both returned a match, a difference and an ungraded result on the guide's three comparisons. The later [package audit](../docs/repository-audit.md) measures the Python source distribution separately.
 
@@ -293,3 +293,17 @@ The [raw report](results.json) includes compiler, dependency and OS versions, co
 The serial comparison uses one Python loop and the same 32-entry reference LRU for every engine. The native batch uses its own bounded cache. MathHook uses parse, expand, simplify and is_zero. SymPy parses trusted, project-authored fixtures and compares expanded differences. A separate 64-entry cache measures repeated comparisons with both operands parsed. The pure-Python baselines strip the outer math delimiters only where required by their APIs.
 
 Single-call latency uses perf_counter_ns, the sample median and nearest-rank p95 across 12 timed sweeps. Serial batches use nine measurements and native batches use fifteen. Peak working set covers the entire per-engine subprocess including imports. The separate tracemalloc pass covers Python-tracked allocations during one warm sweep and excludes Rust heap allocation counts. Cold measurements exclude interpreter startup. OS scheduling, clock frequency and background activity were uncontrolled. Results are descriptive measurements from one host.
+
+## Release-candidate field results
+
+RC58 passed all 297labelled checks. It accepted 14 of 16 reviewed counting submissions and rejected the two wrong answers. [Benchmark report](rc58-suite.json) · [Independent calculations and recording](factorial-counts.md)
+
+RC57 passed all 274 labelled benchmark cases. On a replay of 68,505 OpenR1 responses, it graded 28 additional inequality answers and preserved every earlier decision from RC56. [Benchmark report](rc57-suite.json) · [Endpoint checks and recording](slanted-relations.md)
+
+The RC51 wheel took 0.336 ms to grade 128 short fraction and polynomial pairs through a Python loop, compared with 69.432 ms for Math-Verify 0.9.0 on the same workload. RC51 can award credit when a nonbreaking space hides a conflicting final answer. RC52 introduced the fix. [Benchmarks, limitations and recordings](rc51-comparison.md)
+
+On AQuA's validation split, the RC42 source build read a final choice in 192 of 254 annotated rationales, up from 107 in RC41. Each of the 192 agreed with an independent reading of the submitted letter. [Coverage, timings and nine training-label disagreements](choice-records.md)
+
+On 33,770 original OpenR1 responses, RC30 recovered nine decisions and withdrew ten matches. Nine withdrawals came from multipart responses where a scalar key covered only part of the submission. A repeated correct answer also went to review. [Field results, controls and timings](answer-headings.md)
+
+On a stratified sample of 64 OpenR1 responses, RC14 decided 25. All 25 agreed with the prior review, including one mismatch. The 39 abstentions included 11 reviewed matches and 28 pairs without a correctness label. The benchmark reports both coverage and agreement. [Field review](README.md#stratified-openr1-review) · [Performance comparisons](README.md)

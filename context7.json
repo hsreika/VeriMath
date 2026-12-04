@@ -1,0 +1,14 @@
+{
+  "$schema": "https://context7.com/schema/context7.json",
+  "projectTitle": "VeriMath",
+  "description": "Exact mathematical answer verification with explicit abstentions for evaluation and training.",
+  "folders": [
+    "docs"
+  ],
+  "excludeFiles": [
+    "state.md",
+    "release.md",
+    "repository-audit.md",
+    "adoption.md"
+  ]
+}

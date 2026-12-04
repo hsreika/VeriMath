@@ -42,9 +42,9 @@ def inspect_archive(path):
         notebook = archive.extractfile(f"{root}/examples/quickstart.ipynb").read().decode("utf-8")
         metadata = BytesParser().parsebytes(archive.extractfile(f"{root}/PKG-INFO").read())
         description = metadata.get_payload(decode=True).decode("utf-8")
-        install = f"python -m pip install verimath=={metadata['Version']}"
+        install = "python -m pip install verimath"
         if install not in description.splitlines():
-            raise ValueError("PyPI quick start must install the version in PKG-INFO")
+            raise ValueError("PyPI quick start must install the public package")
         for href in re.findall(r"\]\(([^\s)]+)\)", description):
             if not href.startswith(("#", "https://")):
                 raise ValueError(f"PyPI description links outside its page using a relative URL: {href}")

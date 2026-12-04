@@ -6,6 +6,8 @@ async function findDocs() {
   const query = search.value.trim().toLowerCase();
   results.replaceChildren();
   results.hidden = !query;
+  const status = document.querySelector("#search-status");
+  status.textContent = "";
   if (!query) return;
   try {
     index ??= fetch(base + "search.json").then((response) => {
@@ -34,9 +36,12 @@ async function findDocs() {
       item.append(link);
       results.append(item);
     }
-    if (!hits.length) results.textContent = "No matching documentation.";
+    status.textContent = hits.length ? hits.length + " results. Use Tab to follow a link." : "No matching documentation.";
+    if (!hits.length) results.textContent = status.textContent;
   } catch {
     index = undefined;
+    if (search.value.trim().toLowerCase() !== query) return;
+    status.textContent = "Search is unavailable.";
     results.textContent = "Search is unavailable. Use the guide links below.";
   }
 }

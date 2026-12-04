@@ -2,7 +2,7 @@
 
 The standalone download includes `answers.jsonl`. Run `./verimath batch --completion answers.jsonl` from the extracted folder, or `.\verimath.exe batch --completion answers.jsonl` on Windows. [Get the standalone CLI](rust.md#run-the-standalone-cli)
 
-Install the RC58 wheel and download the example file into your working directory. From a repository checkout, the same file is at `examples/answers.jsonl`. The standalone Rust executable accepts the same arguments. [Installation](../README.md#get-your-first-verdict) · [Download the example](https://github.com/hsreika/VeriMath/releases/download/v0.1.0-rc.58/answers.jsonl)
+Install the stable Python package and download the example file into your working directory. From a repository checkout, the same file is at `examples/answers.jsonl`. The standalone Rust executable accepts the same arguments. [Installation](../README.md#get-your-first-verdict) · [Download the example](https://raw.githubusercontent.com/hsreika/VeriMath/v0.1.0/examples/answers.jsonl)
 
 ~~~sh
 python -m verimath batch --completion answers.jsonl > verdicts.jsonl
@@ -20,15 +20,15 @@ Supply one UTF-8 JSON object per line. The file is optional. With no file, or wi
 
 | Field | Meaning |
 | --- | --- |
-| `expected` | Required answer key. Supply a string, or in RC49 an array of 1–64 strings if any one key is acceptable. Each key uses the rubric's reference parser. |
+| `expected` | Required answer key. Supply a string, or an array of 1–64 strings if any one key is acceptable. Each key uses the rubric's reference parser. |
 | `actual` | Required string. Use JSON escapes for line breaks inside a model completion. |
 | `id` | Optional string or integer from −2⁶³ through 2⁶⁴−1. Missing or null IDs are omitted from the output. |
 | `extraction` | Optional string. Selects `strict`, `completion`, `final_line` or `gsm8k` for this row. The command defaults to strict. |
 | `completion` | Optional boolean. Selects completion or strict mode. Supply only one extraction option per row. |
 | `variable` | One lowercase ASCII letter for a real variable. The default math domain uses `x`. |
-| `answer_type` | Selects `auto`, `count` (RC50), `interval`, `mixed_number` (RC34), `ratio`, `tuple` or `set` for a mathematical question. |
-| `abs_tol` | Maximum absolute error as a decimal string. RC20 supports exact submissions containing π and square roots. |
-| `unit` | Unit of the key and bare numbers, such as `min` or `cm`. RC22 accepts `percent` and `ratio`. RC43 adds `deg` and `rad` for angles. |
+| `answer_type` | Selects `auto`, `count`, `interval`, `mixed_number`, `ratio`, `tuple` or `set` for a mathematical question. |
+| `abs_tol` | Maximum absolute error as a decimal string. The verifier supports exact submissions containing π and square roots. |
+| `unit` | Unit of the key and bare numbers, such as `min` or `cm`. The verifier accepts `percent` and `ratio`. Use `deg` and `rad` for angles. |
 | `require_unit` | Set to `true` to require a unit on the submitted value. |
 | `choices` | Two or more distinct uppercase ASCII letters from the question's allowed labels, such as `"ABCD"`. |
 
@@ -53,7 +53,7 @@ For a mixed worksheet, declare the question's type in each input record. With `p
 
 ### Grading several accepted answers
 
-In RC49 a row can use `"expected":["22","94"]` for a question with two valid surface areas. Each graded array row includes a one-based `reference_index`. With `"unit":"cm²"`, a submission of `"0.0094 m²"` matches key 2. Use a single set-valued key with `"answer_type":"set"` when the submission must contain every member.
+A row can use `"expected":["22","94"]` for a question with two valid surface areas. Each graded array row includes a one-based `reference_index`. With `"unit":"cm²"`, a submission of `"0.0094 m²"` matches key 2. Use a single set-valued key with `"answer_type":"set"` when the submission must contain every member.
 
 ~~~sh
 python -m verimath batch examples/alternative-keys.jsonl
@@ -79,7 +79,7 @@ jq -c 'select(.error or (.result.status != "equivalent" and .result.status != "n
 
 After consuming the input, the CLI writes the row count, invalid-record count and status counts to stderr. Exit **0** means the run completed with ordinary decisions or abstentions. Exit **2** flags malformed records, resource exhaustion, cancellation, timeout, engine failure or an I/O error. Inspect the row results even after an exit of 2. On a file or pipe failure, an error message can replace the final summary. Single-pair mode still returns **1** for a mathematical mismatch.
 
-For a quantity whose key uses a schoolbook mixed number, RC35 accepts `python -m verimath --answer-type mixed_number --unit h "1 3/4" "105 min"`. In a JSONL file, put `"answer_type":"mixed_number"` and `"unit":"h"` on the same row. Mixed-number notation can also supplement an inherited unit, or an inherited mixed-number rubric can take a row-specific unit. To select ordinary quantity notation on one row of a mixed-number run, give that row its unit and `"answer_type":"auto"`. [Python examples](python.md#mixed-numbers-with-units-or-a-tolerance)
+For a quantity whose key uses a schoolbook mixed number, use `python -m verimath --answer-type mixed_number --unit h "1 3/4" "105 min"`. In a JSONL file, put `"answer_type":"mixed_number"` and `"unit":"h"` on the same row. Mixed-number notation can also supplement an inherited unit, or an inherited mixed-number rubric can take a row-specific unit. To select ordinary quantity notation on one row of a mixed-number run, give that row its unit and `"answer_type":"auto"`. [Python examples](python.md#mixed-numbers-with-units-or-a-tolerance)
 
 ## Grading with multiple workers
 
@@ -95,7 +95,7 @@ Higher counts use more memory for worker threads and grading caches. Short input
 
 ## Review a batch
 
-On RC26 or newer, add `--review` to produce a ranked report while writing the ordinary verdict file. Use the same grading options you would use for the full dataset.
+Add `--review` to produce a ranked report while writing the ordinary verdict file. Use the same grading options you would use for the full dataset.
 
 ~~~sh
 python -m verimath batch --completion --review answers.jsonl > verdicts.jsonl 2> review.json
@@ -113,7 +113,7 @@ Follow the example with `python -m verimath explain --completion --line 4 answer
 
 ## Check a grader against reviewed answers
 
-Use `check-labels` (available since RC40) before assigning rewards with a new key or rubric. Give it ordinary batch rows with one additional boolean, `is_correct`. A reviewer or an independent calculation supplies that label by deciding whether the submitted answer deserves credit for the question. Include both correct answers and plausible wrong answers.
+Use `check-labels` before assigning rewards with a new key or rubric. Give it ordinary batch rows with one additional boolean, `is_correct`. A reviewer or an independent calculation supplies that label by deciding whether the submitted answer deserves credit for the question. Include both correct answers and plausible wrong answers.
 
 For example, a question starts with a population of 6 billion. If its key mistakenly starts at 60, the checker can flag both a good answer that loses credit and a wrong answer that earns it. The example also includes a rounded probability key. [Four reviewed rows](../examples/reviewed-answers.jsonl)
 
@@ -139,7 +139,7 @@ Try `python -m verimath check-labels examples/openr1-key-echoes.jsonl` to see th
 
 ### Expecting human review
 
-Since RC58, use `expected_decision` when the rubric sometimes calls for a person to review the answer. For example, a student submitted “2” on a question requiring a length and its unit.
+Use `expected_decision` when the rubric sometimes calls for a person to review the answer. For example, a student submitted “2” on a question requiring a length and its unit.
 
 ~~~json
 {"expected":"2","actual":"2","unit":"m","require_unit":true,"expected_decision":"review"}

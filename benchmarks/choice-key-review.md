@@ -4,13 +4,13 @@ Two copies of an AQuA rectangle question both name **B** as the answer. In one c
 
 ## Run the review
 
-With uv and local Parquet files, run the example from any directory. The script requests Python 3.11+, pins Polars 2.2.0 and installs VeriMath from the public RC33 GitHub release. [Example script](../examples/review_choice_keys.py) · [AQuA input files](https://huggingface.co/datasets/deepmind/aqua_rat/tree/33301c6a050c96af81f63cad5562cb5363e88971/raw)
+With uv and local Parquet files, run the example from any directory. The script requests Python 3.11+, pins Polars 2.2.0 and pins VeriMath 0.1.0 from PyPI for reproducibility. [Example script](../examples/review_choice_keys.py) · [AQuA input files](https://huggingface.co/datasets/deepmind/aqua_rat/tree/33301c6a050c96af81f63cad5562cb5363e88971/raw)
 
 ~~~sh
 uv run https://raw.githubusercontent.com/hsreika/VeriMath/main/examples/review_choice_keys.py train.parquet validation.parquet test.parquet > findings.jsonl
 ~~~
 
-From a checkout, replace the URL with `examples/review_choice_keys.py`. To use an existing Python environment, install the public wheel and `polars==2.2.0`, then run the local script with `python`. [Public installation](../README.md#get-your-first-verdict) · [How uv selects a package source](https://docs.astral.sh/uv/concepts/indexes/#flat-indexes)
+From a checkout, replace the URL with `examples/review_choice_keys.py`. To use an existing Python environment, install the public wheel and `polars==2.2.0`, then run the local script with `python`. [Public installation](../README.md#get-your-first-verdict) · [How uv runs a script](https://docs.astral.sh/uv/guides/scripts/)
 
 Use string columns named `question` and `correct`, with `options` a list of labelled strings such as `["A)20 cm", "B)40 cm"]`. A label is a unique uppercase ASCII letter followed by `)`, `.` or `:`. A question can have 2–26 labels. The optional `rationale` column holds the original response. The review groups identical question text and identical collections of option texts, including multiplicity. It strips option labels and surrounding whitespace before comparing the text selected by each key.
 
@@ -20,7 +20,7 @@ Equivalent wording or numbers can still produce different text. Conversely, posi
 
 ## Full AQuA scan
 
-The three pinned files contain 97,975 rows. We found 222 repeated question-and-option groups covering 474 rows. Nine groups, all in the training split, selected different texts across their copies. They contained 20 rows. No group under this exact matching rule spanned two splits. [Dataset card and license](https://huggingface.co/datasets/deepmind/aqua_rat) · [Results with source hashes and row-by-row review](choice-key-review-results.json)
+The three pinned files contain 97,975 rows. We found 222 repeated question-and-option groups covering 474 rows. Nine groups, all in the training split, selected different texts across their copies. They contained 20 rows. No group under this exact matching rule spanned two splits. [Dataset card and license](https://huggingface.co/datasets/deepmind/aqua_rat) · [Stable scan, source hashes and row-by-row review](choice-key-review-v010.json)
 
 | Method | Groups flagged | Groups with different selected text | Such groups missed |
 | --- | ---: | ---: | ---: |
@@ -46,7 +46,7 @@ An independent Python index read all files with PyArrow and reproduced every fla
 
 We resolved 18 rows in eight groups. Eight source keys selected the wrong option under the stated readings. We used a separate set of reviewed keys to test grading and preserved the original files.
 
-| RC42 decisions | Under source keys | Under reviewed keys |
+| Stable v0.1.0 decisions | Under source keys | Under reviewed keys |
 | --- | ---: | ---: |
 | Wrong selections given credit, across all 90 legal single-letter controls | 8 | 0 |
 | Correct selections denied credit, across those controls | 8 | 0 |
@@ -54,16 +54,16 @@ We resolved 18 rows in eight groups. Eight source keys selected the wrong option
 | Correct original rationales given credit | 5 | 5 |
 | Original rationales sent to review | 9 | 9 |
 
-With the reviewed keys, RC42 correctly rejected all three previously rewarded original responses. One more rationale ended in a distance without a final letter and was excluded from the 17. These are targeted cases selected because the keys disagreed. They do not estimate the frequency of wrong keys in AQuA. [Label-check command](../docs/cli.md#check-a-grader-against-reviewed-answers)
+With the reviewed keys, v0.1.0 correctly rejected all three previously rewarded original responses. One more rationale ended in a distance without a final letter and was excluded from the 17. These are targeted cases selected because the keys disagreed. They do not estimate the frequency of wrong keys in AQuA. [Label-check command](../docs/cli.md#check-a-grader-against-reviewed-answers)
 
 ## Timing and reproduction
 
-The three-file review took **146.66 ms median** and **215.28 ms p95** in an initialized Python process. Each call reopened the original files, validated their keys, formed the repeated groups, graded the flagged rationales and returned the findings in memory. Python startup, imports, JSON serialization, the independent index and the mathematical checks were outside the timer. We used one warm-up and eleven measured runs with a warm filesystem cache. p95 is the largest of those eleven samples. The host was Windows 11 x64 on an AMD Ryzen 7 7840HS with CPython 3.12.16, Polars 2.2.0, PyArrow 26.0.1 and the public RC33 wheel.
+The three-file review took **172.86 ms median** and **223.74 ms p95** in an initialized Python process. Each call reopened the original files, validated their keys, formed the repeated groups, graded the flagged rationales and returned the findings in memory. Python startup, imports, JSON serialization, the independent index and the mathematical checks were outside the timer. We used one warm-up and eleven measured runs with a warm filesystem cache. p95 is the largest of those eleven samples. The host was Windows 11 x64 on an AMD Ryzen 7 7840HS with CPython 3.12.16, Polars 2.2.0, PyArrow 26.0.1 and the public v0.1.0 wheel.
 
-To reproduce the study, install PyArrow 26.0.1 in the review environment. Supply a Python environment with RC42 for the `check-labels` replay. Use the files from the pinned raw split in train, validation, test order. The driver checks all three input hashes before grading.
+To reproduce the study, install PyArrow 26.0.1 in the review environment. Use the same v0.1.0 Python environment for the `check-labels` replay. Use the files from the pinned raw split in train, validation, test order. The driver checks all three input hashes before grading.
 
 ~~~sh
-python benchmarks/choice_key_review.py train.parquet validation.parquet test.parquet --check-labels-python path/to/rc42/python --output results.json
+python benchmarks/choice_key_review.py train.parquet validation.parquet test.parquet --check-labels-python path/to/stable/python --output results.json
 ~~~
 
-[Benchmark driver](choice_key_review.py) · [Raw measurements](choice-key-review-results.json) · [Recorded run](../examples/choice-key-review.cast)
+[Benchmark driver](choice_key_review.py) · [Stable measurements](choice-key-review-v010.json) · [Original RC33 scan and RC42 controls](choice-key-review-results.json) · [Recorded run](../examples/choice-key-review.cast)

@@ -2,17 +2,15 @@
 
 Use `grade_dataset` to compare submissions with a single key or several accepted answers. You can apply a common rule or select trusted columns that describe each question's rule. The result keeps row order, identifiers, source columns and the dataset's display format.
 
-Install the RC59 Python package from PyPI with its Datasets dependency.
+Install the stable Python package from PyPI with its Datasets dependency.
 
 ~~~sh
-python -m pip install "verimath[datasets]==0.1.0"
+python -m pip install "verimath[datasets]"
 ~~~
-
-If you have a project pinned to RC33, install `datasets==5.2.0` and save the standalone adapter beside your script. Change the import below to `from hf_datasets import grade_dataset`. [Download the RC33-compatible adapter](https://raw.githubusercontent.com/hsreika/VeriMath/v0.1.0-rc.54/python/verimath/hf_datasets.py)
 
 ## Grade a split with per-question rules
 
-Two questions can have the same numeric answer while only one asks the student to include a unit. With RC59 installed, run the example below. For an existing RC58 project, save the standalone adapter beside the script and use `from hf_datasets import grade_dataset`. [Download the standalone adapter for RC58](https://raw.githubusercontent.com/hsreika/VeriMath/3602120d4d29b5440754516f8feaabd788867f82/python/verimath/hf_datasets.py)
+Two questions can have the same numeric answer while only one asks the student to include a unit.
 
 ~~~python
 from datasets import Dataset

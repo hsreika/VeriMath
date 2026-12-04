@@ -50,7 +50,7 @@ def trial(work, sums, sample, links, version, cases, *, public):
     install_block, = re.findall(r"^~~~sh\n(python -m pip install [^\n]+\n[^\n]+)\n~~~$", readme, re.M)
     documented_install, grade = map(shlex.split, install_block.splitlines())
     if public:
-        assert documented_install == ["python", "-m", "pip", "install", f"verimath=={version}"]
+        assert documented_install == ["python", "-m", "pip", "install", "verimath"]
     assert grade[:3] == ["python", "-m", "verimath"]
     expected_output = json.loads(re.search(r"^~~~json\n(.+?)\n~~~$", readme, re.M | re.S)[1])
     env = work / "env"

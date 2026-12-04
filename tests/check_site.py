@@ -3,6 +3,7 @@ import argparse
 import json
 from pathlib import Path
 from urllib.parse import urljoin
+from xml.etree import ElementTree
 
 from playwright.sync_api import expect, sync_playwright
 from check_browser import serve_module
@@ -34,6 +35,18 @@ def check(origin, *, video=None):
             errors = []
             page.on("pageerror", lambda err: errors.append(str(err)))
             page.goto(urljoin(origin, "index.html"))
+            canonical = "https://hsreika.github.io/VeriMath/"
+            expect(page.locator('link[rel="canonical"]')).to_have_attribute("href", canonical)
+            sitemap = context.request.get(urljoin(origin, "sitemap.xml"))
+            assert sitemap.ok
+            urls = [loc.text for loc in ElementTree.fromstring(sitemap.body()).iterfind(".//{*}loc")]
+            assert len(urls) == len(set(urls)) and canonical in urls and canonical + "docs/compat.html" in urls
+            preview = context.request.get(urljoin(origin, "social-preview.png"))
+            assert preview.ok and preview.body().startswith(b"\x89PNG")
+            page.keyboard.press("Tab")
+            expect(page.get_by_role("link", name="Skip to content")).to_be_focused()
+            page.keyboard.press("Enter")
+            expect(page.locator("main")).to_be_focused()
             expect(page.get_by_role("heading", level=1)).to_contain_text("Grade mathematical answers")
             output = page.locator("output")
             expect(output).to_contain_text("Different")
@@ -54,8 +67,16 @@ def check(origin, *, video=None):
                 page.wait_for_timeout(1000)
             search = page.get_by_role("searchbox")
             search.fill("math-verify")
+            expect(page.locator("#search-status")).to_contain_text("results")
+            search.press("ArrowDown")
+            expect(page.locator("#hits a").first).to_be_focused()
+            page.keyboard.press("Escape")
+            expect(search).to_be_focused()
+            search.fill("math-verify")
             page.locator("#hits").get_by_role("link", name="Migrate a Math-Verify reward function").click()
             expect(page.locator("article h1")).to_contain_text("Migrate")
+            expect(page.locator('meta[property="og:url"]')).to_have_attribute("content", canonical + "docs/compat.html")
+            expect(page.locator('a[aria-current="page"]')).to_have_text("Math-Verify migration")
             if video:
                 page.wait_for_timeout(1200)
             page.get_by_role("link", name="Playground", exact=True).click()
