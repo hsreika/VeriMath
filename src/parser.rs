@@ -1,3 +1,4 @@
+mod affine;
 pub(crate) mod binary;
 mod collection;
 pub(crate) mod definition;
@@ -1607,7 +1608,23 @@ pub(crate) fn parse(
     } else {
         answer_type
     };
-    let mut tokens = lex(&text, offset, variable, syntax, domain, budget)?;
+    let mut tokens = match lex(&text, offset, variable, syntax, domain, budget) {
+        Ok(tokens) => tokens,
+        Err(fault)
+            if fault.status == Status::UnsupportedExpression
+                && matches!(domain, Domain::Math('x', AnswerType::Auto))
+                && !listed_set
+                && suffix.found.is_none()
+                && let Some(at) = fault.offset.and_then(|p| p.checked_sub(offset))
+                && let Some(name) = affine::parameter(s, at) =>
+        {
+            if mode != Extraction::Strict {
+                crate::extraction::check_affine_expression(input, s, domain, name)?;
+            }
+            return affine::parse(input, s, offset, name, budget);
+        }
+        Err(fault) => return Err(fault),
+    };
     // In an ungrouped trigonometric call the final degree mark belongs to
     // its numeric argument, even when it is also the end of the answer.
     if let Some(len) = suffix.attached_degree_mark_len(offset + s.len())

@@ -198,7 +198,7 @@ def check_module(browser, origin):
         ))""", declarations)
         for row, result in zip(declarations, results, strict=True):
             assert result == [row["completion"], row["final_line"]], row["id"]
-        rows = [json.loads(line) for name in ("grading-rubrics.jsonl", "greek-variables.jsonl", "assignments.jsonl", "rational-functions.jsonl", "multivariate.jsonl", "complex.jsonl", "logarithms.jsonl", "finite-set-operations.jsonl", "boxed-operands.jsonl", "inverse-trig.jsonl", "periodic.jsonl", "marked-angles.jsonl", "tuple-sets.jsonl", "choice-conclusions.jsonl", "listed-sets.jsonl", "polynomial-definitions.jsonl", "binary-answers.jsonl", "cartesian-lines.jsonl", "marked-percentages.jsonl")
+        rows = [json.loads(line) for name in ("grading-rubrics.jsonl", "greek-variables.jsonl", "assignments.jsonl", "rational-functions.jsonl", "multivariate.jsonl", "complex.jsonl", "logarithms.jsonl", "finite-set-operations.jsonl", "boxed-operands.jsonl", "inverse-trig.jsonl", "periodic.jsonl", "marked-angles.jsonl", "tuple-sets.jsonl", "choice-conclusions.jsonl", "listed-sets.jsonl", "polynomial-definitions.jsonl", "binary-answers.jsonl", "cartesian-lines.jsonl", "marked-percentages.jsonl", "named-affine.jsonl")
                 for line in (ROOT / "examples" / name).read_text(encoding="utf-8").splitlines()]
         page.route(origin + "/rubric-verdict.mjs", lambda route: route.fulfill(
             path=ROOT / "tests/rubric-verdict.mjs", content_type="text/javascript"))

@@ -192,6 +192,7 @@ impl Default for Config {
 #[derive(Debug, PartialEq, Eq)]
 enum Value {
     Scalar(Poly),
+    NamedAffine(char, Poly),
     Percentage(tolerance::Magnitude),
     Binary(parser::binary::Family, bool),
     Definition(parser::definition::Output, Poly),
@@ -589,6 +590,14 @@ fn compare(a: &Value, b: &Value, domain: &Domain, budget: &mut Budget) -> Verdic
         (Value::Binary(..), _) | (_, Value::Binary(..)) => Verdict::new(
             Status::Inconclusive,
             "expected two yes/no answers or two truth values",
+        ),
+        (Value::NamedAffine(a, p), Value::NamedAffine(b, q)) if a == b && p == q => Verdict::new(
+            Status::Equivalent,
+            "identical affine expressions in the same symbol",
+        ),
+        (Value::NamedAffine(..), _) | (_, Value::NamedAffine(..)) => Verdict::new(
+            Status::Inconclusive,
+            "no identical affine expression in the same named parameter",
         ),
         (Value::Definition(f, p), Value::Definition(g, q)) if f == g => {
             if p == q {
@@ -1175,7 +1184,7 @@ impl Prepared {
             Value::Choice(_) | Value::Binary(..) | Value::Rational(_) => 1,
             Value::Ratio(parts) => parts.len(),
             Value::Quantity { magnitude, .. } | Value::Percentage(magnitude) => magnitude.size(),
-            Value::Scalar(p) | Value::Definition(_, p) => p.0.len(),
+            Value::Scalar(p) | Value::NamedAffine(_, p) | Value::Definition(_, p) => p.0.len(),
             Value::Log(p) => p.size(),
             Value::Angle(a) => a.size(),
             Value::Periodic(p) => p.size(),

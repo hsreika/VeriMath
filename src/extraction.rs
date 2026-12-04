@@ -1,3 +1,5 @@
+mod affine;
+pub(crate) use affine::check_affine_expression;
 mod approximation;
 mod cartesian;
 pub(crate) use cartesian::check_cartesian_line;
