@@ -110,6 +110,8 @@ python benchmarks/fourth_roots.py --baseline-python /path/to/stable/python --sha
 
 ## Signed cube roots and rational powers
 
+Across all OpenR1 generations, the development engine made 578 additional decisions relative to v0.1.1. The full comparison includes earlier radical changes and an independent calculation for every newly decided response. [Milestone results and reproduction](radical-milestone.md)
+
 The development grader accepts `cbrt(-16/27) = -2*cbrt(2)/3` and `(-8)^(-1/3) = -1/2` as pairs of equal scalars. The exponent convention uses reduced fractions over the real numbers. A nearby decimal receives a mismatch under exact grading, and a negative power of zero requires review. [CLI recording](../examples/cube-roots.cast) · [Grammar and limits](../docs/semantics.md#real-cube-roots-and-rational-powers-on-the-v02-development-branch)
 
 ### Controlled comparisons

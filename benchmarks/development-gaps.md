@@ -49,7 +49,7 @@ The existing [angle-unit benchmark](angle-units.md) covers unit conversions. Cal
 
 The development data makes explicit variable declarations and structured answers priorities. A declared variable list lets multivariate polynomial tests compare exact coefficient maps. Rational functions additionally need to retain excluded inputs through cancellation. Shared real-domain and unit declarations can then support scientific quantities, inequalities and selected function identities. Modular arithmetic and exact matrix operations can advance independently when a dataset or integration supplies an explicit rubric. Calculus verification needs a declared variable and domain, with constants of integration or singular points accounted for as applicable.
 
-During implementation, run the affected tests against equal and unequal answers, an out-of-scope or undefined input, and a resource or extraction edge case. Run a small development sample if a change targets a recurring notation. Use the full cross-language suite and full OpenR1 comparison at milestone boundaries and before release. Reserve held-out data for evaluating frozen changes. [Exact-angle milestone](trig.md)
+During implementation, run the affected tests against equal and unequal answers, an out-of-scope or undefined input, and a resource or extraction edge case. Run a small development sample if a change targets a recurring notation. Use the full cross-language suite and full OpenR1 comparison at milestone boundaries and before release. Reserve held-out data for evaluating frozen changes. [Exact-angle milestone](trig.md) · [Full radical milestone](radical-milestone.md)
 
 ## Reproduce
 
