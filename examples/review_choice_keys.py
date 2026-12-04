@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.11"
-# dependencies = ["polars==2.2.0", "verimath==0.1.0"]
+# dependencies = ["polars==2.2.0", "verimath==0.1.1"]
 # ///
 """Find repeated multiple-choice questions whose keys select different option text."""
 import argparse

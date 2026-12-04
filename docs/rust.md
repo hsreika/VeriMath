@@ -1,6 +1,6 @@
 # Use VeriMath from Rust
 
-The Rust library grades on CPU and supports the same prepared keys, ordered batches and source diagnostics as the Python package. From your application directory, add the crate and commit the resulting `Cargo.lock`. For the CLI, run `cargo install verimath --locked`. [crates.io package](https://docs.rs/verimath/0.1.0/verimath/) · [Standalone CLI downloads](#run-the-standalone-cli)
+The Rust library grades on CPU and supports the same prepared keys, ordered batches and source diagnostics as the Python package. From your application directory, add the crate and commit the resulting `Cargo.lock`. For the CLI, run `cargo install verimath --locked`. [Crate documentation](https://docs.rs/verimath/0.1.1/verimath/) · [Standalone CLI downloads](#run-the-standalone-cli)
 
 ~~~sh
 cargo add verimath --no-default-features
@@ -44,19 +44,19 @@ Use `cargo doc -p verimath --open` in your application to browse the API locally
 
 ## Run the standalone CLI
 
-The native download contains the `verimath` executable, a four-question dataset and the license notices. It runs without a Rust toolchain or Python installation. Download the archive for your machine below. The release also provides SHA-256 checksums and a build manifest. [Release files](https://github.com/hsreika/VeriMath/releases/tag/v0.1.0)
+The native download contains the `verimath` executable, a four-question dataset and the license notices. It runs without a Rust toolchain or Python installation. Download the archive for your machine below. The release also provides SHA-256 checksums and a build manifest. [Release files](https://github.com/hsreika/VeriMath/releases/tag/v0.1.1)
 
-| Machine | v0.1.0 archive |
+| Machine | v0.1.1 archive |
 | --- | --- |
-| Windows x64 | [verimath-cli-0.1.0-windows-x86_64.zip](https://github.com/hsreika/VeriMath/releases/download/v0.1.0/verimath-cli-0.1.0-windows-x86_64.zip) |
-| Apple Silicon Mac | [verimath-cli-0.1.0-macos-arm64.tar.gz](https://github.com/hsreika/VeriMath/releases/download/v0.1.0/verimath-cli-0.1.0-macos-arm64.tar.gz) |
-| Linux x86-64, glibc 2.17+ | [verimath-cli-0.1.0-linux-x86_64.tar.gz](https://github.com/hsreika/VeriMath/releases/download/v0.1.0/verimath-cli-0.1.0-linux-x86_64.tar.gz) |
-| Linux ARM64, glibc 2.17+ | [verimath-cli-0.1.0-linux-arm64.tar.gz](https://github.com/hsreika/VeriMath/releases/download/v0.1.0/verimath-cli-0.1.0-linux-arm64.tar.gz) |
+| Windows x64 | [verimath-cli-0.1.1-windows-x86_64.zip](https://github.com/hsreika/VeriMath/releases/download/v0.1.1/verimath-cli-0.1.1-windows-x86_64.zip) |
+| Apple Silicon Mac | [verimath-cli-0.1.1-macos-arm64.tar.gz](https://github.com/hsreika/VeriMath/releases/download/v0.1.1/verimath-cli-0.1.1-macos-arm64.tar.gz) |
+| Linux x86-64, glibc 2.17+ | [verimath-cli-0.1.1-linux-x86_64.tar.gz](https://github.com/hsreika/VeriMath/releases/download/v0.1.1/verimath-cli-0.1.1-linux-x86_64.tar.gz) |
+| Linux ARM64, glibc 2.17+ | [verimath-cli-0.1.1-linux-arm64.tar.gz](https://github.com/hsreika/VeriMath/releases/download/v0.1.1/verimath-cli-0.1.1-linux-arm64.tar.gz) |
 
 In PowerShell, open the folder containing the download and run the following commands.
 
 ~~~powershell
-Expand-Archive .\verimath-cli-0.1.0-windows-x86_64.zip -DestinationPath .\verimath-cli
+Expand-Archive .\verimath-cli-0.1.1-windows-x86_64.zip -DestinationPath .\verimath-cli
 cd .\verimath-cli
 .\verimath.exe "1/2" ".5"
 .\verimath.exe batch --completion answers.jsonl

@@ -6,6 +6,8 @@ VeriMath v0.1.0 brings the same exact mathematical grading engine to Python, Rus
 
 The mobile walkthrough grades a difference, a match and an unsupported expression, then finds the migration guide in documentation search. [Play the walkthrough](https://raw.githubusercontent.com/hsreika/VeriMath/3624b99885f6f943c2e79d90108fee521429bd9b/examples/stable-playground.mp4)
 
+The v0.1.1 patch sends a response such as `2 \cdot\, \boxed{3}` to review when only the factor is boxed. All 20 OpenR1 shard verdict fingerprints matched v0.1.0 on replay. [Patch downloads](https://github.com/hsreika/VeriMath/releases/tag/v0.1.1) · [Controls and recording](../benchmarks/extraction.md#when-a-box-marks-only-one-factor)
+
 ## Proposed OpenR1 and TRL integration
 
 Offer a selectable exact-grading reward function that accepts the existing `solution` and conversational `completions` columns. Expose the decided fraction alongside reward, and preserve `None` for undecided math. Surface operational failures during evaluation. Compare both backends on the held-out data and manually review disagreements before suggesting a reward-policy change. The proposal can be tried locally with `verimath.compat.accuracy_reward` and the existing native TRL adapter. [Migration example](compat.md) · [Trainer integration](python.md#using-trl)

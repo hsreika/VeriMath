@@ -56,12 +56,12 @@ Compare integers, fractions, finite decimals, square roots, univariate polynomia
 
 ## Benchmark evidence
 
-| Published v0.1.0 study | Result | What it measures |
+| Published study | Result | What it measures |
 | --- | --- | --- |
-| OpenR1, all 456,559 generations | 222,534 decisions (48.74%) | Coverage under the dataset grading rules. The other 234,025 went to review. |
-| GSM8K, 5,276 archived responses | 5,261 decisions agreed with supplied labels, 15 abstentions | Agreement with that archive's labels. |
-| AQuA, 97,975 rows | Nine groups contained conflicting keys across 20 rows | Literal consistency after resolving shuffled option labels to their texts. |
-| 128 repeated fraction and polynomial comparisons | Median 0.322 ms for VeriMath, 140.789 ms for Math-Verify 0.9.0 | Warm serial time on one Windows host. Both engines decided all 16 distinct pairs correctly. |
+| OpenR1 v0.1.0, all 456,559 generations | 222,534 decisions (48.74%) | Coverage under the dataset grading rules. The other 234,025 went to review. |
+| GSM8K v0.1.0, 5,276 archived responses | 5,261 decisions agreed with supplied labels, 15 abstentions | Agreement with that archive's labels. |
+| AQuA v0.1.1, 97,975 rows | Nine groups contained conflicting keys across 20 rows | Literal consistency after resolving shuffled option labels to their texts. |
+| 128 repeated fraction and polynomial comparisons | Median 0.322 ms for VeriMath v0.1.0, 140.789 ms for Math-Verify 0.9.0 | Warm serial time on one Windows host. Both engines decided all 16 distinct pairs correctly. |
 
 The full reports include pinned versions, source hashes, independent controls, false acceptances and rejections, tail latency and memory. [Stable comparison and reproduction commands](benchmarks/stable.md) · [AQuA audit](benchmarks/choice-key-review.md) · [Historical measurements](benchmarks/README.md#release-candidate-field-results)
 

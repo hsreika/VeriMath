@@ -27,8 +27,10 @@ On Windows x64, two packaging passes from a clean checkout at commit `e1eff69` w
 
 Coverage depends on the question and its rubric. Unseen paraphrases can overlap across evaluation partitions, and a normalized prompt split cannot establish independent mathematical truth. Automatic reward pipelines need explicit operational-failure policies. A second independent human review of natural disagreements and a multi-node, accelerator-backed veRL deployment are still open research tasks. [Current backlog](state.md#prioritized-backlog)
 
-## v0.1.1 maintenance preparation
+## v0.1.1 maintenance release
 
-The `release/0.1.x` branch carries the terminal-box extraction correction. Reproduce it with the [boxed-factor controls](../benchmarks/extraction.md#when-a-box-marks-only-one-factor). Metric-speed support belongs to the development branch. The public package and playground version is listed on the [installation page](install.md).
+[v0.1.1 and its artifact checksums](https://github.com/hsreika/VeriMath/releases/tag/v0.1.1) identify the tested maintenance commit. The `release/0.1.x` branch carries the terminal-box extraction correction. Reproduce it with the [boxed-factor controls](../benchmarks/extraction.md#when-a-box-marks-only-one-factor). Metric-speed support belongs to the development branch. The public package and playground version is listed on the [installation page](install.md).
 
 Stage maintenance artifacts with `--branch release/0.1.x` and the two successful push runs for the same full SHA. After approval, dispatch the registry workflow from that maintenance branch at its reviewed head. The workflow checks the version family, exact commit and both CI runs before any registry upload.
+
+For v0.1.1, GitHub Actions published the Python and Rust packages. npm required owner confirmation for the staged JavaScript tarball. A clean install from each registry matched the staged checksums. [Registry workflow run](https://github.com/hsreika/VeriMath/actions/runs/47253676965)

@@ -1,6 +1,6 @@
 # Migrate a Math-Verify reward function
 
-The v0.1.0 source includes `verimath.compat`. Use it where a pipeline still has the original reference and model response. Math-Verify 0.9.0 parses text into a list of symbolic expressions and fallback strings, then compares candidates. VeriMath grades the original pair under one bounded policy and retains source locations. [Upstream parser](https://github.com/huggingface/Math-Verify/blob/ba3d3aaff23b3f4cac7a14672b4f6e293d97c98b/src/math_verify/parser.py) · [Upstream comparison](https://github.com/huggingface/Math-Verify/blob/ba3d3aaff23b3f4cac7a14672b4f6e293d97c98b/src/math_verify/grader.py)
+The stable Python package includes `verimath.compat`. Use it where a pipeline still has the original reference and model response. Math-Verify 0.9.0 parses text into a list of symbolic expressions and fallback strings, then compares candidates. VeriMath grades the original pair under one bounded policy and retains source locations. [Upstream parser](https://github.com/huggingface/Math-Verify/blob/ba3d3aaff23b3f4cac7a14672b4f6e293d97c98b/src/math_verify/parser.py) · [Upstream comparison](https://github.com/huggingface/Math-Verify/blob/ba3d3aaff23b3f4cac7a14672b4f6e293d97c98b/src/math_verify/grader.py)
 
 ~~~python
 from verimath import compat

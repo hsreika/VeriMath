@@ -1,5 +1,7 @@
 # VeriMath v0.1.0 benchmark baseline
 
+The measurements below use v0.1.0. For v0.1.1 we reran the full OpenR1 evaluation. Each of the 20 shard verdict hashes and both partition summaries matched the baseline. The ten boxed-factor controls exercise the extraction change directly. The separate stable Polars replay reproduced the nine AQuA key conflicts. [v0.1.1 shard hashes and partition totals](openr1-v011-replay.json) · [Patch controls](extraction.md#when-a-box-marks-only-one-factor) · [Polars results](choice-key-review.md)
+
 ## OpenR1, all questions and generations
 
 The canonical `all/train` split contains **225,129 question rows and 456,559 generations**. The v0.1.0 engine decided 222,534 of them (48.74%). It returned 217,738 matches, 4,796 differences and 234,025 abstentions. Resource limits accounted for 1,150 abstentions. A match measures agreement with the supplied key under the configured rules. [Dataset card](https://huggingface.co/datasets/open-r1/OpenR1-Math-220k/tree/e4e141ec9dea9f8326f4d347be56105859b2bd68) · [Per-shard hashes and complete result](openr1-v010-baseline.json)

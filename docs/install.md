@@ -1,6 +1,6 @@
 # Install VeriMath in a Python project
 
-PyPI provides wheels for regular CPython 3.10+ and free-threaded CPython 3.14 and 3.15 on Windows x64, Apple Silicon macOS 11+, and Linux x86-64 or ARM64 with glibc 2.17+. Each wheel includes the Python library and command-line grader. [Stable files and checksums](https://pypi.org/project/verimath/0.1.0/#files) · [Build options](../README.md#choose-a-build)
+PyPI provides wheels for regular CPython 3.10+ and free-threaded CPython 3.14 and 3.15 on Windows x64, Apple Silicon macOS 11+, and Linux x86-64 or ARM64 with glibc 2.17+. Each wheel includes the Python library and command-line grader. [Stable files and checksums](https://pypi.org/project/verimath/#files) · [Build options](../README.md#choose-a-build)
 
 ## With pip
 

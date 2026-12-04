@@ -1,6 +1,6 @@
 # Check a math answer in your browser
 
-Download the v0.1.0 HTML checker and open it directly in your browser. It includes the grader and its licenses. Your inputs stay on the device, and you can use it offline. [Download the HTML checker](https://github.com/hsreika/VeriMath/releases/download/v0.1.0/verimath-checker.html)
+Download the v0.1.1 HTML checker and open it directly in your browser. It includes the grader and its licenses. Your inputs stay on the device, and you can use it offline. [Download the HTML checker](https://github.com/hsreika/VeriMath/releases/download/v0.1.1/verimath-checker.html)
 
 Choose **Angle conversion**. With degrees as the reference unit, the checker accepts `(pi/3) rad` for `60°`. Remove `rad` and choose **Check answer**. The verdict becomes **Needs review** because this question requires an explicit unit. Choose **View result JSON** to inspect the reason and diagnostic location. **Different** means the engine established a mismatch.
 
@@ -25,7 +25,7 @@ In the v0.1.0 checker, choose **An interval endpoint**. The answer key is `x < 2
 
 ## Use the grader in a web application
 
-Extract the v0.1.0 browser module into a directory your app serves. Keep `verimath.js` and `verimath_bg.wasm` together. The archive also includes TypeScript declarations and license notices. Serve the Wasm file as `application/wasm`. [Download the browser module](https://github.com/hsreika/VeriMath/releases/download/v0.1.0/verimath-browser-0.1.0.zip)
+Extract the v0.1.1 browser module into a directory your app serves. Keep `verimath.js` and `verimath_bg.wasm` together. The archive also includes TypeScript declarations and license notices. Serve the Wasm file as `application/wasm`. [Download the browser module](https://github.com/hsreika/VeriMath/releases/download/v0.1.1/verimath-browser-0.1.1.zip)
 
 In a browser module, initialize the engine once and reuse the grading function.
 

@@ -81,6 +81,15 @@ def check(origin, *, video=None):
                 page.wait_for_timeout(1200)
             page.get_by_role("link", name="Playground", exact=True).click()
             expect(page.locator("#verdict")).to_have_text("Equivalent")
+            page.get_by_label("Answer format").select_option("completion")
+            page.get_by_label("Answer key", exact=True).fill("3")
+            page.get_by_label("Submitted answer").fill(r"2 \cdot\, \boxed{3}")
+            page.get_by_role("button", name="Check answer").click()
+            expect(page.locator("#verdict")).to_have_text("Needs review")
+            page.get_by_label("Answer key", exact=True).fill("6")
+            page.get_by_label("Submitted answer").fill(r"\boxed{2 \cdot 3}")
+            page.get_by_role("button", name="Check answer").click()
+            expect(page.locator("#verdict")).to_have_text("Equivalent")
             assert not errors, errors
             if video:
                 page.wait_for_timeout(1000)
