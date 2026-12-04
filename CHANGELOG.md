@@ -1,10 +1,8 @@
 # Changelog
 
-## Unreleased
+## v0.1.1 maintenance
 
 - Completion grading now withholds a decision when TeX spacing hides an operator before a boxed factor. The diagnostic points to the box in the original response. [Example and full OpenR1 replay](benchmarks/extraction.md#when-a-box-marks-only-one-factor)
-
-- Grade speeds in a declared length per time unit, including exact conversions between metres per second and kilometres per hour. [Example](docs/python.md#grade-a-speed) · [Reviewed model responses](benchmarks/metric-speeds.md)
 
 ## v0.1.0 · 3 December 2026
 

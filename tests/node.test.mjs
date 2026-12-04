@@ -80,9 +80,6 @@ test("a reusable rubric keeps units, tolerance and answer types local to the que
     const volume = createVerifier({ unit: "L", requireUnit: true });
     assert.equal(volume("1", "1000 cm³").equivalent, true);
     assert.equal(volume("1", "1000 cm²").equivalent, false);
-    const speed = createVerifier({ unit: "km/h", requireUnit: true });
-    assert.equal(speed("72", "20 metres per second").equivalent, true);
-    assert.equal(speed("72", "72").equivalent, null);
     assert.equal(createVerifier({ unit: "m", absTol: ".01" })("1", "101 cm").equivalent, true);
     assert.equal(createVerifier({ absTol: ".01" })("1", "1.01001").equivalent, false);
     assert.equal(createVerifier({ answerType: "mixed_number", unit: "h" })("1 3/4", "105 min").equivalent, true);

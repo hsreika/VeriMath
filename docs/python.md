@@ -753,18 +753,3 @@ True
 ~~~
 
 The tolerance, if supplied, is also in the declared unit. With `unit="L"` and `abs_tol=".001"`, an error of exactly one cubic centimetre lies on the accepted boundary. [Volume definitions](semantics.md#physical-quantities) · [Original responses and recording](../benchmarks/metric-volume.md)
-
-## Features in the source build
-
-### Grade a speed
-
-When a question asks for a speed in kilometres per hour, declare `km/h`. A response in metres per second can earn credit through exact conversion. Set `require_unit=True` when the student must supply the label.
-
-~~~pycon
->>> from verimath import Verifier
->>> speed = Verifier(unit="km/h", require_unit=True).prepare("72")
->>> [speed.verify(text).equivalent for text in ("20 m/s", "19 m/s", "72")]
-[True, False, None]
-~~~
-
-This rubric is available from the source checkout after v0.1.0. [Reviewed travel questions and benchmark](../benchmarks/metric-speeds.md)

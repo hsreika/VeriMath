@@ -52,7 +52,7 @@ Strict mode accepts a complete raw answer, an entire math-delimited answer, or a
 
 Completion mode recognizes a leading `<think>…</think>` block and reads the final text following it. An unfinished leading block is inconclusive. The final text may be a strict answer, an explicitly declared answer on the last line, or prose containing one terminal box. A declaration or Markdown answer heading can also introduce the value on the following line. Multiple boxes are ambiguous. The suffix after the box may contain whitespace, one closing math delimiter and a sentence period. With a closing delimiter, the box must fill the math span. A recognized arithmetic or comparison operator directly before the box or its opening delimiter makes the answer inconclusive. For example, `Final: $2 \times \boxed{3}$.` abstains, while `Final: $\boxed{2 \times 3}$.` evaluates to 6. A trailing operation fails parsing. The extractor abstains on a prior answer declaration and on recognized English phrases that introduce the boxed value as rejected, uncertain, approximate or a bound. This heuristic relies on the producer using a terminal box to submit an answer. Arbitrarily worded or non-English prose can still be misread.
 
-In the source build after v0.1.0, the spacing commands `\,`, `\:`, `\;` and `\!` before a terminal box or its opening delimiter preserve the preceding mathematical context. In `2 \cdot\, \boxed{3}` the box marks only the second factor, so completion mode abstains. The same rule applies to a middle dot or fraction slash before the box. [Controls and recording](../benchmarks/extraction.md#when-a-box-marks-only-one-factor)
+In v0.1.1, the spacing commands `\,`, `\:`, `\;` and `\!` before a terminal box or its opening delimiter preserve the preceding mathematical context. In `2 \cdot\, \boxed{3}` the box marks only the second factor, so completion mode abstains. The same rule applies to a middle dot or fraction slash before the box. [Controls and recording](../benchmarks/extraction.md#when-a-box-marks-only-one-factor)
 
 Bold Markdown headings support `**Answer:**`, `**Final answer:**` and `**Correct answer:**`, case-insensitively. The colon can appear inside or directly after the bold text. A heading can also end without a colon. Put a single answer after the heading or on the next nonempty line. A box on the heading line must occupy the answer payload. An earlier filled heading counts as a declaration, including when the next declaration uses plain text. [Labelled cases and coverage](../benchmarks/markdown-answers.md)
 
@@ -183,7 +183,6 @@ Use a declared unit to grade a single supported numerical magnitude. A bare key 
 | --- | --- | --- |
 | Time | `ms`, `s`, `min`, `h`, `d` | 1 s = 1000 ms, 1 min = 60 s, 1 h = 60 min, 1 d = 24 h |
 | Length | `µm` or `μm`, `mm`, `cm`, `dm`, `m`, `km` | 1 mm = 1000 µm, 1 dm = 10 cm, 1 m = 100 cm, 1 km = 1000 m |
-| Speed (source build) | A supported length per supported time, such as `m/s`, `km/h` or `meters per second` | 1 m/s = 18/5 km/h |
 | Area | `µm²` or `μm²`, `mm²`, `cm²`, `dm²`, `m²`, `km²` | 1 cm² = 100 mm², 1 m² = 10,000 cm², 1 km² = 1,000,000 m² |
 | Mass | `mg`, `g`, `kg` | 1 g = 1000 mg, 1 kg = 1000 g |
 | Volume | `mL` or `ml`, `L` or `l`. The verifier also accepts `µm³` or `μm³`, `mm³`, `cm³`, `dm³`, `m³`, `km³` | 1 mL = 1 cm³, 1 L = 1 dm³ = 1000 mL, 1 m³ = 1000 L |
@@ -192,8 +191,6 @@ Use a declared unit to grade a single supported numerical magnitude. A bare key 
 Degree labels include `degree`, `degrees`, `^\circ` and `^{\circ}`. Radian labels include `radian` and `radians`. Conversion multiplies a degree value by π/180 or a radian value by 180/π, using exact constant arithmetic and the existing degree, coefficient and work budgets. Angle measures keep their sign and winding. A difference of 360° is one full turn. An absolute tolerance uses the configured angle unit. [NIST definition of the degree](https://www.nist.gov/pml/special-publication-330/sp-330-section-4) · [Examples](python.md#grading-angles)
 
 Lowercase singular and plural English names work, including *metre* and *litre* spellings. Unit symbols are case sensitive. [NIST metric prefixes](https://www.nist.gov/pml/owm/metric-si-prefixes) · [NIST units accepted for use with SI](https://www.nist.gov/pml/special-publication-330/sp-330-section-4)
-
-For a speed, the slash belongs to the suffix: `3/4 m/s` denotes three quarters of a metre per second. A single TeX unit label such as `\mathrm{km/h}` also works. Acceleration, pace, imperial units and general unit algebra are outside this grammar. [Examples and field evaluation](../benchmarks/metric-speeds.md)
 
 Area labels accept a supported metric length with `²`, `^2` or `^{2}`, or a name such as `square centimeters`. TeX may put the exponent after the unit command, as in `\mathrm{cm}^{2}`. Squaring the exact linear scale gives the conversion factor. With ordinary algebra and the variable `m`, `m^2` still denotes a polynomial. [NIST area units](https://www.nist.gov/pml/owm/metric-si/si-units-area)
 

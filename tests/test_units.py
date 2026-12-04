@@ -127,41 +127,6 @@ def test_metric_area_spelling_dimensions_and_offsets():
     assert Verifier(variable="m").verify("m^2", "m*m").equivalent is True
 
 
-def test_speed_scales_and_question_rubrics():
-    # Independent factors in metres and seconds. Compare all ordered pairs.
-    lengths = {"µm": Fraction(1, 10**6), "mm": Fraction(1, 1000), "cm": Fraction(1, 100),
-               "dm": Fraction(1, 10), "m": 1, "km": 1000}
-    times = {"ms": Fraction(1, 1000), "s": 1, "min": 60, "h": 3600, "d": 86400}
-    speeds = {f"{length}/{period}": Fraction(metres) / seconds
-              for length, metres in lengths.items() for period, seconds in times.items()}
-    for target, scale in speeds.items():
-        one = Verifier(unit=target, require_unit=True).prepare("1")
-        for source, other in speeds.items():
-            value = scale / other
-            assert one.verify(f"{value} {source}").equivalent is True
-            assert one.verify(f"{value + 1} {source}").equivalent is False
-
-    speed = Verifier(unit="kilometres per hour", completion=True, require_unit=True)
-    for text in ["10 m/s", "10 meters per second", "10m / s", r"$\boxed{10}\,\mathrm{m/s}$",
-                 r"Thus \(\boxed{36}\) kilometers per hour.", r"\(10\) \(\text{m/s}\)"]:
-        assert speed.verify("36", text).equivalent is True, text
-    assert speed.verify("36", "36").equivalent is None
-    for text in ["10 m/s²", "10 m/s/s", "10 kg/s", "10 m s", "10 mph", "10 m/s m/s",
-                 r"Do not submit \boxed{36} km/h.", r"2 * \boxed{18} km/h"]:
-        assert speed.verify("36", text).equivalent is None, text
-    wrong = "解答\n" + r"Final answer: \(\boxed{36}\) meters."
-    result = speed.verify("36", wrong)
-    assert (result.equivalent, result.side, result.offset) == (False, "actual", wrong.encode().index(b"meters"))
-    actual = Verifier(unit="s").verify("10", "10 meters per second")
-    assert (actual.equivalent, actual.offset) == (False, 3)
-    assert speed.verify("36 s", "36 km/h").status == "unsupported_expression"
-    assert Verifier(unit="m/s", bits=8).verify("1", "1 km/ms").status == "resource_limit_exceeded"
-    close = Verifier(unit="m/s", abs_tol="0.1").prepare("10")
-    assert close.verify("36.36 km/h").equivalent is True
-    assert close.verify("36.360001 km/h").equivalent is False
-    assert verify("36", "36 km/h").equivalent is None
-
-
 def test_cubic_units_in_model_answers():
     volume = Verifier(unit="litres", completion=True, require_unit=True).prepare("1")
     for answer in ["1 cubic decimetre", "1000 cm^3", "1000000 mm³",
