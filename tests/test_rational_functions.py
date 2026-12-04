@@ -71,3 +71,87 @@ def test_batch_extraction_and_cross_domain_preparation():
     assert [r.equivalent for r in results] == [False, True]
     assert results[0].witness == "θ = 0"
     assert grade.prepare("1").compare(Verifier().prepare("1")).equivalent is None
+
+
+def test_explicit_restrictions_against_real_zero_sets():
+    grade = Verifier(answer_type="rational_function")
+    x = sp.Symbol("x")
+    rng = random.Random(491)
+    for _ in range(32):
+        a, b, c = (rng.randint(-4, 4) for _ in range(3))
+        p = x**2 + a*x + b
+        q = x**2 + c
+        def expr(v):
+            return str(v.expand()).replace("**", "^")
+        key = f"1; {expr(p)} != 0"
+        # Restrictions conjoin. Both sides of a disequality must be defined.
+        actual = f"1; 1/({expr(p)}) != 0, {expr(q)} != 0"
+        same_domain = set(sp.Poly(q, x).real_roots()) <= set(sp.Poly(p, x).real_roots())
+        assert grade.verify(key, actual).equivalent is same_domain, (p, q)
+        assert grade.verify(actual, key).equivalent is same_domain
+        # Divide by the same polynomial to preserve its original holes.
+        assert grade.verify(key, f"({expr(p)})/({expr(p)})").equivalent is True
+
+
+@pytest.mark.parametrize(("key", "actual", "equal"), [
+    ("(x^2-1)/(x-1)", r"x+1,\quad x\ne 1", True),
+    ("x/x", r"1;\qquad (x+1)/x\neq 1", True),
+    ("x/x", "1; x!=0; x!=1", False),
+    ("x/x", "1; x!=1", False),
+    ("1", "1; x^4 != -1", True),
+    ("1", "1; x/x != 0", False),
+    ("1; x^2 != 2", "(x^4-4)/(x^4-4)", True),
+    ("x^3-x", "x(x-1)(x+1)", True),
+    ("-x*(x+1)^2", "-x(x+1)^2", True),
+    ("1, x!=0", "x(1/x)", True),
+    ("x*(x+1)", "x(x-1)", False),
+])
+def test_side_conditions_and_declared_variable_products(key, actual, equal):
+    g = Verifier(answer_type="rational_function")
+    assert g.prepare(key).compare(g.prepare(actual)).equivalent is equal
+
+
+@pytest.mark.parametrize("actual", ["1, x=x", "1, x>0", "1, x!=0, 1", "1, 2!=3",
+    "1, x!=x", "1, 1/(x-x)!=2", "1, x!=0 !=1", "1, y!=0",
+    "1, x!=", "1; x!=0;", "1/x(x-1)", "x\n(x+1)", "x(1,2)"])
+def test_unresolved_conditions_and_ambiguous_products(actual):
+    r = Verifier(answer_type="rational_function").verify("1", actual)
+    assert r.equivalent is None and r.side == "actual"
+
+
+def test_restriction_offsets_limits_and_extraction():
+    g = Verifier(answer_type="rational_function", variable="θ", completion=True)
+    answer = r"Final: \boxed{1, θ≠θ}."
+    r = g.verify("1", answer)
+    assert r.status == "inconclusive" and r.offset == len(answer.split("≠")[0].encode())
+    assert g.verify("θ/θ", r"Final: \boxed{1, \theta\ne 0}.").equivalent is True
+    assert g.verify("1", r"Final: \boxed{1}, θ≠0.").equivalent is None
+    assert g.verify("θ^2+θ", r"\theta\left(\theta+1\right)").equivalent is True
+    g = Verifier(answer_type="rational_function", degree=2)
+    assert g.verify("1", "1, x!=1, x!=2, x!=3").status == "resource_limit_exceeded"
+    assert g.verify("1", "1, x^2!=-1").equivalent is True
+    assert Verifier().verify("x*(x+1)", "x(x+1)").equivalent is None
+
+
+@pytest.mark.parametrize("intro", [
+    r"For x != 1, the final answer is \boxed{1}.",
+    r"For x ≠ 1; thus the final answer is \boxed{1}.",
+    "For θ!=1,\nThus,\nFinal answer: 1",
+    r"If x is nonzero, the value is \(\boxed{1}\).",
+    "When θ≠1,\nFinal answer: 1",
+    "For positive θ,\nFinal answer: \\boxed{1}.",
+    "For θ between 0 and 1,\nFinal answer:\n1",
+    "For θ greater than zero, the answer is:\n\\[\\boxed{1}\\]",
+])
+def test_completion_keeps_conditions_with_the_answer(intro):
+    grade = Verifier(answer_type="rational_function", variable="θ", completion=True)
+    result = grade.verify("1", intro)
+    assert result.equivalent is None and result.side == "actual" and result.offset is not None
+    assert grade.verify("1", r"We used a formula. Thus, the answer is \boxed{1}.").equivalent is True
+
+
+def test_final_line_does_not_strip_domain_conditions():
+    grade = Verifier(answer_type="rational_function", extraction="final_line")
+    assert grade.verify("1", "For x != 0,\nFinal answer: 1").equivalent is None
+    assert grade.verify("x/x", "Final answer: 1, x!=0").equivalent is True
+    assert grade.verify("1", "We factored for clarity.\nFinal answer: 1").equivalent is True

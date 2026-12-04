@@ -86,10 +86,15 @@ fn lex<'a>(
     mut offset: usize,
     variable: Option<char>,
     answer_type: AnswerType,
-    fields: Option<&crate::assignments::Fields>,
+    domain: &Domain,
     b: &mut Budget,
 ) -> Result<Vec<Token<'a>>, Fault> {
     use Kind::*;
+    let fields = if let Domain::Assignments(f) = domain {
+        Some(f.as_ref())
+    } else {
+        None
+    };
     let variable = variable.filter(|_| {
         !matches!(
             answer_type,
@@ -222,6 +227,17 @@ fn lex<'a>(
                             if matches!(answer_type, AnswerType::Set | AnswerType::Interval) =>
                         {
                             EmptySet
+                        }
+                        r"\quad" | r"\qquad"
+                            if matches!(domain, Domain::RationalFunction(_))
+                                && matches!(
+                                    tokens.last().map(|t| t.kind),
+                                    Some(Comma | Semicolon)
+                                ) =>
+                        {
+                            s = &s[len..];
+                            offset += len;
+                            continue;
                         }
                         r"\colon" if answer_type == AnswerType::Ratio => Colon,
                         "in" => In,
@@ -370,15 +386,38 @@ impl<'a> Parser<'a, '_, '_> {
         }
     }
 
+    fn rational_function_answer(&mut self) -> Result<Value, Fault> {
+        let start = self.offset();
+        let mut value = *self.sum(0)?.into_function().map_err(|e| e.at(start))?;
+        while self.take(Kind::Comma) || self.take(Kind::Semicolon) {
+            let clause = self.offset();
+            let left = self.sum(0)?;
+            let relation = self.offset();
+            self.require(
+                Kind::Relation(Op::Ne),
+                "expected != in a domain restriction",
+            )?;
+            let right = self.sum(0)?;
+            let difference = left
+                .calculate(Arithmetic::Subtract, right, self.budget)
+                .map_err(|e| e.at(relation))?;
+            let Term::Function(difference) = difference else {
+                return Err(Fault::unsupported(
+                    "a domain restriction must use the declared variable",
+                )
+                .at(clause));
+            };
+            value = value
+                .restrict_nonzero(*difference, self.budget)
+                .map_err(|e| e.at(relation))?;
+        }
+        self.end()?;
+        Ok(Value::Function(Box::new(value)))
+    }
+
     fn answer(&mut self, answer_type: AnswerType) -> Result<Value, Fault> {
         if self.rational_functions {
-            let start = self.offset();
-            let expression = self.sum(0)?;
-            self.end()?;
-            return expression
-                .into_function()
-                .map(Value::Function)
-                .map_err(|e| e.at(start));
+            return self.rational_function_answer();
         }
         if answer_type == AnswerType::Count {
             let start = self.offset();
@@ -950,6 +989,7 @@ impl<'a> Parser<'a, '_, '_> {
             .skip_while(|kind| matches!(kind, Kind::Plus | Kind::Minus));
         match primary.next() {
             Some(Kind::LParen | Kind::LeftSize) => true,
+            Some(Kind::Variable(_)) if self.rational_functions => primary.next().is_none(),
             Some(Kind::Number(_)) => primary.next().is_none(),
             _ => false,
         }
@@ -1319,12 +1359,7 @@ pub(crate) fn parse(
         Domain::Numeric { .. } => (None, AnswerType::Auto),
     };
     let offset = s.as_ptr() as usize - input.as_ptr() as usize;
-    let fields = if let Domain::Assignments(f) = domain {
-        Some(f.as_ref())
-    } else {
-        None
-    };
-    let mut tokens = lex(&text, offset, variable, answer_type, fields, budget)?;
+    let mut tokens = lex(&text, offset, variable, answer_type, domain, budget)?;
     // Group separators are the only removed bytes. All non-end tokens start
     // before them (a sign and a decimal), so only the sentinel needs remapping.
     if s.len() != text.len() {
@@ -1368,7 +1403,7 @@ pub(crate) fn parse(
             missing_unit_at: None,
         });
     }
-    let value = if let Some(fields) = fields {
+    let value = if let Domain::Assignments(fields) = domain {
         parser.assignments(fields)?
     } else if answer_type == AnswerType::MixedNumber {
         let q = if let Some(value) = parser.mixed_literal(text.trim(), None)? {

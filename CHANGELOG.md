@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Accept explicit domain restrictions on rational functions, including `x/(x-3), x!=1`. Domain qualifiers attached to a final box can now trigger review. [Grading examples and focused replay](benchmarks/rational-functions.md#writing-domain-restrictions)
 - Grade rational functions in one real variable under an explicit question rubric. Cancellation preserves every excluded input. [Worked examples, benchmark and recording](benchmarks/rational-functions.md)
 - Compare exact quadratic irrational endpoints in real predicates and intervals, including affine absolute values. [Independent checks and recording](benchmarks/quadratic-boundaries.md)
 - Grade real quadratic equations and inequalities with rational coefficients and rational solution boundaries, including repeated roots and quadratics without real roots. [Examples and measured scope](benchmarks/quadratic-relations.md)

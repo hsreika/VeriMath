@@ -106,7 +106,7 @@ By default, `(0,1)` can mean an open interval or an ordered pair. Set `answer_ty
 | `interval` | Bare intervals, unions, supported real predicates, `∅`, `\emptyset` or `\varnothing` | Identical membership on the real line, including each endpoint |
 | `mixed_number` | A whole mixed numeral or an exact rational expression | Equal as reduced fractions, including sign |
 | `ratio` | Up to 64 ordered nonnegative rational parts separated by colons, or a rational quotient | Equal after dividing each vector by its first positive part |
-| `rational_function` (development) | Rational expressions in one declared real variable | Identical values and domains, including exclusions before cancellation. [Examples and limits](../benchmarks/rational-functions.md) |
+| `rational_function` (development) | Rational expressions in one declared real variable with optional explicit exclusions such as `x+1, x!=1` | Identical values and domains, including exclusions before cancellation. [Examples and limits](../benchmarks/rational-functions.md) |
 | `tuple` | Parenthesized comma-separated constants, including `()` and the singleton `(v,)` | Equal length and equal values at every index |
 | `set` | Finite constants in `{…}` or `\{…\}`, or an empty-set symbol | Each value in either set occurs in the other |
 

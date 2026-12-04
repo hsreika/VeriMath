@@ -175,6 +175,31 @@ impl RationalFunction {
         p.quotient(&common, b)?.mul(&q, b)
     }
 
+    fn exclude_zeros(
+        excluded: Poly,
+        numerator: &Poly,
+        empty: &'static str,
+        b: &mut Budget,
+    ) -> Result<Poly, Fault> {
+        match numerator.0.len() {
+            0 => Err(Fault::new(Status::Inconclusive, empty)),
+            1 => Ok(excluded),
+            _ => Self::union(excluded, numerator.clone().square_free(b)?, b),
+        }
+    }
+
+    /// The difference must be defined and nonzero at every admitted input.
+    pub fn restrict_nonzero(mut self, difference: Self, b: &mut Budget) -> Result<Self, Fault> {
+        let excluded = Self::union(self.excluded, difference.excluded, b)?;
+        self.excluded = Self::exclude_zeros(
+            excluded,
+            &difference.numerator,
+            "domain restriction excludes every real input",
+            b,
+        )?;
+        Ok(self)
+    }
+
     pub fn calculate(self, op: Arithmetic, rhs: Self, b: &mut Budget) -> Result<Self, Fault> {
         let mut excluded = Self::union(self.excluded, rhs.excluded, b)?;
         let (num, den) = match op {
@@ -196,15 +221,12 @@ impl RationalFunction {
                 self.denominator.mul(&rhs.denominator, b)?,
             ),
             Arithmetic::Divide => {
-                if rhs.numerator.0.is_empty() {
-                    return Err(Fault::new(
-                        Status::Inconclusive,
-                        "division by the zero rational function",
-                    ));
-                }
-                if rhs.numerator.0.len() > 1 {
-                    excluded = Self::union(excluded, rhs.numerator.clone().square_free(b)?, b)?;
-                }
+                excluded = Self::exclude_zeros(
+                    excluded,
+                    &rhs.numerator,
+                    "division by the zero rational function",
+                    b,
+                )?;
                 (
                     self.numerator.mul(&rhs.denominator, b)?,
                     self.denominator.mul(&rhs.numerator, b)?,
