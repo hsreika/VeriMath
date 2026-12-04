@@ -1,4 +1,4 @@
-import { createVerifier, inspect, verify, type Grade, type Inspection, type Verdict } from "verimath";
+import { createVerifier, inspect, verify, type Grade, type Inspection, type Verdict, type VerifierOptions } from "verimath";
 
 const result: Verdict = verify("#### 12", "A: 12", "gsm8k");
 const decision: boolean | null = result.equivalent;
@@ -9,6 +9,10 @@ if (angle("60°", "(pi/3) rad").equivalent !== true) throw new Error("angle conv
 if (angle("60°", "pi/3").equivalent !== null) throw new Error("missing unit");
 const choice = createVerifier({ choices: "ABCDE", extraction: "completion" });
 const count = createVerifier({ answerType: "count" });
+const dimensions = createVerifier({ assignments: "width,height" });
+if (dimensions("width=3,height=4", "height=4,width=3").equivalent !== true) throw new Error("named dimensions");
+// @ts-expect-error Named fields and multiple-choice labels are distinct rubrics.
+const conflictingRules: VerifierOptions = { assignments: "x,y", choices: "AB" };
 if (count("20", "\\binom{6}{3}").equivalent !== true) throw new Error("binomial count");
 if (verify("3", "\\binom{3}{2}").equivalent !== null) throw new Error("ambiguous column vector");
 if (choice("B", "The correct answer is B").equivalent !== true) throw new Error("choice");

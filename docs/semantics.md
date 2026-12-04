@@ -131,6 +131,12 @@ The declared `ratio` type accepts 2–64 parts separated by `:`, `∶` or `\colo
 
 Two nonzero vectors denote the same proportions precisely when they have the same length and one is a positive scalar multiple of the other. Dividing each entry by the first positive entry produces a unique representative, including when leading parts are zero. The arithmetic uses reduced rationals and shares the operand's coefficient, work and time limits. An all-zero vector is inconclusive. Negative or irrational parts are outside this type. A question that accepts arbitrary permutations needs a different rubric. [Worked examples](python.md#grading-ordered-ratios)
 
+## Named scalar assignments on the v0.2 development branch
+
+Use `assignments="width,height"` when the question requires both named quantities. The caller supplies the complete list of names independently of the stored answer. A key or submission can list the fields in any order. Write `width=3/2, height=sqrt(2)` or use semicolons. The existing exact scalar grammar applies to each value. A different value in a complete record gives `not_equivalent`. A missing, duplicated or undeclared field, an undefined value, or a reference to another field sends the answer to review. A faulty reference carries `side="expected"`.
+
+Declare up to 16 distinct, case-sensitive names in a comma-separated string of at most 256 bytes. An ASCII identifier starts with a letter and may continue with letters, digits and underscores, up to 32 bytes. A single supported Greek letter may also be a name. Its Unicode-math command is accepted in an operand. Mathematical keywords and lowercase π are reserved. Use separate questions or another appropriate rubric for units, physical dimensions, multiple solution records, and unordered sets of roots. [Worked examples and limitations](../benchmarks/assignments.md)
+
 ## Absolute error
 
 `Verifier(abs_tol="0.01")` selects numerical grading with an explicit error bound. The question supplies a reference $r$ and a nonnegative tolerance $t$ in the same units as the submitted value $v$. The result is `equivalent` exactly when $|v-r| \le t$. In this mode that status means the answer met the rubric. For positive tolerances the acceptance relation need not be transitive. Both endpoints count, including when the reference is negative or zero. A zero tolerance requires exact equality.

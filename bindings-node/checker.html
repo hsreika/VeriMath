@@ -72,7 +72,7 @@
         <div><label for="expected">Answer key</label><textarea rows="1" id="expected" spellcheck="false">1/2</textarea></div>
         <div><label for="actual">Submitted answer</label><textarea rows="3" id="actual" spellcheck="false">0.5</textarea></div>
         <div class="pair">
-          <div><label for="kind">Grading rule</label><select id="kind"><option value="auto">Exact math</option><option value="unit">Measurement</option><option value="choices">Multiple choice</option><option value="count">Count</option><option value="interval">Interval</option><option value="ratio">Ratio</option><option value="tuple">Ordered tuple</option><option value="set">Finite set</option><option value="mixed_number">Mixed number</option></select></div>
+          <div><label for="kind">Grading rule</label><select id="kind"><option value="auto">Exact math</option><option value="unit">Measurement</option><option value="choices">Multiple choice</option><option value="assignments">Named values</option><option value="count">Count</option><option value="interval">Interval</option><option value="ratio">Ratio</option><option value="tuple">Ordered tuple</option><option value="set">Finite set</option><option value="mixed_number">Mixed number</option></select></div>
           <div><label for="extraction">Answer format</label><select id="extraction"><option value="strict">Answer only</option><option value="completion">Worked solution</option><option value="final_line">Final answer line</option><option value="gsm8k">GSM8K</option></select></div>
         </div>
         <div class="options" id="unitOptions" hidden>
@@ -80,6 +80,7 @@
           <div><label for="tolerance">Absolute tolerance</label><input id="tolerance" type="text" placeholder="0" spellcheck="false"></div></div>
           <label class="checkbox"><input type="checkbox" id="requiredUnit" checked>Require a unit on the submission</label>
         </div>
+        <div class="options" id="assignmentOptions" hidden><label for="assignments">Required field names (comma-separated)</label><input id="assignments" type="text" value="width,height" spellcheck="false"></div>
         <div class="options" id="choiceOptions" hidden><label for="choices">Allowed labels</label><input id="choices" type="text" value="ABCDE" spellcheck="false"></div>
         <button id="check" type="submit" disabled>Check answer</button>
       </form>
@@ -174,6 +175,7 @@ function show(state, title, message = "", result = null) {
 
 function showOptions() {
     element("unitOptions").hidden = element("kind").value !== "unit";
+    element("assignmentOptions").hidden = element("kind").value !== "assignments";
     element("choiceOptions").hidden = element("kind").value !== "choices";
 }
 
@@ -184,6 +186,8 @@ function check() {
         options.unit = element("unit").value.trim();
         options.requireUnit = element("requiredUnit").checked;
         if (element("tolerance").value.trim()) options.absTol = element("tolerance").value.trim();
+    } else if (kind === "assignments") {
+        options.assignments = element("assignments").value.trim();
     } else if (kind === "choices") {
         options.choices = element("choices").value.trim();
     } else {

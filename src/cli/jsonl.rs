@@ -49,6 +49,7 @@ struct Record<'a> {
     actual: Cow<'a, str>,
     variable: Option<char>,
     choices: Option<String>,
+    assignments: Option<String>,
     answer_type: Option<String>,
     abs_tol: Option<String>,
     unit: Option<String>,
@@ -59,14 +60,17 @@ struct Record<'a> {
 
 impl Record<'_> {
     fn settings(&self, default: &Settings) -> Result<Settings, &'static str> {
-        let domain = default.domain.with_options(Rubric {
-            variable: self.variable,
-            choices: self.choices.as_deref(),
-            answer_type: self.answer_type.as_deref(),
-            abs_tol: self.abs_tol.as_deref(),
-            unit: self.unit.as_deref(),
-            require_unit: self.require_unit,
-        })?;
+        let domain = default.domain.with_options(
+            Rubric {
+                variable: self.variable,
+                choices: self.choices.as_deref(),
+                answer_type: self.answer_type.as_deref(),
+                abs_tol: self.abs_tol.as_deref(),
+                unit: self.unit.as_deref(),
+                require_unit: self.require_unit,
+            },
+            self.assignments.as_deref(),
+        )?;
         let extraction = match (self.completion, self.extraction.as_deref()) {
             (Some(_), Some(_)) => return Err("choose either completion or extraction"),
             (_, Some(name)) => name.parse()?,

@@ -40,6 +40,7 @@ pub(super) fn verifier(options: JsValue) -> Result<Verifier, JsValue> {
         return Err(invalid().into());
     }
     let mut rubric = Rubric::default();
+    let mut assignments = None;
     let (mut choices, mut kind, mut tolerance, mut unit) = (None, None, None, None);
     for key in Reflect::own_keys(&options)?.iter() {
         let name = text(key.clone(), "option name")?.expect("own key is defined");
@@ -54,6 +55,7 @@ pub(super) fn verifier(options: JsValue) -> Result<Verifier, JsValue> {
                     .map_err(|_| TypeError::new("variable must be a single letter"))?
             }
             "choices" => choices = text(value, "choices")?,
+            "assignments" => assignments = text(value, "assignments")?,
             "answerType" => kind = text(value, "answerType")?,
             "absTol" => tolerance = text(value, "absTol")?,
             "unit" => unit = text(value, "unit")?,
@@ -72,5 +74,17 @@ pub(super) fn verifier(options: JsValue) -> Result<Verifier, JsValue> {
     rubric.answer_type = kind.as_deref();
     rubric.abs_tol = tolerance.as_deref();
     rubric.unit = unit.as_deref();
+    if let Some(fields) = assignments {
+        if choices.is_some()
+            || rubric.variable.is_some()
+            || kind.is_some()
+            || tolerance.is_some()
+            || unit.is_some()
+            || rubric.require_unit == Some(true)
+        {
+            return Err(TypeError::new("assignments require their own grading domain").into());
+        }
+        return Ok(Verifier::with_assignments(config, &fields).map_err(TypeError::new)?);
+    }
     Ok(Verifier::with_rubric(config, rubric).map_err(TypeError::new)?)
 }

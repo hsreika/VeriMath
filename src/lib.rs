@@ -1,6 +1,7 @@
 #![doc = include_str!("../docs/rust.md")]
 #![forbid(unsafe_code)]
 mod algebra;
+mod assignments;
 mod budget;
 mod choice;
 #[cfg(feature = "cli")]
@@ -196,6 +197,7 @@ enum Value {
     Choice(u8),
     Ratio(Vec<algebra::Q>),
     Tuple(Vec<constant::Constant>),
+    Assignments(Vec<constant::Constant>),
     Set(BTreeSet<constant::Constant>),
 }
 
@@ -249,6 +251,7 @@ pub struct Rubric<'a> {
 #[derive(Clone, PartialEq, Eq)]
 enum Domain {
     Math(char, AnswerType),
+    Assignments(Arc<assignments::Fields>),
     Choices(u32),
     Numeric {
         unit: Option<Unit>,
@@ -271,7 +274,11 @@ impl Domain {
         }
     }
 
-    fn with_options(&self, rubric: Rubric<'_>) -> Result<Self, &'static str> {
+    fn with_options(
+        &self,
+        rubric: Rubric<'_>,
+        assignments: Option<&str>,
+    ) -> Result<Self, &'static str> {
         let Rubric {
             variable,
             choices,
@@ -280,6 +287,20 @@ impl Domain {
             unit,
             require_unit,
         } = rubric;
+        if let Some(fields) = assignments {
+            if variable.is_some()
+                || choices.is_some()
+                || answer_type.is_some()
+                || abs_tol.is_some()
+                || unit.is_some()
+                || require_unit == Some(true)
+            {
+                return Err("assignments require their own grading domain");
+            }
+            return Ok(Self::Assignments(Arc::new(assignments::Fields::parse(
+                fields,
+            )?)));
+        }
         let override_requirement = require_unit.is_some()
             && matches!(self, Self::Numeric { unit: Some(_), .. })
             && variable.is_none()
@@ -326,7 +347,9 @@ impl Domain {
         }
         let (letter, format) = match self {
             Self::Math(letter, format) => (*letter, *format),
-            Self::Choices(_) | Self::Numeric { .. } => ('x', AnswerType::Auto),
+            Self::Choices(_) | Self::Numeric { .. } | Self::Assignments(_) => {
+                ('x', AnswerType::Auto)
+            }
         };
         Self::math(
             variable.unwrap_or(letter),
@@ -494,6 +517,16 @@ fn compare(a: &Value, b: &Value, domain: &Domain, budget: &mut Budget) -> Verdic
                 Verdict::new(Status::NotEquivalent, "ratio lengths or proportions differ")
             }
         }
+        (Value::Assignments(p), Value::Assignments(q)) => {
+            if p == q {
+                Verdict::new(Status::Equivalent, "all declared fields have equal values")
+            } else {
+                Verdict::new(
+                    Status::NotEquivalent,
+                    "at least one declared field has a different value",
+                )
+            }
+        }
         (Value::Tuple(p), Value::Tuple(q)) => {
             if p == q {
                 Verdict::new(Status::Equivalent, "same ordered tuple")
@@ -554,7 +587,16 @@ impl Default for Verifier {
 impl Verifier {
     /// Construct a reusable grader from the declarations supplied by a question.
     pub fn with_rubric(config: Config, rubric: Rubric<'_>) -> Result<Self, &'static str> {
-        Self::build(config, Domain::DEFAULT.with_options(rubric)?)
+        Self::build(config, Domain::DEFAULT.with_options(rubric, None)?)
+    }
+
+    /// Require exactly the declared fields, each assigned an exact real scalar.
+    /// Both operands may present the named values in any order.
+    pub fn with_assignments(config: Config, fields: &str) -> Result<Self, &'static str> {
+        Self::build(
+            config,
+            Domain::DEFAULT.with_options(Rubric::default(), Some(fields))?,
+        )
     }
 
     pub fn new(config: Config) -> Result<Self, &'static str> {
@@ -897,7 +939,7 @@ impl Prepared {
             Value::Quantity { magnitude, .. } => magnitude.size(),
             Value::Scalar(p) => p.0.len(),
             Value::Predicate(s) => s.size(),
-            Value::Tuple(v) => v.iter().map(|r| 1 + r.0.len()).sum(),
+            Value::Tuple(v) | Value::Assignments(v) => v.iter().map(|r| 1 + r.0.len()).sum(),
             Value::Set(v) => v.iter().map(|r| 1 + r.0.len()).sum(),
         };
         let result = b

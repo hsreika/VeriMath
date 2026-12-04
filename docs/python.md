@@ -324,6 +324,8 @@ True
 
 ## Declaring the problem's variable
 
+For several named scalar values on the v0.2 development branch, use `Verifier(assignments="width,height")`. For example, `verify("width=3,height=4", "height=4,width=3")` on that verifier accepts, while an omitted width requires review. [Named assignment examples](../benchmarks/assignments.md)
+
 On the v0.2 development branch, `Verifier(variable="θ").verify("2θ", r"\theta+\theta").equivalent` returns `True`. Use the Unicode letter in the configuration and either notation in the answer. [Development examples](../benchmarks/greek-variables.md)
 
 Pass a single lowercase letter with `Verifier(variable="t")`. Both inputs and all cached references share that declaration. The command-line equivalent is `verimath --variable t "t <= 1" "t in (0,1]"`. A TRL callback for the same problem uses `make_reward(variable="t")`.

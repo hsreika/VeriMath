@@ -27,6 +27,7 @@ const TEX_INFIX: &[(&str, Kind<'static>)] = &[
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Kind<'a> {
     Number(&'a str),
+    Field(usize),
     DegreeNumber(&'a str),
     Trig(Function),
     Variable(char),
@@ -79,6 +80,7 @@ fn lex<'a>(
     mut offset: usize,
     variable: Option<char>,
     answer_type: AnswerType,
+    fields: Option<&crate::assignments::Fields>,
     b: &mut Budget,
 ) -> Result<Vec<Token<'a>>, Fault> {
     use Kind::*;
@@ -93,7 +95,7 @@ fn lex<'a>(
         )
     });
     let greek = variable.and_then(crate::variable::greek);
-    let mut tokens = Vec::new();
+    let mut tokens: Vec<Token<'a>> = Vec::new();
     while !s.is_empty() {
         let trimmed = s.trim_start();
         offset += s.len() - trimmed.len();
@@ -107,6 +109,37 @@ fn lex<'a>(
         b.charge(1)?;
         let bytes = s.as_bytes();
         let (kind, len) = match bytes[0] {
+            _ if fields.is_some()
+                && matches!(
+                    tokens.last().map(|t| t.kind),
+                    None | Some(Comma | Semicolon)
+                ) =>
+            {
+                let c = s.chars().next().expect("nonempty input");
+                let len = if c == '\\' {
+                    1 + bytes[1..]
+                        .iter()
+                        .take_while(|b| b.is_ascii_alphabetic())
+                        .count()
+                } else if c.is_ascii_alphabetic() {
+                    bytes
+                        .iter()
+                        .take_while(|b| b.is_ascii_alphanumeric() || **b == b'_')
+                        .count()
+                } else {
+                    c.len_utf8()
+                };
+                let name = &s[..len];
+                if matches!(name, r"\quad" | r"\qquad") {
+                    s = &s[len..];
+                    offset += len;
+                    continue;
+                }
+                let index = fields.and_then(|f| f.lookup(name)).ok_or_else(|| {
+                    Fault::unsupported("expected a declared assignment field").at(offset)
+                })?;
+                (Field(index), len)
+            }
             b'0'..=b'9' | b'.' => {
                 let whole = bytes.iter().take_while(|c| c.is_ascii_digit()).count();
                 let mut len = whole;
@@ -556,6 +589,51 @@ impl<'a> Parser<'a, '_, '_> {
             }
         }
         Ok(Value::Ratio(parts))
+    }
+
+    fn assignments(&mut self, fields: &crate::assignments::Fields) -> Result<Value, Fault> {
+        let mut values: Vec<Option<Constant>> = (0..fields.len()).map(|_| None).collect();
+        loop {
+            let start = self.offset();
+            let Kind::Field(index) = self.peek() else {
+                return Err(Fault::parse("expected an assignment field").at(start));
+            };
+            if values[index].is_some() {
+                return Err(Fault::new(
+                    crate::Status::Inconclusive,
+                    "assignment field appears more than once",
+                )
+                .at(start));
+            }
+            self.cursor += 1;
+            self.require(
+                Kind::Relation(Op::Eq),
+                "expected '=' after the assignment field",
+            )?;
+            let value_start = self.offset();
+            values[index] = Some(
+                self.sum(0)?
+                    .into_constant()
+                    .map_err(|e| e.at(value_start))?,
+            );
+            if !(self.take(Kind::Comma) || self.take(Kind::Semicolon)) {
+                break;
+            }
+        }
+        self.end()?;
+        // Store values in declaration-independent name order. Domain identity
+        // carries the names when comparing these independently prepared vectors.
+        let complete = values
+            .into_iter()
+            .collect::<Option<Vec<_>>>()
+            .ok_or_else(|| {
+                Fault::new(
+                    crate::Status::Inconclusive,
+                    "one or more required assignment fields are missing",
+                )
+                .at(self.offset())
+            })?;
+        Ok(Value::Assignments(complete))
     }
 
     fn collection(&mut self, answer_type: AnswerType) -> Result<Value, Fault> {
@@ -1103,6 +1181,7 @@ pub(crate) fn parse(
     let (variable, answer_type) = match domain {
         Domain::Choices(labels) => return choice::parse(input, s, *labels, budget),
         Domain::Math(variable, answer_type) => (Some(*variable), *answer_type),
+        Domain::Assignments(_) => (None, AnswerType::Auto),
         Domain::Numeric {
             mixed_numbers: true,
             ..
@@ -1110,7 +1189,12 @@ pub(crate) fn parse(
         Domain::Numeric { .. } => (None, AnswerType::Auto),
     };
     let offset = s.as_ptr() as usize - input.as_ptr() as usize;
-    let mut tokens = lex(&text, offset, variable, answer_type, budget)?;
+    let fields = if let Domain::Assignments(f) = domain {
+        Some(f.as_ref())
+    } else {
+        None
+    };
+    let mut tokens = lex(&text, offset, variable, answer_type, fields, budget)?;
     // Group separators are the only removed bytes. All non-end tokens start
     // before them (a sign and a decimal), so only the sentinel needs remapping.
     if s.len() != text.len() {
@@ -1153,7 +1237,9 @@ pub(crate) fn parse(
             missing_unit_at: None,
         });
     }
-    let value = if answer_type == AnswerType::MixedNumber {
+    let value = if let Some(fields) = fields {
+        parser.assignments(fields)?
+    } else if answer_type == AnswerType::MixedNumber {
         let q = if let Some(value) = parser.mixed_literal(text.trim(), None)? {
             value
         } else {

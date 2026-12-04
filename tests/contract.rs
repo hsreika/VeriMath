@@ -149,6 +149,26 @@ fn configured_variable_is_shared_by_both_operands() {
 }
 
 #[test]
+fn named_fields_are_required_on_both_operands() {
+    let grader = Verifier::with_assignments(Config::default(), "width,θ").unwrap();
+    let key = grader.prepare("width=1/2,θ=30").unwrap();
+    let other = Verifier::with_assignments(Config::default(), "θ,width").unwrap();
+    assert_eq!(
+        key.compare(&other.prepare(r"\theta=30; width=2/4").unwrap())
+            .equivalent(),
+        Some(true)
+    );
+    assert_eq!(key.verify("width=30,θ=1/2").equivalent(), Some(false));
+    let missing = key.verify("width=1/2");
+    assert_eq!(
+        (missing.status, missing.side, missing.offset),
+        (Status::Inconclusive, Some("actual"), Some(9))
+    );
+    assert_eq!(grader.verify("θ=30", "θ=30").side, Some("expected"));
+    assert!(Verifier::with_assignments(Config::default(), "x,x").is_err());
+}
+
+#[test]
 fn greek_commands_respect_declared_symbol_and_rubric() {
     for (symbol, command, different) in [
         ('θ', r"\theta", r"\vartheta"),

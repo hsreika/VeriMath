@@ -250,6 +250,7 @@ impl PyPreparedAnswers {
 /// Set answer_type to count, interval, mixed_number, ratio, tuple or set when the question specifies its answer format.
 /// Set abs_tol="0.01" for an inclusive absolute-error bound on real constants.
 /// For a single-choice question, pass choices="ABCD" with its allowed labels.
+/// Use assignments="width,height" to require one exact scalar per named field.
 #[pyclass(name = "Verifier", module = "verimath", frozen)]
 struct PyVerifier(Verifier);
 
@@ -257,7 +258,7 @@ struct PyVerifier(Verifier);
 impl PyVerifier {
     #[new]
     #[pyo3(signature = (*, completion=None, cache_size=32, workers=None, input_bytes=65536,
-        depth=24, tokens=2048, bits=1024, degree=32, work=100000, timeout_ms=250, variable=None, choices=None, extraction=None, answer_type=None, abs_tol=None, unit=None, require_unit=false))]
+        depth=24, tokens=2048, bits=1024, degree=32, work=100000, timeout_ms=250, variable=None, choices=None, extraction=None, answer_type=None, abs_tol=None, unit=None, require_unit=false, assignments=None))]
     #[allow(clippy::too_many_arguments)]
     fn new(
         completion: Option<bool>,
@@ -277,6 +278,7 @@ impl PyVerifier {
         abs_tol: Option<&Bound<'_, PyString>>,
         unit: Option<&Bound<'_, PyString>>,
         require_unit: bool,
+        assignments: Option<&str>,
     ) -> PyResult<Self> {
         let extraction = match (completion, extraction) {
             (Some(_), Some(_)) => {
@@ -302,6 +304,22 @@ impl PyVerifier {
             cache_size,
             workers: workers.unwrap_or_else(|| Config::default().workers),
         };
+        if let Some(fields) = assignments {
+            if variable.is_some()
+                || choices.is_some()
+                || answer_type.is_some()
+                || abs_tol.is_some()
+                || unit.is_some()
+                || require_unit
+            {
+                return Err(PyValueError::new_err(
+                    "assignments require their own grading domain",
+                ));
+            }
+            return Verifier::with_assignments(config, fields)
+                .map(Self)
+                .map_err(PyValueError::new_err);
+        }
         if require_unit && unit.is_none() {
             return Err(PyValueError::new_err("require_unit needs a declared unit"));
         }

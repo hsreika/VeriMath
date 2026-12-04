@@ -69,6 +69,15 @@ def check_file(browser, checker):
         page.get_by_label("Answer key", exact=True).fill("x <= 2/3")
         page.get_by_role("button", name="Check answer").click()
         expect(point).to_have_text("x = 2/3 satisfies only the answer key.")
+        page.get_by_label("Grading rule").select_option("assignments")
+        page.get_by_label("Required field names").fill("width,height")
+        page.get_by_label("Answer key", exact=True).fill("width=3,height=4")
+        page.get_by_label("Submitted answer").fill("height=4,width=3")
+        page.get_by_role("button", name="Check answer").click()
+        expect(verdict).to_have_text("Equivalent")
+        page.get_by_label("Submitted answer").fill("height=4")
+        page.get_by_role("button", name="Check answer").click()
+        expect(verdict).to_have_text("Needs review")
         page.get_by_label("Load an example").select_option("area")
         expect(verdict).to_have_text("Equivalent")
         page.get_by_label("Submitted answer").fill("10000 cm")
@@ -172,7 +181,7 @@ def check_module(browser, origin):
         ))""", declarations)
         for row, result in zip(declarations, results, strict=True):
             assert result == [row["completion"], row["final_line"]], row["id"]
-        rows = [json.loads(line) for name in ("grading-rubrics.jsonl", "greek-variables.jsonl")
+        rows = [json.loads(line) for name in ("grading-rubrics.jsonl", "greek-variables.jsonl", "assignments.jsonl")
                 for line in (ROOT / "examples" / name).read_text(encoding="utf-8").splitlines()]
         page.route(origin + "/rubric-verdict.mjs", lambda route: route.fulfill(
             path=ROOT / "tests/rubric-verdict.mjs", content_type="text/javascript"))
