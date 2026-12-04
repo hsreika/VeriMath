@@ -8,6 +8,22 @@ from verimath import Verifier, verify
 from verimath.trl import make_reward_from_columns
 
 
+def test_marked_percentages_need_two_units_and_share_exact_limits():
+    auto = Verifier()
+    for n in (-731, 0, 13, 100, 427):
+        ref = auto.prepare(rf"\frac{{{n}}}{{4}}\%")
+        assert ref.compare(auto.prepare(f"{n/4:.2f} percent")).equivalent is True
+        assert ref.verify(f"{(n+1)/4:.2f}%").equivalent is False
+        assert ref.verify(str(Fraction(n, 400))).equivalent is None
+        assert ref.verify(f"{n/4:.2f}°").equivalent is None
+    assert Verifier(tokens=2).verify("1%", "1%").equivalent is True
+    assert Verifier(tokens=1).verify("1%", "1%").status == "resource_limit_exceeded"
+    assert Verifier(bits=4).verify("1%", "1024%").status == "resource_limit_exceeded"
+    text = "<think>π</think>\nA rounded estimate follows.\n" + r"Final answer: \boxed{1\%}"
+    res = Verifier(completion=True).verify("1%", text)
+    assert (res.side, res.offset) == ("actual", text.encode().rindex(b"1"))
+
+
 def test_scale_comes_from_the_question():
     pct = Verifier(unit="percent", completion=True)
     ratio = Verifier(unit="ratio", completion=True)

@@ -192,6 +192,7 @@ impl Default for Config {
 #[derive(Debug, PartialEq, Eq)]
 enum Value {
     Scalar(Poly),
+    Percentage(tolerance::Magnitude),
     Binary(parser::binary::Family, bool),
     Definition(parser::definition::Output, Poly),
     Log(Box<logarithm::Logarithm>),
@@ -494,6 +495,20 @@ impl Domain {
 
 fn compare(a: &Value, b: &Value, domain: &Domain, budget: &mut Budget) -> Verdict {
     match (a, b) {
+        (Value::Percentage(p), Value::Percentage(q)) => {
+            if p == q {
+                Verdict::new(Status::Equivalent, "equal explicitly marked percentages")
+            } else {
+                Verdict::new(
+                    Status::NotEquivalent,
+                    "explicitly marked percentages differ",
+                )
+            }
+        }
+        (Value::Percentage(_), _) | (_, Value::Percentage(_)) => Verdict::new(
+            Status::Inconclusive,
+            "state the percent unit on both answers or declare a scale",
+        ),
         (Value::Quantity { magnitude: p, .. }, Value::Quantity { magnitude: q, .. })
             if matches!(domain, Domain::Math(_, AnswerType::Auto)) =>
         {
@@ -1159,7 +1174,7 @@ impl Prepared {
             Value::Constant(r) => r.0.len(),
             Value::Choice(_) | Value::Binary(..) | Value::Rational(_) => 1,
             Value::Ratio(parts) => parts.len(),
-            Value::Quantity { magnitude, .. } => magnitude.size(),
+            Value::Quantity { magnitude, .. } | Value::Percentage(magnitude) => magnitude.size(),
             Value::Scalar(p) | Value::Definition(_, p) => p.0.len(),
             Value::Log(p) => p.size(),
             Value::Angle(a) => a.size(),

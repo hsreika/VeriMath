@@ -54,6 +54,8 @@ impl LengthPower {
 }
 
 impl Unit {
+    pub(crate) const PERCENT: Self = Self::Scaled(Dimension::Dimensionless, 1);
+
     pub(crate) fn parse(name: &str) -> Option<Self> {
         if let Some((length, period)) = name.split_once('/').or_else(|| name.split_once(" per ")) {
             let Self::Scaled(Dimension::Length, distance) =
@@ -225,7 +227,7 @@ fn separate_label(s: &str) -> Option<(&str, Unit, &str)> {
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Labels {
     Disabled,
-    Angles,
+    Marked,
     All,
 }
 
@@ -239,7 +241,7 @@ impl<'a> Suffix<'a> {
     pub(crate) fn new(input: &'a str, domain: &crate::Domain) -> Self {
         let labels = match domain {
             crate::Domain::Numeric { unit: Some(_), .. } => Labels::All,
-            crate::Domain::Math(_, crate::AnswerType::Auto) => Labels::Angles,
+            crate::Domain::Math(_, crate::AnswerType::Auto) => Labels::Marked,
             _ => Labels::Disabled,
         };
         Self {
@@ -253,7 +255,7 @@ impl<'a> Suffix<'a> {
         let (Unit::Degrees, at) = self.found? else {
             return None;
         };
-        if self.labels != Labels::Angles || at != end {
+        if self.labels != Labels::Marked || at != end {
             return None;
         }
         ["°", r"^\circ", r"^{\circ}"]
@@ -270,7 +272,7 @@ impl<'a> Suffix<'a> {
         }
         let s = text.trim_end();
         if s.is_empty()
-            || (self.labels == Labels::Angles
+            || (self.labels == Labels::Marked
                 && s.as_bytes().last().is_some_and(u8::is_ascii_digit))
         {
             return Ok(text);
@@ -278,7 +280,9 @@ impl<'a> Suffix<'a> {
         let Some((before, unit, word)) = split_label(s).or_else(|| separate_label(s)) else {
             return Ok(text);
         };
-        if self.labels == Labels::Angles && !matches!(unit, Unit::Degrees | Unit::Radians) {
+        if self.labels == Labels::Marked
+            && !matches!(unit, Unit::Degrees | Unit::Radians | Unit::PERCENT)
+        {
             return Ok(text);
         }
         let offset = word.as_ptr() as usize - self.input.as_ptr() as usize;

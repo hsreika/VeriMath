@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Compare exact percentages when both operands give their scale and continue to review bare numbers and qualified results. [Development replay and benchmark](benchmarks/marked-percentages.md)
 - Compare affine Cartesian equations with independent checks against tangent and parallel lines derived from OpenR1 questions. [Validation and benchmark](benchmarks/cartesian-lines.md)
 - Compare standalone yes/no answers and truth values within their respective families. [Source-question checks and performance](benchmarks/binary-answers.md)
 - Compare standalone named polynomial rules with exact rational coefficients. [Scope, benchmark and development replay](benchmarks/polynomial-definitions.md)

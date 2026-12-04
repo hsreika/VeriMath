@@ -5,7 +5,9 @@ mod choices;
 mod domain_intro;
 mod listed_set;
 mod operand;
+mod percentage;
 pub(crate) use listed_set::check_listed_set;
+pub(crate) use percentage::check_percentage;
 mod tuple_set;
 
 use crate::units::Suffix;

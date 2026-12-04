@@ -683,17 +683,17 @@ impl<'a> Parser<'a, '_, '_> {
         Ok(Some(if sign == Kind::Minus { -value } else { value }))
     }
 
-    fn check_marked_angle_scope(&self) -> Result<(), Fault> {
+    fn check_marked_quantity_scope(&self) -> Result<(), Fault> {
         let mut nesting = 0usize;
         for token in &self.tokens {
             match token.kind {
                 Kind::LParen | Kind::LBrace => nesting += 1,
                 Kind::RParen | Kind::RBrace => nesting = nesting.saturating_sub(1),
                 Kind::Variable(_) => {
-                    return Err(
-                        Fault::unsupported("a marked angle requires a constant magnitude")
-                            .at(token.offset),
-                    );
+                    return Err(Fault::unsupported(
+                        "a marked quantity requires a constant magnitude",
+                    )
+                    .at(token.offset));
                 }
                 // The quantity parser checks the placement of signs, products and
                 // division. Other operations must be enclosed with their operands.
@@ -709,8 +709,7 @@ impl<'a> Parser<'a, '_, '_> {
                 | Kind::End => {}
                 _ if nesting == 0 => {
                     return Err(
-                        Fault::unsupported("group the expression before its angle unit")
-                            .at(token.offset),
+                        Fault::unsupported("group the expression before its unit").at(token.offset)
                     );
                 }
                 _ => {}
@@ -1643,21 +1642,29 @@ pub(crate) fn parse(
         if parser.tokens.len() > parser.budget.limits.tokens {
             return Err(Fault::limit("syntax token limit exceeded").at(position));
         }
-        let target = if let Domain::Numeric {
-            unit: Some(target), ..
-        } = domain
-        {
-            *target
-        } else {
-            parser.check_marked_angle_scope()?;
-            crate::units::Unit::Radians
-        };
+        let automatic = matches!(domain, Domain::Math(_, AnswerType::Auto));
+        if automatic {
+            parser.check_marked_quantity_scope()?;
+        }
         let attached_unit = (position == offset + s.len()).then_some(position);
         let number = parser.quantity_magnitude(
             text.trim(),
             attached_unit,
             answer_type == AnswerType::MixedNumber,
         )?;
+        if automatic && source == crate::units::Unit::PERCENT {
+            if mode != Extraction::Strict {
+                crate::extraction::check_percentage(input, s, domain)?;
+            }
+            parser.budget.charge(0)?;
+            return Ok(Value::Percentage(number));
+        }
+        let target = match domain {
+            Domain::Numeric {
+                unit: Some(target), ..
+            } => *target,
+            _ => crate::units::Unit::Radians,
+        };
         let converted = source
             .convert(
                 number,
