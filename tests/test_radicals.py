@@ -69,7 +69,7 @@ def test_fraction_root_scope_and_diagnostics():
 def test_undefined_unsupported_and_ambiguous_inputs():
     for answer in ("sqrt(-1)", "0*sqrt(-1)", "1/(sqrt(8)-2sqrt(2))"):
         assert verify("0", answer).status == "inconclusive"
-    for answer in ("sqrt(x^2)", "sqrt(sqrt(2))", "1/2sqrt(3)", "x*sqrt(3)",
+    for answer in ("sqrt(x^2)", "sqrt(1+sqrt(2))", "1/2sqrt(3)", "x*sqrt(3)",
                    "1/(1+sqrt(2)+sqrt(3))", "x in [0,sqrt(2)]", "sqrt(2)<2"):
         assert verify("0", answer).status == "unsupported_expression"
     for answer in (r"\sqrt[3]{8}", r"\sqrt12", "sqrt(2", "sqrt2"):
@@ -90,3 +90,36 @@ def test_radical_resource_limits_and_recovery():
     assert verify("1", "+".join(f"sqrt({p})" for p in primes)).status == "resource_limit_exceeded"
     large = "sqrt(4294967291)*sqrt(4294967279)*sqrt(5)"
     assert verify("1", large).status == "resource_limit_exceeded"
+
+
+@settings(max_examples=32, deadline=None, derandomize=True)
+@given(st.integers(1, 20), st.integers(1, 20), st.integers(1, 20), st.integers(1, 20))
+def test_positive_fourth_roots_by_exact_powering(a, b, c, d):
+    left, right = sp.Rational(a, b), sp.Rational(c, d)
+    product = rf"(\sqrt[4]{{{left}}}*\sqrt[4]{{{right}}})"
+    assert verify(str(left*right), product+"^4").equivalent is True
+    assert verify(str(left*right + sp.Rational(1, 101)), product+"^4").equivalent is False
+    assert verify(rf"\sqrt[4]{{{left/right}}}", rf"\sqrt[4]{{{left}}}/\sqrt[4]{{{right}}}").equivalent is True
+
+
+def test_fourth_root_in_existing_rubrics_and_limits():
+    root2, root3 = r"\sqrt[4]{2}", r"\sqrt[4]{3}"
+    # Cross-multiply a two-term denominator whose squared terms are both irrational.
+    reciprocal = f"1/({root2}+{root3})"
+    assert verify(reciprocal, f"({root3}-{root2})*(sqrt(3)+sqrt(2))").equivalent is True
+    assert verify(f"{root2}+{root3}", r"\sqrt[4]{5}").equivalent is False
+    assert verify(f"pi*{root2}", f"1/(1/(pi*{root2}))").equivalent is True
+    assert verify("0", f"0/({root2}-{root2})").status == "inconclusive"
+    for tol, equal in [("0.01", True), ("0.0001", False)]:
+        assert Verifier(abs_tol=tol).verify("1.19", r"\sqrt[4]{2}").equivalent is equal
+    assert verify("0", r"sin(pi*\sqrt[4]{2})").equivalent is None
+    assert verify("0", r"\sqrt[4]{0*(1/0)}").status == "inconclusive"
+    for text in (r"\sqrt[4]{1+sqrt(2)}", r"\sqrt[4]{x}", r"\sqrt[]{16}", r"\sqrt[2+2]{16}",
+                 r"\sqrt[4]{\sqrt[4]{2}}", r"\sqrt[4] \boxed{2}."):
+        assert Verifier(completion=True).verify("2", text).equivalent is None
+    v = Verifier(work=100, completion=True)
+    text = "解答\n" + r"\boxed{\sqrt[4]{4294967291}}"
+    result = v.verify("1", text)
+    assert (result.status, result.side, result.offset) == (
+        "resource_limit_exceeded", "actual", text.encode().index(b"\\sqrt"))
+    assert v.verify("3/2", r"\sqrt[4]{81/16}").equivalent is True

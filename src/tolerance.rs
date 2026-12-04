@@ -27,7 +27,16 @@ impl Magnitude {
         } else {
             (-1, Q::from_integer(180.into()))
         };
-        let scale = Constant([(Basis { power, radicand: 1 }, factor)].into());
+        let scale = Constant(
+            [(
+                Basis {
+                    power,
+                    ..Basis::ONE
+                },
+                factor,
+            )]
+            .into(),
+        );
         Ok(match value.mul(&scale, b)?.into_rational() {
             Ok(q) => Self::Rational(q),
             Err(c) => Self::Irrational(c),
@@ -111,6 +120,17 @@ impl Magnitude {
                 };
                 if basis.radicand != 1 {
                     let root = (BigInt::from(basis.radicand) << (2 * precision)).sqrt();
+                    bounds = bounds.mul(
+                        &PositiveBounds {
+                            hi: &root + 1,
+                            lo: root,
+                        },
+                        &scale,
+                    );
+                }
+                if basis.fourth != 1 {
+                    b.charge(1)?;
+                    let root = (BigInt::from(basis.fourth) << (4 * precision)).nth_root(4);
                     bounds = bounds.mul(
                         &PositiveBounds {
                             hi: &root + 1,

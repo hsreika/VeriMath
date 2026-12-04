@@ -74,3 +74,36 @@ python benchmarks/openr1_full.py data/openr1/all --output replay.json
 python benchmarks/math500.py data/math500.jsonl --baseline-python /path/to/published/python --output math500.json
 python benchmarks/run.py --rounds 12 --check-contract --output comparisons.json
 ~~~
+
+## Principal fourth roots
+
+On the v0.2 development branch, `\sqrt[4]{12}`, `sqrt(2*sqrt(3))` and `sqrt(sqrt(12))` denote the same positive number. Raising each to the fourth power gives 12. The grader distinguishes nearby decimals in exact mode and reports an undefined negative radicand even under multiplication by zero. [Recorded CLI examples](../examples/fourth-roots.cast) · [Mathematical contract](../docs/semantics.md#exact-fourth-roots-on-the-v02-development-branch)
+
+### Independent arithmetic checks
+
+The timed corpus has 16 exact equalities and 16 perturbations by `1/101`. Twelve equalities use positivity and fourth powering. Four use `(r+1)(r−1)(r²+1) = n−1` for `r` the positive fourth root of `n`. The development engine, SymPy and Math-Verify each accepted all 16 equalities and rejected all 16 perturbations. The public v0.1.1 engine abstained on all 32. [Generator](fourth_roots.py) · [Machine-readable results](fourth-roots-results.json)
+
+| Engine | Decisions / 32 | Median / p95 per pair | Pairs/s | Peak process MiB |
+| --- | ---: | ---: | ---: | ---: |
+| VeriMath v0.1.1 | 0 | 1.3 / 1.4 µs | 631,164 | 29.80 |
+| VeriMath development | 32 | 6.35 / 26.3 µs | 94,647 | 27.66 |
+| Math-Verify 0.9.0 | 32 | 2.81 / 9.74 ms | 260 | 70.68 |
+| SymPy 1.14.0 | 32 | 113.81 / 298.86 ms | 7.2 | 69.48 |
+
+One Windows x86-64 machine ran each engine in a fresh CPython 3.12.16 process, with one warm-up and three timed sweeps of the same shuffled TeX inputs. Measurements include parsing and comparison. Process memory includes Python and imported libraries. The stable engine's timing measures abstentions. The SymPy run uses its Lark TeX parser and simplification of the difference. Math-Verify uses strict LaTeX extraction with fallback disabled. These measurements describe short fourth-root inputs. [Benchmark adapters](trig.py)
+
+### Six original model responses
+
+We selected every stored key containing an explicit fourth root in the first 4,096 questions of development shard 0. Three questions qualified. Both generations for each were replayed intact with the original key. Stable v0.1.1 abstained on all six. The development engine produced four scalar matches and two abstentions. This is a feature-selected development sample. [Row IDs, hashes and outcomes](fourth-roots-results.json)
+
+| Row | Independent review | Development result |
+| --- | --- | --- |
+| 931 | With `t⁴=5`, expanding `(1+t)²(4−3t+2t²−t³)` gives `4+5t−t⁵=4`. The positive scalar key `1+t` is correct. The prompt also asks for a generalization that the key omits. | Both boxed scalars matched. The requested generalization needs separate review. |
+| 1429 | The left side of the inequality expands from `(x²−2√3)³`, so its solution is the open interval with endpoints `±⁴√12`. | Both went to review because irrational interval endpoints are outside the supported domain. |
+| 2229 | Rewriting the positive radicals as powers gives `(8−4)·2^(1/4) + (−9+4+5)·3^(1/15)`. The stored key is the resulting `4·⁴√2`. | Both final answers matched the independently derived value. |
+
+To reproduce, install the published `verimath==0.1.1` and `psutil==7.2.2` in a separate baseline environment. Use a release-mode development build with the pinned benchmark dependencies and PyArrow 26.0.1. The driver checks the first shard's SHA-256 before selecting any rows. [Benchmark dependencies](trig.md#reproduce) · [Dataset download](stable.md#openr1-all-questions-and-generations)
+
+~~~sh
+python benchmarks/fourth_roots.py --baseline-python /path/to/stable/python --shard data/openr1/all/train-00000-of-00020.parquet --output fourth-roots-results.json
+~~~

@@ -57,6 +57,14 @@ impl Term {
         }
     }
 
+    pub fn square_root(self, b: &mut Budget) -> Result<Self, Fault> {
+        match self {
+            Self::Constant(c) => c.nested_root(b),
+            other => Constant::root(other.constant()?, b),
+        }
+        .map(Self::from_constant)
+    }
+
     pub fn calculate(self, op: Arithmetic, rhs: Self, b: &mut Budget) -> Result<Self, Fault> {
         use Arithmetic::*;
         match (self, rhs) {

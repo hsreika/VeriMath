@@ -41,7 +41,9 @@ impl Function {
         let mut terms = angle.0.into_iter();
         let step = match (terms.next(), terms.next()) {
             (None, None) => 0,
-            (Some((basis, q)), None) if basis.power == 1 && basis.radicand == 1 => {
+            (Some((basis, q)), None)
+                if basis.power == 1 && basis.radicand == 1 && basis.fourth == 1 =>
+            {
                 let denominator = q
                     .denom()
                     .to_u8()

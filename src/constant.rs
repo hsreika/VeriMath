@@ -6,18 +6,20 @@ use num_traits::{One, Signed, ToPrimitive, Zero};
 use crate::algebra::{Q, checked};
 use crate::{Budget, Fault, Status};
 
-// A monomial denotes pi^power * sqrt(radicand). The radicand is positive
-// and square-free. Zero coefficients are always absent.
+// pi^power * sqrt(radicand) * fourth_root(fourth). Both radicands are
+// square-free. Together they store each prime's exponent modulo four.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct Basis {
     pub(crate) power: i32,
     pub(crate) radicand: u64,
+    pub(crate) fourth: u64,
 }
 
 impl Basis {
     pub const ONE: Self = Self {
         power: 0,
         radicand: 1,
+        fourth: 1,
     };
 }
 
@@ -53,6 +55,15 @@ fn gcd(mut a: u64, mut b: u64) -> u64 {
     a
 }
 
+// Multiplying two square-free factors produces a square and a square-free part.
+fn combine(a: u64, b: u64) -> Result<(u64, u64), Fault> {
+    let common = gcd(a, b);
+    let rest = (a / common)
+        .checked_mul(b / common)
+        .ok_or_else(|| Fault::limit("radical basis key exceeds 64 bits"))?;
+    Ok((common, rest))
+}
+
 impl Constant {
     pub fn pi(b: &mut Budget) -> Result<Self, Fault> {
         if b.limits.degree == 0 {
@@ -60,13 +71,17 @@ impl Constant {
         }
         let basis = Basis {
             power: 1,
-            radicand: 1,
+            ..Basis::ONE
         };
         Ok(Self(BTreeMap::from([(basis, checked(Q::one(), b)?)])))
     }
 
     pub fn has_pi(&self) -> bool {
         self.0.keys().any(|basis| basis.power != 0)
+    }
+
+    pub fn has_fourth_root(&self) -> bool {
+        self.0.keys().any(|basis| basis.fourth != 1)
     }
 
     pub fn rational(q: Q) -> Self {
@@ -86,6 +101,23 @@ impl Constant {
     }
 
     pub fn root(q: Q, b: &mut Budget) -> Result<Self, Fault> {
+        Self::root_with_fourth(q, 1, b)
+    }
+
+    pub fn nested_root(mut self, b: &mut Budget) -> Result<Self, Fault> {
+        let Some((basis, coefficient)) = self.0.pop_first() else {
+            return Ok(Self::default());
+        };
+        if !self.0.is_empty() || basis.power != 0 || basis.fourth != 1 {
+            return Err(Fault::unsupported(
+                "nested square root requires a rational multiple of one square root",
+            ));
+        }
+        // sqrt(c * sqrt(d)) = sqrt(c) * fourth_root(d), for real c >= 0.
+        Self::root_with_fourth(coefficient, basis.radicand, b)
+    }
+
+    fn root_with_fourth(q: Q, fourth: u64, b: &mut Budget) -> Result<Self, Fault> {
         if q.is_negative() {
             return Err(Fault::new(
                 Status::Inconclusive,
@@ -103,6 +135,7 @@ impl Constant {
         let basis = Basis {
             power: 0,
             radicand: m * n,
+            fourth,
         };
         Ok(Self(BTreeMap::from([(basis, coeff)])))
     }
@@ -140,18 +173,51 @@ impl Constant {
                 if power.unsigned_abs() as usize > b.limits.degree {
                     return Err(Fault::limit("degree limit exceeded"));
                 }
-                let common = gcd(i.radicand, j.radicand);
-                let radicand = (i.radicand / common)
-                    .checked_mul(j.radicand / common)
-                    .ok_or_else(|| Fault::limit("radical basis key exceeds 64 bits"))?;
-                let q = checked(a * c * BigInt::from(common), b)?;
-                out.accumulate(Basis { power, radicand }, q, b)?;
+                let (common, square) = combine(i.radicand, j.radicand)?;
+                let mut coeff = a * c * BigInt::from(common);
+                let (radicand, fourth) = if i.fourth == 1 || j.fourth == 1 {
+                    (square, i.fourth.max(j.fourth))
+                } else {
+                    let (carry, fourth) = combine(i.fourth, j.fourth)?;
+                    let (integer, radicand) = combine(square, carry)?;
+                    coeff *= BigInt::from(integer);
+                    (radicand, fourth)
+                };
+                out.accumulate(
+                    Basis {
+                        power,
+                        radicand,
+                        fourth,
+                    },
+                    checked(coeff, b)?,
+                    b,
+                )?;
             }
         }
         Ok(out)
     }
 
-    pub fn inverse(mut self, b: &mut Budget) -> Result<Self, Fault> {
+    pub fn inverse(self, b: &mut Budget) -> Result<Self, Fault> {
+        if self.has_fourth_root() {
+            if self.0.len() > 2 {
+                return Err(Fault::unsupported(
+                    "radical denominator has more than two basis terms",
+                ));
+            }
+            // For A+B, (A-B)/(A²-B²) eliminates all fourth roots from
+            // the denominator. For one term this computes A/A².
+            let mut conjugate = Self(self.0.clone());
+            if let Some(coeff) = conjugate.0.values_mut().nth(1) {
+                *coeff = -std::mem::take(coeff);
+            }
+            let norm = self.mul(&conjugate, b)?;
+            return conjugate.mul(&norm.inverse_quadratic(b)?, b);
+        }
+        self.inverse_quadratic(b)
+    }
+
+    fn inverse_quadratic(mut self, b: &mut Budget) -> Result<Self, Fault> {
+        debug_assert!(!self.has_fourth_root());
         let mut terms = self.0.iter_mut();
         let Some((&d, a)) = terms.next() else {
             return Err(Fault::new(Status::Inconclusive, "division by zero"));

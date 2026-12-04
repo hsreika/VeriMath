@@ -768,6 +768,68 @@
     "status": "equivalent",
     "reason": "a whole boxed call has an exact fifteen-degree tangent",
     "completion": true
+  },
+  {
+    "expected": "3/2",
+    "actual": "\\sqrt[4]{81/16}",
+    "status": "equivalent",
+    "reason": "The nonnegative fourth root of 81/16 is 3/2.",
+    "completion": false
+  },
+  {
+    "expected": "\\sqrt[4]{12}",
+    "actual": "sqrt(2sqrt(3))",
+    "status": "equivalent",
+    "reason": "Both positive quantities have fourth power 12.",
+    "completion": false
+  },
+  {
+    "expected": "2",
+    "actual": "\\sqrt[4]{8}*\\sqrt[4]{2}",
+    "status": "equivalent",
+    "reason": "The product is positive and has fourth power 16.",
+    "completion": false
+  },
+  {
+    "expected": "1/(1+\\sqrt[4]{2})",
+    "actual": "(\\sqrt[4]{2}-1)*(sqrt(2)+1)",
+    "status": "equivalent",
+    "reason": "Multiplying the proposed inverse by its denominator gives 2-1.",
+    "completion": false
+  },
+  {
+    "expected": "\\sqrt[4]{2}",
+    "actual": "1.1892",
+    "status": "not_equivalent",
+    "reason": "The fourth power of this rational approximation differs from 2.",
+    "completion": false
+  },
+  {
+    "expected": "0",
+    "actual": "0*\\sqrt[4]{-16}",
+    "status": "inconclusive",
+    "reason": "The real fourth root of a negative number is undefined.",
+    "completion": false
+  },
+  {
+    "expected": "1",
+    "actual": "1/(\\sqrt[4]{12}-sqrt(2sqrt(3)))",
+    "status": "inconclusive",
+    "reason": "The two exact radical terms cancel in the denominator.",
+    "completion": false
+  },
+  {
+    "expected": "4\\sqrt[4]{2}",
+    "actual": "Final: \\boxed{4\\sqrt[4]{2}}.",
+    "status": "equivalent",
+    "reason": "The box contains the coefficient and the complete real root.",
+    "completion": true
+  },
+  {
+    "expected": "2",
+    "actual": "Final: \\sqrt[4] \\boxed{2}.",
+    "status": "inconclusive",
+    "reason": "Only the radicand is boxed.",
+    "completion": true
   }
-
 ]

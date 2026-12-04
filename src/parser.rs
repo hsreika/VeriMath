@@ -1088,6 +1088,21 @@ impl<'a> Parser<'a, '_, '_> {
             kind @ (Kind::Root | Kind::TexRoot) => {
                 let offset = self.offset();
                 self.cursor += 1;
+                let indexed_fourth = if kind == Kind::TexRoot && self.take(Kind::LBracket) {
+                    let fourth = match self.peek() {
+                        Kind::Number("2") => false,
+                        Kind::Number("4") => true,
+                        _ => {
+                            return Err(Fault::unsupported("supported root indices are 2 and 4")
+                                .at(self.offset()));
+                        }
+                    };
+                    self.cursor += 1;
+                    self.require(Kind::RBracket, "expected closing root index bracket")?;
+                    fourth
+                } else {
+                    false
+                };
                 let arg = if kind == Kind::TexRoot {
                     self.group(depth)?
                 } else {
@@ -1096,8 +1111,12 @@ impl<'a> Parser<'a, '_, '_> {
                     self.require(Kind::RParen, "expected closing square-root parenthesis")?;
                     arg
                 };
-                let q = arg.constant().map_err(|e| e.at(offset))?;
-                Term::from_constant(Constant::root(q, self.budget).map_err(|e| e.at(offset))?)
+                let root = arg.square_root(self.budget).map_err(|e| e.at(offset))?;
+                if indexed_fourth {
+                    root.square_root(self.budget).map_err(|e| e.at(offset))?
+                } else {
+                    root
+                }
             }
             open @ (Kind::Bar | Kind::Abs | Kind::LVert | Kind::LeftBar) => {
                 self.cursor += 1;
