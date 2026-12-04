@@ -26,7 +26,9 @@ def test_declared_greek_witness_and_source_offset():
 
 def test_coefficients_in_predicates_and_source_diagnostics():
     grader = Verifier(variable="t", completion=True)
-    assert grader.verify("-4 <= t <= 4", r"Thus \boxed{.5 t^2 <= 8}.").equivalent is None
+    assert grader.verify("-4 <= t <= 4", r"Thus \boxed{.5 t^2 <= 8}.").equivalent is True
+    assert grader.verify("-4 < t <= 4", r"Thus \boxed{.5 t^2 <= 8}.").equivalent is False
+    assert grader.verify("-4 <= t <= 4", r"Thus \boxed{.5 t^3 <= 8}.").equivalent is None
     assert grader.verify("-4 <= t <= 4", r"Thus \boxed{|.5 t| <= 2}.").equivalent is True
     assert grader.verify("-2*t^2", "-2t^{2}").equivalent is True
     assert grader.verify("1/2*t", "0.5t").equivalent is True
