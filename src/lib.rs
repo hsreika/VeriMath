@@ -474,7 +474,9 @@ fn compare(a: &Value, b: &Value, domain: &Domain, budget: &mut Budget) -> Verdic
         }
         (Value::Constant(p), Value::Constant(q)) if p == q => Verdict::new(
             Status::Equivalent,
-            if p.has_fourth_root() {
+            if p.has_cube_root() {
+                "identical real radical coefficients"
+            } else if p.has_fourth_root() {
                 "identical fourth-root coefficients"
             } else if p.has_pi() {
                 "identical coefficients of powers of pi"

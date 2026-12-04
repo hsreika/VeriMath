@@ -1,4 +1,6 @@
 use std::collections::BTreeMap;
+mod cube;
+use cube::CubeClass;
 
 use num_bigint::BigInt;
 use num_traits::{One, Signed, ToPrimitive, Zero};
@@ -6,46 +8,62 @@ use num_traits::{One, Signed, ToPrimitive, Zero};
 use crate::algebra::{Q, checked};
 use crate::{Budget, Fault, Status};
 
-// pi^power * sqrt(radicand) * fourth_root(fourth). Both radicands are
-// square-free. Together they store each prime's exponent modulo four.
+// The square and fourth-root factors encode prime exponents modulo four.
+// The independent cube-root factor encodes them modulo three.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct Basis {
     pub(crate) power: i32,
     pub(crate) radicand: u64,
     pub(crate) fourth: u64,
+    pub(crate) cube: CubeClass,
 }
 
 impl Basis {
+    pub const PI: Self = Self {
+        power: 1,
+        ..Self::ONE
+    };
     pub const ONE: Self = Self {
         power: 0,
         radicand: 1,
         fourth: 1,
+        cube: CubeClass::ONE,
     };
 }
 
 #[derive(Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct Constant(pub BTreeMap<Basis, Q>);
 
-fn square_parts(mut n: u32, b: &mut Budget) -> Result<(u64, u64), Fault> {
-    let (mut outside, mut inside) = (1, 1);
+fn factor(mut n: u32, b: &mut Budget, mut visit: impl FnMut(u64, u32)) -> Result<(), Fault> {
     let mut divisor = 2;
     while divisor <= n / divisor {
         b.charge(1)?;
-        let mut odd = false;
+        let mut exponent = 0;
         while n.is_multiple_of(divisor) {
             b.charge(1)?;
             n /= divisor;
-            if odd {
-                outside *= u64::from(divisor);
-            }
-            odd = !odd;
+            exponent += 1;
         }
-        if odd {
-            inside *= u64::from(divisor);
+        if exponent != 0 {
+            visit(u64::from(divisor), exponent);
         }
         divisor = if divisor == 2 { 3 } else { divisor + 2 };
     }
-    Ok((outside, inside * u64::from(n)))
+    if n > 1 {
+        visit(u64::from(n), 1);
+    }
+    Ok(())
+}
+
+fn square_parts(n: u32, b: &mut Budget) -> Result<(u64, u64), Fault> {
+    let (mut outside, mut inside) = (1, 1);
+    factor(n, b, |p, e| {
+        outside *= p.pow(e / 2);
+        if e % 2 != 0 {
+            inside *= p;
+        }
+    })?;
+    Ok((outside, inside))
 }
 
 fn gcd(mut a: u64, mut b: u64) -> u64 {
@@ -69,11 +87,7 @@ impl Constant {
         if b.limits.degree == 0 {
             return Err(Fault::limit("degree limit exceeded"));
         }
-        let basis = Basis {
-            power: 1,
-            ..Basis::ONE
-        };
-        Ok(Self(BTreeMap::from([(basis, checked(Q::one(), b)?)])))
+        Ok(Self(BTreeMap::from([(Basis::PI, checked(Q::one(), b)?)])))
     }
 
     pub fn has_pi(&self) -> bool {
@@ -82,6 +96,37 @@ impl Constant {
 
     pub fn has_fourth_root(&self) -> bool {
         self.0.keys().any(|basis| basis.fourth != 1)
+    }
+
+    pub fn has_cube_root(&self) -> bool {
+        self.0.keys().any(|basis| !basis.cube.is_one())
+    }
+
+    pub fn cube_root(q: Q, b: &mut Budget) -> Result<Self, Fault> {
+        if q.is_zero() {
+            return Ok(Self::default());
+        }
+        let bound = || Fault::limit("radicand numerator or denominator exceeds 32 bits");
+        let (a, n) = CubeClass::decompose(q.numer().magnitude().to_u32().ok_or_else(bound)?, b)?;
+        let (c, d) = CubeClass::decompose(q.denom().to_u32().ok_or_else(bound)?, b)?;
+        // The reduced numerator and denominator have disjoint prime factors.
+        let cube = CubeClass {
+            top: n.top * d.bottom,
+            bottom: n.bottom * d.top,
+        };
+        let coefficient = Q::new(a.into(), c.into());
+        let coefficient = checked(
+            if q.is_negative() {
+                -coefficient
+            } else {
+                coefficient
+            },
+            b,
+        )?;
+        Ok(Self(BTreeMap::from([(
+            Basis { cube, ..Basis::ONE },
+            coefficient,
+        )])))
     }
 
     pub fn rational(q: Q) -> Self {
@@ -108,7 +153,7 @@ impl Constant {
         let Some((basis, coefficient)) = self.0.pop_first() else {
             return Ok(Self::default());
         };
-        if !self.0.is_empty() || basis.power != 0 || basis.fourth != 1 {
+        if !self.0.is_empty() || basis.power != 0 || basis.fourth != 1 || !basis.cube.is_one() {
             return Err(Fault::unsupported(
                 "nested square root requires a rational multiple of one square root",
             ));
@@ -136,6 +181,7 @@ impl Constant {
             power: 0,
             radicand: m * n,
             fourth,
+            ..Basis::ONE
         };
         Ok(Self(BTreeMap::from([(basis, coeff)])))
     }
@@ -175,6 +221,7 @@ impl Constant {
                 }
                 let (common, square) = combine(i.radicand, j.radicand)?;
                 let mut coeff = a * c * BigInt::from(common);
+                let cube = i.cube.product(j.cube, &mut coeff)?;
                 let (radicand, fourth) = if i.fourth == 1 || j.fourth == 1 {
                     (square, i.fourth.max(j.fourth))
                 } else {
@@ -188,6 +235,7 @@ impl Constant {
                         power,
                         radicand,
                         fourth,
+                        cube,
                     },
                     checked(coeff, b)?,
                     b,
@@ -198,6 +246,44 @@ impl Constant {
     }
 
     pub fn inverse(self, b: &mut Budget) -> Result<Self, Fault> {
+        if self.has_cube_root() {
+            if self.0.len() > 2 {
+                return Err(Fault::unsupported(
+                    "radical denominator has more than two basis terms",
+                ));
+            }
+            let mut terms = self.0.into_iter();
+            let (key, coeff) = terms.next().expect("cube root term");
+            let Some(second) = terms.next() else {
+                // Inverting the cube class only swaps its coprime radicands.
+                let (common, radicand) = combine(key.radicand, key.fourth)?;
+                let scale = BigInt::from(key.radicand / common) * key.fourth;
+                let reciprocal = checked(coeff.recip() / scale, b)?;
+                let basis = Basis {
+                    power: -key.power,
+                    radicand,
+                    fourth: key.fourth,
+                    cube: CubeClass {
+                        top: key.cube.bottom,
+                        bottom: key.cube.top,
+                    },
+                };
+                return Ok(Self(BTreeMap::from([(basis, reciprocal)])));
+            };
+            let a = Self(BTreeMap::from([(key, coeff)]));
+            let b_term = Self(BTreeMap::from([second]));
+            // (A+B)(A²-AB+B²) = A³+B³. Cubing a monomial eliminates its cube class.
+            let a2 = a.mul(&a, b)?;
+            let b2 = b_term.mul(&b_term, b)?;
+            let norm = a2.mul(&a, b)?.add(b2.mul(&b_term, b)?, false, b)?;
+            let multiplier = a2.add(a.mul(&b_term, b)?, true, b)?.add(b2, false, b)?;
+            return multiplier.mul(&norm.inverse_without_cube(b)?, b);
+        }
+        self.inverse_without_cube(b)
+    }
+
+    fn inverse_without_cube(self, b: &mut Budget) -> Result<Self, Fault> {
+        debug_assert!(!self.has_cube_root());
         if self.has_fourth_root() {
             if self.0.len() > 2 {
                 return Err(Fault::unsupported(

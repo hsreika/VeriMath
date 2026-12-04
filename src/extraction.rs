@@ -577,6 +577,7 @@ fn boxed_completion<'a>(
         '+', '-', '−', '*', '×', '·', '/', '⁄', '^', '<', '>', '=', '≤', '≥', '⩽', '⩾', '≠', '(',
         '{', '|', '∈', '∪', '[',
     ]) || before.ends_with("sqrt")
+        || before.ends_with("cbrt")
         || ["sin", "cos", "tan"].iter().any(|name| {
             before
                 .strip_suffix(name)

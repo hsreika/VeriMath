@@ -139,6 +139,19 @@ impl Magnitude {
                         &scale,
                     );
                 }
+                if !basis.cube.is_one() {
+                    b.charge(1)?;
+                    let scaled =
+                        (BigInt::from(basis.cube.top) << (3 * precision)) / basis.cube.bottom;
+                    let root = scaled.cbrt();
+                    bounds = bounds.mul(
+                        &PositiveBounds {
+                            hi: &root + 1,
+                            lo: root,
+                        },
+                        &scale,
+                    );
+                }
                 let (low_factor, high_factor) = if coeff.is_negative() {
                     (bounds.hi, bounds.lo)
                 } else {

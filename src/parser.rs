@@ -6,7 +6,7 @@ use crate::relation::{Conjunction, IntervalUnion, Op};
 use crate::term::{Arithmetic, Term};
 use crate::tolerance::Magnitude;
 use crate::trig::Function;
-use crate::{AnswerType, Budget, Domain, Extraction, Fault, Value};
+use crate::{AnswerType, Budget, Domain, Extraction, Fault, Status, Value};
 use num_traits::{One, Signed, Zero};
 
 const TEX_INFIX: &[(&str, Kind<'static>)] = &[
@@ -62,7 +62,7 @@ enum Kind<'a> {
     RBrace,
     Frac,
     Binom,
-    Root,
+    Root(u32),
     TexRoot,
     Pi,
     Abs,
@@ -233,7 +233,8 @@ fn lex<'a>(
                         "cos" | r"\cos" => Trig(Function::Cos),
                         "tan" | r"\tan" => Trig(Function::Tan),
                         "pi" | r"\pi" => Pi,
-                        "sqrt" => Root,
+                        "sqrt" => Root(2),
+                        "cbrt" => Root(3),
                         r"\sqrt" => TexRoot,
                         r"\lvert" => LVert,
                         r"\rvert" => RVert,
@@ -963,7 +964,7 @@ impl<'a> Parser<'a, '_, '_> {
                 Arithmetic::Multiply
             } else if matches!(
                 self.peek(),
-                Kind::Variable(_) | Kind::Root | Kind::TexRoot | Kind::Pi | Kind::Binom
+                Kind::Variable(_) | Kind::Root(_) | Kind::TexRoot | Kind::Pi | Kind::Binom
             ) {
                 let factor = &self.tokens[start..self.cursor];
                 let mut primary = factor
@@ -989,7 +990,7 @@ impl<'a> Parser<'a, '_, '_> {
                             Some(
                                 Kind::Number(_)
                                     | Kind::Frac
-                                    | Kind::Root
+                                    | Kind::Root(_)
                                     | Kind::TexRoot
                                     | Kind::LParen
                                     | Kind::LeftSize
@@ -998,7 +999,7 @@ impl<'a> Parser<'a, '_, '_> {
                 // A braced fraction delimits its denominator. A following root
                 // on the same line is a factor, as in (3/4) * sqrt(2).
                 let fraction_root = first == Some(Kind::Frac)
-                    && matches!(self.peek(), Kind::Root | Kind::TexRoot)
+                    && matches!(self.peek(), Kind::Root(_) | Kind::TexRoot)
                     && self.follows_on_same_line();
                 if saw_slash || !(literal_number || pi_product || fraction_root) {
                     return Err(Fault::unsupported(
@@ -1085,38 +1086,28 @@ impl<'a> Parser<'a, '_, '_> {
                     binomial(n, k, self.budget).map_err(|e| e.at(offset))?,
                 ))
             }
-            kind @ (Kind::Root | Kind::TexRoot) => {
+            kind @ (Kind::Root(_) | Kind::TexRoot) => {
                 let offset = self.offset();
                 self.cursor += 1;
-                let indexed_fourth = if kind == Kind::TexRoot && self.take(Kind::LBracket) {
-                    let fourth = match self.peek() {
-                        Kind::Number("2") => false,
-                        Kind::Number("4") => true,
-                        _ => {
-                            return Err(Fault::unsupported("supported root indices are 2 and 4")
-                                .at(self.offset()));
-                        }
-                    };
-                    self.cursor += 1;
-                    self.require(Kind::RBracket, "expected closing root index bracket")?;
-                    fourth
-                } else {
-                    false
+                let index = match kind {
+                    Kind::Root(n) => n,
+                    _ if self.take(Kind::LBracket) => {
+                        let n = self.unsigned_exponent()?;
+                        self.require(Kind::RBracket, "expected closing root index bracket")?;
+                        n
+                    }
+                    _ => 2,
                 };
                 let arg = if kind == Kind::TexRoot {
                     self.group(depth)?
                 } else {
-                    self.require(Kind::LParen, "sqrt requires a parenthesized argument")?;
+                    self.require(Kind::LParen, "root requires a parenthesized argument")?;
                     let arg = self.sum(depth + 1)?;
-                    self.require(Kind::RParen, "expected closing square-root parenthesis")?;
+                    self.require(Kind::RParen, "expected closing root parenthesis")?;
                     arg
                 };
-                let root = arg.square_root(self.budget).map_err(|e| e.at(offset))?;
-                if indexed_fourth {
-                    root.square_root(self.budget).map_err(|e| e.at(offset))?
-                } else {
-                    root
-                }
+                arg.indexed_root(index, self.budget)
+                    .map_err(|e| e.at(offset))?
             }
             open @ (Kind::Bar | Kind::Abs | Kind::LVert | Kind::LeftBar) => {
                 self.cursor += 1;
@@ -1173,33 +1164,87 @@ impl<'a> Parser<'a, '_, '_> {
         } else {
             None
         };
-        let negative = self.take(Kind::Minus);
-        if !negative {
-            self.take(Kind::Plus);
-        }
-        let Kind::Number(s) = self.peek() else {
-            return Err(Fault::unsupported("expected integer exponent").at(self.offset()));
+        let mut negative = self.negative_sign();
+        let tex_fraction = closing.is_some() && self.take(Kind::Frac);
+        let (mut n, mut d) = if tex_fraction {
+            self.require(Kind::LBrace, "expected a braced exponent numerator")?;
+            negative ^= self.negative_sign();
+            let n = self.unsigned_exponent()?;
+            self.require(Kind::RBrace, "expected closing exponent numerator brace")?;
+            (n, self.braced_exponent()?)
+        } else {
+            let n = self.unsigned_exponent()?;
+            let d = if closing.is_some() && self.take(Kind::Div) {
+                self.unsigned_exponent()?
+            } else {
+                1
+            };
+            (n, d)
         };
-        if s.contains('.') {
-            return Err(Fault::unsupported("fractional exponent").at(self.offset()));
-        }
-        let n: u32 = s
-            .parse()
-            .map_err(|_| Fault::limit("exponent exceeds 32 bits").at(self.offset()))?;
-        self.cursor += 1;
         if let Some((end, message)) = closing {
             if matches!(
                 self.peek(),
                 Kind::Plus | Kind::Minus | Kind::Mul | Kind::Div | Kind::Pow | Kind::Variable(_)
             ) {
-                return Err(
-                    Fault::unsupported("exponent must be a single integer").at(self.offset())
-                );
+                return Err(Fault::unsupported(
+                    "expected an integer or a grouped fraction exponent",
+                )
+                .at(self.offset()));
             }
             self.require(end, message)?;
         }
+        if d == 0 {
+            return Err(
+                Fault::new(Status::Inconclusive, "zero denominator in exponent").at(power_offset),
+            );
+        }
+        if d != 1 {
+            let common = num_integer::gcd(n, d);
+            n /= common;
+            d /= common;
+            if d != 1 {
+                base = base
+                    .indexed_root(d, self.budget)
+                    .map_err(|e| e.at(power_offset))?;
+            }
+        }
         base.pow(n, negative, self.budget)
             .map_err(|e| e.at(power_offset))
+    }
+
+    fn unsigned_exponent(&mut self) -> Result<u32, Fault> {
+        let Kind::Number(s) = self.peek() else {
+            return Err(
+                Fault::unsupported("expected unsigned integer in root index or exponent")
+                    .at(self.offset()),
+            );
+        };
+        if s.contains('.') {
+            return Err(Fault::unsupported("decimal root index or exponent").at(self.offset()));
+        }
+        let n = s.parse().map_err(|_| {
+            Fault::limit("root index or exponent exceeds 32 bits").at(self.offset())
+        })?;
+        self.cursor += 1;
+        Ok(n)
+    }
+
+    fn negative_sign(&mut self) -> bool {
+        if self.take(Kind::Minus) {
+            return true;
+        }
+        self.take(Kind::Plus);
+        false
+    }
+
+    fn braced_exponent(&mut self) -> Result<u32, Fault> {
+        self.require(
+            Kind::LBrace,
+            "expected a braced integer in the exponent fraction",
+        )?;
+        let n = self.unsigned_exponent()?;
+        self.require(Kind::RBrace, "expected closing exponent fraction brace")?;
+        Ok(n)
     }
 
     fn group(&mut self, depth: usize) -> Result<Term, Fault> {

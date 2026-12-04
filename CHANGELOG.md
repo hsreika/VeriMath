@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Grade signed real cube roots and grouped rational powers with reduced denominators 2, 3 or 4. [Examples and measured scope](benchmarks/radicals.md#signed-cube-roots-and-rational-powers)
 - Grade principal real fourth roots and square roots of a rational multiple of one square root. [Example and focused benchmark](benchmarks/radicals.md#principal-fourth-roots)
 - Grade complete records of named scalar values in any field order. Declare the expected fields in Rust, Python, JavaScript, the CLI or the development playground. Each field may carry its own boxed value in an explicitly named final answer. [Examples and focused benchmark](benchmarks/assignments.md)
 - Declare a single Greek letter as the real variable in a question. Unicode and TeX operands share the declaration and report counterexamples in that variable. [Development examples and checks](benchmarks/greek-variables.md)

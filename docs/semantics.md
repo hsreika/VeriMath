@@ -2,7 +2,7 @@
 
 One free variable ranges over all real numbers. Its name defaults to lower-case x. Callers can declare a single lower-case ASCII letter for the entire verifier. Both operands use that declaration. For example, with variable t, the expression t+1 denotes a polynomial in Q[t] and x+1 is unsupported. Choosing i or e explicitly makes it the real indeterminate. A variable declaration carries through preparations, batches and witnesses. Comparing prepared answers with different declarations returns inconclusive.
 
-Decimal literals are base-ten rationals. Coefficients use reduced arbitrary-precision fractions subject to a bit budget. The default uses exact arithmetic and preserves variable identity. Callers can select absolute-error grading for numerical questions. In the grammar below, x stands for the declared variable.
+Decimal literals are base-ten rationals. Coefficients use reduced arbitrary-precision fractions subject to a bit budget. The default uses exact arithmetic and preserves variable identity. Callers can select absolute-error grading for numerical questions. In the grammar below, x stands for the declared variable. Cube roots, indexed fourth roots and grouped fraction exponents describe the v0.2 development branch.
 
 On the v0.2 development branch a question can also declare a single Greek letter as its real variable. Pass the Unicode character, for example `variable="θ"`. Both `θ` and `\theta` then refer to that variable in an operand. Its identity carries into cached references, comparisons, and counterexamples. Case and variant glyphs have distinct meanings. For example, `φ` has the command `\varphi`, while `ϕ` has `\phi`. Lowercase π retains its constant value. Without a declaration, the default variable remains x. A quantity such as `10 Ω` needs an appropriate unit rubric. [Examples, notation and measured scope](../benchmarks/greek-variables.md)
 
@@ -20,8 +20,10 @@ power     = atom, [ "^", exponent ] ;
 atom      = decimal | "pi" | "π" | "\pi" | "x" | group
           | "|", sum, "|" | "abs", "(", sum, ")"
           | "\frac", "{", sum, "}", "{", sum, "}"
-          | "sqrt", "(", sum, ")" | "\sqrt", "{", sum, "}" ;
-exponent  = signed_integer | "{", signed_integer, "}" | "(", signed_integer, ")" ;
+          | ("sqrt" | "cbrt"), "(", sum, ")" | "\sqrt", [ "[", ("2" | "3" | "4"), "]" ], "{", sum, "}" ;
+exponent  = signed_integer | "{", grouped_exponent, "}" | "(", grouped_exponent, ")" ;
+grouped_exponent = signed_integer, [ "/", uint ]
+                 | [ "+" | "-" ], "\frac", "{", signed_integer, "}", "{", uint, "}" ;
 signed_integer = [ "+" | "-" ], uint ;
 decimal   = uint, [ ".", uint ] | ".", uint ;
 uint      = digit, { digit } ;
@@ -32,7 +34,7 @@ Whitespace separates tokens. Multiplication accepts an explicit operator. A lite
 
 Two rational polynomials are equivalent exactly when their reduced coefficient vectors are equal. This is sufficient by evaluation and necessary because a nonzero polynomial over the reals has finitely many roots. Comparing a scalar with a predicate is inconclusive. Other variables, general functions, decimal literals with an e or E exponent, general set expressions and nested collections are outside the grammar. Interval support starts with RC7.
 
-The exponent may carry a sign. Its magnitude fits an unsigned 32-bit integer. For a negative exponent the grader takes the exact reciprocal of the normalized base and raises it to the positive magnitude. The existing division rules determine whether that reciprocal can be represented. Zero gives a division-by-zero result and a nonconstant polynomial denominator requires domain analysis. This accepts a written power of ten such as `6.12 × 10^(−2)` or `6.12\times10^{-2}`. The leading minus in `-2^-2` applies after exponentiation. A signed zero exponent follows the existing zero-power rule.
+An integer exponent may carry a sign. Its magnitude fits an unsigned 32-bit integer. For a negative exponent the grader takes the exact reciprocal of the normalized base and raises it to the positive magnitude. The existing division rules determine whether that reciprocal can be represented. Zero gives a division-by-zero result and a nonconstant polynomial denominator requires domain analysis. This accepts a written power of ten such as `6.12 × 10^(−2)` or `6.12\times10^{-2}`. The leading minus in `-2^-2` applies after exponentiation. A signed zero exponent follows the existing zero-power rule.
 
 A relation chain is the conjunction of adjacent comparisons. For an ordinary link the difference of the two polynomials must normalize to degree at most one. A link may also compare an absolute value of an affine expression against another absolute value or a signed affine expression, in either order. The TeX pairs \lvert … \rvert and \left| … \right| are accepted. Constant absolute values reduce to rational scalars. An absolute value that depends on x is supported as a whole relation operand. Arithmetic on such a value and standalone grading of absolute-value functions are outside the fragment.
 
@@ -165,9 +167,17 @@ Each reduced radicand numerator and denominator fits an unsigned 32-bit integer.
 
 Use `\sqrt[4]{12}` for the nonnegative real fourth root. It equals `sqrt(2*sqrt(3))`. An explicit index 2 uses the square-root rule. Square roots can now also take one rational multiple of a square root as their argument. This supports `sqrt(sqrt(2))`. A negative real radicand returns `inconclusive`, including when the surrounding expression multiplies it by zero. The engine abstains on unimplemented root indices, general nested sums, variable radicands and irrational interval endpoints.
 
-Each basis term has the form `q * π^k * sqrt(d) * fourth_root(f)`, with square-free positive integers `d` and `f`. For each prime, membership in `d` contributes two quarters to its exponent and membership in `f` contributes one. Distinct pairs therefore give distinct exponent vectors modulo integers. Their ratios are irrational by unique prime factorization. The linear independence of pairwise rationally independent real fourth roots makes exact coefficient comparison possible. Integer powers of π add a separate transcendental factor. [Carr and O’Sullivan, On the Linear Independence of Roots](https://arxiv.org/abs/math/0703522)
+In expressions containing only square roots, fourth roots and π, each basis term has the form `q * π^k * sqrt(d) * fourth_root(f)`, with square-free positive integers `d` and `f`. For each prime, membership in `d` contributes two quarters to its exponent and membership in `f` contributes one. Distinct pairs therefore give distinct exponent vectors modulo integers. Their ratios are irrational by unique prime factorization. The linear independence of pairwise rationally independent real fourth roots makes exact coefficient comparison possible. Integer powers of π add a separate transcendental factor. [Carr and O’Sullivan, On the Linear Independence of Roots](https://arxiv.org/abs/math/0703522)
 
 Products combine like prime factors exactly. A denominator with up to two radical terms sharing the same power of π can be rationalized within the resource limits. Absolute-tolerance grading encloses each positive fourth root between dyadic rational bounds using an integer fourth root. The existing work, term and bit limits apply, and both square-free keys must fit in 64 bits. [Worked examples, measurements and recording](../benchmarks/radicals.md#principal-fourth-roots)
+
+## Real cube roots and rational powers on the v0.2 development branch
+
+Use `cbrt(-16/27)` or `\sqrt[3]{-16/27}` for the signed real cube root. Both equal `-2*cbrt(2)/3`. Cubing is strictly increasing on the reals, including at zero. The radicand must simplify to a rational value within the same 32-bit numerator and denominator bounds as square roots.
+
+Write a fraction exponent inside parentheses or braces, as in `(-8)^(-1/3)` or `2^{\frac{1}{3}}`. Its numerator may be signed and its denominator must be a positive integer. VeriMath reduces the fraction first. Reduced denominators 2, 3 and 4 select the corresponding real root, followed by an integer power. Denominator 1 uses the existing integer-power rule. For example, `(-8)^(2/6)` is −2, `(-8)^(2/3)` is 4, and `8^1/3` is 8/3. An even root of a negative rational, a zero denominator, and a negative power of zero are undefined. Variable-dependent fractional powers and unsupported indices go to review. Decimal exponents also go to review.
+
+An additional factor `cbrt(u/v)` uses coprime square-free positive integers. Each prime has cubic exponent −1, 0 or 1 modulo three. Combined with the square and fourth roots above, distinct keys have distinct prime exponents modulo integers because 3 and 4 are coprime. Their positive radical factors are real twelfth roots of rationals with pairwise irrational ratios. Coefficient comparison therefore decides exact equality. A two-term divisor is reduced with `(A+B)(A²−AB+B²)=A³+B³` before the existing division rules apply. For tolerance grading, integer cube roots bound the positive factor on the same dyadic grid as the square roots. [Independence theorem](https://arxiv.org/abs/math/0703522) · [Worked examples and benchmark](../benchmarks/radicals.md#signed-cube-roots-and-rational-powers)
 
 ## Exact powers of π
 

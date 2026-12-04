@@ -107,3 +107,38 @@ To reproduce, install the published `verimath==0.1.1` and `psutil==7.2.2` in a s
 ~~~sh
 python benchmarks/fourth_roots.py --baseline-python /path/to/stable/python --shard data/openr1/all/train-00000-of-00020.parquet --output fourth-roots-results.json
 ~~~
+
+## Signed cube roots and rational powers
+
+The development grader accepts `cbrt(-16/27) = -2*cbrt(2)/3` and `(-8)^(-1/3) = -1/2` as pairs of equal scalars. The exponent convention uses reduced fractions over the real numbers. A nearby decimal receives a mismatch under exact grading, and a negative power of zero requires review. [CLI recording](../examples/cube-roots.cast) · [Grammar and limits](../docs/semantics.md#real-cube-roots-and-rational-powers-on-the-v02-development-branch)
+
+### Controlled comparisons
+
+The timed corpus uses positive real bases so all three mathematical engines share the same branch convention. Twelve identities follow by cubing positive quantities. Four follow from `(r+1)(r²−r+1)=n+1` with `r³=n`. Perturbing each right side by 1/101 supplies 16 mismatches. VeriMath development, SymPy 1.14.0 and Math-Verify 0.9.0 each produced 16 correct acceptances and 16 correct rejections. Separate signed tests check rational products by exact cubing and use SymPy's `real_root` for negative perfect cubes. The signed tests also cover zero denominators, unimplemented domains and exhausted work budgets. [Shared benchmark driver](fourth_roots.py) · [Signed and domain controls](../tests/test_radicals.py) · [SymPy real-root semantics](https://docs.sympy.org/latest/modules/functions/elementary.html#sympy.functions.elementary.miscellaneous.real_root)
+
+| Engine | Decisions / 32 | Median / p95 per pair | Pairs/s | Peak process MiB |
+| --- | ---: | ---: | ---: | ---: |
+| VeriMath v0.1.1 | 0 | 1.3 / 1.5 µs | 632,411 | 27.42 |
+| VeriMath development | 32 | 6.05 / 22.0 µs | 103,964 | 27.65 |
+| Math-Verify 0.9.0 | 32 | 3.28 / 9.18 ms | 258 | 70.80 |
+| SymPy 1.14.0 | 32 | 114.71 / 250.82 ms | 7.4 | 68.79 |
+
+Each engine ran in a fresh CPython 3.12.16 process on the same Windows x86-64 machine. One warm-up and three timed sweeps used the same 32 shuffled TeX pairs and the adapters described above. The v0.1.1 timing measures abstentions. Peak memory includes the interpreter and imported libraries. [Raw measurements and engine hash](cube-roots-results.json)
+
+### Review of the original responses
+
+In the first 4,096 questions of development shard 0, six keys contained an explicit cube root and four others matched the driver's grouped fraction exponent pattern. Across all 22 original generations, v0.1.1 returned no decisions. The development engine matched eight scalar submissions and sent 14 to review. The following three derivations independently establish the requested final values for the eight matches. These comparisons grade final answers. They do not assess the accuracy of each step of a model's reasoning. [Selectors, hashes and individual outcomes](cube-roots-results.json)
+
+| Row | Independent answer check | Matches |
+| --- | --- | ---: |
+| 576 | The base-½ logarithm of 3 is negative. The positive fifth root of ⅓ is below 1. The cube root of 2 exceeds 1, making it the largest of the three. | 2 / 2 |
+| 2313 | A negative `x` fails the second-to-third floor comparison, and `0≤x≤1` fails the first. For `x>1`, three strictly increasing floors require `x³≥3`. At `x=∛3` the first three floors are 1, 2 and 3. For `n≥3`, the gap `xⁿ(x−1)≥3(x−1)>1` because `x>4/3`. The lower bound is attained. | 4 / 4 |
+| 2865 | The maximum of `n^(1/n)` over positive integers is `∛3`. Its logarithm `ln(n)/n` decreases for `n≥3`. Comparing the first three terms gives `∛3>√2>1` by taking sixth powers. | 2 / 2 |
+
+The other seven keys require a function or named constant, an interval with an irrational endpoint, an antiderivative, a structured multipart answer or a symbolic proof. All 14 submissions went to review on the reference side. This feature-selected sample measures behavior on the named questions. It cannot estimate a change in coverage across OpenR1.
+
+Run the shared driver with the same baseline environment and pinned shard as the fourth-root study above.
+
+~~~sh
+python benchmarks/fourth_roots.py --index 3 --baseline-python /path/to/stable/python --shard data/openr1/all/train-00000-of-00020.parquet --output cube-roots-results.json
+~~~

@@ -57,7 +57,18 @@ impl Term {
         }
     }
 
-    pub fn square_root(self, b: &mut Budget) -> Result<Self, Fault> {
+    pub fn indexed_root(self, index: u32, b: &mut Budget) -> Result<Self, Fault> {
+        match index {
+            2 => self.square_root(b),
+            3 => Constant::cube_root(self.constant()?, b).map(Self::from_constant),
+            4 => self.square_root(b)?.square_root(b),
+            _ => Err(Fault::unsupported(
+                "supported real root indices are 2, 3 and 4",
+            )),
+        }
+    }
+
+    fn square_root(self, b: &mut Budget) -> Result<Self, Fault> {
         match self {
             Self::Constant(c) => c.nested_root(b),
             other => Constant::root(other.constant()?, b),

@@ -831,5 +831,75 @@
     "status": "inconclusive",
     "reason": "Only the radicand is boxed.",
     "completion": true
+  },
+  {
+    "expected": "-2",
+    "actual": "\\sqrt[3]{-8}",
+    "status": "equivalent",
+    "reason": "The unique real number whose cube is -8 is -2.",
+    "completion": false
+  },
+  {
+    "expected": "2/3",
+    "actual": "\\sqrt[3]{8/27}",
+    "status": "equivalent",
+    "reason": "Cubing 2/3 gives 8/27.",
+    "completion": false
+  },
+  {
+    "expected": "cbrt(2)/3",
+    "actual": "\\sqrt[3]{2/27}",
+    "status": "equivalent",
+    "reason": "Cubing the positive values removes the cube roots.",
+    "completion": false
+  },
+  {
+    "expected": "cbrt(2)",
+    "actual": "2^{\\frac{1}{3}}",
+    "status": "equivalent",
+    "reason": "Both positive values have cube two.",
+    "completion": false
+  },
+  {
+    "expected": "-1/2",
+    "actual": "(-8)^(-1/3)",
+    "status": "equivalent",
+    "reason": "The reduced exponent gives the reciprocal of the real cube root.",
+    "completion": false
+  },
+  {
+    "expected": "-2",
+    "actual": "-8^(2/3)",
+    "status": "not_equivalent",
+    "reason": "The leading minus applies after the power, so the submitted value is -4.",
+    "completion": false
+  },
+  {
+    "expected": "cbrt(2)",
+    "actual": "1.26",
+    "status": "not_equivalent",
+    "reason": "Cubing the decimal gives 2.000376, which differs from two.",
+    "completion": false
+  },
+  {
+    "expected": "0",
+    "actual": "0*(1/(cbrt(16)-2cbrt(2)))",
+    "status": "inconclusive",
+    "reason": "The two identical radical terms cancel in the denominator.",
+    "completion": false
+  },
+  {
+    "expected": "1",
+    "actual": "Final: cbrt \\boxed{1}.",
+    "status": "inconclusive",
+    "reason": "The box supplies a function argument.",
+    "completion": true
+  },
+  {
+    "expected": "cbrt(3)",
+    "actual": "Final: \\boxed{\\sqrt[3]{3}}.",
+    "status": "equivalent",
+    "reason": "The entire real cube root is boxed.",
+    "completion": true
   }
 ]

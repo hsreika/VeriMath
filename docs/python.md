@@ -538,6 +538,17 @@ False
 
 Rationalized results can be reused as rational coefficients in polynomials. A square root that depends on a variable, such as `sqrt(x^2)`, requires a different domain analysis and remains ungraded. [Supported arithmetic and limits](semantics.md#exact-square-root-constants)
 
+On the v0.2 development branch, the same verifier grades signed real cube roots and grouped fraction exponents. Check `equivalent` to distinguish a different value from a question that needs review. [Real-root rules](semantics.md#real-cube-roots-and-rational-powers-on-the-v02-development-branch)
+
+~~~python
+from verimath import Verifier
+
+grade = Verifier()
+assert grade.verify("-1/2", "(-8)^(-1/3)").equivalent is True
+assert grade.verify("cbrt(2)", "1.26").equivalent is False
+assert grade.verify("0", "0^(-1/3)").equivalent is None
+~~~
+
 ## More grading rules
 
 ### Grading counts
