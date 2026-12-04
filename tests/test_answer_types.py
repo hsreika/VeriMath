@@ -44,8 +44,10 @@ def test_finite_set_and_tuple_syntax():
     assert v.verify("{}", r"\varnothing").equivalent is True
     assert v.verify("{}", "{0}").equivalent is False
     assert v.verify("{2,2}", "{2}").equivalent is True
+    assert ref.verify("{0,1/2} ∪ {sqrt(8)}").equivalent is True
+    assert ref.verify("{1,2} ∪ {3}").equivalent is False
     for body in ("", "2", "{1,}", r"\{1,2}", r"\left\{1,2\}", "{1;2}", "{{1},2}",
-                 "{1/0,2}", "{x-x,2}", "{1,2} or {3}", "{1,2} ∪ {3}"):
+                 "{1/0,2}", "{x-x,2}", "{1,2} or {3}"):
         assert ref.verify(body).equivalent is None, body
     assert v.verify("{}", "数学\nFinal answer: {1,?}").offset == len("数学\nFinal answer: {1,".encode())
 
