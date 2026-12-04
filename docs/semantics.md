@@ -161,6 +161,14 @@ The absolute value of every power is bounded by the verifier's degree limit. The
 
 Write `2π`, `\frac{3}{2}\pi` or an explicit product. A slash followed by juxtaposition requires parentheses or an explicit multiplication sign. `1/(2π)` and `(1/2)*pi` have different values. A decimal approximation to π compares unequal under exact grading.
 
+## Exact trigonometric angles on the v0.2 development branch
+
+The development engine evaluates real sine, cosine and tangent at integer multiples of π/12. For example, `sin(pi/12)` equals `(sqrt(6)-sqrt(2))/4` and `\cos 120^{\circ}` equals `-1/2`. Positive and negative angles may span multiple turns. The result uses the same exact rational and radical arithmetic as other scalars. Tangent at an odd multiple of π/2 returns `inconclusive`, even inside `0*tan(90°)`.
+
+Use parentheses or TeX braces for a radian expression, including sized parentheses such as `\sin\left(\frac{\pi}{6}\right)`. A signed decimal degree literal may carry `°`, `^\circ` or `^{\circ}`. An unmarked number in parentheses denotes radians, so `sin(30)` abstains. Degree expressions combining multiple terms, variable-dependent arguments, off-grid angles, inverse functions and `\sin^{-1}` are outside this fragment.
+
+The ungrouped TeX forms `\sin\pi`, `\sin\frac{\pi}{6}` and `\sin 30^\circ` have a bounded argument. Group the argument before applying an exponent or adjoining another factor, as in `sin(pi/6)^2` and `sin(pi/6)*2`. The extractor withholds credit when only the argument is boxed. [Evidence and reproducible comparison](../benchmarks/trig.md)
+
 ## Single-choice answers
 
 With a declared choice alphabet, RC42 completion mode also reads a marked choice such as `Answer B`, `Answer is (B).`, `Answer : B`, `Answer = B`, `Answer: Option B` or `The correct choice is B.`. The words are case-insensitive and the submitted label must be uppercase. A filled record earlier in the final text sends a later declaration to review, even if it repeats the same letter. An explicit introduction such as `For example:` or `Do not use the next answer.` also sends the following choice to review. A terminal line containing only `B` or `Option B` after unmarked working cannot establish a final declaration. [AQuA and OpenR1 results](../benchmarks/choice-records.md)

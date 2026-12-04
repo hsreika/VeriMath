@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Grade exact sine, cosine and tangent at 15-degree intervals on the v0.2 development branch. A boxed argument following a plain function name now goes to review. [Examples and measured scope](benchmarks/trig.md)
 - Accept a braced fractional coefficient before a square root on the same line. [Development replay and exact checks](benchmarks/radicals.md#fractional-coefficients-on-square-roots)
 - Grade speeds in a declared length per time unit, including exact conversions between metres per second and kilometres per hour. [Example](docs/python.md#grade-a-speed) · [Reviewed model responses](benchmarks/metric-speeds.md)
 

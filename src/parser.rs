@@ -5,6 +5,7 @@ use crate::extraction::extract;
 use crate::relation::{Conjunction, IntervalUnion, Op};
 use crate::term::{Arithmetic, Term};
 use crate::tolerance::Magnitude;
+use crate::trig::Function;
 use crate::{AnswerType, Budget, Domain, Extraction, Fault, Value};
 use num_traits::{One, Signed, Zero};
 
@@ -26,6 +27,8 @@ const TEX_INFIX: &[(&str, Kind<'static>)] = &[
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Kind<'a> {
     Number(&'a str),
+    DegreeNumber(&'a str),
+    Trig(Function),
     Variable(char),
     Plus,
     Minus,
@@ -108,7 +111,27 @@ fn lex<'a>(
                     }
                     len += 1 + places;
                 }
-                (Number(&s[..len]), len)
+                let digits = &s[..len];
+                // A marked literal belongs to a function argument. Keep the
+                // standalone angle and physical-unit grammars independent.
+                let rest = &s[len..];
+                let mark = if rest.starts_with('°') {
+                    "°"
+                } else if rest.starts_with(r"^{\circ}") {
+                    r"^{\circ}"
+                } else if rest
+                    .strip_prefix(r"^\circ")
+                    .is_some_and(|s| !s.starts_with(|c: char| c.is_ascii_alphabetic()))
+                {
+                    r"^\circ"
+                } else {
+                    ""
+                };
+                if !mark.is_empty() && starts_angle_literal(&tokens) {
+                    (DegreeNumber(digits), len + mark.len())
+                } else {
+                    (Number(digits), len)
+                }
             }
             b'\\' if answer_type == AnswerType::Set && s.starts_with(r"\{") => {
                 (EscapedLeftBrace, 2)
@@ -147,6 +170,9 @@ fn lex<'a>(
                         "in" => In,
                         "inf" | r"\infty" => Infinity,
                         "abs" => Abs,
+                        "sin" | r"\sin" => Trig(Function::Sin),
+                        "cos" | r"\cos" => Trig(Function::Cos),
+                        "tan" | r"\tan" => Trig(Function::Tan),
                         "pi" | r"\pi" => Pi,
                         "sqrt" => Root,
                         r"\sqrt" => TexRoot,
@@ -240,6 +266,17 @@ fn lex<'a>(
     }
     tokens.push(Token { kind: End, offset });
     Ok(tokens)
+}
+
+fn starts_angle_literal(tokens: &[Token]) -> bool {
+    let mut previous = tokens.iter().rev().map(|t| t.kind).peekable();
+    previous.next_if(|k| matches!(k, Kind::Plus | Kind::Minus));
+    if previous.next_if_eq(&Kind::LParen).is_some() {
+        previous.next_if_eq(&Kind::LeftSize);
+    } else {
+        previous.next_if_eq(&Kind::LBrace);
+    }
+    matches!(previous.next(), Some(Kind::Trig(_)))
 }
 
 struct Parser<'a, 'b, 'c> {
@@ -683,6 +720,82 @@ impl<'a> Parser<'a, '_, '_> {
             .ends_with(char::is_whitespace)
     }
 
+    fn trig_argument(&mut self, function: Function, depth: usize) -> Result<Term, Fault> {
+        let call = self.offset();
+        self.cursor += 1;
+        if !self.follows_on_same_line() {
+            return Err(
+                Fault::unsupported("expected a trigonometric argument on the same line").at(call),
+            );
+        }
+        let sized = self.take(Kind::LeftSize);
+        let closing = if sized || self.peek() == Kind::LParen {
+            self.require(
+                Kind::LParen,
+                "expected a trigonometric argument in parentheses",
+            )?;
+            Some(Kind::RParen)
+        } else if self.take(Kind::LBrace) {
+            Some(Kind::RBrace)
+        } else {
+            None
+        };
+        let start = self.cursor;
+        let signed = matches!(self.peek(), Kind::Plus | Kind::Minus);
+        let number = self.tokens[start + usize::from(signed)];
+        let result = if let Kind::DegreeNumber(digits) = number.kind {
+            self.cursor += 1 + usize::from(signed);
+            let q = decimal(digits, self.budget).map_err(|e| e.at(number.offset))?;
+            let q = if self.tokens[start].kind == Kind::Minus {
+                -q
+            } else {
+                q
+            };
+            function.degrees(q, self.budget)
+        } else {
+            let angle = if closing.is_some() {
+                self.sum(depth + 1)?
+            } else if self.take(Kind::Frac) {
+                let a = self.group(depth)?;
+                let b = self.group(depth)?;
+                a.calculate(Arithmetic::Divide, b, self.budget)
+                    .map_err(|e| e.at(number.offset))?
+            } else if self.take(Kind::Pi) {
+                Term::Constant(Constant::pi(self.budget).map_err(|e| e.at(number.offset))?)
+            } else {
+                return Err(Fault::unsupported(
+                    "group the trigonometric argument or supply a marked degree literal",
+                )
+                .at(call));
+            };
+            function.radians(angle.into_constant().map_err(|e| e.at(call))?, self.budget)
+        };
+        if let Some(end) = closing {
+            if sized {
+                self.require(Kind::RightSize, "expected a matching TeX right delimiter")?;
+            }
+            self.require(end, "expected a matching trigonometric argument delimiter")?;
+        } else if !matches!(
+            self.peek(),
+            Kind::End
+                | Kind::Plus
+                | Kind::Minus
+                | Kind::Relation(_)
+                | Kind::Comma
+                | Kind::Semicolon
+                | Kind::RParen
+                | Kind::RBrace
+                | Kind::RightSize
+                | Kind::RBracket
+        ) {
+            return Err(Fault::unsupported(
+                "group the trigonometric argument to clarify its extent",
+            )
+            .at(self.offset()));
+        }
+        result.map(Term::from_constant).map_err(|e| e.at(call))
+    }
+
     fn may_follow_with_group(&self, start: usize) -> bool {
         if !self.follows_on_same_line() {
             return false;
@@ -711,6 +824,15 @@ impl<'a> Parser<'a, '_, '_> {
                 saw_slash = true;
                 Arithmetic::Divide
             } else if grouped && !saw_slash && self.may_follow_with_group(start) {
+                Arithmetic::Multiply
+            } else if matches!(self.peek(), Kind::Trig(_)) {
+                // A function name starts a new factor, as in x cos(0).
+                if saw_slash || !self.follows_on_same_line() {
+                    return Err(Fault::unsupported(
+                        "use explicit multiplication before the trigonometric function",
+                    )
+                    .at(offset));
+                }
                 Arithmetic::Multiply
             } else if matches!(
                 self.peek(),
@@ -796,6 +918,7 @@ impl<'a> Parser<'a, '_, '_> {
         }
         let offset = self.offset();
         let mut base = match self.peek() {
+            Kind::Trig(function) => self.trig_argument(function, depth)?,
             Kind::Number(s) => {
                 self.cursor += 1;
                 Term::Polynomial(Poly::constant(

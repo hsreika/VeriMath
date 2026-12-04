@@ -1,4 +1,4 @@
-"""Compare two installed engines row by row against the immutable v0.1.1 replay."""
+"""Compare two installed engines row by row, checking the baseline against its recorded replay."""
 import argparse
 from collections import Counter, defaultdict
 from hashlib import file_digest
@@ -50,8 +50,9 @@ def verified_partition(directory, manifest, baseline):
 
 
 def compare(args):
-    baseline = json.loads((HERE / "openr1-v011-replay.json").read_bytes())
+    baseline = json.loads(args.baseline_report.read_bytes())
     manifest = json.loads((HERE / "openr1-v010-shards.json").read_bytes())
+    assert baseline["revision"] == manifest["revision"]
     paths, development = verified_partition(args.directory, manifest, baseline)
     totals = defaultdict(Counter)
     transitions = defaultdict(Counter)
@@ -74,7 +75,8 @@ def compare(args):
                                                      after=new.status, key=row["answer"], actual=row["generations"][gen])) + "\n")
     for part in ("development", "holdout"):
         assert totals[part] == baseline["partitions"][part]["status"]
-    report = dict(revision=manifest["revision"], baseline=public, candidate_native_sha256=digest(_native.__file__),
+    report = dict(revision=manifest["revision"], baseline=public, baseline_report_sha256=digest(args.baseline_report),
+                  candidate_native_sha256=digest(_native.__file__),
                   previous_statuses=totals, changed_statuses=transitions)
     args.output.write_text(json.dumps(report, sort_keys=True, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(transitions, sort_keys=True))
@@ -87,6 +89,7 @@ if __name__ == "__main__":
         parser = argparse.ArgumentParser(description=__doc__)
         parser.add_argument("directory", type=Path)
         parser.add_argument("--baseline-python", type=Path, required=True)
+        parser.add_argument("--baseline-report", type=Path, default=HERE / "openr1-v011-replay.json")
         parser.add_argument("--review", type=Path, required=True, help="local development-only changed decisions JSONL")
         parser.add_argument("--output", type=Path, required=True)
         compare(parser.parse_args())

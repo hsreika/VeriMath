@@ -12,6 +12,7 @@ mod parser;
 mod relation;
 mod term;
 mod tolerance;
+mod trig;
 mod units;
 use units::Unit;
 

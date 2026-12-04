@@ -544,6 +544,11 @@ fn boxed_completion<'a>(
         '+', '-', '−', '*', '×', '·', '/', '⁄', '^', '<', '>', '=', '≤', '≥', '⩽', '⩾', '≠', '(',
         '{', '|', '∈', '∪', '[',
     ]) || before.ends_with("sqrt")
+        || ["sin", "cos", "tan"].iter().any(|name| {
+            before
+                .strip_suffix(name)
+                .is_some_and(|lead| !lead.ends_with(char::is_alphabetic))
+        })
         || before.ends_with('π')
         || before
             .strip_suffix("pi")

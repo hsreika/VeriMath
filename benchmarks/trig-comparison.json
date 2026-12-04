@@ -1,0 +1,84 @@
+{
+  "rows": 140,
+  "equal": 70,
+  "unequal": 70,
+  "rounds": 3,
+  "corpus_sha256": "0582554896164ebf719d04562d143cb01f34e2bd61a1e4d8aa3a51b1bdac44ba",
+  "native_sha256": "38d3d8ae05523ad8f5be992b14e578502105a0073dc734becad78c8348d096c2",
+  "platform": "Windows-11-10.0.26200-SP0",
+  "cpu": "AMD64 Family 25 Model 116 Stepping 1, AuthenticAMD",
+  "python": "3.12.16",
+  "dependencies": {
+    "latex2sympy2-extended": "1.11.0",
+    "lark": "1.2.2",
+    "psutil": "7.2.2"
+  },
+  "runs": {
+    "stable": {
+      "outcomes": {
+        "abstained": 140
+      },
+      "version": "0.1.1",
+      "per_pair": {
+        "n": 420,
+        "median_us": 3.8,
+        "p95_us": 9.1
+      },
+      "pairs_per_second": 220368.3,
+      "peak_rss_mib": 27.7
+    },
+    "development": {
+      "outcomes": {
+        "correct": 140
+      },
+      "version": "0.1.1",
+      "per_pair": {
+        "n": 420,
+        "median_us": 10.4,
+        "p95_us": 15.3
+      },
+      "pairs_per_second": 93896.7,
+      "peak_rss_mib": 27.64
+    },
+    "math-verify": {
+      "outcomes": {
+        "correct": 140
+      },
+      "version": "0.9.0",
+      "per_pair": {
+        "n": 420,
+        "median_us": 10792.1,
+        "p95_us": 14615.4
+      },
+      "pairs_per_second": 95.3,
+      "peak_rss_mib": 72.3
+    },
+    "mathhook": {
+      "outcomes": {
+        "abstained": 118,
+        "correct": 22
+      },
+      "version": "0.1.4",
+      "per_pair": {
+        "n": 420,
+        "median_us": 1163.55,
+        "p95_us": 1479.7
+      },
+      "pairs_per_second": 856.3,
+      "peak_rss_mib": 30.84
+    },
+    "sympy": {
+      "outcomes": {
+        "correct": 140
+      },
+      "version": "1.14.0",
+      "per_pair": {
+        "n": 420,
+        "median_us": 97032.45,
+        "p95_us": 162916.7
+      },
+      "pairs_per_second": 9.5,
+      "peak_rss_mib": 69.23
+    }
+  }
+}

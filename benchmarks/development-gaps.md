@@ -45,6 +45,12 @@ Two Rust implementations merit evaluation before building a general solver. AlkA
 
 The existing [angle-unit benchmark](angle-units.md) covers unit conversions. Calling a trigonometric function on an angle is a separate operation. The wider v0.2 program includes systems, multivariate and rational algebra, complex domains, matrices and vectors, discrete operations, compound dimensions and rounding, and calculus. Each needs a declared answer meaning, an independent exact oracle and a bounded evaluator. These first-token measurements give no comprehensive demand estimate for differentiation, eigenvectors or differential equations. Benchmark those on suitable independent data.
 
+## Development and test cadence
+
+The development data makes explicit variable declarations and structured answers priorities. A declared variable list lets multivariate polynomial tests compare exact coefficient maps. Rational functions additionally need to retain excluded inputs through cancellation. Shared real-domain and unit declarations can then support scientific quantities, inequalities and selected function identities. Modular arithmetic and exact matrix operations can advance independently when a dataset or integration supplies an explicit rubric. Calculus verification needs a declared variable and domain, with constants of integration or singular points accounted for as applicable.
+
+During implementation, run the affected tests against equal and unequal answers, an out-of-scope or undefined input, and a resource or extraction edge case. Run a small development sample if a change targets a recurring notation. Use the full cross-language suite and full OpenR1 comparison at milestone boundaries and before release. Reserve held-out data for evaluating frozen changes. [Exact-angle milestone](trig.md)
+
 ## Reproduce
 
 Use the immutable v0.1.1 PyPI wheel, Python 3.11+ and PyArrow 26.0.1. Download the 20 source files from the pinned revision as described in the baseline. Every input digest and the complete development histogram must match before the script writes a result. [Data and installation](stable.md#openr1-all-questions-and-generations)

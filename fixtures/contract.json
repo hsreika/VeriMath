@@ -719,5 +719,55 @@
     "status": "inconclusive",
     "reason": "the boxed operand is part of a comparison",
     "completion": true
+  },
+  {
+    "expected": "(sqrt(6)-sqrt(2))/4",
+    "actual": "\\sin\\left(\\frac{\\pi}{12}\\right)",
+    "status": "equivalent",
+    "reason": "angle subtraction gives the exact sine of fifteen degrees",
+    "completion": false
+  },
+  {
+    "expected": "1/2",
+    "actual": "\\cos 120^{\\circ}",
+    "status": "not_equivalent",
+    "reason": "cosine is negative in the second quadrant",
+    "completion": false
+  },
+  {
+    "expected": "0",
+    "actual": "0*tan(90°)",
+    "status": "inconclusive",
+    "reason": "the right factor has a tangent pole",
+    "completion": false
+  },
+  {
+    "expected": "1/2",
+    "actual": "sin(30)",
+    "status": "unsupported_expression",
+    "reason": "a bare argument denotes radians",
+    "completion": false
+  },
+  {
+    "expected": "1/4",
+    "actual": "sin(30°)^2",
+    "status": "equivalent",
+    "reason": "the exponent applies to the completed sine call",
+    "completion": false
+  },
+  {
+    "expected": "0",
+    "actual": "cos \\boxed{0}",
+    "status": "inconclusive",
+    "reason": "the box contains only the cosine argument",
+    "completion": true
+  },
+  {
+    "expected": "2-sqrt(3)",
+    "actual": "Final: \\boxed{\\tan\\frac{\\pi}{12}}.",
+    "status": "equivalent",
+    "reason": "a whole boxed call has an exact fifteen-degree tangent",
+    "completion": true
   }
+
 ]
