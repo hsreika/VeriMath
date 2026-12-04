@@ -54,6 +54,12 @@ impl Fields {
             .position(|f| f.name == name || f.tex == Some(name))
     }
 
+    pub fn contains_word(&self, word: &str) -> bool {
+        self.0
+            .iter()
+            .any(|f| f.name == word || f.tex.is_some_and(|tex| &tex[1..] == word))
+    }
+
     fn first_value<'a>(&self, text: &'a str) -> Option<&'a str> {
         let text = text.trim_start();
         let text = text

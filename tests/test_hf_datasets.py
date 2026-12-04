@@ -13,6 +13,13 @@ from verimath import Verifier
 from verimath.hf_datasets import grade_dataset
 
 
+def test_multivariate_rubric_column():
+    data = datasets.Dataset.from_dict({"expected": ["x+y", "width*height"], "actual": ["y+x", "width+height"],
+                                       "names": ["x,y", "width,height"]})
+    graded = grade_dataset(data, rubric_columns={"variables": "names"})
+    assert [r["status"] for r in graded["verdict"]] == ["equivalent", "not_equivalent"]
+
+
 def test_declared_assignment_columns():
     data = datasets.Dataset.from_dict({"expected": ["p=1,q=0"]*2,
         "actual": ["q=0,p=1", "p=1"], "fields": ["p,q", "p,q"]})

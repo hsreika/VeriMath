@@ -1,0 +1,8 @@
+{"version": 2, "width": 100, "height": 20, "timestamp": 1796369624, "title": "Checking polynomials in two independent variables"}
+[0.0, "o", "$ python -m verimath explain --variables x,y '(x+y)^2' 'x^2+2x y+y^2'\r\n"]
+[0.064, "o", "[equivalent] identical multivariate polynomial coefficients\r\n\r\n"]
+[0.965, "o", "$ python -m verimath explain --variables x,y '(x+y)^2' 'x^2+y^2'\r\n"]
+[1.025, "o", "[not_equivalent] multivariate polynomial coefficients differ\r\n\r\n"]
+[1.926, "o", "$ python -m verimath explain --variables x,y y '(x*y)/x'\r\n"]
+[1.985, "o", "[unsupported_expression] polynomial division requires a nonzero constant denominator\r\n  --> actual:1:6 (byte 5)\r\n1 | (x*y)/x\r\n  |      ^\r\n\r\n"]
+[2.886, "o", "$ "]

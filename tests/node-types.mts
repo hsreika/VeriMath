@@ -9,6 +9,8 @@ if (angle("60°", "(pi/3) rad").equivalent !== true) throw new Error("angle conv
 if (angle("60°", "pi/3").equivalent !== null) throw new Error("missing unit");
 const choice = createVerifier({ choices: "ABCDE", extraction: "completion" });
 const count = createVerifier({ answerType: "count" });
+const polynomial = createVerifier({ variables: "x,y" });
+if (polynomial("x+y", "y+x").equivalent !== true) throw new Error("polynomial variables");
 const dimensions = createVerifier({ assignments: "width,height" });
 if (dimensions("width=3,height=4", "height=4,width=3").equivalent !== true) throw new Error("named dimensions");
 // @ts-expect-error Named fields and multiple-choice labels are distinct rubrics.
@@ -42,6 +44,8 @@ function invalidCalls(inspection: Inspection) {
     verify("1", "1", "last-number");
     // @ts-expect-error A choice question cannot also specify a measurement unit.
     createVerifier({ choices: "ABC", unit: "m" });
+    // @ts-expect-error A single-variable rubric and a polynomial variable list are separate declarations.
+    createVerifier({ variables: "x,y", variable: "x" });
     // @ts-expect-error Requiring a unit needs a declared unit.
     createVerifier({ requireUnit: true });
     // @ts-expect-error Tolerances are exact decimal strings.

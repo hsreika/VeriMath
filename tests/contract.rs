@@ -479,3 +479,68 @@ fn rational_function_rubric_preserves_excluded_inputs() {
     assert_eq!(grade.verify("1", "1/(t-t)").equivalent(), None);
     assert_eq!(Verifier::default().verify("x/x", "1").equivalent(), None);
 }
+
+#[test]
+fn multivariate_domains_and_limits() {
+    let grade = |vars| Verifier::with_variables(Config::default(), vars).unwrap();
+    let key = grade("x,y").prepare("x+y").unwrap();
+    assert_eq!(
+        key.compare(&grade("y,x").prepare("y+x").unwrap())
+            .equivalent(),
+        Some(true)
+    );
+    assert_eq!(
+        key.compare(&grade("x,z").prepare("x+z").unwrap())
+            .equivalent(),
+        None
+    );
+    assert_eq!(Verifier::default().verify("x+y", "y+x").equivalent(), None);
+    for invalid in ["", "x,x", "x,", "x,pi", "e,x", "a,b,c,d,f,g,h,j,k"] {
+        assert!(Verifier::with_variables(Config::default(), invalid).is_err());
+    }
+    for (limits, expression) in [
+        (
+            Limits {
+                degree: 2,
+                ..Limits::default()
+            },
+            "x*y^2",
+        ),
+        (
+            Limits {
+                bits: 3,
+                ..Limits::default()
+            },
+            "4x+4x",
+        ),
+        (
+            Limits {
+                work: 50,
+                ..Limits::default()
+            },
+            "(x+y+z)^8",
+        ),
+        (
+            Limits {
+                work: 1_000_000,
+                timeout: std::time::Duration::from_secs(5),
+                ..Limits::default()
+            },
+            "(v+w+x+y+z)^11",
+        ),
+    ] {
+        let v = Verifier::with_variables(
+            Config {
+                limits,
+                ..Config::default()
+            },
+            "v,w,x,y,z",
+        )
+        .unwrap();
+        assert_eq!(
+            v.verify("1", expression).status,
+            Status::ResourceLimitExceeded,
+            "{expression}"
+        );
+    }
+}

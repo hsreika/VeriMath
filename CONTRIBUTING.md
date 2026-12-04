@@ -6,6 +6,8 @@ State the mathematical domain of a proposed change and add a case that distingui
 
 For a mathematical edit, start with the tests for the affected rule. For example, `cargo test --locked -p verimath --test contract greek_commands` exercises declared Greek symbols. Pushes to `development/v0.2` run the Rust contract and labelled examples through the Rust and installed Python CLIs on Linux. Pull requests, pushes to other branches and tags run the full platform matrix. To run it on a development milestone before opening a pull request, select the development branch under **Run workflow** in both **verify** and **Node.js**. Run the pinned dataset replay when evaluating a mathematical milestone or preparing a release. [Development workflow](https://github.com/hsreika/VeriMath/blob/development/v0.2/.github/workflows/development.yml) · [Dataset procedure](benchmarks/stable.md#openr1-all-questions-and-generations)
 
+For a multivariable polynomial change, the focused local checks are `cargo test --locked -p verimath --test contract multivariate` and `python -m verimath check-labels examples/multivariate.jsonl` with the checkout’s wheel installed. The latter runs 20 examples covering agreement, disagreement and review. A separate five-question development replay exercises full model responses. [Benchmark and reproduction commands](benchmarks/multivariate.md)
+
 Install stable Rust and a native linker. On Windows, use the x64 Visual Studio Build Tools with the C++ workload and Windows SDK. From the repository root, run the following command with uv installed.
 
 ~~~sh

@@ -9,6 +9,7 @@ mod cli;
 mod constant;
 mod diagnostic;
 mod extraction;
+mod multivariate;
 mod parser;
 mod rational_function;
 mod relation;
@@ -188,6 +189,7 @@ impl Default for Config {
 #[derive(Debug, PartialEq, Eq)]
 enum Value {
     Scalar(Poly),
+    Multivariate(multivariate::Polynomial),
     Function(Box<rational_function::RationalFunction>),
     Rational(algebra::Q),
     Quantity {
@@ -255,6 +257,7 @@ enum Domain {
     Math(char, AnswerType),
     RationalFunction(char),
     Assignments(Arc<assignments::Fields>),
+    Multivariate(Arc<assignments::Fields>),
     Choices(u32),
     Numeric {
         unit: Option<Unit>,
@@ -281,6 +284,7 @@ impl Domain {
         &self,
         rubric: Rubric<'_>,
         assignments: Option<&str>,
+        variables: Option<&str>,
     ) -> Result<Self, &'static str> {
         let Rubric {
             variable,
@@ -290,15 +294,25 @@ impl Domain {
             unit,
             require_unit,
         } = rubric;
-        if let Some(fields) = assignments {
-            if variable.is_some()
+        if let Some(fields) = assignments.or(variables) {
+            if (assignments.is_some() && variables.is_some())
+                || variable.is_some()
                 || choices.is_some()
                 || answer_type.is_some()
                 || abs_tol.is_some()
                 || unit.is_some()
                 || require_unit == Some(true)
             {
-                return Err("assignments require their own grading domain");
+                return Err(if variables.is_some() {
+                    "polynomial variables require their own grading domain"
+                } else {
+                    "assignments require their own grading domain"
+                });
+            }
+            if variables.is_some() {
+                return Ok(Self::Multivariate(Arc::new(multivariate::declarations(
+                    fields,
+                )?)));
             }
             return Ok(Self::Assignments(Arc::new(assignments::Fields::parse(
                 fields,
@@ -351,9 +365,10 @@ impl Domain {
         let (letter, format) = match self {
             Self::Math(letter, format) => (*letter, *format),
             Self::RationalFunction(letter) => (*letter, AnswerType::Auto),
-            Self::Choices(_) | Self::Numeric { .. } | Self::Assignments(_) => {
-                ('x', AnswerType::Auto)
-            }
+            Self::Choices(_)
+            | Self::Numeric { .. }
+            | Self::Assignments(_)
+            | Self::Multivariate(_) => ('x', AnswerType::Auto),
         };
         let letter = Self::validate_variable(variable.unwrap_or(letter))?;
         if answer_type == Some("rational_function")
@@ -445,6 +460,19 @@ impl Domain {
 
 fn compare(a: &Value, b: &Value, domain: &Domain, budget: &mut Budget) -> Verdict {
     match (a, b) {
+        (Value::Multivariate(p), Value::Multivariate(q)) => {
+            if p == q {
+                Verdict::new(
+                    Status::Equivalent,
+                    "identical multivariate polynomial coefficients",
+                )
+            } else {
+                Verdict::new(
+                    Status::NotEquivalent,
+                    "multivariate polynomial coefficients differ",
+                )
+            }
+        }
         (Value::Function(p), Value::Function(q)) => {
             let Domain::RationalFunction(variable) = domain else {
                 unreachable!()
@@ -610,7 +638,7 @@ impl Default for Verifier {
 impl Verifier {
     /// Construct a reusable grader from the declarations supplied by a question.
     pub fn with_rubric(config: Config, rubric: Rubric<'_>) -> Result<Self, &'static str> {
-        Self::build(config, Domain::DEFAULT.with_options(rubric, None)?)
+        Self::build(config, Domain::DEFAULT.with_options(rubric, None, None)?)
     }
 
     /// Require exactly the declared fields, each assigned an exact real scalar.
@@ -618,7 +646,15 @@ impl Verifier {
     pub fn with_assignments(config: Config, fields: &str) -> Result<Self, &'static str> {
         Self::build(
             config,
-            Domain::DEFAULT.with_options(Rubric::default(), Some(fields))?,
+            Domain::DEFAULT.with_options(Rubric::default(), Some(fields), None)?,
+        )
+    }
+
+    /// Compare rational-coefficient polynomials in the declared independent real variables.
+    pub fn with_variables(config: Config, names: &str) -> Result<Self, &'static str> {
+        Self::build(
+            config,
+            Domain::Multivariate(Arc::new(multivariate::declarations(names)?)),
         )
     }
 
@@ -964,6 +1000,7 @@ impl Prepared {
             Value::Ratio(parts) => parts.len(),
             Value::Quantity { magnitude, .. } => magnitude.size(),
             Value::Scalar(p) => p.0.len(),
+            Value::Multivariate(p) => p.len(),
             Value::Function(f) => f.size(),
             Value::Predicate(s) => s.size(),
             Value::Tuple(v) | Value::Assignments(v) => v.iter().map(|r| 1 + r.0.len()).sum(),

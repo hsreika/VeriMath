@@ -25,6 +25,11 @@ def grade(expected, actual, **options):
     return asyncio.run(math_answer(**options)(state, Target(expected)))
 
 
+def test_multivariate_score():
+    assert grade("x+y", "y+x", variables="x,y").value == "C"
+    assert math.isnan(grade("y", "(x*y)/x", variables="x,y").value)
+
+
 def test_named_assignment_score():
     assert grade("p=1,q=0", "q=0,p=1", assignments="p,q").value == "C"
     assert math.isnan(grade("p=1,q=0", "p=1", assignments="p,q").value)

@@ -37,6 +37,7 @@ enum Kind<'a> {
     DegreeNumber(&'a str),
     Trig(Function),
     Variable(char),
+    Indeterminate(usize),
     Plus,
     Minus,
     Mul,
@@ -105,6 +106,10 @@ fn lex<'a>(
                 | AnswerType::MixedNumber
         )
     });
+    let polynomial_names = match domain {
+        Domain::Multivariate(names) => Some(names),
+        _ => None,
+    };
     let greek = variable.and_then(crate::variable::greek);
     let mut tokens: Vec<Token<'a>> = Vec::new();
     let mut dollar_open = false;
@@ -217,6 +222,11 @@ fn lex<'a>(
                         .count();
                 (
                     match &s[..len] {
+                        name if let Some(index) =
+                            polynomial_names.and_then(|names| names.lookup(name)) =>
+                        {
+                            Indeterminate(index)
+                        }
                         _ if len == 1 && variable == Some(bytes[0] as char) => {
                             Variable(bytes[0] as char)
                         }
@@ -315,6 +325,11 @@ fn lex<'a>(
                             '∈' => In,
                             '∪' => Union,
                             '∞' => Infinity,
+                            _ if let Some(index) = polynomial_names
+                                .and_then(|names| names.lookup(&s[..c.len_utf8()])) =>
+                            {
+                                Indeterminate(index)
+                            }
                             c if Some(c) == variable => Variable(c),
                             'π' => Pi,
                             '{' => LBrace,
@@ -359,6 +374,7 @@ fn starts_angle_literal(tokens: &[Token]) -> bool {
 struct Parser<'a, 'b, 'c> {
     input: &'a str,
     rational_functions: bool,
+    multivariate: bool,
     tokens: Vec<Token<'a>>,
     cursor: usize,
     budget: &'b mut Budget<'c>,
@@ -989,6 +1005,9 @@ impl<'a> Parser<'a, '_, '_> {
             .skip_while(|kind| matches!(kind, Kind::Plus | Kind::Minus));
         match primary.next() {
             Some(Kind::LParen | Kind::LeftSize) => true,
+            Some(Kind::Frac) if self.multivariate => {
+                self.tokens[self.cursor - 1].kind == Kind::RBrace
+            }
             Some(Kind::Variable(_)) if self.rational_functions => primary.next().is_none(),
             Some(Kind::Number(_)) => primary.next().is_none(),
             _ => false,
@@ -1008,6 +1027,16 @@ impl<'a> Parser<'a, '_, '_> {
                 saw_slash = true;
                 Arithmetic::Divide
             } else if grouped && !saw_slash && self.may_follow_with_group(start) {
+                Arithmetic::Multiply
+            } else if matches!(self.peek(), Kind::Indeterminate(_)) {
+                // Digits, an explicitly delimited fraction and adjacent named factors
+                // may precede a generator. A slash leaves the grouping ambiguous.
+                if saw_slash || !self.follows_on_same_line() {
+                    return Err(Fault::unsupported(
+                        "use explicit multiplication or group the denominator",
+                    )
+                    .at(offset));
+                }
                 Arithmetic::Multiply
             } else if matches!(self.peek(), Kind::Trig(_)) {
                 // A function name starts a new factor, as in x cos(0).
@@ -1075,7 +1104,10 @@ impl<'a> Parser<'a, '_, '_> {
                 // cancels. Leave numeric spellings such as 0.1(6) undecided.
                 let factors = &self.tokens[previous..self.cursor];
                 self.budget.charge(factors.len() as u64)?;
-                if !factors.iter().any(|t| matches!(t.kind, Kind::Variable(_))) {
+                if !factors
+                    .iter()
+                    .any(|t| matches!(t.kind, Kind::Variable(_) | Kind::Indeterminate(_)))
+                {
                     return Err(Fault::unsupported(
                         "use explicit multiplication between numeric factors",
                     )
@@ -1112,6 +1144,13 @@ impl<'a> Parser<'a, '_, '_> {
             Kind::Pi => {
                 self.cursor += 1;
                 Term::Constant(Constant::pi(self.budget).map_err(|e| e.at(offset))?)
+            }
+            Kind::Indeterminate(index) => {
+                self.cursor += 1;
+                Term::Multivariate(
+                    crate::multivariate::Polynomial::variable(index, self.budget)
+                        .map_err(|e| e.at(offset))?,
+                )
             }
             Kind::Variable(_) => {
                 self.cursor += 1;
@@ -1351,7 +1390,7 @@ pub(crate) fn parse(
         Domain::Choices(labels) => return choice::parse(input, s, *labels, budget),
         Domain::Math(variable, answer_type) => (Some(*variable), *answer_type),
         Domain::RationalFunction(variable) => (Some(*variable), AnswerType::Auto),
-        Domain::Assignments(_) => (None, AnswerType::Auto),
+        Domain::Assignments(_) | Domain::Multivariate(_) => (None, AnswerType::Auto),
         Domain::Numeric {
             mixed_numbers: true,
             ..
@@ -1368,6 +1407,7 @@ pub(crate) fn parse(
     let mut parser = Parser {
         input,
         rational_functions: matches!(domain, Domain::RationalFunction(_)),
+        multivariate: matches!(domain, Domain::Multivariate(_)),
         tokens,
         cursor: 0,
         budget,
@@ -1403,7 +1443,14 @@ pub(crate) fn parse(
             missing_unit_at: None,
         });
     }
-    let value = if let Domain::Assignments(fields) = domain {
+    let value = if matches!(domain, Domain::Multivariate(_)) {
+        let p = parser
+            .sum(0)?
+            .into_multivariate()
+            .map_err(|e| e.at(offset))?;
+        parser.end()?;
+        Value::Multivariate(p)
+    } else if let Domain::Assignments(fields) = domain {
         parser.assignments(fields)?
     } else if answer_type == AnswerType::MixedNumber {
         let q = if let Some(value) = parser.mixed_literal(text.trim(), None)? {

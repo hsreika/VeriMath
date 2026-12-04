@@ -8,7 +8,7 @@ use crate::{Config, Domain, Extraction, Rubric, Verifier};
 mod jsonl;
 
 const USAGE: &str =
-    "Usage: verimath [--completion | --final-line | --gsm8k] [[--variable LETTER] [--answer-type TYPE] | --choices LABELS | --assignments FIELDS | --unit UNIT [--require-unit] [--abs-tol DECIMAL] [--answer-type mixed_number] | --abs-tol DECIMAL [--answer-type mixed_number]] EXPECTED ACTUAL
+    "Usage: verimath [--completion | --final-line | --gsm8k] [[--variable LETTER] [--answer-type TYPE] | --choices LABELS | --variables NAMES | --assignments FIELDS | --unit UNIT [--require-unit] [--abs-tol DECIMAL] [--answer-type mixed_number] | --abs-tol DECIMAL [--answer-type mixed_number]] EXPECTED ACTUAL
        verimath explain [OPTIONS] EXPECTED ACTUAL\n       verimath explain --line N [OPTIONS] [FILE|-]\n       verimath batch [--workers N] [--review] [OPTIONS] [FILE|-]\n       verimath check-labels [OPTIONS] [FILE|-]";
 const HELP: &str = "Compare mathematical answers and print JSON verdicts.
 
@@ -16,6 +16,7 @@ const HELP: &str = "Compare mathematical answers and print JSON verdicts.
   --final-line  Require a final line starting with 'Final answer:'.
   --gsm8k       Read a numeric GSM8K submission and a plain or marked key.\n  --variable    Declare the single real variable (a-z or a Greek letter, default x).
   --answer-type  Interpret mathematical answers as auto, count, interval, mixed_number, ratio, rational_function, tuple or set.
+  --variables    Compare polynomials in named real variables (for example x,y).
   --assignments  Require every named field exactly once (for example width,height).
   --require-unit  Require an explicit unit on the submitted quantity.\n  --unit        Convert quantities to the question's unit (e.g. min, cm, percent, ratio).\n  --abs-tol     Grade real constants within a nonnegative absolute error bound.\n  --choices     Grade one option from the given uppercase labels, e.g. ABCD.
   --version     Print the version.
@@ -25,12 +26,12 @@ Exit 0 for equivalent, 1 for different, or 2 for an ungraded answer or invalid i
 Run 'verimath explain --help' to inspect a verdict, 'verimath batch --help' to grade a dataset,
 or 'verimath check-labels --help' to compare grades with independent correctness labels.";
 const BATCH_HELP: &str =
-    "Usage: verimath batch [--workers N] [--review] [--completion | --final-line | --gsm8k] [[--variable LETTER] [--answer-type TYPE] | --choices LABELS | --assignments FIELDS | --unit UNIT [--require-unit] [--abs-tol DECIMAL] [--answer-type mixed_number] | --abs-tol DECIMAL [--answer-type mixed_number]] [FILE|-]
+    "Usage: verimath batch [--workers N] [--review] [--completion | --final-line | --gsm8k] [[--variable LETTER] [--answer-type TYPE] | --choices LABELS | --variables NAMES | --assignments FIELDS | --unit UNIT [--require-unit] [--abs-tol DECIMAL] [--answer-type mixed_number] | --abs-tol DECIMAL [--answer-type mixed_number]] [FILE|-]
 
 Read one JSON object per line from FILE or standard input. Required fields are expected and actual.
 Use a string or an array of 1 to 64 keys for expected and a string for actual. Optional fields are id (string or integer),
 completion (boolean) or extraction (strict, completion, final_line, gsm8k), and either
-math fields (variable, answer_type), choices, assignments (comma-separated field names), or numeric fields (unit and abs_tol as strings,\nrequire_unit as a boolean). Numeric settings also accept answer_type mixed_number. Row settings override flags.
+math fields (variable, answer_type), choices, variables (comma-separated polynomial names), assignments (comma-separated field names), or numeric fields (unit and abs_tol as strings,\nrequire_unit as a boolean). Numeric settings also accept answer_type mixed_number. Row settings override flags.
 
 Write one ordered JSON object per input line to stdout, with line, optional id,
 and either result or error. Graded arrays also report the one-based reference_index.
@@ -70,6 +71,7 @@ fn options(mut args: &[String]) -> Result<(Settings, Detail, &[String]), &'stati
     let mut detail = Detail::default();
     let mut require_unit = None;
     let mut assignments = None;
+    let mut variables = None;
     let mut extraction = Extraction::Strict;
     let (mut variable, mut choices, mut answer_type, mut abs_tol, mut unit) =
         (None, None, None, None, None);
@@ -126,7 +128,7 @@ fn options(mut args: &[String]) -> Result<(Settings, Detail, &[String]), &'stati
                 args = tail;
             }
             "--variable" | "--choices" | "--answer-type" | "--abs-tol" | "--unit"
-            | "--assignments" => {
+            | "--assignments" | "--variables" => {
                 let (value, tail) = rest.split_first().ok_or(USAGE)?;
                 match flag.as_str() {
                     "--variable" if variable.is_none() => {
@@ -137,6 +139,7 @@ fn options(mut args: &[String]) -> Result<(Settings, Detail, &[String]), &'stati
                         )
                     }
                     "--choices" if choices.is_none() => choices = Some(value.as_str()),
+                    "--variables" if variables.is_none() => variables = Some(value.as_str()),
                     "--assignments" if assignments.is_none() => assignments = Some(value.as_str()),
                     "--unit" if unit.is_none() => unit = Some(value.as_str()),
                     "--abs-tol" if abs_tol.is_none() => abs_tol = Some(value.as_str()),
@@ -162,6 +165,7 @@ fn options(mut args: &[String]) -> Result<(Settings, Detail, &[String]), &'stati
                     require_unit,
                 },
                 assignments,
+                variables,
             )?,
         },
         detail,
@@ -179,7 +183,7 @@ const LABEL_HELP: &str = "Usage: verimath check-labels [OPTIONS] [FILE|-]
 Check a grader against reviewed answers before using it for evaluation or training.
 Use the batch JSONL format and add one label per row: is_correct (true or false),
 or expected_decision (equivalent, not_equivalent or review).
-Options: --completion, --final-line, --gsm8k, --variable LETTER, --choices LABELS, --assignments FIELDS,
+Options: --completion, --final-line, --gsm8k, --variable LETTER, --choices LABELS, --variables NAMES, --assignments FIELDS,
 --answer-type TYPE, --unit UNIT, --require-unit and --abs-tol DECIMAL. Row settings override flags.
 Write disagreements and errors to stdout with physical line numbers.
 Write the final JSON counts to stderr. Absent categories have zero rows.
@@ -252,7 +256,7 @@ const EXPLAIN_HELP: &str = "Usage: verimath explain [OPTIONS] EXPECTED ACTUAL
 Display the verdict and the relevant source excerpt when a location is available.
 Use --line to read a one-based physical line from the original JSON Lines input.
 Omit FILE or use - to read from stdin. Row settings override command options.
-Options: --completion, --final-line, --answer-type TYPE, --variable LETTER, --choices LABELS, --assignments FIELDS, --abs-tol DECIMAL, --unit UNIT, --require-unit.
+Options: --completion, --final-line, --answer-type TYPE, --variable LETTER, --choices LABELS, --variables NAMES, --assignments FIELDS, --abs-tol DECIMAL, --unit UNIT, --require-unit.
 Exit 0 for a match, 1 for a mismatch and 2 for an ungraded result or an error.";
 
 fn write_inspection(

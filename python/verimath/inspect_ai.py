@@ -20,7 +20,7 @@ class _VerifierLimits(TypedDict, total=False):
 
 
 @scorer(metrics=[accuracy()])
-def math_answer(*, variable: str | None = None, choices: str | None = None, assignments: str | None = None,
+def math_answer(*, variable: str | None = None, choices: str | None = None, assignments: str | None = None, variables: str | None = None,
                 answer_type: Literal["auto", "count", "interval", "mixed_number", "ratio", "rational_function", "tuple", "set"] | None = None,
                 unit: str | None = None, require_unit: bool = False, abs_tol: str | None = None,
                 extraction: Literal["strict", "completion", "final_line", "gsm8k"] = "completion",
@@ -30,7 +30,7 @@ def math_answer(*, variable: str | None = None, choices: str | None = None, assi
     Accuracy includes only decided comparisons. Candidate parsing or support gaps
     leave a sample unscored. Invalid references and verification limits raise errors.
     """
-    verifier = Verifier(variable=variable, choices=choices, assignments=assignments, answer_type=answer_type, unit=unit,
+    verifier = Verifier(variable=variable, choices=choices, assignments=assignments, variables=variables, answer_type=answer_type, unit=unit,
                         require_unit=require_unit, abs_tol=abs_tol, extraction=extraction, **limits)
 
     def grade(actual: str, target: Target) -> Score:

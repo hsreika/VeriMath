@@ -41,6 +41,7 @@ pub(super) fn verifier(options: JsValue) -> Result<Verifier, JsValue> {
     }
     let mut rubric = Rubric::default();
     let mut assignments = None;
+    let mut variables = None;
     let (mut choices, mut kind, mut tolerance, mut unit) = (None, None, None, None);
     for key in Reflect::own_keys(&options)?.iter() {
         let name = text(key.clone(), "option name")?.expect("own key is defined");
@@ -55,6 +56,7 @@ pub(super) fn verifier(options: JsValue) -> Result<Verifier, JsValue> {
                     .map_err(|_| TypeError::new("variable must be a single letter"))?
             }
             "choices" => choices = text(value, "choices")?,
+            "variables" => variables = text(value, "variables")?,
             "assignments" => assignments = text(value, "assignments")?,
             "answerType" => kind = text(value, "answerType")?,
             "absTol" => tolerance = text(value, "absTol")?,
@@ -74,17 +76,28 @@ pub(super) fn verifier(options: JsValue) -> Result<Verifier, JsValue> {
     rubric.answer_type = kind.as_deref();
     rubric.abs_tol = tolerance.as_deref();
     rubric.unit = unit.as_deref();
-    if let Some(fields) = assignments {
-        if choices.is_some()
+    if let Some(fields) = variables.as_ref().or(assignments.as_ref()) {
+        if (assignments.is_some() && variables.is_some())
+            || choices.is_some()
             || rubric.variable.is_some()
             || kind.is_some()
             || tolerance.is_some()
             || unit.is_some()
             || rubric.require_unit == Some(true)
         {
-            return Err(TypeError::new("assignments require their own grading domain").into());
+            return Err(TypeError::new(if variables.is_some() {
+                "polynomial variables require their own grading domain"
+            } else {
+                "assignments require their own grading domain"
+            })
+            .into());
         }
-        return Ok(Verifier::with_assignments(config, &fields).map_err(TypeError::new)?);
+        let constructor = if variables.is_some() {
+            Verifier::with_variables
+        } else {
+            Verifier::with_assignments
+        };
+        return Ok(constructor(config, fields).map_err(TypeError::new)?);
     }
     Ok(Verifier::with_rubric(config, rubric).map_err(TypeError::new)?)
 }

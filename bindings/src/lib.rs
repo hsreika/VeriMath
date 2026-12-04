@@ -250,6 +250,7 @@ impl PyPreparedAnswers {
 /// Set answer_type to count, interval, mixed_number, ratio, rational_function, tuple or set when the question specifies its answer format.
 /// Set abs_tol="0.01" for an inclusive absolute-error bound on real constants.
 /// For a single-choice question, pass choices="ABCD" with its allowed labels.
+/// Use variables="x,y" for polynomials in independent real variables.
 /// Use assignments="width,height" to require one exact scalar per named field.
 #[pyclass(name = "Verifier", module = "verimath", frozen)]
 struct PyVerifier(Verifier);
@@ -258,7 +259,7 @@ struct PyVerifier(Verifier);
 impl PyVerifier {
     #[new]
     #[pyo3(signature = (*, completion=None, cache_size=32, workers=None, input_bytes=65536,
-        depth=24, tokens=2048, bits=1024, degree=32, work=100000, timeout_ms=250, variable=None, choices=None, extraction=None, answer_type=None, abs_tol=None, unit=None, require_unit=false, assignments=None))]
+        depth=24, tokens=2048, bits=1024, degree=32, work=100000, timeout_ms=250, variable=None, choices=None, extraction=None, answer_type=None, abs_tol=None, unit=None, require_unit=false, assignments=None, variables=None))]
     #[allow(clippy::too_many_arguments)]
     fn new(
         completion: Option<bool>,
@@ -279,6 +280,7 @@ impl PyVerifier {
         unit: Option<&Bound<'_, PyString>>,
         require_unit: bool,
         assignments: Option<&str>,
+        variables: Option<&str>,
     ) -> PyResult<Self> {
         let extraction = match (completion, extraction) {
             (Some(_), Some(_)) => {
@@ -304,19 +306,27 @@ impl PyVerifier {
             cache_size,
             workers: workers.unwrap_or_else(|| Config::default().workers),
         };
-        if let Some(fields) = assignments {
-            if variable.is_some()
+        if let Some(fields) = assignments.or(variables) {
+            if (assignments.is_some() && variables.is_some())
+                || variable.is_some()
                 || choices.is_some()
                 || answer_type.is_some()
                 || abs_tol.is_some()
                 || unit.is_some()
                 || require_unit
             {
-                return Err(PyValueError::new_err(
-                    "assignments require their own grading domain",
-                ));
+                return Err(PyValueError::new_err(if variables.is_some() {
+                    "polynomial variables require their own grading domain"
+                } else {
+                    "assignments require their own grading domain"
+                }));
             }
-            return Verifier::with_assignments(config, fields)
+            let constructor = if variables.is_some() {
+                Verifier::with_variables
+            } else {
+                Verifier::with_assignments
+            };
+            return constructor(config, fields)
                 .map(Self)
                 .map_err(PyValueError::new_err);
         }

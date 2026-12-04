@@ -50,6 +50,7 @@ struct Record<'a> {
     variable: Option<char>,
     choices: Option<String>,
     assignments: Option<String>,
+    variables: Option<String>,
     answer_type: Option<String>,
     abs_tol: Option<String>,
     unit: Option<String>,
@@ -70,6 +71,7 @@ impl Record<'_> {
                 require_unit: self.require_unit,
             },
             self.assignments.as_deref(),
+            self.variables.as_deref(),
         )?;
         let extraction = match (self.completion, self.extraction.as_deref()) {
             (Some(_), Some(_)) => return Err("choose either completion or extraction"),

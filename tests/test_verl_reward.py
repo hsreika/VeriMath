@@ -4,6 +4,14 @@ import pytest
 from examples.verl_reward import compute_score, compute_score_from_rubric
 
 
+def test_multivariate_rubric():
+    from examples.verl_reward import compute_score_from_rubric
+
+    key = {"expected": "(x+y)^2", "variables": "x,y"}
+    assert compute_score_from_rubric("math", "x^2+y^2+2x y", key)["score"] == 1.
+    assert compute_score_from_rubric("math", "x^2+y^2", key)["score"] == 0.
+
+
 def test_decisions_and_explicit_numeric_fallback():
     def score(answer, **settings):
         return compute_score("math", answer, "B", choices="ABCD", **settings)

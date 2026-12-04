@@ -1,0 +1,163 @@
+use std::collections::BTreeMap;
+
+use num_traits::{One, Zero};
+
+use crate::algebra::{Q, checked};
+use crate::assignments::Fields;
+use crate::term::Arithmetic;
+use crate::{Budget, Fault, Status};
+
+const VARIABLES: usize = 8;
+const TERM_LIMIT: usize = 1024;
+type Powers = [u8; VARIABLES];
+const CONSTANT: Powers = [0; VARIABLES];
+
+pub(crate) fn declarations(names: &str) -> Result<Fields, &'static str> {
+    let fields = Fields::parse(names)
+        .map_err(|_| "expected distinct, comma-separated polynomial variable names")?;
+    if fields.len() > VARIABLES {
+        return Err("declare at most eight polynomial variables");
+    }
+    for name in names.split(',').map(str::trim) {
+        if !(name.bytes().all(|c| c.is_ascii_lowercase())
+            || name
+                .parse::<char>()
+                .ok()
+                .and_then(crate::variable::greek)
+                .is_some())
+            || matches!(name, "e" | "cbrt" | "log" | "ln" | "exp" | "and")
+        {
+            return Err(
+                "use lowercase names or supported Greek letters and avoid reserved mathematical names",
+            );
+        }
+    }
+    Ok(fields)
+}
+
+/// Nonzero rational coefficients indexed by the powers of the sorted generators.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct Polynomial(BTreeMap<Powers, Q>);
+
+impl Polynomial {
+    pub fn constant(q: Q) -> Self {
+        if q.is_zero() {
+            Self(BTreeMap::new())
+        } else {
+            Self(BTreeMap::from([(CONSTANT, q)]))
+        }
+    }
+
+    pub fn variable(index: usize, b: &mut Budget) -> Result<Self, Fault> {
+        if b.limits.degree == 0 {
+            return Err(Fault::limit("degree limit exceeded"));
+        }
+        let mut powers = CONSTANT;
+        powers[index] = 1;
+        Ok(Self(BTreeMap::from([(powers, checked(Q::one(), b)?)])))
+    }
+
+    pub fn len(&self) -> usize {
+        self.0.len()
+    }
+
+    pub fn neg(mut self) -> Self {
+        for q in self.0.values_mut() {
+            *q = -std::mem::take(q);
+        }
+        self
+    }
+
+    fn accumulate(&mut self, powers: Powers, q: Q, b: &mut Budget) -> Result<(), Fault> {
+        use std::collections::btree_map::Entry;
+        let full = self.len() >= TERM_LIMIT;
+        match self.0.entry(powers) {
+            Entry::Occupied(mut slot) => {
+                let sum = checked(slot.get() + q, b)?;
+                if sum.is_zero() {
+                    slot.remove();
+                } else {
+                    slot.insert(sum);
+                }
+            }
+            Entry::Vacant(slot) => {
+                b.charge(1)?;
+                if full {
+                    return Err(Fault::limit("polynomial term limit exceeded"));
+                }
+                slot.insert(q);
+            }
+        }
+        Ok(())
+    }
+
+    fn mul(&self, rhs: &Self, b: &mut Budget) -> Result<Self, Fault> {
+        let mut out = Self(BTreeMap::new());
+        for (left, a) in &self.0 {
+            for (right, c) in &rhs.0 {
+                let mut powers = CONSTANT;
+                let mut degree = 0usize;
+                for (i, power) in powers.iter_mut().enumerate() {
+                    degree += usize::from(left[i]) + usize::from(right[i]);
+                    if degree > b.limits.degree {
+                        return Err(Fault::limit("total polynomial degree limit exceeded"));
+                    }
+                    *power = left[i] + right[i];
+                }
+                let q = checked(a * c, b)?;
+                out.accumulate(powers, q, b)?;
+            }
+        }
+        Ok(out)
+    }
+
+    pub fn calculate(mut self, op: Arithmetic, rhs: Self, b: &mut Budget) -> Result<Self, Fault> {
+        match op {
+            Arithmetic::Add | Arithmetic::Subtract => {
+                for (powers, q) in rhs.0 {
+                    self.accumulate(
+                        powers,
+                        if matches!(op, Arithmetic::Subtract) {
+                            -q
+                        } else {
+                            q
+                        },
+                        b,
+                    )?;
+                }
+            }
+            Arithmetic::Multiply => return self.mul(&rhs, b),
+            Arithmetic::Divide => {
+                if rhs.0.is_empty() {
+                    return Err(Fault::new(Status::Inconclusive, "division by zero"));
+                }
+                let divisor =
+                    rhs.0
+                        .get(&CONSTANT)
+                        .filter(|_| rhs.len() == 1)
+                        .ok_or(Fault::unsupported(
+                            "polynomial division requires a nonzero constant denominator",
+                        ))?;
+                for q in self.0.values_mut() {
+                    *q = checked(&*q / divisor, b)?;
+                }
+            }
+        }
+        Ok(self)
+    }
+
+    pub fn pow(mut self, mut n: u32, b: &mut Budget) -> Result<Self, Fault> {
+        let mut out = Self::constant(checked(Q::one(), b)?);
+        while n != 0 {
+            b.charge(1)?;
+            if n & 1 != 0 {
+                out = out.mul(&self, b)?;
+            }
+            n >>= 1;
+            if n != 0 {
+                self = self.mul(&self, b)?;
+            }
+        }
+        Ok(out)
+    }
+}

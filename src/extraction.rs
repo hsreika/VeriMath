@@ -1,6 +1,6 @@
 mod approximation;
 mod choices;
-mod rational_function;
+mod domain_intro;
 
 use crate::units::Suffix;
 use crate::{AnswerType, Domain, Extraction, Fault, Status};
@@ -505,6 +505,15 @@ fn boxed_completion<'a>(
     let context = before_tex_spacing(raw_context);
     let before = context.trim_end();
     let spaced = context.len() != raw_context.len();
+    if let Domain::Multivariate(names) = domain {
+        let last_word = before
+            .rsplit(|c: char| !c.is_alphabetic())
+            .next()
+            .unwrap_or("");
+        if names.contains_word(last_word) {
+            return Err(operand());
+        }
+    }
     if open.is_empty() || spaced {
         if open.is_empty() && before.ends_with('$') {
             return Err(
@@ -522,7 +531,7 @@ fn boxed_completion<'a>(
             return Err(operand());
         }
     }
-    rational_function::check_intro(context, domain, box_offset)?;
+    domain_intro::check_intro(context, domain, box_offset)?;
     let approximate_history = approximate_box_history(context, domain);
     if approximate_history.is_none() && qualified_intro(context) {
         return Err(
@@ -773,7 +782,7 @@ pub(crate) fn extract<'a>(
             );
         }
         check_code_fences(input, s)?;
-        rational_function::check_intro(previous, domain, pos(input, answer))?;
+        domain_intro::check_intro(previous, domain, pos(input, answer))?;
         let answer = marked_approximation(answer, domain).unwrap_or(answer);
         let value = completion_value(input, declared_value(answer, domain), domain, units)?;
         if matches!(domain, Domain::Assignments(_)) && value.contains(r"\boxed{") {
@@ -854,7 +863,7 @@ pub(crate) fn extract<'a>(
         if answer.is_empty() {
             return Err(ambiguous("answer declaration has no value").at(pos(input, last.trim())));
         }
-        rational_function::check_intro(prior, domain, pos(input, answer))?;
+        domain_intro::check_intro(prior, domain, pos(input, answer))?;
         check_answer_history(prior, domain, pos(input, last.trim_start()))?;
         if approximate && !may_introduce_answer(prior, domain) {
             return Err(

@@ -14,6 +14,7 @@ pub(crate) enum Arithmetic {
 
 pub(crate) enum Term {
     Polynomial(Poly),
+    Multivariate(crate::multivariate::Polynomial),
     Function(Box<RationalFunction>),
     Magnitude(Poly),
     Constant(Constant),
@@ -23,6 +24,9 @@ impl Term {
     pub fn polynomial(self) -> Result<Poly, Fault> {
         match self {
             Self::Polynomial(p) => Ok(p),
+            Self::Multivariate(_) => Err(Fault::unsupported(
+                "this operation requires a rational constant",
+            )),
             Self::Function(_) => Err(Fault::unsupported(
                 "this operation requires a polynomial without domain restrictions",
             )),
@@ -30,6 +34,15 @@ impl Term {
                 "variable absolute value requires a whole relation operand",
             )),
             Self::Constant(_) => Err(Fault::unsupported("a rational polynomial is required here")),
+        }
+    }
+
+    pub fn into_multivariate(self) -> Result<crate::multivariate::Polynomial, Fault> {
+        match self {
+            Self::Multivariate(p) => Ok(p),
+            other => other
+                .constant()
+                .map(crate::multivariate::Polynomial::constant),
         }
     }
 
@@ -99,6 +112,13 @@ impl Term {
                 Multiply => p.mul(&q, b)?,
                 Divide => p.div(q, b)?,
             })),
+            (a @ Self::Multivariate(_), z) | (a, z @ Self::Multivariate(_)) => {
+                Ok(Self::Multivariate(a.into_multivariate()?.calculate(
+                    op,
+                    z.into_multivariate()?,
+                    b,
+                )?))
+            }
             (a @ Self::Function(_), z) | (a, z @ Self::Function(_)) => Ok(Self::Function(
                 Box::new(a.into_function()?.calculate(op, *z.into_function()?, b)?),
             )),
@@ -115,6 +135,7 @@ impl Term {
 
     pub fn neg(self) -> Result<Self, Fault> {
         match self {
+            Self::Multivariate(p) => Ok(Self::Multivariate(p.neg())),
             Self::Constant(r) => Ok(Self::Constant(r.neg())),
             Self::Function(f) => Ok(Self::Function(Box::new(f.neg()))),
             other => Ok(Self::Polynomial(other.polynomial()?.neg())),
@@ -128,6 +149,7 @@ impl Term {
             self
         };
         match base {
+            Self::Multivariate(p) => Ok(Self::Multivariate(p.pow(n, b)?)),
             Self::Constant(r) => Ok(Self::from_constant(r.pow(n, b)?)),
             Self::Function(f) => Ok(Self::Function(Box::new(f.pow(n, b)?))),
             other => Ok(Self::Polynomial(other.polynomial()?.pow(n, b)?)),

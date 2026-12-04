@@ -113,7 +113,7 @@ def _fixed_scores(verifier: Verifier, on_ungraded: Callable[[Result], Score],
 
 
 def make_reward(on_ungraded: Callable[[Result], Score] = default_ungraded, *,
-                variable: str | None = None, choices: str | None = None, assignments: str | None = None,
+                variable: str | None = None, choices: str | None = None, assignments: str | None = None, variables: str | None = None,
                 abs_tol: str | None = None, unit: str | None = None, require_unit: bool = False,
                 answer_type: Literal["auto", "count", "interval", "mixed_number", "ratio", "rational_function", "tuple", "set"] | None = None,
                 extraction: Literal["strict", "completion", "final_line", "gsm8k"] = "completion") -> RewardFunction:
@@ -123,7 +123,7 @@ def make_reward(on_ungraded: Callable[[Result], Score] = default_ungraded, *,
     Correct and incorrect answers earn 1.0 and 0.0 respectively. on_ungraded
     receives the original structured diagnostic for every other outcome.
     """
-    verifier = Verifier(extraction=extraction, variable=variable, choices=choices, assignments=assignments,
+    verifier = Verifier(extraction=extraction, variable=variable, choices=choices, assignments=assignments, variables=variables,
                         answer_type=answer_type, abs_tol=abs_tol, unit=unit, require_unit=require_unit)
 
     def reward(completions: Iterable[Completion], ground_truth: Iterable[GroundTruth],
@@ -134,7 +134,7 @@ def make_reward(on_ungraded: Callable[[Result], Score] = default_ungraded, *,
 
 
 # TRL reserves 'completion' for generated text. Use 'extraction' in datasets.
-_SETTINGS = ("variable", "answer_type", "choices", "assignments", "unit", "abs_tol", "require_unit", "extraction")
+_SETTINGS = ("variable", "answer_type", "choices", "assignments", "variables", "unit", "abs_tol", "require_unit", "extraction")
 _Setting = str | bool | None
 
 
@@ -155,7 +155,7 @@ def make_reward_from_columns(on_ungraded: Callable[[Result], Score] = default_un
                              workers: int = 1) -> RewardFunction:
     """Read each question's grading settings from TRL dataset columns.
 
-    Use variable, answer_type, choices, assignments, unit, abs_tol, require_unit or extraction.
+    Use variable, answer_type, choices, assignments, variables, unit, abs_tol, require_unit or extraction.
     Null entries use the ordinary completion grader's defaults. Invalid settings
     raise an error identifying the row. Scores and diagnostics keep input order.
     workers controls threads per cached verifier. The default runs on the calling thread.

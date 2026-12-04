@@ -356,6 +356,9 @@ impl Conjunction {
     ) -> Result<(), Fault> {
         use Term::{Magnitude, Polynomial};
         match (lhs, rhs) {
+            (Term::Multivariate(_), _) | (_, Term::Multivariate(_)) => Err(Fault::unsupported(
+                "a multivariate polynomial answer must be an expression",
+            )),
             (Term::Function(_), _) | (_, Term::Function(_)) => Err(Fault::unsupported(
                 "a rational-function answer must be an expression",
             )),
