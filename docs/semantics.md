@@ -124,6 +124,8 @@ On the development branch, `{x in {-2,-1,0,1,2} | x^2=4}` and `{-2,2}` produce t
 
 On the development branch, a declared choice may also follow a calculation with an explicit selection clause, such as `The sum is 4, which corresponds to option \\boxed{B}.` The choice alphabet comes from the question. [Extraction limits and examples](../benchmarks/choice-conclusions.md)
 
+On the development branch, automatic grading also recognizes a finite set written with displayed TeX braces and at least two listed constants. Entries may repeat. For example, `\{1,2\}` equals `\{2,1,2\}`, and `\{\}` equals `∅`. A singleton such as `\{1/2\}` still needs an explicit set rubric because braces around a single value can mean its fractional part. [Completion forms, limits and evidence](../benchmarks/listed-sets.md)
+
 ### Finite sets of ordered solutions
 
 On the v0.2 development branch, use `answer_type="tuple_set"` when the question asks for **every** coordinate solution. For example, `{(1,2),(3,4)}` equals `(3,4), (1,2), (1,2)`. Swapping the coordinates of a member or omitting a member changes the set. The empty set `{}` differs from `{()}`, which contains the empty tuple. Use `(v,)` for one coordinate.

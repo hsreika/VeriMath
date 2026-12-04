@@ -10,6 +10,31 @@ def literal(values):
     return "{" + ",".join(map(str, values)) + "}"
 
 
+@settings(max_examples=30, derandomize=True, deadline=None)
+@given(st.lists(st.integers(-12, 12), min_size=2, max_size=8), st.integers(1, 4))
+def test_visible_listed_sets_keep_exact_members(values, divisor):
+    values = [Fraction(n, divisor) for n in values]
+    def display(seq):
+        return r"\{" + ",".join(map(str, seq)) + r"\}"
+    grade = Verifier()
+    ref = grade.prepare(display(values))
+    for other in (values[::-1], values + values[:1], values + [99], values[:2]):
+        assert ref.verify(display(other)).equivalent is (set(values) == set(other))
+    assert ref.verify(display([values[0]])).equivalent is None
+
+
+def test_visible_sets_share_limits_and_original_offsets():
+    grade = Verifier(completion=True)
+    ref = grade.prepare(r"\{1,1\}")
+    assert ref.verify(r"\{" + ",".join(["1"]*64) + r"\}").equivalent is True
+    over = ref.verify(r"\{" + ",".join(["1"]*65) + r"\}")
+    assert (over.status, over.side) == ("resource_limit_exceeded", "actual")
+    bad = "π is positive.\n" + r"Final answer: \(\boxed{\{1,x\}}\)."
+    result = ref.verify(bad)
+    assert (result.side, result.offset) == ("actual", bad.encode().rindex(b"x"))
+    assert ref.verify(r"\{1,1\}").equivalent is True
+
+
 @settings(max_examples=24, derandomize=True, deadline=None)
 @given(st.lists(st.integers(-6, 6), max_size=8),
        st.lists(st.integers(-6, 6), max_size=8), st.integers(1, 4))

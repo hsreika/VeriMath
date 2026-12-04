@@ -1,0 +1,32 @@
+{"id":"permutation","expected":"\\{1,2\\}","actual":"\\left\\{2,1\\right\\}","expected_decision":"equivalent"}
+{"id":"duplicates","expected":"\\{1,2\\}","actual":"\\{2,1,2\\}","expected_decision":"equivalent"}
+{"id":"different","expected":"\\{1,2\\}","actual":"\\{0,1\\}","expected_decision":"not_equivalent"}
+{"id":"extra","expected":"\\{1,2\\}","actual":"\\{1,2,4\\}","expected_decision":"not_equivalent"}
+{"id":"only-one-distinct","expected":"\\{1,2\\}","actual":"\\{1,1\\}","expected_decision":"not_equivalent"}
+{"id":"exact","expected":"\\{\\sqrt{8},1/2\\}","actual":"\\{.50,2\\sqrt{2}\\}","expected_decision":"equivalent"}
+{"id":"empty","expected":"\\emptyset","actual":"\\{\\}","expected_decision":"equivalent"}
+{"id":"empty-symbol","expected":"∅","actual":"\\varnothing","expected_decision":"equivalent"}
+{"id":"nonempty","expected":"\\{1,2\\}","actual":"∅","expected_decision":"not_equivalent"}
+{"id":"singleton-ambiguous","expected":"\\{1,2\\}","actual":"\\{1\\}","expected_decision":"review"}
+{"id":"raw-brace","expected":"\\{1,2\\}","actual":"{1,2}","expected_decision":"review"}
+{"id":"righthand-tuple","expected":"\\{1,2\\}","actual":"(1,2)","expected_decision":"review"}
+{"id":"nested","expected":"\\{1,2\\}","actual":"\\{\\{1,2\\},1\\}","expected_decision":"review"}
+{"id":"unbound","expected":"\\{1,2\\}","actual":"\\{x-x,2\\}","expected_decision":"review"}
+{"id":"builder","expected":"\\{1,2\\}","actual":"\\{x in {1,2}|x>=1\\}","expected_decision":"review"}
+{"id":"compound","expected":"\\{1,2\\}","actual":"\\{1,3\\} - \\{2,2\\}","expected_decision":"review"}
+{"id":"trailing","expected":"\\{1,2\\}","actual":"\\{1,2,\\}","expected_decision":"review"}
+{"id":"unbalanced","expected":"\\{1,2\\}","actual":"\\left\\{1,2\\}","expected_decision":"review"}
+{"id":"undefined","expected":"\\{1,2\\}","actual":"\\{1,2/0\\}","expected_decision":"review"}
+{"id":"boxed","expected":"\\{1,2\\}","actual":"The final answer is \\(\\boxed{\\{2,1\\}}\\).","expected_decision":"equivalent","extraction":"completion"}
+{"id":"set-result","expected":"\\{1,2\\}","actual":"Thus, the intersection is \\(\\boxed{\\{1,2\\}}\\).","expected_decision":"equivalent","extraction":"completion"}
+{"id":"subset","expected":"\\{1,2\\}","actual":"One subset is \\(\\boxed{\\{1,2\\}}\\).","expected_decision":"review","extraction":"completion"}
+{"id":"conflicting","expected":"\\{1,2\\}","actual":"\\{3,4\\}.\nFinal answer: \\boxed{\\{1,2\\}}","expected_decision":"review","extraction":"completion"}
+{"id":"declared-conflict","expected":"\\{1,2\\}","actual":"The set is \\(\\{3,4\\}\\).\nFinal answer: \\boxed{\\{1,2\\}}","expected_decision":"review","extraction":"completion"}
+{"id":"prior-box","expected":"\\{1,2\\}","actual":"\\boxed{5}.\nFinal answer: \\{1,2\\}","expected_decision":"review","extraction":"final_line"}
+{"id":"conditional","expected":"\\{1,2\\}","actual":"Only for the first case.\nFinal answer: \\boxed{\\{2,1\\}}","expected_decision":"review","extraction":"completion"}
+{"id":"right-operand","expected":"\\{1,2\\}","actual":"Compute the complement of \\(\\boxed{\\{1,2\\}}\\).","expected_decision":"review","extraction":"completion"}
+{"id":"scalar","expected":"\\{1,2\\}","actual":"1","expected_decision":"review"}
+{"id":"named-union","expected":"\\{1,2\\}","actual":"The union of sets \\(A\\) and \\(B\\) is \\(\\boxed{\\{2,1\\}}\\).","expected_decision":"equivalent","extraction":"completion"}
+{"id":"named-intersection","expected":"\\{1,2\\}","actual":"Thus, the intersection of $M$ and $N$ is $\\boxed{\\{0,1\\}}$.","expected_decision":"not_equivalent","extraction":"completion"}
+{"id":"qualified-operands","expected":"\\{1,2\\}","actual":"The union of sets \\(A\\) and maybe \\(B\\) is \\(\\boxed{\\{1,2\\}}\\).","expected_decision":"review","extraction":"completion"}
+{"id":"named-competitor","expected":"\\{1,2\\}","actual":"The union of sets \\(A\\) and \\(B\\) is \\(\\{3,4\\}\\).\nThe final answer is \\(\\boxed{\\{1,2\\}}\\).","expected_decision":"review","extraction":"completion"}

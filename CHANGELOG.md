@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Compare explicitly listed finite sets in automatic grading, preserving review for ambiguous singleton braces and partial answers. [Independent checks and benchmark](benchmarks/listed-sets.md)
+
 - Recognize an explicit boxed option after a reported calculation in multiple-choice completions. [Development replay and benchmark](benchmarks/choice-conclusions.md) · [v0.2.0 release milestone](benchmarks/v0.2.0.md)
 
 - Grade complete finite sets of ordered coordinate solutions with the question-supplied `tuple_set` rule. [Examples, focused measurements and terminal recording](benchmarks/tuple-sets.md)

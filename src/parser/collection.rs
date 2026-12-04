@@ -43,6 +43,19 @@ impl SetOp {
 }
 
 impl Parser<'_, '_, '_> {
+    pub(super) fn listed_set(&mut self) -> Result<Value, Fault> {
+        let at = self.offset();
+        let mut remaining = MAX_ENTRIES;
+        let set = self.set_atom(0, &mut remaining)?;
+        self.end()?;
+        if remaining == MAX_ENTRIES - 1 {
+            return Err(
+                Fault::unsupported("singleton braces require an explicit set rubric").at(at),
+            );
+        }
+        Ok(Value::Set(set))
+    }
+
     pub(super) fn collection(&mut self, answer_type: AnswerType) -> Result<Value, Fault> {
         let mut remaining = MAX_ENTRIES;
         let result = if answer_type == AnswerType::Set {
@@ -217,7 +230,8 @@ impl Parser<'_, '_, '_> {
             }
         };
         self.cursor += 1;
-        if answer_type == AnswerType::Set
+        if matches!(self.domain, crate::Domain::Math(_, AnswerType::Set))
+            && answer_type == AnswerType::Set
             && matches!(self.peek(), Kind::Variable(_))
             && self.tokens[self.cursor + 1].kind == Kind::In
         {

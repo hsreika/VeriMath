@@ -1,7 +1,9 @@
 mod approximation;
 mod choices;
 mod domain_intro;
+mod listed_set;
 mod operand;
+pub(crate) use listed_set::check_listed_set;
 mod tuple_set;
 
 use crate::units::Suffix;
@@ -255,6 +257,10 @@ fn disclaims_answer(word: &str) -> bool {
 // A new answer sentence cannot complete a request to withhold, guess or illustrate
 // the next value. Read past a pending answer heading to check the preceding line.
 fn may_introduce_answer(prior: &str, domain: &Domain) -> bool {
+    may_introduce_record(prior, domain, matches!(domain, Domain::TupleSet))
+}
+
+fn may_introduce_record(prior: &str, domain: &Domain, complete_list: bool) -> bool {
     let last = prior
         .lines()
         .rev()
@@ -268,16 +274,14 @@ fn may_introduce_answer(prior: &str, domain: &Domain) -> bool {
             return false;
         }
         let lower = line.to_ascii_lowercase();
-        if matches!(domain, Domain::TupleSet)
-            && (lower.starts_with("for ") || lower.contains(" for "))
-        {
+        if complete_list && (lower.starts_with("for ") || lower.contains(" for ")) {
             return false;
         }
         !lower
             .split(|c: char| !(c.is_alphanumeric() || matches!(c, '\'' | '’')))
             .any(|word| {
                 disclaims_answer(word)
-                    || (matches!(domain, Domain::Assignments(_) | Domain::TupleSet)
+                    || ((matches!(domain, Domain::Assignments(_)) || complete_list)
                         && matches!(
                             word,
                             "suppose"
@@ -287,7 +291,7 @@ fn may_introduce_answer(prior: &str, domain: &Domain) -> bool {
                                 | "alternatives"
                                 | "examples"
                         ))
-                    || (matches!(domain, Domain::TupleSet)
+                    || (complete_list
                         && matches!(
                             word,
                             "partial"

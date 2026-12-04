@@ -1568,7 +1568,18 @@ pub(crate) fn parse(
         Domain::Numeric { .. } => (None, AnswerType::Auto),
     };
     let offset = s.as_ptr() as usize - input.as_ptr() as usize;
-    let mut tokens = lex(&text, offset, variable, answer_type, domain, budget)?;
+    let listed_set = matches!(domain, Domain::Math(_, AnswerType::Auto))
+        && (matches!(s, "∅" | r"\emptyset" | r"\varnothing")
+            || s.strip_prefix(r"\left")
+                .unwrap_or(s)
+                .trim_start()
+                .starts_with(r"\{"));
+    let syntax = if listed_set {
+        AnswerType::Set
+    } else {
+        answer_type
+    };
+    let mut tokens = lex(&text, offset, variable, syntax, domain, budget)?;
     // In an ungrouped trigonometric call the final degree mark belongs to
     // its numeric argument, even when it is also the end of the answer.
     if let Some(len) = suffix.attached_degree_mark_len(offset + s.len())
@@ -1595,7 +1606,7 @@ pub(crate) fn parse(
         domain,
         tokens,
         cursor: 0,
-        variable_in_scope: answer_type != AnswerType::Set,
+        variable_in_scope: syntax != AnswerType::Set,
         budget,
     };
     if let Some((source, position)) = suffix.found {
@@ -1632,7 +1643,13 @@ pub(crate) fn parse(
             missing_unit_at: None,
         });
     }
-    let value = if matches!(domain, Domain::TupleSet) {
+    let value = if listed_set {
+        let set = parser.listed_set()?;
+        if mode != Extraction::Strict {
+            crate::extraction::check_listed_set(input, s, domain)?;
+        }
+        set
+    } else if matches!(domain, Domain::TupleSet) {
         parser.tuple_set()?
     } else if let Domain::Periodic(target) = domain {
         Value::Periodic(parser.periodic(*target, external_index)?)
