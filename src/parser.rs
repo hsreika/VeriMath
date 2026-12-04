@@ -746,7 +746,12 @@ impl<'a> Parser<'a, '_, '_> {
                                     | Kind::LeftSize
                             )
                         ));
-                if saw_slash || !(literal_number || pi_product) {
+                // A braced fraction delimits its denominator. A following root
+                // on the same line is a factor, as in (3/4) * sqrt(2).
+                let fraction_root = first == Some(Kind::Frac)
+                    && matches!(self.peek(), Kind::Root | Kind::TexRoot)
+                    && self.follows_on_same_line();
+                if saw_slash || !(literal_number || pi_product || fraction_root) {
                     return Err(Fault::unsupported(
                         "use explicit multiplication or group the denominator",
                     )

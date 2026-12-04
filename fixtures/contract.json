@@ -1,5 +1,26 @@
 [
   {
+    "expected": "sqrt(75)/4",
+    "actual": "Therefore \\(\\boxed{\\frac{5}{4}\\sqrt{3}}\\).",
+    "status": "equivalent",
+    "reason": "the braced denominator ends before the square root",
+    "completion": true
+  },
+  {
+    "expected": "5/(4*sqrt(3))",
+    "actual": "\\frac{5}{4}\\sqrt{3}",
+    "status": "not_equivalent",
+    "reason": "moving the root into the denominator divides this positive answer by three",
+    "completion": false
+  },
+  {
+    "expected": "0",
+    "actual": "1/\\frac{5}{4}\\sqrt{3}",
+    "status": "unsupported_expression",
+    "reason": "the outer slash leaves the scope of the denominator ambiguous",
+    "completion": false
+  },
+  {
     "expected": "39\\pi-\\frac{13\\sqrt{3}}{2}",
     "actual": "Therefore \\(\\boxed{13*(6π-sqrt(3))/2}\\).",
     "status": "equivalent",

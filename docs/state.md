@@ -203,6 +203,8 @@ RC3 corrects a completion-grading false positive found by checking the shipped R
 
 ## Prioritized backlog
 
+The v0.2 work starts from the immutable v0.1.1 artifacts. The complete development-partition audit identifies where new mathematical domains and extraction rules would affect grading. The first source change recovers 217 OpenR1 decisions for fractional coefficients before roots. The next scoped study measures exact trigonometric arguments and reuses the existing degree/radian conversion. [Priorities and architecture](../benchmarks/development-gaps.md) · [Independent validation](../benchmarks/radicals.md#fractional-coefficients-on-square-roots)
+
 1. Obtain a second independent review of the natural disagreements in the rational and mixed-math evaluations. Prioritize units, rounded keys and questions where the key denotes a different quantity from the submitted number. [Question-only export and project review](../benchmarks/rational-key-review.md#reproduce-the-audit)
 2. Revisit a TeXForm syntax-tree adapter when a specific family of answers needs more than the native grammar can express. [Measured frontend comparison](../benchmarks/sized-parentheses.md)
 3. Validate multi-node placement, a distributed rollout server and an accelerator-backed veRL training worker when a training deployment is available. Generated responses have reached veRL’s reward manager, GRPO calculation and optimizer on one GPU. The CPU checks also cover two local reward actors. [Tested configurations](verl.md)

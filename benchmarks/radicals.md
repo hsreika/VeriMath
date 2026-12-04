@@ -41,3 +41,35 @@ python benchmarks/scalar_control.py --baseline-python path/to/rc10/python --outp
 The paired scalar control uses the existing fraction and polynomial fixtures and checks every returned verdict against its ordered label. Each timed sweep includes Python result retrieval.
 
 Windows verification passed 12 Rust tests, 37 executable documentation examples and all 65 Python tests, including 100 generated comparisons against independently constructed SymPy expressions and their exact near misses. The AddressSanitizer fuzz run completed 50,000 inputs with seed 73, including the identity √(nk²) = k√n for nonnegative integer inputs. The recording runs the CLI, the TRL callback, the Python suite and a fresh repeat of the benchmark. Replay it with `asciinema play examples/radicals.cast`. [Terminal recording](../examples/radicals.cast)
+
+## Fractional coefficients on square roots
+
+The v0.2 development engine reads `\frac{5}{4}\sqrt{3}` as five quarters times the principal square root of three. A braced denominator ends before the root. An ungrouped slash still makes a following implicit product ambiguous, and a line break may separate two answers. Both operands must be defined. The Rust evaluator reuses its existing exact radical arithmetic. [CLI recording](../examples/fraction-root.cast) · [Shared contract](../fixtures/contract.json) · [Property and resource tests](../tests/test_radicals.py)
+
+Against the immutable v0.1.1 wheel, the full OpenR1 replay gained **217 decisions**. Coverage went from 222,534/456,559 (48.74%) to 222,751/456,559 (48.79%). Every previously decided generation kept its decision. Of the new development decisions, 203 matched their keys and seven differed. All seven new held-out decisions were matches. We used only the development cases for independent comparison. Another 122 previously unsupported generations reached a more specific extraction or parse diagnostic and still went to review. [All transitions](fraction-root-transitions.json) · [Complete replay and shard hashes](fraction-root-replay.json)
+
+We independently extracted the final box for each of the 210 development cases and compared the two scalar expressions using exact SymPy arithmetic. One adjacent three-factor product used a separate full-match reader for a rational coefficient, an integer square root and π. All comparisons agreed. For example, at 13/500 the key and second response differed by a factor of two. At 11/9190 the rational factor, square root and π could be reordered without changing the value. This validates the comparison with each recorded key. It leaves open whether the key answers every part of the question. [Oracle and method](fraction_root_review.py) · [Verdict digest and timings](fraction-root-review.json)
+
+| Warm scalar calls, 32 labelled pairs | Decisions | False accepts / rejects | Median / p95 per 32 | Pairs/s at median | Peak process MiB |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| PyPI v0.1.1 | 0 | 0 / 0 | 0.060 / 0.076 ms | 535,117 | 27.54 |
+| Development engine | 32 | 0 / 0 | 0.159 / 0.163 ms | 201,385 | 27.57 |
+| Math-Verify 0.9.0 | 32 | 0 / 0 | 83.525 / 88.964 ms | 383 | 70.67 |
+
+The input consisted of 16 exact radical identities and 16 perturbations by 1/101. Each engine ran in a fresh CPython 3.12.16 process on Windows 11 x64, Ryzen 7 7840HS. Each process warmed its grading path and timed 21 serial sweeps, reusing the same 32 pairs with ordinary library caches. p95 is the twentieth ordered sweep. Memory includes the interpreter and imported packages. The PyPI timing measures abstentions. The broader pinned comparison also exercises MathHook, SymPy, Python Fraction and TeXForm on their documented workloads. [Full comparison, compiler and dependencies](fraction-root-comparison.json)
+
+### MATH-500 external check
+
+We ran all 500 supplied worked solutions with the default completion policy against their stored keys. Both versions returned the same 36 matches and 464 abstentions. Of those abstentions, 244 reported text after the final box and 119 found a box used as an operand in a larger expression. These are reference solutions, so this measures how well the policy handles their presentation. Independently, Python Fraction constructed one exact equivalent and one different value for each of 366 rational keys. Both engines got all 732 controls right. The input file stays outside the repository. Cross-dataset question overlap was not assessed. [Pinned dataset](https://huggingface.co/datasets/HuggingFaceH4/MATH-500/tree/6e4ed1a2a79af7d8630a6b768ec859cb5af4d3be) · [Results and diagnostics](math500-fraction-roots.json) · [Driver](math500.py)
+
+### Reproduce the development comparison
+
+Build the development wheel with `maturin develop --release --locked`. Install the benchmark requirements, PyArrow 26.0.1 and Lark 1.2.2 in that environment. Create a second environment with the published `verimath==0.1.1`, PyArrow 26.0.1 and psutil 7.2.2. Obtain the pinned OpenR1 shards as described in the stable report and download the pinned MATH-500 test file. The development review file contains original responses and belongs in a local data directory. Both source and public builds may report the same package version. The comparison records native binary hashes. [OpenR1 data](stable.md#openr1-all-questions-and-generations) · [MATH-500 test file](https://huggingface.co/datasets/HuggingFaceH4/MATH-500/resolve/6e4ed1a2a79af7d8630a6b768ec859cb5af4d3be/test.jsonl)
+
+~~~sh
+python benchmarks/openr1_compare.py data/openr1/all --baseline-python /path/to/published/python --review data/changed.jsonl --output transitions.json
+python benchmarks/fraction_root_review.py data/changed.jsonl --baseline-python /path/to/published/python --output review.json
+python benchmarks/openr1_full.py data/openr1/all --output replay.json
+python benchmarks/math500.py data/math500.jsonl --baseline-python /path/to/published/python --output math500.json
+python benchmarks/run.py --rounds 12 --check-contract --output comparisons.json
+~~~

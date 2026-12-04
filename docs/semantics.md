@@ -147,6 +147,8 @@ The verifier accepts the principal real square root of a nonnegative rational co
 
 Addition, subtraction, multiplication and nonnegative integer powers operate on this basis. A denominator with one or two nonzero basis terms can be inverted exactly by rationalization. A literal coefficient may precede a root, as in `3\sqrt{2}`. After a slash, write an explicit multiplication or parenthesize the intended denominator. A negative radicand is undefined in the real domain. Variable radicands, irrational radicands, irrational coefficients in polynomials and irrational interval endpoints are outside the fragment.
 
+The v0.2 development branch also accepts a braced TeX fraction followed on the same line by a square root. For example, `\frac{5}{4}\sqrt{3}` means `(5/4)*sqrt(3)`. The closing denominator brace establishes the product boundary. A preceding ungrouped slash, a line break before the root, an undefined operand or a resource limit still prevents a mathematical decision. Published v0.1.1 requires the explicit multiplication sign. [Field evaluation](../benchmarks/radicals.md#fractional-coefficients-on-square-roots)
+
 Each reduced radicand numerator and denominator fits an unsigned 32-bit integer. Trial division charges the work budget. A normalized sum contains at most 32 basis terms, each with a square-free key fitting an unsigned 64-bit integer. Exceeding any of these bounds produces a resource-limit result.
 
 ## Exact powers of π

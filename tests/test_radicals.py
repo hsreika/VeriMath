@@ -40,6 +40,32 @@ def test_square_classes_and_public_entry_points():
     assert verify("sqrt(2)+sqrt(3)", "sqrt(5)").equivalent is False
 
 
+@settings(max_examples=70, deadline=None, derandomize=True)
+@given(st.integers(-24, 24), st.integers(1, 16), st.integers(0, 64))
+def test_braced_fraction_times_a_root(a, b, n):
+    expected = sp.Rational(a, b) * sp.sqrt(n)
+    actual = rf"\frac{{{a}}}{{{b}}}\sqrt{{{n}}}"
+    grade = Verifier().prepare(actual)
+    assert grade.verify(str(expected)).equivalent is True
+    assert grade.verify(str(expected + sp.Rational(1, 101))).equivalent is False
+
+
+def test_fraction_root_scope_and_diagnostics():
+    assert verify("6", r"-\dfrac{-3}{2} sqrt(16)").equivalent is True
+    assert verify("2/3", r"\tfrac{1+1}{3}\sqrt{1}").equivalent is True
+    for actual in (r"1/\frac{2}{3}\sqrt{2}", "\\frac{2}{3}\n\\sqrt{2}",
+                   r"\frac{x}{2}\sqrt{2}", r"\frac{1}{2}\sqrt{2", r"\frac{1}{2}3"):
+        assert verify("0", actual).equivalent is None
+    assert verify("0", r"\frac{0}{1}\sqrt{-1}").status == "inconclusive"
+    assert verify("0", r"\frac{0}{0}\sqrt{2}").status == "inconclusive"
+    grader = Verifier(work=160, completion=True)
+    actual = "解答\n" + r"\boxed{\frac{1}{2}\sqrt{4294967291}}"
+    verdict = grader.verify("1", actual)
+    assert (verdict.status, verdict.side, verdict.offset) == (
+        "resource_limit_exceeded", "actual", actual.encode().index(b"\\sqrt"))
+    assert grader.verify("3", r"\boxed{\frac{3}{2}\sqrt{4}}").equivalent is True
+
+
 def test_undefined_unsupported_and_ambiguous_inputs():
     for answer in ("sqrt(-1)", "0*sqrt(-1)", "1/(sqrt(8)-2sqrt(2))"):
         assert verify("0", answer).status == "inconclusive"
