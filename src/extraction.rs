@@ -203,12 +203,15 @@ fn markdown_declaration(line: &str) -> Option<&str> {
 
 // A declaration with an answer, including one split across two lines, must
 // not be overwritten by a later answer. Ignore a heading still awaiting its value.
-fn already_answered(context: &str, domain: &Domain) -> bool {
+fn already_answered(context: &str, domain: &Domain, selected: Option<&str>) -> bool {
+    let conflicts =
+        |line: &str| selected.is_some_and(|value| choices::conflicting_statement(line, value));
     let mut awaiting_value = false;
     for line in context.lines().filter(|line| !line.trim().is_empty()) {
         let whole = completion_declaration(line, domain)
             .map(|(value, _)| value)
-            .or_else(|| assignment_declaration(line, domain));
+            .or_else(|| assignment_declaration(line, domain))
+            .or_else(|| conflicts(line).then_some(line));
         if awaiting_value && whole.is_none() {
             return true;
         }
@@ -218,7 +221,9 @@ fn already_answered(context: &str, domain: &Domain) -> bool {
                 if tail.starts_with("**") {
                     markdown_declaration(tail)
                 } else {
-                    plain_declaration(tail, domain).or_else(|| assignment_declaration(tail, domain))
+                    plain_declaration(tail, domain)
+                        .or_else(|| assignment_declaration(tail, domain))
+                        .or_else(|| conflicts(tail).then_some(tail))
                 }
             })
         });
@@ -385,7 +390,21 @@ fn ambiguous(message: &'static str) -> Fault {
 }
 
 fn check_answer_history(prior: &str, domain: &Domain, at: usize) -> Result<(), Fault> {
-    if already_answered(prior, domain) {
+    check_final_history(prior, domain, at, None)
+}
+
+fn check_final_history(
+    prior: &str,
+    domain: &Domain,
+    at: usize,
+    field: Option<&str>,
+) -> Result<(), Fault> {
+    let selected = if matches!(domain, Domain::Choices(_)) {
+        field
+    } else {
+        None
+    };
+    if already_answered(prior, domain, selected) {
         return Err(ambiguous("multiple final answer declarations").at(at));
     }
     if matches!(domain, Domain::Choices(_)) && choices::qualified_history(prior, domain) {
@@ -711,8 +730,10 @@ fn boxed_completion<'a>(
         && declaration(line, domain).is_some_and(|value| choices::payload(value).is_empty());
     let inline = inline_choice(context, line, domain)
         .and_then(|(value, history)| value.is_empty().then_some(history));
-    let result_selection =
-        !choice_heading && inline.is_none() && choices::result_then_selection(prior, line, domain);
+    let result_selection = !choice_heading
+        && inline.is_none()
+        && (choices::result_then_selection(prior, line, domain)
+            || choices::boxed_statement(prior, line, answer, domain));
     if approximate_history.is_none()
         && !choice_heading
         && markdown_declaration(line.trim()).is_some_and(|payload| !payload.is_empty())
@@ -730,7 +751,7 @@ fn boxed_completion<'a>(
             context
         }
     });
-    check_answer_history(history, domain, box_offset)?;
+    check_final_history(history, domain, box_offset, Some(answer))?;
     if matches!(domain, Domain::Choices(_))
         && inline.is_none()
         && !(line.trim().is_empty() || choice_heading || result_selection)
@@ -1012,7 +1033,7 @@ pub(crate) fn extract<'a>(
                 tuple_set::display_history(s, intro, domain).map(|history| (history, false))
             });
         if let Some((prior, approximate)) = heading {
-            check_answer_history(prior, domain, pos(input, line))?;
+            check_final_history(prior, domain, pos(input, line), Some(s[start..].trim()))?;
             if approximate && !may_introduce_answer(prior, domain) {
                 return Err(
                     ambiguous("approximate answer follows a qualified introduction")
@@ -1044,7 +1065,7 @@ pub(crate) fn extract<'a>(
             return Err(ambiguous("answer declaration has no value").at(pos(input, last.trim())));
         }
         domain_intro::check_intro(prior, domain, pos(input, answer))?;
-        check_answer_history(prior, domain, pos(input, last.trim_start()))?;
+        check_final_history(prior, domain, pos(input, last.trim_start()), Some(answer))?;
         if approximate && !may_introduce_answer(prior, domain) {
             return Err(
                 ambiguous("approximate answer follows a qualified introduction")

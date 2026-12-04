@@ -1,0 +1,43 @@
+{
+  "revision": "e4e141ec9dea9f8326f4d347be56105859b2bd68",
+  "partition": "development",
+  "generations": 440433,
+  "baseline_native_sha256": "a262a7c2eaf3fcb273e6a693256614129e9b38f5098d0c3a526bfb2899aa6f3f",
+  "candidate_native_sha256": "6dfd5534e9827cbaca2f3d41be4f5b5e189a2f62766868242a97b9a0eb3a896b",
+  "baseline": {
+    "equivalent": 213866,
+    "unsupported_expression": 132835,
+    "inconclusive": 73187,
+    "not_equivalent": 4730,
+    "parse_failure": 14684,
+    "resource_limit_exceeded": 1131
+  },
+  "candidate": {
+    "equivalent": 213880,
+    "unsupported_expression": 132835,
+    "inconclusive": 73173,
+    "not_equivalent": 4730,
+    "parse_failure": 14684,
+    "resource_limit_exceeded": 1131
+  },
+  "changed": {
+    "inconclusive -> equivalent": 14
+  },
+  "independent_checks": 14,
+  "changes_sha256": "c3f111b1b7483a003e074bf388621273ed3dc373eccba289257f3459c17fcea7",
+  "changed_by_shard": {
+    "1": 2,
+    "2": 1,
+    "3": 2,
+    "4": 1,
+    "5": 2,
+    "6": 1,
+    "7": 1,
+    "8": 1,
+    "9": 1,
+    "16": 2
+  },
+  "positive_controls": 14,
+  "negative_controls": 14,
+  "conflict_controls": 14
+}

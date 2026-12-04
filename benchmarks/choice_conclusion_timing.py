@@ -9,7 +9,7 @@ import subprocess
 import sys
 
 
-def examples():
+def examples(framing="mapping"):
     rng = random.Random(228280)
     rows = []
     for a in range(-3, 13):
@@ -20,18 +20,22 @@ def examples():
             key = "ABCD"[values.index(answer)]
             submitted = "ABCD"[values.index(value)]
             text = rf"The value of \(({a})^2+5\) is \({value}\), which corresponds to option \(\boxed{{{submitted}}}\)."
+            if framing == "statement":
+                noun = ("statement", "conclusion", "proposition")[a % 3]
+                text = f"The calculation gives {value}.\nThus, the correct {noun} is " + rf"\(\boxed{{{submitted}}}\)."
             rows.append((key, text, value == answer))
     return rows
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--framing", choices=["mapping", "statement"], default="mapping")
     parser.add_argument("--worker", choices=["verimath", "math-verify"])
     parser.add_argument("--previous-python", type=Path)
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
     from trig import worker
-    rows = examples()
+    rows = examples(args.framing)
     if args.worker:
         if args.worker == "verimath":
             from verimath import Verifier
@@ -55,7 +59,7 @@ def main():
                   inputs_sha256=sha256(json.dumps(rows).encode()).hexdigest(), runs={})
     for name, exe, engine in [("previous", args.previous_python, "verimath"), ("development", sys.executable, "verimath"),
                               ("math-verify", sys.executable, "math-verify")]:
-        report["runs"][name] = json.loads(subprocess.check_output([exe, __file__, "--worker", engine], timeout=180))
+        report["runs"][name] = json.loads(subprocess.check_output([exe, __file__, "--worker", engine, "--framing", args.framing], timeout=180))
     if report["runs"]["development"]["outcomes"] != {"correct": len(rows)}:
         raise ValueError(report["runs"]["development"])
     args.output.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")

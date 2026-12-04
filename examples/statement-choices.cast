@@ -1,0 +1,7 @@
+{"version": 2, "width": 112, "height": 18, "timestamp": 1796404670, "title": "Reading a labelled statement and detecting a conflicting choice"}
+[0.0, "o", "$ python -m verimath explain --completion --choices ABCD B 'The correct proposition is \\boxed{B}.'\r\n"]
+[0.038, "o", "[equivalent] same option label\r\n\r\n"]
+[1.538, "o", "$ python -m verimath explain --completion --choices ABCD C 'The correct conclusion is \\boxed{B}.'\r\n"]
+[1.579, "o", "[not_equivalent] different option labels\r\n\r\n"]
+[3.079, "o", "$ python -m verimath explain --completion --choices ABCD B 'The correct statement is A.\r\nFinal answer: B.'\r\n"]
+[3.122, "o", "[inconclusive] multiple final answer declarations\r\n  --> actual:2:1 (byte 28)\r\n2 | Final answer: B.\r\n  | ^\r\n\r\n"]

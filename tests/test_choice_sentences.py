@@ -120,3 +120,20 @@ def test_choice_records_cannot_override_a_prior_answer_or_a_directive():
                   "21 minutes approximately", "For example, 2 × 4 is 8."]:
         assert grader.verify("B", prior + "\nThe correct choice is B.").equivalent is True
     assert grader.verify("B", "<think>Answer A</think>\nAnswer B").equivalent is True
+
+
+@settings(max_examples=32, derandomize=True, deadline=None)
+@given(st.sampled_from("ABCD"), st.sampled_from("ABCD"),
+       st.sampled_from(("statement", "conclusion", "proposition")))
+def test_boxed_statement_preserves_selection_and_conflict(key, selected, noun):
+    grade = Verifier(choices="ABCD", completion=True)
+    reference = grade.prepare(key)
+    box = rf"Thus, the correct {noun} is \boxed{{{selected}}}."
+    assert reference.verify("We obtain 4.\n" + box).equivalent is (key == selected)
+    assert reference.verify("For example:\nWe obtain 4.\n" + box).equivalent is None
+    prior = rf"π checked. THE CORRECT {noun.upper()} IS \(\text{{{selected}}}\). The proof follows."
+    final = "Final answer: " + key
+    decision = reference.verify(prior + "\n" + final)
+    assert decision.equivalent is (True if selected == key else None)
+    if selected != key:
+        assert decision.side == "actual" and decision.offset == len((prior + "\n").encode())

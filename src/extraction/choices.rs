@@ -14,17 +14,125 @@ pub(super) fn payload(text: &str) -> &str {
         .unwrap_or(text)
 }
 
+fn statement(line: &str) -> Option<&str> {
+    let line = line.trim();
+    if !matches!(
+        line.as_bytes().first(),
+        Some(b't' | b'T' | b'h' | b'H' | b's' | b'S')
+    ) {
+        return None;
+    }
+    let (lead, rest) = super::without_connector(line).split_at_checked("the correct ".len())?;
+    if !lead.eq_ignore_ascii_case("the correct ") {
+        return None;
+    }
+    let noun = match rest.as_bytes().first()?.to_ascii_lowercase() {
+        b's' => "statement is",
+        b'p' => "proposition is",
+        b'c' => "conclusion is",
+        _ => return None,
+    };
+    super::after_lead(rest, &[noun])
+}
+
+fn written_label(field: &str) -> Option<u8> {
+    let mut field = payload(field.trim())
+        .trim_end_matches(['.', '!', '?', ';', '。', '．', '！', '？', '；'])
+        .trim_end();
+    for (open, close) in [
+        (r"\[", r"\]"),
+        (r"\(", r"\)"),
+        ("$$", "$$"),
+        ("$", "$"),
+        (r"\boxed{", "}"),
+        (r"\textbf{", "}"),
+        (r"\text{", "}"),
+        (r"\mathrm{", "}"),
+        ("(", ")"),
+    ] {
+        if let Some(inside) = field.strip_prefix(open).and_then(|x| x.strip_suffix(close)) {
+            field = inside.trim();
+        }
+    }
+    match field.as_bytes() {
+        [letter @ b'A'..=b'Z'] => Some(*letter),
+        _ => None,
+    }
+}
+
+// Inspect the final field only when the history contains an explicit
+// labelled assertion. Other calculations keep the usual single history pass.
+pub(super) fn conflicting_statement(line: &str, final_field: &str) -> bool {
+    let Some(field) = statement(line) else {
+        return false;
+    };
+    let sentence = super::sentence_starts(field)
+        .next()
+        .map_or(field, |(before, _)| before);
+    written_label(sentence).is_some_and(|label| Some(label) != written_label(final_field))
+}
+
+pub(super) fn boxed_statement(
+    prior: &str,
+    line: &str,
+    answer: &str,
+    domain: &crate::Domain,
+) -> bool {
+    let crate::Domain::Choices(labels) = domain else {
+        return false;
+    };
+    if statement(line) != Some("")
+        || !matches!(answer.trim().as_bytes(), [b @ b'A'..=b'Z'] if labels & (1 << (b - b'A')) != 0)
+    {
+        return false;
+    }
+    // The available rubric identifies labels, but supplies no option text to
+    // resolve an earlier mention of another proposition or a labelled point.
+    !prior.split(|c: char| !c.is_alphanumeric()).any(|word| {
+        matches!(word.as_bytes(), [b @ b'A'..=b'Z'] if labels & (1 << (b - b'A')) != 0)
+            || [
+                "not",
+                "never",
+                "illustration",
+                "possibly",
+                "maybe",
+                "perhaps",
+                "suppose",
+                "assuming",
+                "quote",
+                "quoted",
+                "example",
+                "hypothetical",
+                "pretend",
+                "guess",
+                "ignore",
+                "discard",
+                "reject",
+            ]
+            .iter()
+            .any(|marker| word.eq_ignore_ascii_case(marker))
+    }) && !super::domain_intro::uses_conditional_language(prior, |_| false)
+        && super::may_introduce_answer(prior, domain)
+        && !qualified_history(prior, domain)
+}
+
 // Require a marked answer or a single-letter field. Prose beginning with
 // "Answer all questions" and headings in a list of options are not records.
 pub(super) fn record(line: &str) -> Option<&str> {
-    let field = if let Some(rest) = word(line, "answer") {
-        rest
-    } else {
-        let head = word(line, "the").unwrap_or(line);
-        let noun = word(head, "correct")?;
-        word(noun, "option")
-            .or_else(|| word(noun, "choice"))
-            .or_else(|| word(noun, "answer"))?
+    let field = match line.as_bytes().first()?.to_ascii_lowercase() {
+        b'a' => word(line, "answer")?,
+        first @ (b'c' | b't') => {
+            let head = if first == b't' {
+                word(line, "the")?
+            } else {
+                line
+            };
+            let noun = word(head, "correct")?;
+            word(noun, "option")
+                .or_else(|| word(noun, "choice"))
+                .or_else(|| word(noun, "answer"))?
+        }
+        _ => return None,
     };
     if let Some(rest) = field.strip_prefix([':', '=']) {
         return Some(rest.trim_start());

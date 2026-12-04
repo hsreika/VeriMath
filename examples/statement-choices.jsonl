@@ -1,0 +1,27 @@
+{"id":"statement","choices":"ABCD","extraction":"completion","expected":"B","actual":"The correct statement is \\boxed{B}.","expected_decision":"equivalent"}
+{"id":"proposition","choices":"ABCD","extraction":"completion","expected":"A","actual":"The correct proposition is \\boxed{B}.","expected_decision":"not_equivalent"}
+{"id":"conclusion","choices":"ABCD","extraction":"completion","expected":"B","actual":"We obtained 4.\nThus, the correct conclusion is \\(\\boxed{B}\\).","expected_decision":"equivalent"}
+{"id":"capitalized","choices":"ABCD","extraction":"completion","expected":"B","actual":"THEREFORE, THE CORRECT STATEMENT IS: $\\boxed{B}$.","expected_decision":"equivalent"}
+{"id":"other-label","choices":"ABCD","extraction":"completion","expected":"C","actual":"The correct statement is \\boxed{B}.","expected_decision":"not_equivalent"}
+{"id":"outside","choices":"ABCD","extraction":"completion","expected":"B","actual":"The correct conclusion is \\boxed{Z}.","expected_decision":"review"}
+{"id":"multiple-labels","choices":"ABCD","extraction":"completion","expected":"B","actual":"The correct statement is \\boxed{B,C}.","expected_decision":"review"}
+{"id":"operand","choices":"ABCD","extraction":"completion","expected":"B","actual":"The correct statement is \\(2\\times\\boxed{B}\\).","expected_decision":"review"}
+{"id":"different-rubric","extraction":"completion","expected":"2","actual":"The correct proposition is \\boxed{B}.","expected_decision":"review"}
+{"id":"strict","choices":"ABCD","extraction":"strict","expected":"B","actual":"The correct proposition is \\boxed{B}.","expected_decision":"review"}
+{"id":"question","choices":"ABCD","extraction":"completion","expected":"B","actual":"Is the correct statement \\boxed{B}?","expected_decision":"review"}
+{"id":"negative","choices":"ABCD","extraction":"completion","expected":"B","actual":"The incorrect statement is \\boxed{B}.","expected_decision":"review"}
+{"id":"arbitrary","choices":"ABCD","extraction":"completion","expected":"B","actual":"The largest value is \\boxed{B}.","expected_decision":"review"}
+{"id":"other-reference","choices":"ABCD","extraction":"completion","expected":"B","actual":"Statement C was considered.\nThe correct proposition is \\boxed{B}.","expected_decision":"review"}
+{"id":"same-reference","choices":"ABCD","extraction":"completion","expected":"B","actual":"Statement B was considered.\nThe correct proposition is \\boxed{B}.","expected_decision":"review"}
+{"id":"earlier-selection","choices":"ABCD","extraction":"completion","expected":"B","actual":"Final answer: A.\nThe correct proposition is \\boxed{B}.","expected_decision":"review"}
+{"id":"illustration","choices":"ABCD","extraction":"completion","expected":"B","actual":"An illustration follows.\nWe obtained 4.\nThe correct proposition is \\boxed{B}.","expected_decision":"review"}
+{"id":"negated","choices":"ABCD","extraction":"completion","expected":"B","actual":"Do not submit this.\nWe obtained 4.\nThe correct proposition is \\boxed{B}.","expected_decision":"review"}
+{"id":"conditional","choices":"ABCD","extraction":"completion","expected":"B","actual":"If the number is positive.\nWe obtained 4.\nThe correct proposition is \\boxed{B}.","expected_decision":"review"}
+{"id":"hidden","choices":"ABCD","extraction":"completion","expected":"B","actual":"<think>Statement A.</think>\nThe correct proposition is \\boxed{B}.","expected_decision":"equivalent"}
+{"id":"corroborates","choices":"ABCD","extraction":"completion","expected":"B","actual":"The correct statement is B.\nFinal answer: B.","expected_decision":"equivalent"}
+{"id":"overrides","choices":"ABCD","extraction":"completion","expected":"B","actual":"The correct statement is A.\nFinal answer: B.","expected_decision":"review"}
+{"id":"prior-math","choices":"ABCD","extraction":"completion","expected":"B","actual":"The correct proposition is \\(\\text{A}\\).\nFinal answer: B.","expected_decision":"review"}
+{"id":"prior-inline","choices":"ABCD","extraction":"completion","expected":"B","actual":"We checked. The correct conclusion is A. The proof follows.\nFinal answer: B.","expected_decision":"review"}
+{"id":"prior-numeric","choices":"ABCD","extraction":"completion","expected":"B","actual":"The correct conclusion is 2+3=5.\nFinal answer: B.","expected_decision":"equivalent"}
+{"id":"ignored-thought","choices":"ABCD","extraction":"completion","expected":"B","actual":"<think>The correct statement is A.</think>\nFinal answer: B.","expected_decision":"equivalent"}
+{"id":"qualified-tail","choices":"ABCD","extraction":"completion","expected":"B","actual":"The correct statement is \\boxed{B} if the number is positive.","expected_decision":"review"}

@@ -5,6 +5,7 @@ from contextlib import ExitStack
 from hashlib import sha256
 import json
 from pathlib import Path
+import re
 import subprocess
 import sys
 
@@ -60,12 +61,43 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path)
     parser.add_argument("--worker", action="store_true")
+    parser.add_argument("--statement-screen", action="store_true", help="count explicit headings on current abstentions")
     parser.add_argument("--previous-python", type=Path)
     parser.add_argument("--output", type=Path)
     parser.add_argument("--review", type=Path, help="optional local file with development prompts and answers")
     args = parser.parse_args()
     revision, paths, development = partitions(args.directory)
     rows = graded_rows(paths, development)
+    if args.statement_screen:
+        if not args.output:
+            parser.error("supply --output for the statement-heading screen")
+        heads = Counter()
+        readable = count = 0
+        for _, _, _, text, alphabet, _, status in rows:
+            count += 1
+            if status in DECISIONS or not alphabet or not terminal_label(text, alphabet):
+                continue
+            readable += 1
+            visible = text.rsplit("</think>", 1)[-1]
+            lead, box, _ = visible.rpartition(r"\boxed{")
+            if not box:
+                continue
+            lead = lead.rstrip()
+            for tag in (r"\(", r"\[", "$$", "$"):
+                if lead.endswith(tag):
+                    lead = lead[:-len(tag)].rstrip()
+                    break
+            if lead:
+                line = lead.splitlines()[-1].strip().lower()
+                heading = re.sub(r"^(?:thus|therefore|hence|so),\s*", "", line).rstrip(":").strip()
+                if heading in ("the correct statement is", "the correct proposition is", "the correct conclusion is"):
+                    heads[heading] += 1
+        if count != 440433:
+            raise ValueError("incorrect development population")
+        args.output.write_text(json.dumps(dict(revision=revision, native_sha256=digest(_native.__file__),
+            partition="development", generations=count, readable_choice_abstentions=readable,
+            terminal_box_headings=heads), indent=2) + "\n", encoding="utf-8")
+        return
     if args.worker:
         print(json.dumps(dict(native=digest(_native.__file__), statuses=[r[-1] for r in rows])))
         return
