@@ -53,20 +53,20 @@ def corpus():
     return cases
 
 
-def parse_intervals(text):
+def numerical_endpoint(value):
+    value = value.strip().replace(r"\dfrac", r"\frac")
+    if value in (r"+\infty", r"\infty", r"-\infty"):
+        return -sp.oo if value.startswith("-") else sp.oo
+    if len(value) > 160 or not re.fullmatch(r"(?:[0-9{}()+*/\s-]|\\(?:frac|sqrt))+", value):
+        raise ValueError("unrecognised endpoint")
+    result = parse_latex(value, backend="lark")
+    if not isinstance(result, sp.Expr) or result.is_real is not True or result.free_symbols:
+        raise ValueError("uncertified endpoint")
+    return result
+
+
+def parse_intervals(text, endpoint=numerical_endpoint):
     """Independent reader restricted to terminal unions of numerical intervals."""
-
-    def endpoint(value):
-        value = value.strip().replace(r"\dfrac", r"\frac")
-        if value in (r"+\infty", r"\infty", r"-\infty"):
-            return -sp.oo if value.startswith("-") else sp.oo
-        if len(value) > 160 or not re.fullmatch(r"(?:[0-9{}()+*/\s-]|\\(?:frac|sqrt))+", value):
-            raise ValueError("unrecognised endpoint")
-        result = parse_latex(value, backend="lark")
-        if not isinstance(result, sp.Expr) or result.is_real is not True or result.free_symbols:
-            raise ValueError("uncertified endpoint")
-        return result
-
     parts = []
     for part in text.replace(r"\left", "").replace(r"\right", "").split(r"\cup"):
         match = re.fullmatch(r"\s*([\[(])([^,]+),([^,]+)([\])])\s*", part)

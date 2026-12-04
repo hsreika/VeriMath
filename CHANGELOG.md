@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The full algebra milestone decides 223,539 of 456,559 OpenR1 responses. The independent set comparison confirms all 427 decisions added since the preceding milestone. [Replay, source-question audit and timings](benchmarks/algebra-milestone.md)
 - Accept explicit domain restrictions on rational functions, including `x/(x-3), x!=1`. Domain qualifiers attached to a final box can now trigger review. [Grading examples and focused replay](benchmarks/rational-functions.md#writing-domain-restrictions)
 - Grade rational functions in one real variable under an explicit question rubric. Cancellation preserves every excluded input. [Worked examples, benchmark and recording](benchmarks/rational-functions.md)
 - Compare exact quadratic irrational endpoints in real predicates and intervals, including affine absolute values. [Independent checks and recording](benchmarks/quadratic-boundaries.md)
