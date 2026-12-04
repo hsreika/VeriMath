@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 
+use num_bigint::BigInt;
 use num_traits::{Signed, Zero};
 
 use crate::algebra::{Poly, Q, checked};
@@ -199,6 +200,47 @@ struct Change {
     after: i32,
 }
 
+/// Roots occur with multiplicity. The sweep flips sign at a simple root
+/// and flips twice at a double root, where only the point itself is zero.
+fn quadratic_roots(
+    a: &Q,
+    linear: &Q,
+    constant: &Q,
+    b: &mut Budget,
+) -> Result<Option<[Q; 2]>, Fault> {
+    let linear_squared = checked(linear * linear, b)?;
+    let product = checked(a * constant, b)?;
+    let four_ac = checked(product * BigInt::from(4), b)?;
+    let discriminant = checked(linear_squared - four_ac, b)?;
+    if discriminant.is_negative() {
+        return Ok(None);
+    }
+    let twice_a = checked(a * BigInt::from(2), b)?;
+    if discriminant.is_zero() {
+        let root = checked(-linear / twice_a, b)?;
+        return Ok(Some([root.clone(), root]));
+    }
+    // The discriminant is reduced. Its square root is rational exactly
+    // when its numerator and denominator are both perfect squares.
+    b.charge(discriminant.numer().bits() + discriminant.denom().bits())?;
+    let numerator = discriminant.numer().sqrt();
+    let denominator = discriminant.denom().sqrt();
+    if &numerator * &numerator != *discriminant.numer()
+        || &denominator * &denominator != *discriminant.denom()
+    {
+        return Err(Fault::unsupported(
+            "irrational quadratic solution boundaries",
+        ));
+    }
+    let radical = Q::new(numerator, denominator);
+    let minus = checked(-linear - &radical, b)?;
+    let plus = checked(-linear + radical, b)?;
+    Ok(Some([
+        checked(minus / &twice_a, b)?,
+        checked(plus / twice_a, b)?,
+    ]))
+}
+
 /// Count covering intervals on each open segment and at each finite endpoint.
 #[derive(Default)]
 pub(crate) struct IntervalUnion {
@@ -311,7 +353,7 @@ impl Conjunction {
         )
     }
 
-    /// Evaluate a link on the sign cells of at most three affine factors.
+    /// Evaluate one polynomial comparison or the affine factors of an absolute-value link.
     fn record<const N: usize>(
         &mut self,
         factors: [&Poly; N],
@@ -331,7 +373,17 @@ impl Conjunction {
                     roots.push((root, index));
                     if slope.is_positive() { -1 } else { 1 }
                 }
-                _ => return Err(Fault::unsupported("relation difference must be affine")),
+                [constant, linear, a] => {
+                    if let Some(pair) = quadratic_roots(a, linear, constant, b)? {
+                        roots.extend(pair.into_iter().map(|r| (r, index)));
+                    }
+                    if a.is_positive() { 1 } else { -1 }
+                }
+                _ => {
+                    return Err(Fault::unsupported(
+                        "relation difference exceeds quadratic degree",
+                    ));
+                }
             };
         }
         roots.sort_unstable_by(|a, b| a.0.cmp(&b.0));

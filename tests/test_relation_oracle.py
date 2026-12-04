@@ -1,10 +1,10 @@
-"""Exact oracle using the affine branches on each side of an absolute-value kink."""
+"""Check real solution sets for absolute-value and quadratic predicates independently."""
 from fractions import Fraction
 from itertools import pairwise
 import operator
 
 from hypothesis import given, settings, strategies as st
-from verimath import verify
+from verimath import Verifier, verify
 
 OPS = {"<": operator.lt, "<=": operator.le, "=": operator.eq, "!=": operator.ne,
        ">=": operator.ge, ">": operator.gt}
@@ -76,3 +76,56 @@ def test_scale_and_reverse(chain, scale):
     scaled = [(a*scale,b*scale,magnitude) for a,b,magnitude in reversed(terms)]
     reversed_chain = scaled, [inverse[op] for op in reversed(ops)]
     assert verify(source(chain), source(reversed_chain)).equivalent is True
+
+
+def test_quadratic_chains_and_limits():
+    v = Verifier(variable="t", answer_type="interval")
+    for key, answer in [
+        ("0<t^2<4", "(-2,0) ∪ (0,2)"),
+        ("-t^2-1<0", "t=t"),
+        ("(t-3)^2<0", "t!=t"),
+        ("(t-3)^2!=0", "t!=3"),
+        ("t^3+t^2<=t^3+1", "[-1,1]"),
+        ("1/9*t^2-1/16>=0", "(-inf,-3/4] ∪ [3/4,inf)"),
+    ]:
+        assert v.verify(key, answer).equivalent is True, (key, answer)
+    for actual, mark in [("t^2<=2", "<="), ("t^3=0", "="), ("1/t=t", "/"), ("t^2<= ", "")]:
+        result = v.verify("t=0", actual)
+        assert result.equivalent is None and result.side == "actual"
+        if mark:
+            assert result.offset == actual.index(mark)
+    for cap in [dict(bits=7), dict(work=65)]:
+        result = Verifier(**cap).verify("x=0", "x^2+63x=0")
+        assert (result.status, result.side) == ("resource_limit_exceeded", "actual")
+
+
+@settings(derandomize=True, max_examples=32, deadline=None)
+@given(st.fractions(-8, 8, max_denominator=6), st.fractions(-8, 8, max_denominator=6),
+       st.sampled_from([-3, -1, 1, 2]), st.sampled_from(list(OPS)))
+def test_quadratic_solution_sets_and_witnesses(r, s, a, op):
+    import sympy as sp
+    from sympy.solvers.inequalities import solve_poly_inequality
+
+    t = sp.Symbol("t", real=True)
+    poly = sp.Poly(a*(t-r)*(t-s), t, domain=sp.QQ)
+    parts = solve_poly_inequality(poly, "==" if op == "=" else op)
+    pieces = []
+    for part in parts:
+        if isinstance(part, sp.FiniteSet):
+            pieces.extend(f"[{value},{value}]" for value in part)
+        elif isinstance(part, sp.Interval):
+            lo = "-inf" if part.start == -sp.oo else str(part.start)
+            hi = "inf" if part.end == sp.oo else str(part.end)
+            pieces.append(("(" if part.left_open else "[") + f"{lo},{hi}" + (")" if part.right_open else "]"))
+        else:
+            assert part == sp.EmptySet
+    solution = " ∪ ".join(pieces) or "t!=t"
+    quadratic = f"({a})*t^2+({-a*(r+s)})*t+({a*r*s})"
+    prepared = Verifier(variable="t", answer_type="interval").prepare(solution)
+    assert prepared.verify(quadratic + op + "0").equivalent is True
+    opposite = {"=": "!=", "!=": "=", ">": "<=", "<=": ">", "<": ">=", ">=": "<"}[op]
+    verdict, witness = prepared.inspect(quadratic + opposite + "0")
+    assert verdict.equivalent is False and witness.variable == "t"
+    point = Fraction(witness.value)
+    inside = OPS[op](a*(point-r)*(point-s), 0)
+    assert (witness.in_expected, witness.in_actual) == (inside, not inside)

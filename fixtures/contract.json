@@ -422,8 +422,29 @@
   {
     "expected": "x^2=0",
     "actual": "x=0",
+    "status": "equivalent",
+    "reason": "a double root contributes one isolated solution",
+    "completion": false
+  },
+  {
+    "expected": "2x^2-x-1<=0",
+    "actual": "x in [-1/2,1]",
+    "status": "equivalent",
+    "reason": "upward quadratic includes both rational roots",
+    "completion": false
+  },
+  {
+    "expected": "2x^2-x-1<=0",
+    "actual": "x in (-1/2,1]",
+    "status": "not_equivalent",
+    "reason": "the submitted interval omits the root -1/2",
+    "completion": false
+  },
+  {
+    "expected": "x^2=2",
+    "actual": "x^2=2",
     "status": "unsupported_expression",
-    "reason": "non-affine difference",
+    "reason": "irrational real roots exceed the rational boundary representation",
     "completion": false
   },
   {

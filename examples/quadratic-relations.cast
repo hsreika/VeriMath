@@ -1,0 +1,7 @@
+{"version": 2, "width": 100, "height": 18, "timestamp": 1796365146, "title": "Exact real solution sets of rational quadratics"}
+[0.0, "o", "$ python -m verimath explain --answer-type interval '2x^2-x-1<=0' '[-1/2,1]'\r\n"]
+[0.071, "o", "[equivalent] identical real solution sets\r\n\r\n"]
+[0.071, "o", "$ python -m verimath explain --answer-type interval '2x^2-x-1<=0' '(-1/2,1]'\r\n"]
+[0.141, "o", "[not_equivalent] real solution sets differ\r\n  x = -1/2 belongs only to the expected solution set\r\n\r\n"]
+[0.141, "o", "$ python -m verimath explain 'x^2=2' 'x^2=2'\r\n"]
+[0.213, "o", "[unsupported_expression] irrational quadratic solution boundaries\r\n  --> expected:1:4 (byte 3)\r\n1 | x^2=2\r\n  |    ^\r\n\r\n"]
