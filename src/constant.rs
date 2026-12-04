@@ -34,7 +34,11 @@ impl Basis {
 #[derive(Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct Constant(pub BTreeMap<Basis, Q>);
 
-fn factor(mut n: u32, b: &mut Budget, mut visit: impl FnMut(u64, u32)) -> Result<(), Fault> {
+pub(crate) fn factor(
+    mut n: u32,
+    b: &mut Budget,
+    mut visit: impl FnMut(u64, u32),
+) -> Result<(), Fault> {
     let mut divisor = 2;
     while divisor <= n / divisor {
         b.charge(1)?;

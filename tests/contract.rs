@@ -567,3 +567,20 @@ fn complex_scalars_use_the_declared_domain() {
         Status::Cancelled
     );
 }
+
+#[test]
+fn logarithms_preserve_domain_and_exactness() {
+    let grade = Verifier::default();
+    let key = grade.prepare("1+ln(6/5)").unwrap();
+    assert_eq!(key.verify("1+ln(6)-ln(5)").equivalent(), Some(true));
+    assert_eq!(
+        key.verify("1+ln(6)-ln(5)+1/10^30").equivalent(),
+        Some(false)
+    );
+    assert_eq!(key.verify("1+ln(0)").equivalent(), None);
+    assert_eq!(
+        grade.verify("0", "ln(4294967297)").status,
+        Status::ResourceLimitExceeded
+    );
+    assert_eq!(grade.verify("log_2(3)", "log_5(7)").equivalent(), None);
+}

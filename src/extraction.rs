@@ -360,6 +360,11 @@ fn unbox<'a>(input: &str, s: &'a str) -> Result<(&'a str, &'a str), Fault> {
     let rest = s
         .strip_prefix(r"\boxed{")
         .ok_or(Fault::parse("expected boxed answer"))?;
+    split_closing_brace(rest).ok_or_else(|| Fault::parse("unclosed boxed answer").at(pos(input, s)))
+}
+
+// The opening brace has already been consumed.
+fn split_closing_brace(rest: &str) -> Option<(&str, &str)> {
     let mut depth = 1;
     for (i, byte) in rest.bytes().enumerate() {
         match byte {
@@ -367,13 +372,13 @@ fn unbox<'a>(input: &str, s: &'a str) -> Result<(&'a str, &'a str), Fault> {
             b'}' => {
                 depth -= 1;
                 if depth == 0 {
-                    return Ok((&rest[..i], rest[i + 1..].trim()));
+                    return Some((&rest[..i], rest[i + 1..].trim()));
                 }
             }
             _ => {}
         }
     }
-    Err(Fault::parse("unclosed boxed answer").at(pos(input, s)))
+    None
 }
 
 fn ends_in_single_letter(s: &str) -> bool {
@@ -503,6 +508,67 @@ fn complex_operator_before_box(prefix: &str) -> bool {
         })
 }
 
+fn logarithm_before_box(prefix: &str) -> bool {
+    fn log_name(text: &str) -> bool {
+        ["ln", "log", "logarithm"]
+            .iter()
+            .any(|name| text.eq_ignore_ascii_case(name))
+    }
+
+    // A separate math span can still supply the argument to an explicit base.
+    let last_word = |s: &str| {
+        s.rsplit(|c: char| !c.is_alphanumeric())
+            .next()
+            .is_some_and(log_name)
+    };
+    if let Some((name, base)) = prefix.rsplit_once('_') {
+        let base = base.trim();
+        if last_word(name.trim_end())
+            && ((!base.is_empty() && base.bytes().all(|c| c.is_ascii_digit()))
+                || base
+                    .strip_prefix('{')
+                    .and_then(split_closing_brace)
+                    .is_some_and(|(_, tail)| tail.is_empty()))
+        {
+            return true;
+        }
+    }
+    let mut words = prefix
+        .rsplit(|c: char| !c.is_alphanumeric())
+        .filter(|w| !w.is_empty());
+    let Some(last) = words.find(|w| {
+        ![
+            "a",
+            "the",
+            "this",
+            "given",
+            "positive",
+            "real",
+            "number",
+            "value",
+            "quantity",
+            "expression",
+        ]
+        .iter()
+        .any(|descriptor| w.eq_ignore_ascii_case(descriptor))
+    }) else {
+        return false;
+    };
+    if log_name(last) {
+        return true;
+    }
+    if !last.eq_ignore_ascii_case("of") {
+        return false;
+    }
+    let Some(previous) = words.next() else {
+        return false;
+    };
+    log_name(previous)
+        || (previous.bytes().all(|c| c.is_ascii_digit())
+            && words.next().is_some_and(|s| s.eq_ignore_ascii_case("base"))
+            && words.next().is_some_and(log_name))
+}
+
 fn boxed_completion<'a>(
     input: &str,
     s: &'a str,
@@ -561,7 +627,9 @@ fn boxed_completion<'a>(
     let context = before_tex_spacing(raw_context);
     let before = context.trim_end();
     let spaced = context.len() != raw_context.len();
-    if matches!(domain, Domain::Complex) && complex_operator_before_box(before) {
+    if logarithm_before_box(before)
+        || (matches!(domain, Domain::Complex) && complex_operator_before_box(before))
+    {
         return Err(operand());
     }
     if let Domain::Multivariate(names) = domain {

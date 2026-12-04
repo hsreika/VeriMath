@@ -10,6 +10,7 @@ mod complex;
 mod constant;
 mod diagnostic;
 mod extraction;
+mod logarithm;
 mod multivariate;
 mod parser;
 mod rational_function;
@@ -190,6 +191,7 @@ impl Default for Config {
 #[derive(Debug, PartialEq, Eq)]
 enum Value {
     Scalar(Poly),
+    Log(Box<logarithm::Logarithm>),
     Complex(Box<complex::Complex>),
     Multivariate(multivariate::Polynomial),
     Function(Box<rational_function::RationalFunction>),
@@ -480,6 +482,17 @@ fn compare(a: &Value, b: &Value, domain: &Domain, budget: &mut Budget) -> Verdic
                 Verdict::new(Status::Equivalent, "equal real and imaginary components")
             }
         }
+        (Value::Log(p), Value::Log(q)) => p
+            .compare(q, budget)
+            .unwrap_or_else(|fault| fault.on("comparison")),
+        (Value::Log(_), Value::Constant(_)) | (Value::Constant(_), Value::Log(_)) => Verdict::new(
+            Status::Inconclusive,
+            "comparison of logarithms with other exact constants is unsupported",
+        ),
+        (Value::Log(_), Value::Scalar(_)) | (Value::Scalar(_), Value::Log(_)) => Verdict::new(
+            Status::NotEquivalent,
+            "a nonrational logarithmic value differs from a rational polynomial",
+        ),
         (Value::Multivariate(p), Value::Multivariate(q)) => {
             if p == q {
                 Verdict::new(
@@ -1020,6 +1033,7 @@ impl Prepared {
             Value::Ratio(parts) => parts.len(),
             Value::Quantity { magnitude, .. } => magnitude.size(),
             Value::Scalar(p) => p.0.len(),
+            Value::Log(p) => p.size(),
             Value::Complex(z) => z.re.0.len() + z.im.0.len(),
             Value::Multivariate(p) => p.len(),
             Value::Function(f) => f.size(),

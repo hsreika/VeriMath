@@ -3,6 +3,7 @@ use num_traits::{One, Signed};
 use crate::algebra::{Poly, Q};
 use crate::complex::Complex;
 use crate::constant::Constant;
+use crate::logarithm::Logarithm;
 use crate::rational_function::RationalFunction;
 use crate::{Budget, Fault, Value};
 
@@ -15,6 +16,7 @@ pub(crate) enum Arithmetic {
 
 pub(crate) enum Term {
     Polynomial(Poly),
+    Log(Box<Logarithm>),
     Complex(Box<Complex>),
     Multivariate(crate::multivariate::Polynomial),
     Function(Box<RationalFunction>),
@@ -26,6 +28,9 @@ impl Term {
     pub fn polynomial(self) -> Result<Poly, Fault> {
         match self {
             Self::Polynomial(p) => Ok(p),
+            Self::Log(_) => Err(Fault::unsupported(
+                "this operation requires a rational polynomial",
+            )),
             Self::Complex(_) => Err(Fault::unsupported("this operation requires a real operand")),
             Self::Multivariate(_) => Err(Fault::unsupported(
                 "this operation requires a rational constant",
@@ -64,6 +69,13 @@ impl Term {
         }
     }
 
+    fn into_logarithm(self) -> Result<Logarithm, Fault> {
+        match self {
+            Self::Log(value) => Ok(*value),
+            other => other.constant().map(Logarithm::rational),
+        }
+    }
+
     pub fn into_function(self) -> Result<Box<RationalFunction>, Fault> {
         match self {
             Self::Function(f) => Ok(f),
@@ -76,6 +88,7 @@ impl Term {
 
     pub fn scalar(self) -> Result<Value, Fault> {
         match self {
+            Self::Log(p) => Ok(Value::Log(p)),
             Self::Constant(r) => Ok(Value::Constant(r)),
             other => other.polynomial().map(Value::Scalar),
         }
@@ -130,6 +143,9 @@ impl Term {
                 Multiply => p.mul(&q, b)?,
                 Divide => p.div(q, b)?,
             })),
+            (lhs @ Self::Log(_), rhs) | (lhs, rhs @ Self::Log(_)) => lhs
+                .into_logarithm()?
+                .calculate(op, rhs.into_logarithm()?, b),
             (a @ Self::Complex(_), z) | (a, z @ Self::Complex(_)) => Ok(Self::from_complex(
                 a.into_complex()?.calculate(op, z.into_complex()?, b)?,
             )),
@@ -156,6 +172,7 @@ impl Term {
 
     pub fn neg(self) -> Result<Self, Fault> {
         match self {
+            Self::Log(p) => Ok(Self::Log(Box::new(p.neg()))),
             Self::Complex(z) => Ok(Self::from_complex(z.neg())),
             Self::Multivariate(p) => Ok(Self::Multivariate(p.neg())),
             Self::Constant(r) => Ok(Self::Constant(r.neg())),
@@ -171,6 +188,13 @@ impl Term {
             self
         };
         match base {
+            Self::Log(_) if n == 0 => Ok(Self::Polynomial(Poly::constant(
+                crate::algebra::checked(Q::one(), b)?,
+            ))),
+            Self::Log(_) if n == 1 => Ok(base),
+            Self::Log(_) => Err(Fault::unsupported(
+                "nonlinear powers of logarithms are unsupported",
+            )),
             Self::Complex(z) => Ok(Self::from_complex(z.pow(n, b)?)),
             Self::Multivariate(p) => Ok(Self::Multivariate(p.pow(n, b)?)),
             Self::Constant(r) => Ok(Self::from_constant(r.pow(n, b)?)),

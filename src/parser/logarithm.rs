@@ -1,0 +1,100 @@
+use super::{Kind, Parser};
+use crate::algebra::{Q, decimal};
+use crate::term::{Arithmetic, Term};
+use crate::{Fault, logarithm::Logarithm};
+
+impl Parser<'_, '_, '_> {
+    pub(super) fn logarithm(&mut self, depth: usize) -> Result<Term, Fault> {
+        let call = self.offset();
+        let based = self.peek() == Kind::Log;
+        self.cursor += 1;
+        let base = if based {
+            if !self.follows_on_same_line() || !self.take(Kind::Subscript) {
+                return Err(Fault::unsupported("specify a logarithm base or use ln").at(call));
+            }
+            let at = self.offset();
+            if !self.follows_on_same_line() {
+                return Err(
+                    Fault::unsupported("expected a logarithm base on the same line").at(at),
+                );
+            }
+            let base = if self.peek() == Kind::LBrace {
+                self.group(depth)?.constant().map_err(|e| e.at(at))?
+            } else if let Kind::Number(s) = self.peek()
+                && s.len() == 1
+            {
+                self.cursor += 1;
+                decimal(s, self.budget).map_err(|e| e.at(at))?
+            } else {
+                return Err(Fault::unsupported(
+                    "enclose a multi-digit or fractional logarithm base in braces",
+                )
+                .at(at));
+            };
+            Some(base)
+        } else {
+            None
+        };
+        if !self.follows_on_same_line() {
+            return Err(
+                Fault::unsupported("expected a logarithm argument on the same line").at(call),
+            );
+        }
+        let at = self.offset();
+        let arg = if self.peek() == Kind::LBrace {
+            self.group(depth)?.constant()
+        } else if self.opens_parenthesis() {
+            let sized = self.take(Kind::LeftSize);
+            self.cursor += 1;
+            let arg = self.sum(depth + 1)?;
+            if sized {
+                self.require(Kind::RightSize, "expected a matching TeX right delimiter")?;
+            }
+            self.require(Kind::RParen, "expected closing logarithm parenthesis")?;
+            arg.constant()
+        } else {
+            self.bare_log_argument(depth)
+        }
+        .map_err(|e| if e.offset.is_some() { e } else { e.at(at) })?;
+        Logarithm::evaluate(arg, base, self.budget).map_err(|e| e.at(call))
+    }
+
+    fn bare_log_argument(&mut self, depth: usize) -> Result<Q, Fault> {
+        let q = match self.peek() {
+            Kind::Number(s) => {
+                self.cursor += 1;
+                decimal(s, self.budget)?
+            }
+            Kind::Frac => {
+                self.cursor += 1;
+                let a = self.group(depth)?;
+                let b = self.group(depth)?;
+                a.calculate(Arithmetic::Divide, b, self.budget)?
+                    .constant()?
+            }
+            _ => {
+                return Err(Fault::unsupported(
+                    "expected a grouped rational logarithm argument or a numeric literal",
+                ));
+            }
+        };
+        if !matches!(
+            self.peek(),
+            Kind::End
+                | Kind::Plus
+                | Kind::Minus
+                | Kind::RParen
+                | Kind::RBrace
+                | Kind::RightSize
+                | Kind::Comma
+                | Kind::RBracket
+                | Kind::Relation(_)
+        ) {
+            return Err(
+                Fault::unsupported("group the logarithm argument to clarify its extent")
+                    .at(self.offset()),
+            );
+        }
+        Ok(q)
+    }
+}

@@ -6,6 +6,8 @@ Decimal literals are base-ten rationals. Coefficients use reduced arbitrary-prec
 
 On the v0.2 development branch a question can also declare a single Greek letter as its real variable. Pass the Unicode character, for example `variable="θ"`. Both `θ` and `\theta` then refer to that variable in an operand. Its identity carries into cached references, comparisons, and counterexamples. Case and variant glyphs have distinct meanings. For example, `φ` has the command `\varphi`, while `ϕ` has `\phi`. Lowercase π retains its constant value. Without a declaration, the default variable remains x. A quantity such as `10 Ω` needs an appropriate unit rubric. [Examples, notation and measured scope](../benchmarks/greek-variables.md)
 
+In the default exact rubric on the development branch, natural logarithms of positive rational arguments and logs with explicit positive rational bases can be compared as final scalar answers. For example, the verifier accepts `ln(6)` against `ln(2)+ln(3)`. The base must differ from one. An unqualified `log(10)` goes to review. [Notation, proof and limits](../benchmarks/logarithms.md)
+
 The development branch also supports polynomial identities in up to eight independent real variables. Declare them with `variables="x,y"` in Python or JavaScript's `{ variables: "x,y" }`. The rule compares rational coefficients exactly and preserves uncertainty for a variable denominator. [Syntax, limits and examples](../benchmarks/multivariate.md)
 
 ~~~ebnf

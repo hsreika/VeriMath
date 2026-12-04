@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Verify natural logarithms of positive rational values and logarithms with an explicit rational base. Ambiguous bases and unsupported identities go to review. [Scope and focused benchmark](benchmarks/logarithms.md)
+
 - Verify complex scalar answers using exact real and imaginary parts, conjugation, moduli and supported principal roots. [Examples and small development replay](benchmarks/complex-numbers.md)
 - Compare exact multivariable polynomials using the question’s declared variables. Variable denominators and conditional answers go to review. [Examples, focused benchmark and recording](benchmarks/multivariate.md)
 - The full algebra milestone decides 223,539 of 456,559 OpenR1 responses. The independent set comparison confirms all 427 decisions added since the preceding milestone. [Replay, source-question audit and timings](benchmarks/algebra-milestone.md)

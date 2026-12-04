@@ -356,6 +356,9 @@ impl Conjunction {
     ) -> Result<(), Fault> {
         use Term::{Magnitude, Polynomial};
         match (lhs, rhs) {
+            (Term::Log(_), _) | (_, Term::Log(_)) => Err(Fault::unsupported(
+                "logarithmic relation bounds require a certified ordering",
+            )),
             (Term::Complex(_), _) | (_, Term::Complex(_)) => Err(Fault::unsupported(
                 "complex values do not define real predicates",
             )),

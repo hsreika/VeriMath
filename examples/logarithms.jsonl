@@ -1,0 +1,34 @@
+{"id":"product","expected":"ln(6)","actual":"ln(2)+ln(3)","expected_decision":"equivalent"}
+{"id":"difference","expected":"ln(6/5)","actual":"\\ln{6}-\\ln(5)","expected_decision":"equivalent"}
+{"id":"negative-log","expected":"-ln(7)","actual":"\\ln\\frac{1}{7}","expected_decision":"equivalent"}
+{"id":"negative-log-mismatch","expected":"-ln(7)","actual":"ln(7)","expected_decision":"not_equivalent"}
+{"id":"offset","expected":"ln(5)-1","actual":"ln(25)/2-1","expected_decision":"equivalent"}
+{"id":"offset-mismatch","expected":"1+ln(6/5)","actual":"ln(6/5)","expected_decision":"not_equivalent"}
+{"id":"integral-value","expected":"ln(5)/24","actual":"\\frac{\\ln{25}}{48}","expected_decision":"equivalent"}
+{"id":"change-base","expected":"\\log_{2}(3)","actual":"\\frac{\\ln 3}{\\ln 2}","expected_decision":"equivalent"}
+{"id":"rational-base","expected":"log_{1/2}(8)","actual":"-3","expected_decision":"equivalent"}
+{"id":"powered-base","expected":"log_2(3)","actual":"log_4(9)","expected_decision":"equivalent"}
+{"id":"common-base","expected":"log_2(6)","actual":"1+log_2(3)","expected_decision":"equivalent"}
+{"id":"reciprocal","expected":"log_3(2)","actual":"(log_2(3))^(-1)","expected_decision":"equivalent"}
+{"id":"cancel","expected":"log_2(3)*log_3(5)","actual":"log_2(5)","expected_decision":"equivalent"}
+{"id":"irrational","expected":"2/3","actual":"log_2(3)","expected_decision":"not_equivalent"}
+{"id":"tiny-gap","expected":"ln(2)","actual":"ln(2)+1/10^30","expected_decision":"not_equivalent"}
+{"id":"common-numerator","expected":"log_2(5)","actual":"log_3(5)","expected_decision":"not_equivalent"}
+{"id":"different-ratios","expected":"log_2(3)","actual":"log_5(7)","expected_decision":"review"}
+{"id":"zero-log","expected":"0","actual":"ln(1)","expected_decision":"equivalent"}
+{"id":"no-base","expected":"1","actual":"log(10)","expected_decision":"review"}
+{"id":"unit-base","expected":"0","actual":"log_1(1)","expected_decision":"review"}
+{"id":"zero-base","expected":"0","actual":"log_0(1)","expected_decision":"review"}
+{"id":"negative-argument","expected":"0","actual":"ln(-1)","expected_decision":"review"}
+{"id":"zero-argument","expected":"0","actual":"ln(0)","expected_decision":"review"}
+{"id":"zero-divisor","expected":"0","actual":"1/ln(1)","expected_decision":"review"}
+{"id":"symbolic-domain","expected":"0","actual":"ln(x)-ln(x)","expected_decision":"review"}
+{"id":"nonlinear","expected":"1","actual":"ln(2)*ln(3)","expected_decision":"review"}
+{"id":"ambiguous-extent","expected":"ln(2/3)","actual":"ln 2/3","expected_decision":"review"}
+{"id":"separate-line","expected":"ln(2)","actual":"ln\n(2)","expected_decision":"review"}
+{"id":"boxed-object","expected":"2","actual":"The logarithm of the number \\boxed{2}.","expected_decision":"review","extraction":"completion"}
+{"id":"boxed-base","expected":"3","actual":"\\log_{2} \\(\\boxed{3}\\)","expected_decision":"review","extraction":"completion"}
+{"id":"boxed-result","expected":"ln(2)","actual":"The logarithm of 2 is \\(\\boxed{\\ln 2}\\).","expected_decision":"equivalent","extraction":"completion"}
+{"id":"spaced-base","expected":"3","actual":"\\log_{ 2 } \\(\\boxed{3}\\)","extraction":"completion","expected_decision":"review"}
+{"id":"word-base","expected":"3","actual":"The logarithm base 2 of \\boxed{3}.","extraction":"completion","expected_decision":"review"}
+{"id":"described-argument","expected":"3","actual":"Natural log of this number \\boxed{3}.","extraction":"completion","expected_decision":"review"}

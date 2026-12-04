@@ -1,3 +1,5 @@
+mod logarithm;
+
 use crate::algebra::{Poly, Q, binomial, checked, decimal, factorial};
 use crate::choice;
 use crate::constant::Constant;
@@ -36,6 +38,9 @@ enum Kind<'a> {
     DollarClose,
     DegreeNumber(&'a str),
     Trig(Function),
+    Ln,
+    Log,
+    Subscript,
     Variable(char),
     Indeterminate(usize),
     Imaginary,
@@ -266,6 +271,10 @@ fn lex<'a>(
                         "abs" => Abs,
                         r"\boxed" if fields.is_some() && s[len..].starts_with('{') => FieldBox,
                         "and" if fields.is_some() => And,
+                        "ln" | r"\ln" if matches!(domain, Domain::Math(_, AnswerType::Auto)) => Ln,
+                        "log" | r"\log" if matches!(domain, Domain::Math(_, AnswerType::Auto)) => {
+                            Log
+                        }
                         "sin" | r"\sin" => Trig(Function::Sin),
                         "cos" | r"\cos" => Trig(Function::Cos),
                         "tan" | r"\tan" => Trig(Function::Tan),
@@ -318,6 +327,7 @@ fn lex<'a>(
                             '/' => Div,
                             '^' => Pow,
                             '!' if answer_type == AnswerType::Count => Factorial,
+                            '_' if tokens.last().is_some_and(|t| t.kind == Log) => Subscript,
                             '|' => Bar,
                             '(' => LParen,
                             ')' => RParen,
@@ -1054,11 +1064,11 @@ impl<'a> Parser<'a, '_, '_> {
                     .at(offset));
                 }
                 Arithmetic::Multiply
-            } else if matches!(self.peek(), Kind::Trig(_)) {
+            } else if matches!(self.peek(), Kind::Trig(_) | Kind::Ln | Kind::Log) {
                 // A function name starts a new factor, as in x cos(0).
                 if saw_slash || !self.follows_on_same_line() {
                     return Err(Fault::unsupported(
-                        "use explicit multiplication before the trigonometric function",
+                        "use explicit multiplication before the function",
                     )
                     .at(offset));
                 }
@@ -1159,6 +1169,7 @@ impl<'a> Parser<'a, '_, '_> {
         }
         let offset = self.offset();
         let mut base = match self.peek() {
+            Kind::Ln | Kind::Log => self.logarithm(depth)?,
             Kind::Trig(function) => self.trig_argument(function, depth)?,
             Kind::Number(s) => {
                 self.cursor += 1;
