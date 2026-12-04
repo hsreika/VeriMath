@@ -2,6 +2,7 @@ mod approximation;
 mod choices;
 mod domain_intro;
 mod operand;
+mod tuple_set;
 
 use crate::units::Suffix;
 use crate::{AnswerType, Domain, Extraction, Fault, Status};
@@ -38,6 +39,7 @@ fn plain_declaration<'a>(line: &'a str, domain: &Domain) -> Option<&'a str> {
     let value = after_lead(line, leads);
     match (value, domain) {
         (None, Domain::Choices(_)) => choices::record(line),
+        (None, Domain::TupleSet) => tuple_set::record(line),
         _ => value,
     }
 }
@@ -266,11 +268,16 @@ fn may_introduce_answer(prior: &str, domain: &Domain) -> bool {
             return false;
         }
         let lower = line.to_ascii_lowercase();
+        if matches!(domain, Domain::TupleSet)
+            && (lower.starts_with("for ") || lower.contains(" for "))
+        {
+            return false;
+        }
         !lower
             .split(|c: char| !(c.is_alphanumeric() || matches!(c, '\'' | '’')))
             .any(|word| {
                 disclaims_answer(word)
-                    || (matches!(domain, Domain::Assignments(_))
+                    || (matches!(domain, Domain::Assignments(_) | Domain::TupleSet)
                         && matches!(
                             word,
                             "suppose"
@@ -279,6 +286,23 @@ fn may_introduce_answer(prior: &str, domain: &Domain) -> bool {
                                 | "candidates"
                                 | "alternatives"
                                 | "examples"
+                        ))
+                    || (matches!(domain, Domain::TupleSet)
+                        && matches!(
+                            word,
+                            "partial"
+                                | "subset"
+                                | "some"
+                                | "sample"
+                                | "when"
+                                | "provided"
+                                | "only"
+                                | "under"
+                                | "assuming"
+                                | "supposing"
+                                | "pretend"
+                                | "quote"
+                                | "quoted"
                         ))
                     || matches!(
                         word,
@@ -356,6 +380,11 @@ fn check_answer_history(prior: &str, domain: &Domain, at: usize) -> Result<(), F
     }
     if matches!(domain, Domain::Choices(_)) && choices::qualified_history(prior, domain) {
         return Err(ambiguous("choice follows a qualified introduction").at(at));
+    }
+    if matches!(domain, Domain::TupleSet) && tuple_set::ambiguous_history(prior, domain) {
+        return Err(
+            ambiguous("tuple set follows a separate box or a qualified introduction").at(at),
+        );
     }
     Ok(())
 }
@@ -809,6 +838,9 @@ pub(crate) fn extract<'a>(
             );
         }
         check_code_fences(input, s)?;
+        if matches!(domain, Domain::TupleSet) {
+            check_answer_history(previous, domain, pos(input, answer))?;
+        }
         domain_intro::check_intro(previous, domain, pos(input, answer))?;
         let answer = marked_approximation(answer, domain).unwrap_or(answer);
         let value = completion_value(input, declared_value(answer, domain), domain, units)?;
@@ -837,7 +869,11 @@ pub(crate) fn extract<'a>(
             return completion_value(input, declared_value(answer, domain), domain, units);
         }
     }
-    if let Some(i) = s.rfind(r"\boxed{") {
+    // Member boxes belong to a single parsed list. Selecting the last box
+    // would discard other tuples and could give a partial answer full credit.
+    if !matches!(domain, Domain::TupleSet)
+        && let Some(i) = s.rfind(r"\boxed{")
+    {
         let s = if last.trim_start().starts_with('#') && declaration(last, domain).is_some() {
             without_closing_hashes(s)
         } else {
@@ -858,7 +894,13 @@ pub(crate) fn extract<'a>(
         let start = pos(s, line);
         let lead = s[..start].trim_end();
         let (prior, intro) = lead.rsplit_once('\n').unwrap_or(("", lead));
-        if let Some(("", approximate)) = completion_declaration(intro, domain) {
+        let heading = completion_declaration(intro, domain)
+            .filter(|(value, _)| value.is_empty())
+            .map(|(_, approximate)| (prior, approximate))
+            .or_else(|| {
+                tuple_set::display_history(s, intro, domain).map(|history| (history, false))
+            });
+        if let Some((prior, approximate)) = heading {
             check_answer_history(prior, domain, pos(input, line))?;
             if approximate && !may_introduce_answer(prior, domain) {
                 return Err(
@@ -917,6 +959,14 @@ fn strict<'a>(
     let mut s = units.peel(s)?;
     for (left, right) in [("$$", "$$"), ("$", "$"), (r"\[", r"\]"), (r"\(", r"\)")] {
         if let Some(rest) = s.strip_prefix(left) {
+            if matches!(domain, Domain::TupleSet)
+                && matches!(left, "$" | r"\(")
+                && rest
+                    .split_once(right)
+                    .is_some_and(|(_, tail)| !tail.trim().is_empty())
+            {
+                break;
+            }
             // Separate inline math spans belong to individual fields. Leave
             // their delimiters in the original slice for the assignment parser.
             if matches!(left, "$" | r"\(")
@@ -942,6 +992,9 @@ fn strict<'a>(
     }
     if s.starts_with(r"\boxed{") {
         let (answer, tail) = unbox(input, s)?;
+        if matches!(domain, Domain::TupleSet) && !tail.trim().is_empty() {
+            return Ok(s);
+        }
         let tail = units.peel(tail)?;
         if !tail.is_empty() {
             return Err(Fault::parse("unexpected text following the box").at(pos(input, tail)));

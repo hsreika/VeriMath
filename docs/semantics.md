@@ -102,7 +102,7 @@ For each finite endpoint, the verifier records how many intervals cover the poin
 
 ## Declaring the answer type
 
-By default, `(0,1)` can mean an open interval or an ordered pair. Set `answer_type` from the question or trusted dataset metadata. It governs both reference and candidate, including prepared references. The supported settings are `auto` (the default), `count`, `interval`, `mixed_number`, `ratio`, `tuple` and `set`. The v0.2 development branch also accepts `complex` and `rational_function`. A choice alphabet selects a separate domain.
+By default, `(0,1)` can mean an open interval or an ordered pair. Set `answer_type` from the question or trusted dataset metadata. It governs both reference and candidate, including prepared references. The supported settings are `auto` (the default), `count`, `interval`, `mixed_number`, `ratio`, `tuple` and `set`. The v0.2 development branch also accepts `complex`, `periodic`, `rational_function` and `tuple_set`. A choice alphabet selects a separate domain.
 
 | Type | Accepted answers | Equality |
 | --- | --- | --- |
@@ -112,14 +112,23 @@ By default, `(0,1)` can mean an open interval or an ordered pair. Set `answer_ty
 | `ratio` | Up to 64 ordered nonnegative rational parts separated by colons, or a rational quotient | Equal after dividing each vector by its first positive part |
 | `complex` (development) | A single complex value, with `i` for the imaginary unit | Exact equality of real and imaginary components. [Conjugation, branch choices and limits](../benchmarks/complex-numbers.md) |
 | `rational_function` (development) | Rational expressions in one declared real variable with optional explicit exclusions such as `x+1, x!=1` | Identical values and domains, including exclusions before cancellation. [Examples and limits](../benchmarks/rational-functions.md) |
+| `tuple_set` (development) | An optionally braced list of ordered tuples of exact real constants | Equal sets of tuples. Each coordinate keeps its position. [Examples and bounds](#finite-sets-of-ordered-solutions) |
 | `tuple` | Parenthesized comma-separated constants, including `()` and the singleton `(v,)` | Equal length and equal values at every index |
 | `set` | Finite constants in `{…}` or `\{…\}`, or an empty-set symbol | Each value in either set occurs in the other |
 
 Intervals use the existing rational-endpoint grammar and may use a declared variable in predicates. In tuples and finite sets each entry is a real constant in the rational and square-root grammar. Each value has a unique square-free coefficient representation. Tuple comparison uses that representation component by component. A finite set stores each distinct representation once. Its internal sort order has no mathematical significance.
 
-Collection entries use commas. A tuple permits a trailing comma. Braces distinguish singleton sets from scalars. Parenthesized tuples and escaped set braces accept matched TeX sizing delimiters. Nested collections, free variables in listed entries and bare comma lists stay outside this fragment. The development branch also accepts set operations and set-builder notation over an explicitly finite domain. Each input may contain at most 64 entries before duplicate removal. The entire operand shares its token, work, depth and byte budgets. An undefined entry leaves the entire answer ungraded. [Usage examples](python.md#declaring-the-answer-type)
+Collection entries use commas. A tuple permits a trailing comma. Braces distinguish singleton sets from scalars. Parenthesized tuples and escaped set braces accept matched TeX sizing delimiters. The `tuple` and `set` rubrics send nested collections, free variables in listed entries and bare comma lists to review. The development branch also accepts set operations and set-builder notation over an explicitly finite domain. Each input may contain at most 64 entries before duplicate removal. The entire operand shares its token, work, depth and byte budgets. An undefined entry leaves the entire answer ungraded. [Usage examples](python.md#declaring-the-answer-type)
 
 On the development branch, `{x in {-2,-1,0,1,2} | x^2=4}` and `{-2,2}` produce the same finite set. Parenthesize mixed operations, for example `({1,2} ∪ {3}) ∖ {2}`. The input limit of 64 listed entries applies across the whole expression. [Syntax, predicate domains and focused benchmarks](../benchmarks/finite-set-operations.md)
+
+### Finite sets of ordered solutions
+
+On the v0.2 development branch, use `answer_type="tuple_set"` when the question asks for **every** coordinate solution. For example, `{(1,2),(3,4)}` equals `(3,4), (1,2), (1,2)`. Swapping the coordinates of a member or omitting a member changes the set. The empty set `{}` differs from `{()}`, which contains the empty tuple. Use `(v,)` for one coordinate.
+
+Each tuple uses the existing exact constant grammar. The whole operand may contain up to 64 listed tuples and 64 scalar coordinates, counted before duplicate removal. The ordinary byte, token, depth and work limits also apply. Set-builder predicates, parametric coordinates, tuple assignments and deeper nesting go to review.
+
+The list accepts comma or semicolon separators and an optional final `and`. Matched TeX set braces and boxes around complete tuples are supported. In completion mode, a final declaration can introduce a list with one box per solution. The parser reads the entire list, including the portion outside any single box. A qualified introduction or competing final answer can trigger review. Supply the rubric from the question. [Executable examples, limitations and evidence](../benchmarks/tuple-sets.md)
 
 ### Counting questions
 

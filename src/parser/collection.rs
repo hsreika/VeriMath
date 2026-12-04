@@ -48,15 +48,100 @@ impl Parser<'_, '_, '_> {
         let result = if answer_type == AnswerType::Set {
             Value::Set(self.set_expression(0, &mut remaining)?)
         } else {
-            let mut tuple = Vec::new();
-            self.collection_entries(AnswerType::Tuple, 0, &mut remaining, |entry, _| {
-                tuple.push(entry);
-                Ok(())
-            })?;
-            Value::Tuple(tuple)
+            Value::Tuple(self.tuple(0, &mut remaining)?)
         };
         self.end()?;
         Ok(result)
+    }
+
+    fn tuple(&mut self, depth: usize, remaining: &mut usize) -> Result<Vec<Constant>, Fault> {
+        let mut tuple = Vec::new();
+        self.collection_entries(AnswerType::Tuple, depth, remaining, |entry, _| {
+            tuple.push(entry);
+            Ok(())
+        })?;
+        Ok(tuple)
+    }
+
+    pub(super) fn tuple_set(&mut self) -> Result<Value, Fault> {
+        let mut result = BTreeSet::new();
+        if self.take(Kind::EmptySet) {
+            self.end()?;
+            return Ok(Value::TupleSet(result));
+        }
+        let sized = self.peek() == Kind::LeftSize
+            && self.tokens[self.cursor + 1].kind == Kind::EscapedLeftBrace;
+        if sized {
+            self.cursor += 1;
+        }
+        let close = if self.take(Kind::LBrace) {
+            Some(Kind::RBrace)
+        } else if self.take(Kind::EscapedLeftBrace) {
+            Some(Kind::EscapedRightBrace)
+        } else {
+            None
+        };
+        let end = if sized {
+            Kind::RightSize
+        } else {
+            close.unwrap_or(Kind::End)
+        };
+        if close.is_none() || self.peek() != end {
+            let mut coordinates = MAX_ENTRIES;
+            let mut final_member = false;
+            for n in 0..=MAX_ENTRIES {
+                let at = self.offset();
+                if n == MAX_ENTRIES {
+                    return Err(Fault::limit("tuple set exceeds 64 members").at(at));
+                }
+                let inline_close = if self.take(Kind::InlineOpen) {
+                    Some(Kind::InlineClose)
+                } else if self.take(Kind::DollarOpen) {
+                    Some(Kind::DollarClose)
+                } else {
+                    None
+                };
+                let boxed = self.take(Kind::Boxed);
+                if boxed {
+                    self.require(Kind::LBrace, "expected a braced tuple in the box")?;
+                }
+                let depth = usize::from(close.is_some()) + usize::from(boxed);
+                if depth > self.budget.limits.depth {
+                    return Err(Fault::limit("syntax depth exceeded").at(at));
+                }
+                let tuple = self.tuple(depth, &mut coordinates)?;
+                if boxed {
+                    self.require(Kind::RBrace, "a member box must contain one complete tuple")?;
+                }
+                if let Some(delimiter) = inline_close {
+                    self.require(delimiter, "expected matching tuple math delimiter")?;
+                }
+                let terms = 1 + tuple.iter().map(|v| 1 + v.0.len()).sum::<usize>();
+                self.budget.charge(1 + (result.len() * terms) as u64)?;
+                result.insert(tuple);
+                if self.peek() == end {
+                    break;
+                }
+                if final_member {
+                    return Err(
+                        Fault::parse("unexpected text after the final tuple").at(self.offset())
+                    );
+                }
+                let separated = self.take(Kind::Comma) || self.take(Kind::Semicolon);
+                final_member = self.take(Kind::And);
+                if !separated && !final_member {
+                    return Err(
+                        Fault::unsupported("expected a separator between complete tuples")
+                            .at(self.offset()),
+                    );
+                }
+            }
+        }
+        if let Some(close) = close {
+            self.close_collection(sized, close)?;
+        }
+        self.end()?;
+        Ok(Value::TupleSet(result))
     }
 
     fn set_expression(

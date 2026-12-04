@@ -247,7 +247,7 @@ impl PyPreparedAnswers {
 /// Use extraction="final_line" to require a final line beginning "Final answer:".
 /// Use extraction="gsm8k" for numeric GSM8K references and marked model submissions.
 /// Set variable to the problem's single real variable (default 'x').
-/// Set answer_type to complex, count, interval, mixed_number, ratio, rational_function, tuple or set when the question specifies its answer format.
+/// Set answer_type to complex, count, interval, mixed_number, periodic, ratio, rational_function, tuple, tuple_set or set when the question specifies its answer format.
 /// Set abs_tol="0.01" for an inclusive absolute-error bound on real constants.
 /// For a single-choice question, pass choices="ABCD" with its allowed labels.
 /// Use variables="x,y" for polynomials in independent real variables.

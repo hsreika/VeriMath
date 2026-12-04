@@ -208,6 +208,7 @@ enum Value {
     Choice(u8),
     Ratio(Vec<algebra::Q>),
     Tuple(Vec<constant::Constant>),
+    TupleSet(BTreeSet<Vec<constant::Constant>>),
     Assignments(Vec<constant::Constant>),
     Set(BTreeSet<constant::Constant>),
 }
@@ -265,6 +266,7 @@ enum Domain {
     Math(char, AnswerType),
     RationalFunction(char),
     Periodic(char),
+    TupleSet,
     Assignments(Arc<assignments::Fields>),
     Multivariate(Arc<assignments::Fields>),
     Choices(u32),
@@ -378,10 +380,18 @@ impl Domain {
                 Err("complex values cannot declare a free variable")
             };
         }
+        if answer_type == Some("tuple_set") {
+            return if variable.is_none() {
+                Ok(Self::TupleSet)
+            } else {
+                Err("a finite set of constant tuples cannot declare a free variable")
+            };
+        }
         let (letter, format) = match self {
             Self::Math(letter, format) => (*letter, *format),
             Self::RationalFunction(letter) | Self::Periodic(letter) => (*letter, AnswerType::Auto),
             Self::Complex
+            | Self::TupleSet
             | Self::Choices(_)
             | Self::Numeric { .. }
             | Self::Assignments(_)
@@ -401,7 +411,7 @@ impl Domain {
         let format = answer_type
             .map(str::parse)
             .transpose()
-            .map_err(|_| "answer_type must be auto, complex, count, interval, mixed_number, periodic, ratio, rational_function, tuple or set")?
+            .map_err(|_| "answer_type must be auto, complex, count, interval, mixed_number, periodic, ratio, rational_function, tuple, tuple_set or set")?
             .unwrap_or(format);
         Ok(Self::Math(letter, format))
     }
@@ -675,6 +685,16 @@ fn compare(a: &Value, b: &Value, domain: &Domain, budget: &mut Budget) -> Verdic
                 Verdict::new(Status::Equivalent, "same ordered tuple")
             } else {
                 Verdict::new(Status::NotEquivalent, "tuple lengths or entries differ")
+            }
+        }
+        (Value::TupleSet(p), Value::TupleSet(q)) => {
+            if p == q {
+                Verdict::new(Status::Equivalent, "same set of ordered tuples")
+            } else {
+                Verdict::new(
+                    Status::NotEquivalent,
+                    "sets contain different ordered tuples",
+                )
             }
         }
         (Value::Set(p), Value::Set(q)) => {
@@ -1101,6 +1121,10 @@ impl Prepared {
             Value::Predicate(s) => s.size(),
             Value::Tuple(v) | Value::Assignments(v) => v.iter().map(|r| 1 + r.0.len()).sum(),
             Value::Set(v) => v.iter().map(|r| 1 + r.0.len()).sum(),
+            Value::TupleSet(v) => v
+                .iter()
+                .map(|t| 1 + t.iter().map(|c| 1 + c.0.len()).sum::<usize>())
+                .sum(),
         };
         let result = b
             .charge(1 + cost(&self.reference).min(cost(&actual.reference)) as u64)

@@ -10,6 +10,30 @@ struct Case {
 }
 
 #[test]
+fn tuple_set_prepared_and_diagnostics() {
+    let grade = Verifier::with_rubric(
+        Config::default(),
+        verimath::Rubric {
+            answer_type: Some("tuple_set"),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    let key = grade.prepare("{(1,2),(3,4)}").unwrap();
+    assert_eq!(
+        key.compare(&grade.prepare("(3,4),(1,2),(1,2)").unwrap())
+            .equivalent(),
+        Some(true)
+    );
+    assert_eq!(key.verify("(2,1),(3,4)").equivalent(), Some(false));
+    let bad = r"(\sqrt{2},1), (3,λ)";
+    let result = key.verify(bad);
+    assert_eq!(result.equivalent(), None);
+    assert_eq!(result.side, Some("actual"));
+    assert_eq!(result.offset, bad.find('λ'));
+}
+
+#[test]
 fn marked_angles_require_units_on_both_operands() {
     assert_eq!(verify("90°", r"\frac{\pi}{2} rad").equivalent(), Some(true));
     assert_eq!(verify("90°", "450 degrees").equivalent(), Some(false));

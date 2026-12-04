@@ -32,7 +32,7 @@ const TEX_INFIX: &[(&str, Kind<'static>)] = &[
 enum Kind<'a> {
     Number(&'a str),
     Field(usize),
-    FieldBox,
+    Boxed,
     And,
     InlineOpen,
     InlineClose,
@@ -123,6 +123,8 @@ fn lex<'a>(
     };
     let complex = matches!(domain, Domain::Complex);
     let periodic = matches!(domain, Domain::Periodic(_));
+    let tuple_set = matches!(domain, Domain::TupleSet);
+    let inline_members = fields.is_some() || tuple_set;
     let greek = variable.and_then(crate::variable::greek);
     let mut tokens: Vec<Token<'a>> = Vec::new();
     let mut dollar_open = false;
@@ -139,14 +141,14 @@ fn lex<'a>(
         b.charge(1)?;
         let bytes = s.as_bytes();
         let (kind, len) = match bytes[0] {
-            b'\\' if fields.is_some() && s.starts_with(r"\(") => (InlineOpen, 2),
-            b'\\' if fields.is_some() && s.starts_with(r"\)") => (InlineClose, 2),
-            b'$' if fields.is_some() => {
+            b'\\' if inline_members && s.starts_with(r"\(") => (InlineOpen, 2),
+            b'\\' if inline_members && s.starts_with(r"\)") => (InlineClose, 2),
+            b'$' if inline_members => {
                 dollar_open = !dollar_open;
                 (if dollar_open { DollarOpen } else { DollarClose }, 1)
             }
             b'\\'
-                if periodic
+                if (periodic || tuple_set)
                     && let Some(space) =
                         [r"\quad", r"\qquad", r"\,", r"\;"].into_iter().find(|sp| {
                             s.strip_prefix(sp).is_some_and(|tail| {
@@ -234,10 +236,16 @@ fn lex<'a>(
                     (Number(digits), len)
                 }
             }
-            b'\\' if (answer_type == AnswerType::Set || periodic) && s.starts_with(r"\{") => {
+            b'\\'
+                if (answer_type == AnswerType::Set || periodic || tuple_set)
+                    && s.starts_with(r"\{") =>
+            {
                 (EscapedLeftBrace, 2)
             }
-            b'\\' if (answer_type == AnswerType::Set || periodic) && s.starts_with(r"\}") => {
+            b'\\'
+                if (answer_type == AnswerType::Set || periodic || tuple_set)
+                    && s.starts_with(r"\}") =>
+            {
                 (EscapedRightBrace, 2)
             }
             b'a'..=b'z' | b'A'..=b'Z' | b'\\' => {
@@ -264,6 +272,18 @@ fn lex<'a>(
                         {
                             Variable(name.as_bytes()[0] as char)
                         }
+                        "and" if tuple_set => And,
+                        r"\text" if tuple_set => {
+                            let body = s[len..].strip_prefix('{').and_then(|v| v.split_once('}'));
+                            let Some((_, tail)) = body.filter(|(v, _)| v.trim() == "and") else {
+                                return Err(Fault::unsupported(
+                                    "only a final and is supported in a tuple list",
+                                )
+                                .at(offset));
+                            };
+                            len = s.len() - tail.len();
+                            And
+                        }
                         "i" if complex => Imaginary,
                         r"\mathrm" if complex && s[len..].starts_with("{i}") => {
                             len += 3;
@@ -284,6 +304,7 @@ fn lex<'a>(
                         }
                         r"\emptyset" | r"\varnothing"
                             if periodic
+                                || tuple_set
                                 || matches!(
                                     answer_type,
                                     AnswerType::Set | AnswerType::Interval
@@ -306,7 +327,7 @@ fn lex<'a>(
                         "in" => In,
                         "inf" | r"\infty" => Infinity,
                         "abs" => Abs,
-                        r"\boxed" if fields.is_some() && s[len..].starts_with('{') => FieldBox,
+                        r"\boxed" if inline_members && s[len..].starts_with('{') => Boxed,
                         "and" if fields.is_some() => And,
                         "ln" | r"\ln" if matches!(domain, Domain::Math(_, AnswerType::Auto)) => Ln,
                         "log" | r"\log" if matches!(domain, Domain::Math(_, AnswerType::Auto)) => {
@@ -385,6 +406,7 @@ fn lex<'a>(
                             ':' | '∶' if answer_type == AnswerType::Ratio => Colon,
                             'ℤ' if periodic => Integers,
                             '∅' if periodic
+                                || tuple_set
                                 || matches!(
                                     answer_type,
                                     AnswerType::Set | AnswerType::Interval
@@ -821,7 +843,7 @@ impl<'a> Parser<'a, '_, '_> {
                 "expected '=' after the assignment field",
             )?;
             let value_start = self.offset();
-            let boxed = self.take(Kind::FieldBox);
+            let boxed = self.take(Kind::Boxed);
             if *boxed_record.get_or_insert(boxed) != boxed || (close.is_some() && !boxed) {
                 return Err(
                     Fault::unsupported("box the complete value of every named field")
@@ -1536,7 +1558,7 @@ pub(crate) fn parse(
         Domain::RationalFunction(variable) | Domain::Periodic(variable) => {
             (Some(*variable), AnswerType::Auto)
         }
-        Domain::Complex | Domain::Assignments(_) | Domain::Multivariate(_) => {
+        Domain::Complex | Domain::TupleSet | Domain::Assignments(_) | Domain::Multivariate(_) => {
             (None, AnswerType::Auto)
         }
         Domain::Numeric {
@@ -1610,7 +1632,9 @@ pub(crate) fn parse(
             missing_unit_at: None,
         });
     }
-    let value = if let Domain::Periodic(target) = domain {
+    let value = if matches!(domain, Domain::TupleSet) {
+        parser.tuple_set()?
+    } else if let Domain::Periodic(target) = domain {
         Value::Periodic(parser.periodic(*target, external_index)?)
     } else if matches!(domain, Domain::Complex) {
         let z = parser.sum(0)?.into_complex().map_err(|e| e.at(offset))?;
