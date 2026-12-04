@@ -454,6 +454,39 @@ pub(crate) fn check_definition(input: &str, answer: &str, domain: &Domain) -> Re
     Err(ambiguous("expected a standalone unconditional function definition").at(pos(input, answer)))
 }
 
+pub(crate) fn check_matrix(input: &str, answer: &str, domain: &Domain) -> Result<(), Fault> {
+    let prefix = record_prefix(input, answer)?.trim_end();
+    let (prior, line) = prefix.rsplit_once('\n').unwrap_or(("", prefix));
+    let at = pos(input, answer);
+    check_answer_history(prior, domain, at)?;
+    let label = without_connector(line.trim())
+        .trim_end_matches(':')
+        .trim_end();
+    let heading = label.is_empty()
+        || declaration(line, domain) == Some("")
+        || ["the product is", "the resulting matrix is", "the matrix is"]
+            .iter()
+            .any(|heading| label.eq_ignore_ascii_case(heading))
+        || ["the product ", "the matrix "].iter().any(|lead| {
+            label
+                .strip_prefix(lead)
+                .and_then(|s| s.strip_suffix(" is"))
+                .and_then(|s| s.strip_prefix(r"\(")?.strip_suffix(r"\)"))
+                .map(str::trim)
+                .is_some_and(|name| {
+                    (1..=2).contains(&name.len()) && name.bytes().all(|c| c.is_ascii_uppercase())
+                })
+        });
+    if heading
+        && may_introduce_record(prior, domain, true)
+        && !prior.contains(r"\boxed{")
+        && !domain_intro::uses_conditional_language(prior, |_| false)
+    {
+        return Ok(());
+    }
+    Err(ambiguous("expected an unconditional final matrix").at(at))
+}
+
 pub(crate) fn check_binary(
     input: &str,
     answer: &str,

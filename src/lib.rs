@@ -212,6 +212,7 @@ enum Value {
     Choice(u8),
     Ratio(Vec<algebra::Q>),
     Tuple(Vec<constant::Constant>),
+    Matrix(parser::matrix::Matrix),
     TupleSet(BTreeSet<Vec<constant::Constant>>),
     Assignments(Vec<constant::Constant>),
     Set(BTreeSet<constant::Constant>),
@@ -267,6 +268,7 @@ pub struct Rubric<'a> {
 #[derive(Clone, PartialEq, Eq)]
 enum Domain {
     Complex,
+    Matrix,
     Math(char, AnswerType),
     RationalFunction(char),
     Periodic(char),
@@ -391,10 +393,18 @@ impl Domain {
                 Err("a finite set of constant tuples cannot declare a free variable")
             };
         }
+        if answer_type == Some("matrix") {
+            return if variable.is_none() {
+                Ok(Self::Matrix)
+            } else {
+                Err("constant matrices cannot declare a free variable")
+            };
+        }
         let (letter, format) = match self {
             Self::Math(letter, format) => (*letter, *format),
             Self::RationalFunction(letter) | Self::Periodic(letter) => (*letter, AnswerType::Auto),
             Self::Complex
+            | Self::Matrix
             | Self::TupleSet
             | Self::Choices(_)
             | Self::Numeric { .. }
@@ -415,7 +425,7 @@ impl Domain {
         let format = answer_type
             .map(str::parse)
             .transpose()
-            .map_err(|_| "answer_type must be auto, complex, count, interval, mixed_number, periodic, ratio, rational_function, tuple, tuple_set or set")?
+            .map_err(|_| "answer_type must be auto, complex, count, interval, matrix, mixed_number, periodic, ratio, rational_function, tuple, tuple_set or set")?
             .unwrap_or(format);
         Ok(Self::Math(letter, format))
     }
@@ -759,6 +769,27 @@ fn compare(a: &Value, b: &Value, domain: &Domain, budget: &mut Budget) -> Verdic
             } else {
                 Verdict::new(Status::NotEquivalent, "tuple lengths or entries differ")
             }
+        }
+        (Value::Matrix(p), Value::Matrix(q)) => {
+            if let Err(fault) = budget.charge(p.size().min(q.size()) as u64) {
+                return fault.on("comparison");
+            }
+            if p == q {
+                Verdict::new(
+                    Status::Equivalent,
+                    "same matrix dimensions and exact entries",
+                )
+            } else if matches!(domain, Domain::Matrix) {
+                Verdict::new(Status::NotEquivalent, "matrix dimensions or entries differ")
+            } else {
+                Verdict::new(
+                    Status::Inconclusive,
+                    "declare matrix entrywise equality to reject a different matrix",
+                )
+            }
+        }
+        (Value::Matrix(_), _) | (_, Value::Matrix(_)) => {
+            Verdict::new(Status::Inconclusive, "expected a matrix on both sides")
         }
         (Value::TupleSet(p), Value::TupleSet(q)) => {
             if p == q {
@@ -1188,6 +1219,7 @@ impl Prepared {
             Value::Log(p) => p.size(),
             Value::Angle(a) => a.size(),
             Value::Periodic(p) => p.size(),
+            Value::Matrix(m) => m.size(),
             Value::Complex(z) => z.re.0.len() + z.im.0.len(),
             Value::Multivariate(p) => p.len(),
             Value::Function(f) => f.size(),

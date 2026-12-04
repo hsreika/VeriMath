@@ -3,6 +3,7 @@ pub(crate) mod binary;
 mod collection;
 pub(crate) mod definition;
 mod logarithm;
+pub(crate) mod matrix;
 pub(crate) mod periodic;
 
 use crate::algebra::{Poly, Q, binomial, checked, decimal, factorial};
@@ -50,6 +51,10 @@ enum Kind<'a> {
     Variable(char),
     Indeterminate(usize),
     Imaginary,
+    MatrixOpen(u8),
+    MatrixClose(u8),
+    MatrixRow,
+    MatrixColumn,
     Conjugate,
     TexConjugate,
     Plus,
@@ -144,6 +149,13 @@ fn lex<'a>(
         b.charge(1)?;
         let bytes = s.as_bytes();
         let (kind, len) = match bytes[0] {
+            b'\\'
+                if matches!(domain, Domain::Matrix)
+                    && let Some(token) = matrix::delimiter(s) =>
+            {
+                token
+            }
+            b'&' if matches!(domain, Domain::Matrix) => (MatrixColumn, 1),
             b'\\' if inline_members && s.starts_with(r"\(") => (InlineOpen, 2),
             b'\\' if inline_members && s.starts_with(r"\)") => (InlineClose, 2),
             b'$' if inline_members => {
@@ -1560,9 +1572,11 @@ pub(crate) fn parse(
         Domain::RationalFunction(variable) | Domain::Periodic(variable) => {
             (Some(*variable), AnswerType::Auto)
         }
-        Domain::Complex | Domain::TupleSet | Domain::Assignments(_) | Domain::Multivariate(_) => {
-            (None, AnswerType::Auto)
-        }
+        Domain::Matrix
+        | Domain::Complex
+        | Domain::TupleSet
+        | Domain::Assignments(_)
+        | Domain::Multivariate(_) => (None, AnswerType::Auto),
         Domain::Numeric {
             mixed_numbers: true,
             ..
@@ -1570,6 +1584,17 @@ pub(crate) fn parse(
         Domain::Numeric { .. } => (None, AnswerType::Auto),
     };
     let offset = s.as_ptr() as usize - input.as_ptr() as usize;
+    if matches!(domain, Domain::Matrix)
+        || (matches!(domain, Domain::Math(_, AnswerType::Auto)) && matrix::starts(s))
+    {
+        if let Some((_, at)) = suffix.found {
+            return Err(Fault::unsupported("units on matrices are unsupported").at(at));
+        }
+        if mode != Extraction::Strict {
+            crate::extraction::check_matrix(input, s, domain)?;
+        }
+        return matrix::parse(input, s, offset, budget);
+    }
     if matches!(domain, Domain::Math(_, AnswerType::Auto))
         && suffix.found.is_none()
         && let Some(literal) = binary::literal(s, offset, budget)?

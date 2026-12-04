@@ -1,0 +1,188 @@
+{
+  "rows": 32,
+  "equivalent_pairs": 32,
+  "rounds": 5,
+  "matrix_expressions": {
+    "previous": {
+      "outcomes": {
+        "abstained": 32
+      },
+      "version": "0.1.1",
+      "per_pair": {
+        "n": 160,
+        "median_us": 0.4,
+        "p95_us": 0.5
+      },
+      "pairs_per_second": 1467889.9,
+      "peak_rss_mib": 27.45
+    },
+    "development": {
+      "outcomes": {
+        "correct": 32
+      },
+      "version": "0.1.1",
+      "per_pair": {
+        "n": 160,
+        "median_us": 8.95,
+        "p95_us": 13.3
+      },
+      "pairs_per_second": 92458.8,
+      "peak_rss_mib": 27.88
+    },
+    "math-verify": {
+      "outcomes": {
+        "correct": 32
+      },
+      "version": "0.9.0",
+      "per_pair": {
+        "n": 160,
+        "median_us": 3992.1,
+        "p95_us": 4623.5
+      },
+      "pairs_per_second": 246.7,
+      "peak_rss_mib": 67.36
+    }
+  },
+  "scalar_controls": {
+    "previous": {
+      "outcomes": {
+        "correct": 32
+      },
+      "version": "0.1.1",
+      "per_pair": {
+        "n": 160,
+        "median_us": 7.2,
+        "p95_us": 7.6
+      },
+      "pairs_per_second": 132340.8,
+      "peak_rss_mib": 27.59
+    },
+    "development": {
+      "outcomes": {
+        "correct": 32
+      },
+      "version": "0.1.1",
+      "per_pair": {
+        "n": 160,
+        "median_us": 6.9,
+        "p95_us": 7.4
+      },
+      "pairs_per_second": 138408.3,
+      "peak_rss_mib": 27.64
+    }
+  },
+  "scalar_processes": {
+    "previous": [
+      {
+        "outcomes": {
+          "correct": 32
+        },
+        "version": "0.1.1",
+        "per_pair": {
+          "n": 1632,
+          "median_us": 6.9,
+          "p95_us": 7.3
+        },
+        "pairs_per_second": 140105.1,
+        "peak_rss_mib": 27.58
+      },
+      {
+        "outcomes": {
+          "correct": 32
+        },
+        "version": "0.1.1",
+        "per_pair": {
+          "n": 1632,
+          "median_us": 6.9,
+          "p95_us": 7.3
+        },
+        "pairs_per_second": 139312.1,
+        "peak_rss_mib": 27.9
+      },
+      {
+        "outcomes": {
+          "correct": 32
+        },
+        "version": "0.1.1",
+        "per_pair": {
+          "n": 1632,
+          "median_us": 6.9,
+          "p95_us": 7.3
+        },
+        "pairs_per_second": 140535.8,
+        "peak_rss_mib": 27.77
+      },
+      {
+        "outcomes": {
+          "correct": 32
+        },
+        "version": "0.1.1",
+        "per_pair": {
+          "n": 1632,
+          "median_us": 6.9,
+          "p95_us": 7.3
+        },
+        "pairs_per_second": 139921.3,
+        "peak_rss_mib": 27.77
+      }
+    ],
+    "development": [
+      {
+        "outcomes": {
+          "correct": 32
+        },
+        "version": "0.1.1",
+        "per_pair": {
+          "n": 1632,
+          "median_us": 6.9,
+          "p95_us": 7.3
+        },
+        "pairs_per_second": 140289.3,
+        "peak_rss_mib": 27.79
+      },
+      {
+        "outcomes": {
+          "correct": 32
+        },
+        "version": "0.1.1",
+        "per_pair": {
+          "n": 1632,
+          "median_us": 6.9,
+          "p95_us": 7.3
+        },
+        "pairs_per_second": 140597.5,
+        "peak_rss_mib": 27.79
+      },
+      {
+        "outcomes": {
+          "correct": 32
+        },
+        "version": "0.1.1",
+        "per_pair": {
+          "n": 1632,
+          "median_us": 7.0,
+          "p95_us": 10.3
+        },
+        "pairs_per_second": 136752.1,
+        "peak_rss_mib": 27.8
+      },
+      {
+        "outcomes": {
+          "correct": 32
+        },
+        "version": "0.1.1",
+        "per_pair": {
+          "n": 1632,
+          "median_us": 6.9,
+          "p95_us": 9.5
+        },
+        "pairs_per_second": 139677.0,
+        "peak_rss_mib": 27.86
+      }
+    ]
+  },
+  "scalar_median_throughput": {
+    "previous": 140013.2,
+    "development": 139983.15
+  }
+}
