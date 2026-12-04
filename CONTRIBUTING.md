@@ -4,7 +4,14 @@ State the mathematical domain of a proposed change and add a case that distingui
 
 ## Run the tests from a checkout
 
-For a mathematical edit, start with the tests for the affected rule. For example, `cargo test --locked -p verimath --test contract greek_commands` exercises declared Greek symbols. Pushes to `development/v0.2` run the Rust contract and labelled examples through the Rust and installed Python CLIs on Linux. Pull requests, pushes to other branches and tags run the full platform matrix. To run it on a development milestone before opening a pull request, select the development branch under **Run workflow** in both **verify** and **Node.js**. Run the pinned dataset replay when evaluating a mathematical milestone or preparing a release. [Development workflow](https://github.com/hsreika/VeriMath/blob/development/v0.2/.github/workflows/development.yml) · [Dataset procedure](benchmarks/stable.md#openr1-all-questions-and-generations)
+For one mathematical change, run the affected Rust test and the corresponding installed-interface tests. Include a match, a near miss and an input that must go to review. Include a boundary case when the rule touches domains or resource limits. For a finite-set change, these commands check membership and the public Python interface with the checkout’s wheel installed.
+
+~~~sh
+cargo test --locked -p verimath --test contract finite_set_operations_preserve_members_and_scope
+python -m pytest -q tests/test_answer_types.py
+~~~
+
+Use the feature’s labelled examples or a small sample of development questions when measuring a change. Pushes to `development/v0.2` run the Rust contract and labelled examples through both CLIs on Linux. At a mathematical milestone, replay the pinned corpus, compare with the previous engine and check the held-out partition. For the full platform checks, select the development branch under **Run workflow** in **verify** and **Node.js**. Pull requests, pushes to other branches and tags also trigger the platform checks. [Development workflow](https://github.com/hsreika/VeriMath/blob/development/v0.2/.github/workflows/development.yml) · [Dataset procedure](benchmarks/stable.md#openr1-all-questions-and-generations)
 
 For a completion extraction edit, run `cargo test --locked -p verimath --test contract prose_operand` and `python -m verimath check-labels examples/boxed-operands.jsonl` using the checkout’s wheel. These cover diagnostic locations and 46 labelled decisions. The optional benchmark checks both wheels on the same 32 development questions. Save the complete replay, independent holdout and cross-platform checks for a milestone or release. [Reproduction commands and known limitation](benchmarks/boxed-operands.md)
 

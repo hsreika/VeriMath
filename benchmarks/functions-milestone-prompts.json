@@ -1,0 +1,348 @@
+{
+  "outcomes": {
+    "another valid branch for an underdetermined question": 1,
+    "box differs from solution": 13,
+    "box solves question": 7,
+    "correct fill-in moved to review": 1,
+    "figure unavailable": 1,
+    "requested expression in prose, parameter in box": 2
+  },
+  "questions": [
+    {
+      "key_matches_a_solution": true,
+      "problem_sha256": "0d49060b79650bb490579ba80eb4307fc7dd76de93d4135be8358d410af9c018",
+      "row": 5834,
+      "shard": 0,
+      "submissions": [
+        {
+          "box_matches_a_solution": true,
+          "generation": 1,
+          "outcome": "correct fill-in moved to review",
+          "response_sha256": "815dc674b141355ceb688ce8e9563fdd3591c67ef23a5d01b2c5628228a16819",
+          "status": "inconclusive"
+        }
+      ]
+    },
+    {
+      "key_matches_a_solution": false,
+      "problem_sha256": "504d7944e43fc6535efbae1e2c385bd63261084af4367a3d41217f35fc51af04",
+      "row": 10517,
+      "shard": 0,
+      "submissions": [
+        {
+          "box_matches_a_solution": true,
+          "generation": 0,
+          "outcome": "box solves question",
+          "response_sha256": "880b3ec1b1959ea09c5441190ec837d444bbe8670a521e1b6b7495f8989be276",
+          "status": "not_equivalent"
+        },
+        {
+          "box_matches_a_solution": true,
+          "generation": 1,
+          "outcome": "box solves question",
+          "response_sha256": "204278a603d4e73208f50626be6175ec0cfb3d4585e460d19e256ad11538f27e",
+          "status": "not_equivalent"
+        }
+      ]
+    },
+    {
+      "key_matches_a_solution": false,
+      "problem_sha256": "83eaff7c8220319348f15131cf32e1afcaa2b6c745cbf5da26ec80305753719a",
+      "row": 3372,
+      "shard": 1,
+      "submissions": [
+        {
+          "box_matches_a_solution": true,
+          "generation": 0,
+          "outcome": "box solves question",
+          "response_sha256": "158818857aada0ec0d0f8123f706638a12d011f94318f8f5769a1acef1e2d2c6",
+          "status": "not_equivalent"
+        },
+        {
+          "box_matches_a_solution": true,
+          "generation": 1,
+          "outcome": "box solves question",
+          "response_sha256": "7b63fb4ac90519fed4e3f2a6237a4ba677bf9c645afc1a7cbab16c84dbbd6a2c",
+          "status": "not_equivalent"
+        }
+      ]
+    },
+    {
+      "key_matches_a_solution": true,
+      "problem_sha256": "6703e93b5a61f2d30b931ed38602166a10c53d0ffeaf28235d93baf03f7beb4e",
+      "row": 5886,
+      "shard": 1,
+      "submissions": [
+        {
+          "box_matches_a_solution": false,
+          "generation": 0,
+          "outcome": "requested expression in prose, parameter in box",
+          "response_sha256": "175cbf2e1b67cd0e5beebc6f95ce6da71c42b167b80a7141f6afdf6e676d2b84",
+          "status": "not_equivalent"
+        },
+        {
+          "box_matches_a_solution": false,
+          "generation": 1,
+          "outcome": "requested expression in prose, parameter in box",
+          "response_sha256": "ec79daed4fa6c22b5c91e7a3644af8f95b03fd32a599941ab08d1ebf1316d0c2",
+          "status": "not_equivalent"
+        }
+      ]
+    },
+    {
+      "key_matches_a_solution": true,
+      "problem_sha256": "3a870486c99eb7e75074861492a3fee093dc8a645d62c62da371962c213abdba",
+      "row": 7785,
+      "shard": 2,
+      "submissions": [
+        {
+          "box_matches_a_solution": true,
+          "generation": 1,
+          "outcome": "another valid branch for an underdetermined question",
+          "response_sha256": "3acd14062eaa62adc1b92c4d6f5357a64ced24d0f09ea3b1731979098078db6f",
+          "status": "not_equivalent"
+        }
+      ]
+    },
+    {
+      "key_matches_a_solution": true,
+      "problem_sha256": "dd04858320e8ee4d1fab449b58edfc29b43d72a6a35736e59721a4e148abb789",
+      "row": 1455,
+      "shard": 5,
+      "submissions": [
+        {
+          "box_matches_a_solution": false,
+          "generation": 0,
+          "outcome": "box differs from solution",
+          "response_sha256": "5db3514629bc97fabebe7c3fcbb8a54214209779f37f30c6433cfc7b373b35b0",
+          "status": "not_equivalent"
+        }
+      ]
+    },
+    {
+      "key_matches_a_solution": true,
+      "problem_sha256": "f39b0889f8f6ae9325524c8f6dac4bdde72ed5f22aa2c60f04002f0d440035ac",
+      "row": 2908,
+      "shard": 5,
+      "submissions": [
+        {
+          "box_matches_a_solution": false,
+          "generation": 0,
+          "outcome": "box differs from solution",
+          "response_sha256": "30ad633e893f2bcb995f1ce3d1eec448009baa9c74c81aea0b9ced66c35f7f49",
+          "status": "not_equivalent"
+        }
+      ]
+    },
+    {
+      "key_matches_a_solution": true,
+      "problem_sha256": "d6994fbfd106003a93ebb88899bf796d14a822da3f2165f4c26934efbc36cc54",
+      "row": 2954,
+      "shard": 5,
+      "submissions": [
+        {
+          "box_matches_a_solution": false,
+          "generation": 1,
+          "outcome": "box differs from solution",
+          "response_sha256": "a22e7ec7ec744a350e2058d255cfed6e525efe158321134fbcc8385eca8662c3",
+          "status": "not_equivalent"
+        }
+      ]
+    },
+    {
+      "key_matches_a_solution": true,
+      "problem_sha256": "d14e332e038931a2c9147d96f5bd923cd8b748935cc4a7a17b7c7db3a995aed0",
+      "row": 7233,
+      "shard": 7,
+      "submissions": [
+        {
+          "box_matches_a_solution": false,
+          "generation": 3,
+          "outcome": "box differs from solution",
+          "response_sha256": "3e503e70a25e622fef1bedcab3e7c82856bb41600f640e01f2dd72d046ea98ae",
+          "status": "not_equivalent"
+        }
+      ]
+    },
+    {
+      "key_matches_a_solution": false,
+      "problem_sha256": "6b418f123328d4942f80d4f615cd659b8d79225dfe6017c8af0096270d8dfa45",
+      "row": 9064,
+      "shard": 8,
+      "submissions": [
+        {
+          "box_matches_a_solution": true,
+          "generation": 0,
+          "outcome": "box solves question",
+          "response_sha256": "1355c7f3a51b330572f79f3dec0d6cf78655b1f9e701a81b83b3c155f90f91f6",
+          "status": "not_equivalent"
+        },
+        {
+          "box_matches_a_solution": true,
+          "generation": 1,
+          "outcome": "box solves question",
+          "response_sha256": "691d14bb53a4efbf4cfb0ef9fa30a2893ebe4e3a6ea55e83349cf3e692590f14",
+          "status": "not_equivalent"
+        }
+      ]
+    },
+    {
+      "key_matches_a_solution": true,
+      "problem_sha256": "9328e7aca373943e5e36718be3f8c239843bdeb04f126076ba3bf76ad0fa7eef",
+      "row": 4745,
+      "shard": 10,
+      "submissions": [
+        {
+          "box_matches_a_solution": false,
+          "generation": 0,
+          "outcome": "box differs from solution",
+          "response_sha256": "9e0f686fbf0812e763db89307a4ccd090bb23c5353c17eaff588bbfb4aa935cf",
+          "status": "not_equivalent"
+        }
+      ]
+    },
+    {
+      "key_matches_a_solution": true,
+      "problem_sha256": "aef6d818e11b19646458f108b8ad898a6750caab85857e6b0081d927aabb4f63",
+      "row": 8734,
+      "shard": 11,
+      "submissions": [
+        {
+          "box_matches_a_solution": false,
+          "generation": 0,
+          "outcome": "box differs from solution",
+          "response_sha256": "112b0e65bd8e7a46b53ee76b38967fc703134073ea8027703d8fce6f6c5e86b0",
+          "status": "not_equivalent"
+        }
+      ]
+    },
+    {
+      "key_matches_a_solution": true,
+      "problem_sha256": "aef6d818e11b19646458f108b8ad898a6750caab85857e6b0081d927aabb4f63",
+      "row": 6548,
+      "shard": 12,
+      "submissions": [
+        {
+          "box_matches_a_solution": false,
+          "generation": 1,
+          "outcome": "box differs from solution",
+          "response_sha256": "1ecb089dec1523e0ab645822ccecb57f8b31dfaafa0988c90bee3883e50a0ae6",
+          "status": "not_equivalent"
+        }
+      ]
+    },
+    {
+      "key_matches_a_solution": null,
+      "problem_sha256": "59b2ef93b213e9ed5111ce65e843f0508403b0fea14b9700fee8399531a55e6b",
+      "row": 1650,
+      "shard": 13,
+      "submissions": [
+        {
+          "box_matches_a_solution": null,
+          "generation": 0,
+          "outcome": "figure unavailable",
+          "response_sha256": "25d6c4357f03c339e5056dd3ca38ef1a32e1c53cc7f289d3d2366fe8bd1d9e02",
+          "status": "not_equivalent"
+        }
+      ]
+    },
+    {
+      "key_matches_a_solution": true,
+      "problem_sha256": "54ddb50ff5ad0bae53eba0145993d5d656589bea994abf0d7ae6e4a124f11d44",
+      "row": 5747,
+      "shard": 14,
+      "submissions": [
+        {
+          "box_matches_a_solution": false,
+          "generation": 1,
+          "outcome": "box differs from solution",
+          "response_sha256": "3f1886cce1b3e756385535bd1455c443dfb69d3eb1ad51f37052bf6f938c987a",
+          "status": "not_equivalent"
+        }
+      ]
+    },
+    {
+      "key_matches_a_solution": true,
+      "problem_sha256": "dd04858320e8ee4d1fab449b58edfc29b43d72a6a35736e59721a4e148abb789",
+      "row": 4130,
+      "shard": 15,
+      "submissions": [
+        {
+          "box_matches_a_solution": false,
+          "generation": 0,
+          "outcome": "box differs from solution",
+          "response_sha256": "da65663d3a08212c833a8751efa456d546a8ece27a63fbbd54dd8de8028d4e19",
+          "status": "not_equivalent"
+        }
+      ]
+    },
+    {
+      "key_matches_a_solution": true,
+      "problem_sha256": "ffe73fcb322ef668c53fc6731a569850c900a2826b7409761cf5abe24a239cd5",
+      "row": 4534,
+      "shard": 15,
+      "submissions": [
+        {
+          "box_matches_a_solution": false,
+          "generation": 0,
+          "outcome": "box differs from solution",
+          "response_sha256": "f0ca5813738e62fbbb411113e0cffc11acfa32f39ca5a11e0d0266ee54ee3f03",
+          "status": "not_equivalent"
+        },
+        {
+          "box_matches_a_solution": false,
+          "generation": 1,
+          "outcome": "box differs from solution",
+          "response_sha256": "1c6f88f43caa8d9314212abb9bf8641184d05d6e4018f61b7bd62d5bde3f6f76",
+          "status": "not_equivalent"
+        }
+      ]
+    },
+    {
+      "key_matches_a_solution": false,
+      "problem_sha256": "1681a49205288be31b0a7760ef0b4680a782a5ceb02c3c4873f073cdcd622097",
+      "row": 7522,
+      "shard": 17,
+      "submissions": [
+        {
+          "box_matches_a_solution": true,
+          "generation": 0,
+          "outcome": "box solves question",
+          "response_sha256": "95a52dc38c4acdb93123a1c234abe06553b1e6fcd9d1b2c0c71efb87cfe47dd6",
+          "status": "not_equivalent"
+        }
+      ]
+    },
+    {
+      "key_matches_a_solution": true,
+      "problem_sha256": "182ed84b145e222e635ca0dbe6fa5199dc4dccca0f832a2d601666e2714ddc2f",
+      "row": 9436,
+      "shard": 17,
+      "submissions": [
+        {
+          "box_matches_a_solution": false,
+          "generation": 1,
+          "outcome": "box differs from solution",
+          "response_sha256": "b0360ec299f6d1d39c3e296af47be032d2283f205140bd24ceaa82af9e878d90",
+          "status": "not_equivalent"
+        }
+      ]
+    },
+    {
+      "key_matches_a_solution": true,
+      "problem_sha256": "52e9741fd42fd3dccc1e6a7fa81e20c6ed6f7ece6cc02cef3af97bfc0bff77d5",
+      "row": 11115,
+      "shard": 18,
+      "submissions": [
+        {
+          "box_matches_a_solution": false,
+          "generation": 0,
+          "outcome": "box differs from solution",
+          "response_sha256": "bda606fc017e1e7ed27ef524b4af9437b100c123cad2bb037aeea3507c0567e4",
+          "status": "not_equivalent"
+        }
+      ]
+    }
+  ],
+  "revision": "e4e141ec9dea9f8326f4d347be56105859b2bd68"
+}

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The functions milestone adds 742 OpenR1 decisions and moves one correct fill-in to review. Seven of 24 newly rejected boxes solved their source question. [Coverage, independent audit and reproduction](benchmarks/functions-milestone.md)
+
 - Compare periodic solution sets with an explicitly declared integer index, including unions with different periods. [Semantics, benchmark and recorded examples](benchmarks/periodic.md)
 
 - Grade real principal inverse angles, including exact comparisons outside the special-angle table. [Examples, limits and benchmark](benchmarks/inverse-trig.md)
