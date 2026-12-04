@@ -1,5 +1,5 @@
 use serde::Deserialize;
-use verimath::{Config, Extraction, Limits, Status, Verifier, verify};
+use verimath::{AnswerType, Config, Extraction, Limits, Status, Verifier, verify};
 
 #[derive(Deserialize)]
 struct Case {
@@ -116,7 +116,7 @@ fn labelled_corpus() {
 
 #[test]
 fn configured_variable_is_shared_by_both_operands() {
-    for variable in 'a'..='z' {
+    for variable in ('a'..='z').chain("αθϑφϕμΛΩ".chars()) {
         let v = Verifier::with_variable(Config::default(), variable).unwrap();
         let name = variable.to_string();
         let reference = v.prepare(&format!("|{name}|<=2")).unwrap();
@@ -138,10 +138,56 @@ fn configured_variable_is_shared_by_both_operands() {
         let r = v.verify(&name, &format!("−{name}+{other}"));
         assert_eq!(
             (r.status, r.side, r.offset),
-            (Status::UnsupportedExpression, Some("actual"), Some(5))
+            (
+                Status::UnsupportedExpression,
+                Some("actual"),
+                Some("−".len() + name.len() + 1)
+            )
         );
     }
     assert!(Verifier::with_variable(Config::default(), 'π').is_err());
+}
+
+#[test]
+fn greek_commands_respect_declared_symbol_and_rubric() {
+    for (symbol, command, different) in [
+        ('θ', r"\theta", r"\vartheta"),
+        ('ϑ', r"\vartheta", r"\theta"),
+        ('φ', r"\varphi", r"\phi"),
+        ('ϕ', r"\phi", r"\varphi"),
+        ('ε', r"\varepsilon", r"\epsilon"),
+        ('ϵ', r"\epsilon", r"\varepsilon"),
+        ('Ω', r"\Omega", r"\omega"),
+        ('ο', r"\omicron", "o"),
+        ('μ', r"\mu", "µ"),
+    ] {
+        let v = Verifier::with_variable(Config::default(), symbol).unwrap();
+        assert_eq!(
+            v.verify(
+                &format!("({symbol}+1)^2"),
+                &format!("{command}^2+2{command}+1")
+            )
+            .equivalent(),
+            Some(true)
+        );
+        assert_eq!(
+            v.verify("1", different).status,
+            Status::UnsupportedExpression
+        );
+        assert_eq!(
+            v.verify("0", &format!("{command}x")).status,
+            Status::UnsupportedExpression
+        );
+    }
+    let v = Verifier::with_variable(Config::default(), 'θ').unwrap();
+    assert_eq!(v.verify(r"\theta/\theta", "1").equivalent(), None);
+    assert_eq!(v.verify("θ+1", r"\theta+π/\pi").equivalent(), Some(true));
+    assert_eq!(v.verify("x", "θ").equivalent(), None);
+    let scalar_set = Verifier::with_answer_type(Config::default(), 'θ', AnswerType::Set).unwrap();
+    assert_eq!(
+        scalar_set.verify(r"\{\theta\}", r"\{\theta\}").equivalent(),
+        None
+    );
 }
 
 #[test]

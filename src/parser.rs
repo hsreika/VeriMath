@@ -82,6 +82,17 @@ fn lex<'a>(
     b: &mut Budget,
 ) -> Result<Vec<Token<'a>>, Fault> {
     use Kind::*;
+    let variable = variable.filter(|_| {
+        !matches!(
+            answer_type,
+            AnswerType::Set
+                | AnswerType::Count
+                | AnswerType::Tuple
+                | AnswerType::Ratio
+                | AnswerType::MixedNumber
+        )
+    });
+    let greek = variable.and_then(crate::variable::greek);
     let mut tokens = Vec::new();
     while !s.is_empty() {
         let trimmed = s.trim_start();
@@ -148,18 +159,11 @@ fn lex<'a>(
                         .count();
                 (
                     match &s[..len] {
-                        _ if len == 1
-                            && variable == Some(bytes[0] as char)
-                            && !matches!(
-                                answer_type,
-                                AnswerType::Set
-                                    | AnswerType::Count
-                                    | AnswerType::Tuple
-                                    | AnswerType::Ratio
-                                    | AnswerType::MixedNumber
-                            ) =>
-                        {
+                        _ if len == 1 && variable == Some(bytes[0] as char) => {
                             Variable(bytes[0] as char)
+                        }
+                        name if greek.as_ref().is_some_and(|g| name == g.command) => {
+                            Variable(variable.expect("declared Greek variable"))
                         }
                         r"\emptyset" | r"\varnothing"
                             if matches!(answer_type, AnswerType::Set | AnswerType::Interval) =>
@@ -239,6 +243,7 @@ fn lex<'a>(
                             '∈' => In,
                             '∪' => Union,
                             '∞' => Infinity,
+                            c if Some(c) == variable => Variable(c),
                             'π' => Pi,
                             '{' => LBrace,
                             '}' => RBrace,

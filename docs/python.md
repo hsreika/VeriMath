@@ -324,6 +324,8 @@ True
 
 ## Declaring the problem's variable
 
+On the v0.2 development branch, `Verifier(variable="θ").verify("2θ", r"\theta+\theta").equivalent` returns `True`. Use the Unicode letter in the configuration and either notation in the answer. [Development examples](../benchmarks/greek-variables.md)
+
 Pass a single lowercase letter with `Verifier(variable="t")`. Both inputs and all cached references share that declaration. The command-line equivalent is `verimath --variable t "t <= 1" "t in (0,1]"`. A TRL callback for the same problem uses `make_reward(variable="t")`.
 
 ~~~pycon

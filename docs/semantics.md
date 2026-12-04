@@ -4,6 +4,8 @@ One free variable ranges over all real numbers. Its name defaults to lower-case 
 
 Decimal literals are base-ten rationals. Coefficients use reduced arbitrary-precision fractions subject to a bit budget. The default uses exact arithmetic and preserves variable identity. Callers can select absolute-error grading for numerical questions. In the grammar below, x stands for the declared variable.
 
+On the v0.2 development branch a question can also declare a single Greek letter as its real variable. Pass the Unicode character, for example `variable="θ"`. Both `θ` and `\theta` then refer to that variable in an operand. Its identity carries into cached references, comparisons, and counterexamples. Case and variant glyphs have distinct meanings. For example, `φ` has the command `\varphi`, while `ϕ` has `\phi`. Lowercase π retains its constant value. Without a declaration, the default variable remains x. A quantity such as `10 Ω` needs an appropriate unit rubric. [Examples, notation and measured scope](../benchmarks/greek-variables.md)
+
 ~~~ebnf
 answer    = sum, { rel, sum } | [ "x", membership ], interval, { union, interval } ;
 interval  = ("[" | "("), endpoint, ("," | ";"), endpoint, ("]" | ")") ;

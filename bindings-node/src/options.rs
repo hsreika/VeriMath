@@ -51,7 +51,7 @@ pub(super) fn verifier(options: JsValue) -> Result<Verifier, JsValue> {
                     .as_deref()
                     .map(str::parse)
                     .transpose()
-                    .map_err(|_| TypeError::new("variable must be one lowercase ASCII letter"))?
+                    .map_err(|_| TypeError::new("variable must be a single letter"))?
             }
             "choices" => choices = text(value, "choices")?,
             "answerType" => kind = text(value, "answerType")?,

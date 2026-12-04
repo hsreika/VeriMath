@@ -346,7 +346,9 @@ fn unbox<'a>(input: &str, s: &'a str) -> Result<(&'a str, &'a str), Fault> {
 
 fn ends_in_single_letter(s: &str) -> bool {
     let mut chars = s.chars().rev();
-    chars.next().is_some_and(|c| c.is_ascii_alphabetic())
+    chars
+        .next()
+        .is_some_and(|c| c.is_ascii_alphabetic() || crate::variable::greek(c).is_some())
         && !chars.next().is_some_and(char::is_alphabetic)
 }
 

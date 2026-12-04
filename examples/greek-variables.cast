@@ -1,0 +1,9 @@
+{"version": 2, "width": 100, "height": 23, "timestamp": 1796361114, "title": "Declaring a Greek variable on development/v0.2"}
+[0.015, "o", "$ python -m verimath explain --variable '\u03b8' '(\u03b8+1)^2' '\\theta^2+2\\theta+1'\r\n"]
+[0.093, "o", "[equivalent] identical polynomial coefficients\r\n\r\n"]
+[0.093, "o", "$ python -m verimath explain --variable '\u03bb' '\\lambda in [0,2)' '0<\u03bb<2'\r\n"]
+[0.156, "o", "[not_equivalent] real solution sets differ\r\n  \u03bb = 0 belongs only to the expected solution set\r\n\r\n"]
+[0.156, "o", "$ python -m verimath explain --variable '\u03b8' 1 '\\theta/\u03b8'\r\n"]
+[0.234, "o", "[unsupported_expression] division by a nonconstant would require a domain analysis\r\n  --> actual:1:7 (byte 6)\r\n1 | \\theta/\u03b8\r\n  |       ^\r\n\r\n"]
+[0.234, "o", "$ python -m verimath check-labels examples/greek-variables.jsonl\r\n"]
+[0.296, "o", "{\"rows\":10,\"counts\":{\"correct_accept\":3,\"correct_reject\":2,\"correct_review\":5}}\r\n\r\n"]

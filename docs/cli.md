@@ -25,7 +25,7 @@ Supply one UTF-8 JSON object per line. The file is optional. With no file, or wi
 | `id` | Optional string or integer from −2⁶³ through 2⁶⁴−1. Missing or null IDs are omitted from the output. |
 | `extraction` | Optional string. Selects `strict`, `completion`, `final_line` or `gsm8k` for this row. The command defaults to strict. |
 | `completion` | Optional boolean. Selects completion or strict mode. Supply only one extraction option per row. |
-| `variable` | One lowercase ASCII letter for a real variable. The default math domain uses `x`. |
+| `variable` | One lowercase ASCII letter for a real variable. The default math domain uses `x`. The v0.2 development branch also accepts a declared Greek character such as `θ`. |
 | `answer_type` | Selects `auto`, `count`, `interval`, `mixed_number`, `ratio`, `tuple` or `set` for a mathematical question. |
 | `abs_tol` | Maximum absolute error as a decimal string. The verifier supports exact submissions containing π and square roots. |
 | `unit` | Unit of the key and bare numbers, such as `min` or `cm`. The verifier accepts `percent` and `ratio`. Use `deg` and `rad` for angles. |

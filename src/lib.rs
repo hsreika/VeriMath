@@ -14,6 +14,7 @@ mod term;
 mod tolerance;
 mod trig;
 mod units;
+mod variable;
 use units::Unit;
 
 use std::collections::{BTreeSet, VecDeque};
@@ -261,10 +262,12 @@ impl Domain {
     const DEFAULT: Self = Self::Math('x', AnswerType::Auto);
 
     fn math(letter: char, answer_type: AnswerType) -> Result<Self, &'static str> {
-        if letter.is_ascii_lowercase() {
+        if letter.is_ascii_lowercase() || variable::greek(letter).is_some() {
             Ok(Self::Math(letter, answer_type))
         } else {
-            Err("variable must be one lowercase ASCII letter")
+            Err(
+                "variable must be a lowercase ASCII letter or a supported Greek letter; pi is reserved",
+            )
         }
     }
 
@@ -464,14 +467,7 @@ fn compare(a: &Value, b: &Value, domain: &Domain, budget: &mut Budget) -> Verdic
             if let Domain::Math(variable, _) = domain
                 && p.0.first().filter(|v| !v.is_zero()) != q.0.first().filter(|v| !v.is_zero())
             {
-                // Keep the public witness borrowed, including for configured variables.
-                const AT_ZERO: [&str; 26] = [
-                    "a = 0", "b = 0", "c = 0", "d = 0", "e = 0", "f = 0", "g = 0", "h = 0",
-                    "i = 0", "j = 0", "k = 0", "l = 0", "m = 0", "n = 0", "o = 0", "p = 0",
-                    "q = 0", "r = 0", "s = 0", "t = 0", "u = 0", "v = 0", "w = 0", "x = 0",
-                    "y = 0", "z = 0",
-                ];
-                result.witness = Some(AT_ZERO[(*variable as u8 - b'a') as usize]);
+                result.witness = variable::at_zero(*variable);
             }
             result
         }
