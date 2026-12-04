@@ -10,6 +10,23 @@ from verimath import VerificationError, Verifier, verify
 from verimath.trl import make_reward
 
 
+def test_marked_angles_against_rational_turns():
+    grader = Verifier(workers=1, cache_size=0)
+    for turns in map(Fraction, ("-7/3", "-1", "-1/3600", "0", "1/16", "1/3", "1", "19/4")):
+        degrees = 360 * turns
+        radians = 2 * turns
+        key = grader.prepare(rf"\frac{{{degrees.numerator}}}{{{degrees.denominator}}}^\circ")
+        for extra_turn, expected in [(0, True), (2, False)]:
+            q = radians + extra_turn
+            text = rf"\frac{{{q.numerator}\pi}}{{{q.denominator}}} \mathrm{{rad}}"
+            assert key.compare(grader.prepare(text)).equivalent is expected
+        assert key.verify(str(degrees)).equivalent is None
+    small = Verifier(tokens=2)
+    assert small.verify("1°", "1°").equivalent is True
+    assert small.verify("1°", "-1°").status == "resource_limit_exceeded"
+    assert small.verify("1°", "2°").equivalent is False
+
+
 def test_explicit_quantities_and_conversion_precision():
     duration = Verifier(unit="minutes")
     for candidate in (

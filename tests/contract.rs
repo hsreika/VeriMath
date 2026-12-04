@@ -10,6 +10,24 @@ struct Case {
 }
 
 #[test]
+fn marked_angles_require_units_on_both_operands() {
+    assert_eq!(verify("90°", r"\frac{\pi}{2} rad").equivalent(), Some(true));
+    assert_eq!(verify("90°", "450 degrees").equivalent(), Some(false));
+    assert_eq!(verify("0°", "0").equivalent(), None);
+    assert_eq!(verify("0", "0 rad").equivalent(), None);
+    assert_eq!(verify("1/2", r"\sin 30^\circ").equivalent(), Some(true));
+    let v = Verifier::new(Config {
+        extraction: Extraction::Completion,
+        ..Config::default()
+    })
+    .unwrap();
+    let text = r"角度: supplementary to \boxed{30}°.";
+    let result = v.verify("30°", text);
+    assert_eq!(result.status, Status::Inconclusive);
+    assert_eq!(result.offset, text.find(r"\boxed"));
+}
+
+#[test]
 fn prose_operand_points_to_the_original_box() {
     let v = Verifier::new(Config {
         extraction: Extraction::Completion,

@@ -659,6 +659,42 @@ impl<'a> Parser<'a, '_, '_> {
         Ok(Some(if sign == Kind::Minus { -value } else { value }))
     }
 
+    fn check_marked_angle_scope(&self) -> Result<(), Fault> {
+        let mut nesting = 0usize;
+        for token in &self.tokens {
+            match token.kind {
+                Kind::LParen | Kind::LBrace => nesting += 1,
+                Kind::RParen | Kind::RBrace => nesting = nesting.saturating_sub(1),
+                Kind::Variable(_) => {
+                    return Err(
+                        Fault::unsupported("a marked angle requires a constant magnitude")
+                            .at(token.offset),
+                    );
+                }
+                // The quantity parser checks the placement of signs, products and
+                // division. Other operations must be enclosed with their operands.
+                Kind::Number(_)
+                | Kind::Pi
+                | Kind::Frac
+                | Kind::Plus
+                | Kind::Minus
+                | Kind::Mul
+                | Kind::Div
+                | Kind::LeftSize
+                | Kind::RightSize
+                | Kind::End => {}
+                _ if nesting == 0 => {
+                    return Err(
+                        Fault::unsupported("group the expression before its angle unit")
+                            .at(token.offset),
+                    );
+                }
+                _ => {}
+            }
+        }
+        Ok(())
+    }
+
     fn quantity_magnitude(
         &mut self,
         text: &str,
@@ -1480,10 +1516,7 @@ pub(crate) fn parse(
         Operand::Reference(_) => Extraction::Strict,
         Operand::Candidate(mode) => mode,
     };
-    let mut suffix = crate::units::Suffix::new(
-        input,
-        matches!(domain, Domain::Numeric { unit: Some(_), .. }),
-    );
+    let mut suffix = crate::units::Suffix::new(input, domain);
     let external_index = if matches!(domain, Domain::Periodic(_)) && mode == Extraction::Completion
     {
         crate::extraction::periodic_index(input)
@@ -1514,6 +1547,17 @@ pub(crate) fn parse(
     };
     let offset = s.as_ptr() as usize - input.as_ptr() as usize;
     let mut tokens = lex(&text, offset, variable, answer_type, domain, budget)?;
+    // In an ungrouped trigonometric call the final degree mark belongs to
+    // its numeric argument, even when it is also the end of the answer.
+    if let Some(len) = suffix.attached_degree_mark_len(offset + s.len())
+        && let [prior @ .., literal, end] = tokens.as_mut_slice()
+        && let Kind::Number(number) = literal.kind
+        && starts_angle_literal(prior)
+    {
+        literal.kind = Kind::DegreeNumber(number);
+        end.offset += len;
+        suffix.found = None;
+    }
     if external_index.is_some() && tokens.len().saturating_sub(1) + 3 > budget.limits.tokens {
         return Err(
             Fault::limit("syntax token limit exceeded by integer declaration").at(offset + s.len()),
@@ -1532,17 +1576,20 @@ pub(crate) fn parse(
         variable_in_scope: answer_type != AnswerType::Set,
         budget,
     };
-    if let (
-        Domain::Numeric {
-            unit: Some(target), ..
-        },
-        Some((source, position)),
-    ) = (domain, suffix.found)
-    {
+    if let Some((source, position)) = suffix.found {
         // The sentinel occupies one slot. Count the suffix as a syntax token.
         if parser.tokens.len() > parser.budget.limits.tokens {
             return Err(Fault::limit("syntax token limit exceeded").at(position));
         }
+        let target = if let Domain::Numeric {
+            unit: Some(target), ..
+        } = domain
+        {
+            *target
+        } else {
+            parser.check_marked_angle_scope()?;
+            crate::units::Unit::Radians
+        };
         let attached_unit = (position == offset + s.len()).then_some(position);
         let number = parser.quantity_magnitude(
             text.trim(),
@@ -1552,7 +1599,7 @@ pub(crate) fn parse(
         let converted = source
             .convert(
                 number,
-                *target,
+                target,
                 matches!(operand, Operand::Reference(_)),
                 parser.budget,
             )

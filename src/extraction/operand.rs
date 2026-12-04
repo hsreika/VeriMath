@@ -241,7 +241,7 @@ pub(super) fn before_box(prefix: &str, domain: &crate::Domain) -> bool {
         }
     }
     if function(last)
-        || one_of(last, &["minus", "plus", "times", "over"])
+        || one_of(last, &["minus", "plus", "times", "over", "twice", "half"])
         || set && set_operator(last)
     {
         return true;
@@ -255,7 +255,18 @@ pub(super) fn before_box(prefix: &str, domain: &crate::Domain) -> bool {
         }
         if function(name)
             || binary_operator(name, set)
-            || one_of(name, &["root", "square", "cube", "power"])
+            || one_of(
+                name,
+                &[
+                    "root",
+                    "square",
+                    "cube",
+                    "power",
+                    "complement",
+                    "supplement",
+                    "half",
+                ],
+            )
             || set && set_operator(name)
         {
             return true;
@@ -273,6 +284,13 @@ pub(super) fn before_box(prefix: &str, domain: &crate::Domain) -> bool {
     }
     if !one_of(last, &["and", "with", "from", "between", "by", "to"]) {
         return false;
+    }
+    if last.eq_ignore_ascii_case("to")
+        && words
+            .next()
+            .is_some_and(|w| one_of(w, &["complementary", "supplementary"]))
+    {
+        return true;
     }
     // "Multiply 2 by [box]" and "the difference between {1.5} and [box]".
     // Stop at a completed sentence or result introduction. Decimal points

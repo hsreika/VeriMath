@@ -1,0 +1,25 @@
+{"id":"quarter-turn","expected":"90^{\\circ}","actual":"\\frac{\\pi}{2}\\,\\mathrm{rad}","expected_decision":"equivalent"}
+{"id":"negative","expected":"-45 degrees","actual":"-π/4 rad","expected_decision":"equivalent"}
+{"id":"full-turn","expected":"0°","actual":"360°","expected_decision":"not_equivalent"}
+{"id":"negative-turn","expected":"-180°","actual":"180°","expected_decision":"not_equivalent"}
+{"id":"exact-fraction","expected":"\\frac{1}{2}^\\circ","actual":"π/360 rad","expected_decision":"equivalent"}
+{"id":"small-difference","expected":"30°","actual":"30.0000000001°","expected_decision":"not_equivalent"}
+{"id":"coefficient","expected":"270 deg","actual":"3π/2 radians","expected_decision":"equivalent"}
+{"id":"radian-number","expected":"1 rad","actual":"1 degree","expected_decision":"not_equivalent"}
+{"id":"grouped","expected":"(2^3)°","actual":"8 deg","expected_decision":"equivalent"}
+{"id":"missing-candidate-unit","expected":"90°","actual":"90","expected_decision":"review"}
+{"id":"missing-reference-unit","expected":"π/2","actual":"90°","expected_decision":"review"}
+{"id":"zero-needs-unit","expected":"0","actual":"0 rad","expected_decision":"review"}
+{"id":"unscoped-sum","expected":"3°","actual":"1+2°","expected_decision":"review"}
+{"id":"unscoped-exponent","expected":"4°","actual":"2^2°","expected_decision":"review"}
+{"id":"variable","expected":"0°","actual":"(x-x)°","expected_decision":"review"}
+{"id":"duplicate","expected":"30°","actual":"30° rad","expected_decision":"review"}
+{"id":"temperature","expected":"30°","actual":"30°C","expected_decision":"review"}
+{"id":"trig-function","expected":"1/4","actual":"\\frac{1}{2}\\sin 30^\\circ","expected_decision":"equivalent"}
+{"id":"marked-trig-result","expected":"0°","actual":"cos 90°","expected_decision":"review"}
+{"id":"boxed-unit","expected":"30°","actual":"Final answer: $\\boxed{30}$ degrees.","expected_decision":"equivalent","extraction":"completion"}
+{"id":"boxed-angle","expected":"30°","actual":"The complement of 60° is \\boxed{30^\\circ}.","expected_decision":"equivalent","extraction":"completion"}
+{"id":"complement-operand","expected":"30°","actual":"The complement of \\boxed{30°}.","expected_decision":"review","extraction":"completion"}
+{"id":"supplement-operand","expected":"30°","actual":"An angle supplementary to \\boxed{30}°.","expected_decision":"review","extraction":"completion"}
+{"id":"half-operand","expected":"30°","actual":"Half of the angle \\boxed{30^\\circ}.","expected_decision":"review","extraction":"completion"}
+{"id":"declared-unit","expected":"90°","actual":"90","expected_decision":"equivalent","unit":"deg"}

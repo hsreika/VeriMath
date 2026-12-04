@@ -1,0 +1,9 @@
+{"version": 2, "width": 105, "height": 18, "timestamp": 1796377694, "title": "Comparing explicitly marked angle measures"}
+[0.0, "o", "$ python -m verimath explain '90°' '\\frac{\\pi}{2} rad'\r\n"]
+[0.109, "o", "[equivalent] equal marked angle measures\r\n\r\n"]
+[1.609, "o", "$ python -m verimath explain '30°' '390°'\r\n"]
+[1.687, "o", "[not_equivalent] marked angle measures differ\r\n\r\n"]
+[3.187, "o", "$ python -m verimath explain '30°' 30\r\n"]
+[3.312, "o", "[inconclusive] state the angle unit on both answers or declare a unit\r\n\r\n"]
+[4.812, "o", "$ python -m verimath explain --completion '30°' 'The complement of \\boxed{30°}.'\r\n"]
+[4.906, "o", "[inconclusive] box is an operand of a larger expression\r\n  --> actual:1:19 (byte 18)\r\n1 | The complement of \\boxed{30°}.\r\n  |                   ^\r\n\r\n"]

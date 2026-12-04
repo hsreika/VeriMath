@@ -482,6 +482,23 @@ impl Domain {
 
 fn compare(a: &Value, b: &Value, domain: &Domain, budget: &mut Budget) -> Verdict {
     match (a, b) {
+        (Value::Quantity { magnitude: p, .. }, Value::Quantity { magnitude: q, .. })
+            if matches!(domain, Domain::Math(_, AnswerType::Auto)) =>
+        {
+            if p == q {
+                Verdict::new(Status::Equivalent, "equal marked angle measures")
+            } else {
+                Verdict::new(Status::NotEquivalent, "marked angle measures differ")
+            }
+        }
+        (Value::Quantity { .. }, _) | (_, Value::Quantity { .. })
+            if matches!(domain, Domain::Math(_, AnswerType::Auto)) =>
+        {
+            Verdict::new(
+                Status::Inconclusive,
+                "state the angle unit on both answers or declare a unit",
+            )
+        }
         (Value::Periodic(p), Value::Periodic(q)) => {
             p.compare(q, budget).unwrap_or_else(|e| e.on("comparison"))
         }

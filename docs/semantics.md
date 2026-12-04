@@ -203,6 +203,12 @@ Write `2π`, `\frac{3}{2}\pi` or an explicit product. A slash followed by juxtap
 
 Use `answer_type="periodic"` when the question asks for all members of one or more discrete periodic families. Each family names an integer index, for example `{2k+1 | k∈ℤ}`. Renaming or shifting the index preserves the set. A union can cover a period in several parts. An omitted integer declaration, a restricted index or a nonlinear formula goes to review. [Supported grammar, proof and resource limits](../benchmarks/periodic.md)
 
+## Explicit angle measures on the v0.2 development branch
+
+The default verifier compares two explicitly labelled angle measures in exact radians. It accepts `90°` against `π/2 rad` and distinguishes `0°` from `360°`. Whole turns count. With a unit on only one side the result is inconclusive. A question that specifies the scale for bare numbers can use a declared `unit` such as `deg`.
+
+Use `°`, TeX `^\circ` or `^{\circ}`, `deg`, `rad`, or the singular or plural unit name. For a compound expression, make the magnitude explicit with parentheses, as in `(15+15)°`. A boxed value may have its unit inside or directly outside the box. An operation applied to the box, such as “the supplement of” the boxed angle, goes to review. [Labelled examples, source-question audit and benchmarks](../benchmarks/marked-angles.md)
+
 ## Exact trigonometric angles on the v0.2 development branch
 
 The development engine evaluates real sine, cosine and tangent at integer multiples of π/12. For example, `sin(pi/12)` equals `(sqrt(6)-sqrt(2))/4` and `\cos 120^{\circ}` equals `-1/2`. Positive and negative angles may span multiple turns. The result uses the same exact rational and radical arithmetic as other scalars. Tangent at an odd multiple of π/2 returns `inconclusive`, even inside `0*tan(90°)`.

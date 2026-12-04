@@ -222,31 +222,65 @@ fn separate_label(s: &str) -> Option<(&str, Unit, &str)> {
     remainder.trim().is_empty().then_some((before, unit, word))
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Labels {
+    Disabled,
+    Angles,
+    All,
+}
+
 pub(crate) struct Suffix<'a> {
     input: &'a str,
-    enabled: bool,
+    labels: Labels,
     pub(crate) found: Option<(Unit, usize)>,
 }
 
 impl<'a> Suffix<'a> {
-    pub(crate) fn new(input: &'a str, enabled: bool) -> Self {
+    pub(crate) fn new(input: &'a str, domain: &crate::Domain) -> Self {
+        let labels = match domain {
+            crate::Domain::Numeric { unit: Some(_), .. } => Labels::All,
+            crate::Domain::Math(_, crate::AnswerType::Auto) => Labels::Angles,
+            _ => Labels::Disabled,
+        };
         Self {
             input,
-            enabled,
+            labels,
             found: None,
         }
+    }
+
+    pub(crate) fn attached_degree_mark_len(&self, end: usize) -> Option<usize> {
+        let (Unit::Degrees, at) = self.found? else {
+            return None;
+        };
+        if self.labels != Labels::Angles || at != end {
+            return None;
+        }
+        ["°", r"^\circ", r"^{\circ}"]
+            .into_iter()
+            .find(|mark| self.input[at..].starts_with(mark))
+            .map(str::len)
     }
 
     /// Remove one known suffix while unwrapping a quantity. Keeping the
     /// original slices preserves diagnostics for both the magnitude and unit.
     pub(crate) fn peel(&mut self, text: &'a str) -> Result<&'a str, Fault> {
-        if !self.enabled {
+        if self.labels == Labels::Disabled {
             return Ok(text);
         }
         let s = text.trim_end();
+        if s.is_empty()
+            || (self.labels == Labels::Angles
+                && s.as_bytes().last().is_some_and(u8::is_ascii_digit))
+        {
+            return Ok(text);
+        }
         let Some((before, unit, word)) = split_label(s).or_else(|| separate_label(s)) else {
             return Ok(text);
         };
+        if self.labels == Labels::Angles && !matches!(unit, Unit::Degrees | Unit::Radians) {
+            return Ok(text);
+        }
         let offset = word.as_ptr() as usize - self.input.as_ptr() as usize;
         if self.found.is_some() {
             return Err(Fault::parse("a quantity must have one unit").at(offset));
