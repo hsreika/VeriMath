@@ -182,7 +182,10 @@ fn qualified_report(prefix: &str) -> bool {
 
 /// A box naming an operand does not by itself assert a final value. Read
 /// backward from the box so an intervening "is" can introduce a genuine result.
-pub(super) fn before_box(prefix: &str, set: bool, complex: bool) -> bool {
+pub(super) fn before_box(prefix: &str, domain: &crate::Domain) -> bool {
+    let periodic = matches!(domain, crate::Domain::Periodic(_));
+    let set = periodic || matches!(domain, crate::Domain::Math(_, crate::AnswerType::Set));
+    let complex = matches!(domain, crate::Domain::Complex);
     if based_log(prefix) {
         return true;
     }
@@ -213,6 +216,11 @@ pub(super) fn before_box(prefix: &str, set: bool, complex: bool) -> bool {
                 "angle",
             ],
         ) && !(set && one_of(w, &["finite", "singleton", "set", "sets"]))
+            && !(periodic
+                && one_of(
+                    w,
+                    &["periodic", "solution", "solutions", "family", "progression"],
+                ))
     }) else {
         return false;
     };

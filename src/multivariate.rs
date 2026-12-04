@@ -57,6 +57,10 @@ impl Polynomial {
         Ok(Self(BTreeMap::from([(powers, checked(Q::one(), b)?)])))
     }
 
+    pub(crate) fn into_terms(self) -> impl Iterator<Item = (Powers, Q)> {
+        self.0.into_iter()
+    }
+
     pub fn len(&self) -> usize {
         self.0.len()
     }

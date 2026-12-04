@@ -6,7 +6,7 @@ use crate::{Domain, Fault};
 pub(super) fn check_intro(prior: &str, domain: &Domain, at: usize) -> Result<(), Fault> {
     if !matches!(
         domain,
-        Domain::RationalFunction(_) | Domain::Multivariate(_)
+        Domain::RationalFunction(_) | Domain::Multivariate(_) | Domain::Periodic(_)
     ) {
         return Ok(());
     }
@@ -40,12 +40,62 @@ pub(super) fn check_intro(prior: &str, domain: &Domain, at: usize) -> Result<(),
         });
     let qualified = uses_conditional_language(sentence, |word| match domain {
         Domain::Multivariate(names) => names.contains_word(word),
+        Domain::Periodic(_) => word.len() == 1 && word.as_bytes()[0].is_ascii_lowercase(),
         Domain::RationalFunction(variable) => {
             word.starts_with(*variable) && word.len() == variable.len_utf8()
                 || crate::variable::greek(*variable).is_some_and(|g| &g.command[1..] == word)
         }
         _ => false,
     });
+    let partial_family = || {
+        let mut words = sentence
+            .split(|c: char| !c.is_alphabetic())
+            .filter(|w| !w.is_empty())
+            .peekable();
+        let mut previous = "";
+        let index_name = |w: &str| w.len() == 1 && w.as_bytes()[0].is_ascii_lowercase();
+        while let Some(word) = words.next() {
+            if [
+                "even",
+                "odd",
+                "positive",
+                "negative",
+                "nonzero",
+                "nonnegative",
+                "nonpositive",
+                "natural",
+                "prime",
+            ]
+            .iter()
+            .any(|q| word.eq_ignore_ascii_case(q))
+                && (index_name(previous) || words.peek().is_some_and(|w| index_name(w)))
+            {
+                return true;
+            }
+            if !word.eq_ignore_ascii_case("is") && !word.eq_ignore_ascii_case("being") {
+                previous = word;
+            }
+            if ["some", "partial", "subset", "excluding", "except"]
+                .iter()
+                .any(|s| word.eq_ignore_ascii_case(s))
+                || word.eq_ignore_ascii_case("one")
+                    && words.peek().is_some_and(|w| {
+                        ["family", "solution", "branch", "possible"]
+                            .iter()
+                            .any(|s| w.eq_ignore_ascii_case(s))
+                    })
+            {
+                return true;
+            }
+        }
+        false
+    };
+    if matches!(domain, Domain::Periodic(_)) && (relation || qualified || partial_family()) {
+        return Err(ambiguous(
+            "put index restrictions and all solution families inside the final periodic answer",
+        )
+        .at(at));
+    }
     if matches!(domain, Domain::Multivariate(_))
         && (qualified || relation || sentence.contains('='))
     {

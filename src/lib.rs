@@ -13,6 +13,7 @@ mod extraction;
 mod logarithm;
 mod multivariate;
 mod parser;
+mod periodic;
 mod rational_function;
 mod relation;
 mod term;
@@ -193,6 +194,7 @@ enum Value {
     Scalar(Poly),
     Log(Box<logarithm::Logarithm>),
     Angle(Box<trig::Angle>),
+    Periodic(periodic::Periodic),
     Complex(Box<complex::Complex>),
     Multivariate(multivariate::Polynomial),
     Function(Box<rational_function::RationalFunction>),
@@ -262,6 +264,7 @@ enum Domain {
     Complex,
     Math(char, AnswerType),
     RationalFunction(char),
+    Periodic(char),
     Assignments(Arc<assignments::Fields>),
     Multivariate(Arc<assignments::Fields>),
     Choices(u32),
@@ -377,7 +380,7 @@ impl Domain {
         }
         let (letter, format) = match self {
             Self::Math(letter, format) => (*letter, *format),
-            Self::RationalFunction(letter) => (*letter, AnswerType::Auto),
+            Self::RationalFunction(letter) | Self::Periodic(letter) => (*letter, AnswerType::Auto),
             Self::Complex
             | Self::Choices(_)
             | Self::Numeric { .. }
@@ -385,6 +388,11 @@ impl Domain {
             | Self::Multivariate(_) => ('x', AnswerType::Auto),
         };
         let letter = Self::validate_variable(variable.unwrap_or(letter))?;
+        if answer_type == Some("periodic")
+            || (answer_type.is_none() && matches!(self, Self::Periodic(_)))
+        {
+            return Ok(Self::Periodic(letter));
+        }
         if answer_type == Some("rational_function")
             || (answer_type.is_none() && matches!(self, Self::RationalFunction(_)))
         {
@@ -393,7 +401,7 @@ impl Domain {
         let format = answer_type
             .map(str::parse)
             .transpose()
-            .map_err(|_| "answer_type must be auto, complex, count, interval, mixed_number, ratio, rational_function, tuple or set")?
+            .map_err(|_| "answer_type must be auto, complex, count, interval, mixed_number, periodic, ratio, rational_function, tuple or set")?
             .unwrap_or(format);
         Ok(Self::Math(letter, format))
     }
@@ -474,6 +482,9 @@ impl Domain {
 
 fn compare(a: &Value, b: &Value, domain: &Domain, budget: &mut Budget) -> Verdict {
     match (a, b) {
+        (Value::Periodic(p), Value::Periodic(q)) => {
+            p.compare(q, budget).unwrap_or_else(|e| e.on("comparison"))
+        }
         (Value::Complex(p), Value::Complex(q)) => {
             if p.re != q.re {
                 Verdict::new(Status::NotEquivalent, "real components differ")
@@ -1066,6 +1077,7 @@ impl Prepared {
             Value::Scalar(p) => p.0.len(),
             Value::Log(p) => p.size(),
             Value::Angle(a) => a.size(),
+            Value::Periodic(p) => p.size(),
             Value::Complex(z) => z.re.0.len() + z.im.0.len(),
             Value::Multivariate(p) => p.len(),
             Value::Function(f) => f.size(),

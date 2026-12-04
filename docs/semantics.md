@@ -199,6 +199,10 @@ The absolute value of every power is bounded by the verifier's degree limit. The
 
 Write `2π`, `\frac{3}{2}\pi` or an explicit product. A slash followed by juxtaposition requires parentheses or an explicit multiplication sign. `1/(2π)` and `(1/2)*pi` have different values. A decimal approximation to π compares unequal under exact grading.
 
+## Periodic solution sets on the v0.2 development branch
+
+Use `answer_type="periodic"` when the question asks for all members of one or more discrete periodic families. Each family names an integer index, for example `{2k+1 | k∈ℤ}`. Renaming or shifting the index preserves the set. A union can cover a period in several parts. An omitted integer declaration, a restricted index or a nonlinear formula goes to review. [Supported grammar, proof and resource limits](../benchmarks/periodic.md)
+
 ## Exact trigonometric angles on the v0.2 development branch
 
 The development engine evaluates real sine, cosine and tangent at integer multiples of π/12. For example, `sin(pi/12)` equals `(sqrt(6)-sqrt(2))/4` and `\cos 120^{\circ}` equals `-1/2`. Positive and negative angles may span multiple turns. The result uses the same exact rational and radical arithmetic as other scalars. Tangent at an odd multiple of π/2 returns `inconclusive`, even inside `0*tan(90°)`.

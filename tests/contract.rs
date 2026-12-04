@@ -640,3 +640,31 @@ fn inverse_angles_preserve_quadrants_and_whole_turns() {
         Status::Cancelled
     );
 }
+
+#[test]
+fn periodic_solution_sets_compare_complete_periods() {
+    use std::sync::atomic::AtomicBool;
+    let v = Verifier::with_rubric(
+        Config::default(),
+        verimath::Rubric {
+            answer_type: Some("periodic"),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    let family = v.prepare("pi/4+pi*k, k in Z").unwrap();
+    let union = v
+        .prepare("{pi/4+2pi*n|n in Z} ∪ {5pi/4+2pi*m|m in Z}")
+        .unwrap();
+    assert_eq!(family.compare(&union).equivalent(), Some(true));
+    assert_eq!(
+        family.verify("pi/4+2pi*k, k in Z").equivalent(),
+        Some(false)
+    );
+    assert_eq!(family.verify("pi/4+pi*k, k in Z, k>0").equivalent(), None);
+    assert_eq!(
+        v.verify_cancellable("k,k in Z", "m,m in Z", &AtomicBool::new(true))
+            .status,
+        Status::Cancelled
+    );
+}

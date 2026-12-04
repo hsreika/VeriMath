@@ -1,5 +1,6 @@
 mod collection;
 mod logarithm;
+pub(crate) mod periodic;
 
 use crate::algebra::{Poly, Q, binomial, checked, decimal, factorial};
 use crate::choice;
@@ -70,6 +71,7 @@ enum Kind<'a> {
     Union,
     Intersection,
     SuchThat,
+    Integers,
     Difference,
     Infinity,
     LBrace,
@@ -120,6 +122,7 @@ fn lex<'a>(
         _ => None,
     };
     let complex = matches!(domain, Domain::Complex);
+    let periodic = matches!(domain, Domain::Periodic(_));
     let greek = variable.and_then(crate::variable::greek);
     let mut tokens: Vec<Token<'a>> = Vec::new();
     let mut dollar_open = false;
@@ -141,6 +144,20 @@ fn lex<'a>(
             b'$' if fields.is_some() => {
                 dollar_open = !dollar_open;
                 (if dollar_open { DollarOpen } else { DollarClose }, 1)
+            }
+            b'\\'
+                if periodic
+                    && let Some(space) =
+                        [r"\quad", r"\qquad", r"\,", r"\;"].into_iter().find(|sp| {
+                            s.strip_prefix(sp).is_some_and(|tail| {
+                                !sp.ends_with("quad")
+                                    || !tail.starts_with(|c: char| c.is_ascii_alphabetic())
+                            })
+                        }) =>
+            {
+                s = &s[space.len()..];
+                offset += space.len();
+                continue;
             }
             _ if fields.is_some()
                 && matches!(
@@ -217,10 +234,10 @@ fn lex<'a>(
                     (Number(digits), len)
                 }
             }
-            b'\\' if answer_type == AnswerType::Set && s.starts_with(r"\{") => {
+            b'\\' if (answer_type == AnswerType::Set || periodic) && s.starts_with(r"\{") => {
                 (EscapedLeftBrace, 2)
             }
-            b'\\' if answer_type == AnswerType::Set && s.starts_with(r"\}") => {
+            b'\\' if (answer_type == AnswerType::Set || periodic) && s.starts_with(r"\}") => {
                 (EscapedRightBrace, 2)
             }
             b'a'..=b'z' | b'A'..=b'Z' | b'\\' => {
@@ -232,6 +249,21 @@ fn lex<'a>(
                         .count();
                 (
                     match &s[..len] {
+                        "Z" if periodic => Integers,
+                        r"\mathbb" if periodic && s[len..].starts_with("{Z}") => {
+                            len += 3;
+                            Integers
+                        }
+                        r"\inZ" if periodic => {
+                            len = 3;
+                            In
+                        }
+                        name if periodic
+                            && name.len() == 1
+                            && name.as_bytes()[0].is_ascii_lowercase() =>
+                        {
+                            Variable(name.as_bytes()[0] as char)
+                        }
                         "i" if complex => Imaginary,
                         r"\mathrm" if complex && s[len..].starts_with("{i}") => {
                             len += 3;
@@ -251,7 +283,11 @@ fn lex<'a>(
                             Variable(variable.expect("declared Greek variable"))
                         }
                         r"\emptyset" | r"\varnothing"
-                            if matches!(answer_type, AnswerType::Set | AnswerType::Interval) =>
+                            if periodic
+                                || matches!(
+                                    answer_type,
+                                    AnswerType::Set | AnswerType::Interval
+                                ) =>
                         {
                             EmptySet
                         }
@@ -296,7 +332,7 @@ fn lex<'a>(
                             len += 1;
                             RightBar
                         }
-                        r"\mid" if answer_type == AnswerType::Set => Kind::SuchThat,
+                        r"\mid" if answer_type == AnswerType::Set || periodic => Kind::SuchThat,
                         r"\cap" if answer_type == AnswerType::Set => Intersection,
                         r"\setminus" | r"\smallsetminus" | r"\backslash"
                             if answer_type == AnswerType::Set =>
@@ -347,10 +383,12 @@ fn lex<'a>(
                             ',' => Comma,
                             ';' => Semicolon,
                             ':' | '∶' if answer_type == AnswerType::Ratio => Colon,
-                            '∅' if matches!(
-                                answer_type,
-                                AnswerType::Set | AnswerType::Interval
-                            ) =>
+                            'ℤ' if periodic => Integers,
+                            '∅' if periodic
+                                || matches!(
+                                    answer_type,
+                                    AnswerType::Set | AnswerType::Interval
+                                ) =>
                             {
                                 EmptySet
                             }
@@ -1003,7 +1041,10 @@ impl<'a> Parser<'a, '_, '_> {
             Some(Kind::LParen | Kind::LeftSize) => true,
             Some(Kind::Imaginary) => primary.next().is_none(),
             Some(Kind::Frac)
-                if matches!(self.domain, Domain::Multivariate(_) | Domain::Complex) =>
+                if matches!(
+                    self.domain,
+                    Domain::Multivariate(_) | Domain::Complex | Domain::Periodic(_)
+                ) =>
             {
                 self.tokens[self.cursor - 1].kind == Kind::RBrace
             }
@@ -1027,7 +1068,13 @@ impl<'a> Parser<'a, '_, '_> {
             } else if self.take(Kind::Div) {
                 saw_slash = true;
                 Arithmetic::Divide
-            } else if grouped && !saw_slash && self.may_follow_with_group(start) {
+            } else if !saw_slash
+                && (grouped && self.may_follow_with_group(start)
+                    || matches!(self.domain, Domain::Periodic(_))
+                        && self.peek() == Kind::Frac
+                        && self.tokens[self.cursor - 1].kind == Kind::RParen
+                        && self.follows_on_same_line())
+            {
                 Arithmetic::Multiply
             } else if matches!(self.peek(), Kind::Indeterminate(_) | Kind::Imaginary) {
                 // Digits, an explicitly delimited fraction and adjacent named factors
@@ -1437,6 +1484,12 @@ pub(crate) fn parse(
         input,
         matches!(domain, Domain::Numeric { unit: Some(_), .. }),
     );
+    let external_index = if matches!(domain, Domain::Periodic(_)) && mode == Extraction::Completion
+    {
+        crate::extraction::periodic_index(input)
+    } else {
+        None
+    };
     let (s, text) = if mode == Extraction::Gsm8k {
         crate::extraction::gsm8k(input, matches!(operand, Operand::Reference(_)))?
     } else {
@@ -1447,7 +1500,9 @@ pub(crate) fn parse(
     let (variable, answer_type) = match domain {
         Domain::Choices(labels) => return choice::parse(input, s, *labels, budget),
         Domain::Math(variable, answer_type) => (Some(*variable), *answer_type),
-        Domain::RationalFunction(variable) => (Some(*variable), AnswerType::Auto),
+        Domain::RationalFunction(variable) | Domain::Periodic(variable) => {
+            (Some(*variable), AnswerType::Auto)
+        }
         Domain::Complex | Domain::Assignments(_) | Domain::Multivariate(_) => {
             (None, AnswerType::Auto)
         }
@@ -1459,6 +1514,11 @@ pub(crate) fn parse(
     };
     let offset = s.as_ptr() as usize - input.as_ptr() as usize;
     let mut tokens = lex(&text, offset, variable, answer_type, domain, budget)?;
+    if external_index.is_some() && tokens.len().saturating_sub(1) + 3 > budget.limits.tokens {
+        return Err(
+            Fault::limit("syntax token limit exceeded by integer declaration").at(offset + s.len()),
+        );
+    }
     // Group separators are the only removed bytes. All non-end tokens start
     // before them (a sign and a decimal), so only the sentinel needs remapping.
     if s.len() != text.len() {
@@ -1503,7 +1563,9 @@ pub(crate) fn parse(
             missing_unit_at: None,
         });
     }
-    let value = if matches!(domain, Domain::Complex) {
+    let value = if let Domain::Periodic(target) = domain {
+        Value::Periodic(parser.periodic(*target, external_index)?)
+    } else if matches!(domain, Domain::Complex) {
         let z = parser.sum(0)?.into_complex().map_err(|e| e.at(offset))?;
         parser.end()?;
         Value::Complex(Box::new(z))

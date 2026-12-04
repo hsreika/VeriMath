@@ -64,7 +64,7 @@
   <main>
     <div class="intro"><h1>Answer checker</h1>
       <div><label for="example">Load an example</label>
-        <select id="example"><option value="fraction">Equivalent fractions</option><option value="boundary">An interval endpoint</option><option value="complex">A principal complex square root</option><option value="finite">Filter a finite set</option><option value="angle">Angle conversion</option><option value="area">Area conversion</option><option value="choice">A different choice</option><option value="conflict">Conflicting answers</option><option value="custom" hidden>Custom input</option></select>
+        <select id="example"><option value="fraction">Equivalent fractions</option><option value="boundary">An interval endpoint</option><option value="complex">A principal complex square root</option><option value="finite">Filter a finite set</option><option value="periodic">Compare periodic solutions</option><option value="angle">Angle conversion</option><option value="area">Area conversion</option><option value="choice">A different choice</option><option value="conflict">Conflicting answers</option><option value="custom" hidden>Custom input</option></select>
       </div>
     </div>
     <div class="workspace">
@@ -72,7 +72,7 @@
         <div><label for="expected">Answer key</label><textarea rows="1" id="expected" spellcheck="false">1/2</textarea></div>
         <div><label for="actual">Submitted answer</label><textarea rows="3" id="actual" spellcheck="false">0.5</textarea></div>
         <div class="pair">
-          <div><label for="kind">Grading rule</label><select id="kind"><option value="auto">Exact math</option><option value="unit">Measurement</option><option value="choices">Multiple choice</option><option value="assignments">Named values</option><option value="complex">Complex number</option><option value="count">Count</option><option value="interval">Interval</option><option value="ratio">Ratio</option><option value="polynomial">Multivariable polynomial</option><option value="rational_function">Rational function</option><option value="tuple">Ordered tuple</option><option value="set">Finite set</option><option value="mixed_number">Mixed number</option></select></div>
+          <div><label for="kind">Grading rule</label><select id="kind"><option value="auto">Exact math</option><option value="unit">Measurement</option><option value="choices">Multiple choice</option><option value="assignments">Named values</option><option value="complex">Complex number</option><option value="count">Count</option><option value="interval">Interval</option><option value="ratio">Ratio</option><option value="polynomial">Multivariable polynomial</option><option value="rational_function">Rational function</option><option value="tuple">Ordered tuple</option><option value="periodic">Periodic solution set</option><option value="set">Finite set</option><option value="mixed_number">Mixed number</option></select></div>
           <div><label for="extraction">Answer format</label><select id="extraction"><option value="strict">Answer only</option><option value="completion">Worked solution</option><option value="final_line">Final answer line</option><option value="gsm8k">GSM8K</option></select></div>
         </div>
         <div class="options" id="unitOptions" hidden>
@@ -102,6 +102,7 @@ const element = id => document.getElementById(id);
 const form = element("checker");
 const examples = {
     fraction: ["1/2", "0.5", "auto", "strict"],
+    periodic: ["2k, k∈ℤ", "{4n | n∈ℤ} ∪ {4n+2 | n∈ℤ}", "periodic", "strict"],
     complex: ["2-i", "sqrt(3-4i)", "complex", "strict"],
     finite: ["{-2,2}", "{x in {-2,-1,0,1,2} | x^2=4}", "set", "strict"],
     boundary: ["x < 2/3", "x <= 2/3", "auto", "strict"],

@@ -1,0 +1,40 @@
+{"id":"shift","expected":"2k+1,k in Z","actual":"2n-5,n∈ℤ","expected_decision":"equivalent","answer_type":"periodic"}
+{"id":"negative-step","expected":"π/4+2kπ,k in Z","actual":"\\frac{\\pi}{4}(1-8n),n\\in\\mathbb{Z}","expected_decision":"equivalent","answer_type":"periodic"}
+{"id":"cosets","expected":"2k,k in Z","actual":"{4m|m∈ℤ} ∪ {4n+2|n∈ℤ}","expected_decision":"equivalent","answer_type":"periodic"}
+{"id":"scaled-cosets","expected":"{πk/2|k∈ℤ}","actual":"\\{n\\pi\\mid n\\in\\mathbb{Z}\\}\\cup\\{\\pi n+\\frac{\\pi}{2}\\mid n\\in\\mathbb{Z}\\}","expected_decision":"equivalent","answer_type":"periodic"}
+{"id":"duplicate","expected":"{3n+1|n in Z} ∪ {6k+4|k in Z}","actual":"3j+1, j in Z","expected_decision":"equivalent","answer_type":"periodic"}
+{"id":"fractions","expected":"k/6+1/24,k in Z","actual":"{n/3+1/24 | n in Z} ∪ {n/3+5/24 | n in Z}","expected_decision":"equivalent","answer_type":"periodic"}
+{"id":"nonuniform","expected":"{2n|n in Z} ∪ {3n|n in Z}","actual":"{6k|k in Z} ∪ {6k+2|k in Z} ∪ {6k+3|k in Z} ∪ {6k+4|k in Z}","expected_decision":"equivalent","answer_type":"periodic"}
+{"id":"empty","expected":"∅","actual":"{}","expected_decision":"equivalent","answer_type":"periodic"}
+{"id":"large-period","expected":"123456789012345678901n+3,n in Z","actual":"3-123456789012345678901k,k in Z","expected_decision":"equivalent","answer_type":"periodic"}
+{"id":"tex-juxtaposition","expected":"(2k+1)\\frac{\\pi}{8}\\quad(k\\in\\mathbb{Z})","actual":"\\frac{\\pi}{8}+\\frac{n\\pi}{4},n\\inZ","expected_decision":"equivalent","answer_type":"periodic"}
+{"id":"target-name","expected":"x=kπ,k in Z","actual":"x=πn+π,n in Z","expected_decision":"equivalent","answer_type":"periodic"}
+{"id":"greek-target","expected":"θ=πk,k in Z","actual":"\\theta=n\\pi,n\\in\\mathbb{Z}","expected_decision":"equivalent","answer_type":"periodic","variable":"θ"}
+{"id":"missing-half","expected":"n,n in Z","actual":"2k,k in Z","expected_decision":"not_equivalent","answer_type":"periodic"}
+{"id":"wrong-offset","expected":"π/4+πk,k in Z","actual":"-π/4+πk,k in Z","expected_decision":"not_equivalent","answer_type":"periodic"}
+{"id":"missing-family","expected":"n,n in Z","actual":"{3k|k in Z} ∪ {3k+1|k in Z}","expected_decision":"not_equivalent","answer_type":"periodic"}
+{"id":"other-scale","expected":"k,k in Z","actual":"πk,k in Z","expected_decision":"not_equivalent","answer_type":"periodic"}
+{"id":"nonempty","expected":"∅","actual":"k,k in Z","expected_decision":"not_equivalent","answer_type":"periodic"}
+{"id":"rational-step","expected":"1/3+k/2,k in Z","actual":"1/3+k/3,k in Z","expected_decision":"not_equivalent","answer_type":"periodic"}
+{"id":"subset","expected":"{4n+1|n in Z} ∪ {4n|n in Z}","actual":"2k,k in Z","expected_decision":"not_equivalent","answer_type":"periodic"}
+{"id":"unbound","expected":"πk,k in Z","actual":"πk","expected_decision":"review","answer_type":"periodic"}
+{"id":"restricted","expected":"k,k in Z","actual":"{k|k∈ℤ,k>0}","expected_decision":"review","answer_type":"periodic"}
+{"id":"wrong-domain","expected":"k,k in Z","actual":"{k|k∈R}","expected_decision":"review","answer_type":"periodic"}
+{"id":"unbound-name","expected":"πk,k in Z","actual":"πk,m in Z","expected_decision":"review","answer_type":"periodic"}
+{"id":"nonlinear","expected":"k,k in Z","actual":"k^2,k in Z","expected_decision":"review","answer_type":"periodic"}
+{"id":"domain-hole","expected":"k,k in Z","actual":"k^2/k,k in Z","expected_decision":"review","answer_type":"periodic"}
+{"id":"multicomponent","expected":"k,k in Z","actual":"2,k,k in Z","expected_decision":"review","answer_type":"periodic"}
+{"id":"finite-list","expected":"k,k in Z","actual":"{0,1,2}","expected_decision":"review","answer_type":"periodic"}
+{"id":"mixed-bases","expected":"k,k in Z","actual":"1+πk,k in Z","expected_decision":"review","answer_type":"periodic"}
+{"id":"repeat-parameter","expected":"k,k in Z","actual":"x=x+1,x in Z","expected_decision":"review","answer_type":"periodic"}
+{"id":"wrong-target","expected":"k,k in Z","actual":"y=k,k in Z","expected_decision":"review","answer_type":"periodic"}
+{"id":"boxed-inside","expected":"πk,k in Z","actual":"Final answer: \\boxed{x=n\\pi,n\\in\\mathbb{Z}}.","expected_decision":"equivalent","answer_type":"periodic","extraction":"completion"}
+{"id":"qualified-display","expected":"πk,k in Z","actual":"Thus \\[\\boxed{x=n\\pi} \\quad \\text{where } n \\text{ is any integer}\\]","expected_decision":"equivalent","answer_type":"periodic","extraction":"completion"}
+{"id":"qualified-prose","expected":"πk,k in Z","actual":"The solutions are \\(\\boxed{x=n\\pi}\\) where \\(n\\) is an integer.","expected_decision":"equivalent","answer_type":"periodic","extraction":"completion"}
+{"id":"incorrect-binder","expected":"πk,k in Z","actual":"\\boxed{n\\pi} where \\(k\\) is an integer.","expected_decision":"review","answer_type":"periodic","extraction":"completion"}
+{"id":"extra-condition","expected":"πk,k in Z","actual":"\\boxed{n\\pi} where n is any integer except zero.","expected_decision":"review","answer_type":"periodic","extraction":"completion"}
+{"id":"one-family","expected":"k,k in Z","actual":"One solution family is \\boxed{k,k\\in\\mathbb{Z}}.","expected_decision":"review","answer_type":"periodic","extraction":"completion"}
+{"id":"restricted-intro","expected":"k,k in Z","actual":"With k odd, the solutions are \\boxed{k,k\\in\\mathbb{Z}}.","expected_decision":"review","answer_type":"periodic","extraction":"completion"}
+{"id":"union-operand","expected":"k,k in Z","actual":"Take the union of the periodic set \\boxed{k,k\\in\\mathbb{Z}}.","expected_decision":"review","answer_type":"periodic","extraction":"completion"}
+{"id":"disclaimed","expected":"k,k in Z","actual":"Not the periodic solution set \\boxed{k,k\\in\\mathbb{Z}}.","expected_decision":"review","answer_type":"periodic","extraction":"completion"}
+{"id":"two-boxes","expected":"k,k in Z","actual":"\\boxed{2k,k\\in\\mathbb{Z}} or \\boxed{2n+1,n\\in\\mathbb{Z}}.","expected_decision":"review","answer_type":"periodic","extraction":"completion"}

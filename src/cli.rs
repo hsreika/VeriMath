@@ -15,7 +15,7 @@ const HELP: &str = "Compare mathematical answers and print JSON verdicts.
   --completion  Read a final boxed or declared answer from the candidate.
   --final-line  Require a final line starting with 'Final answer:'.
   --gsm8k       Read a numeric GSM8K submission and a plain or marked key.\n  --variable    Declare the single real variable (a-z or a Greek letter, default x).
-  --answer-type  Interpret mathematical answers as auto, complex, count, interval, mixed_number, ratio, rational_function, tuple or set.
+  --answer-type  Interpret mathematical answers as auto, complex, count, interval, mixed_number, periodic, ratio, rational_function, tuple or set.
   --variables    Compare polynomials in named real variables (for example x,y).
   --assignments  Require every named field exactly once (for example width,height).
   --require-unit  Require an explicit unit on the submitted quantity.\n  --unit        Convert quantities to the question's unit (e.g. min, cm, percent, ratio).\n  --abs-tol     Grade real constants within a nonnegative absolute error bound.\n  --choices     Grade one option from the given uppercase labels, e.g. ABCD.

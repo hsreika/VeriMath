@@ -1,0 +1,240 @@
+{
+  "pairs": 24,
+  "equivalent": 12,
+  "rounds": 5,
+  "platform": "Windows-11-10.0.26200-SP0",
+  "cpu": "AMD64 Family 25 Model 116 Stepping 1, AuthenticAMD",
+  "python": "3.12.16",
+  "native_sha256": "8689fc3648581b73fd218c468cf11001343465143e0be7e18edda1ce5560340e",
+  "inputs_sha256": "276795d879c95f72cdef1571be4c9f94872cfef67d5ffc836d9a2929f739ea9f",
+  "runs": {
+    "periodic": {
+      "outcomes": {
+        "correct": 24
+      },
+      "version": "0.1.1",
+      "per_pair": {
+        "n": 120,
+        "median_us": 7.6,
+        "p95_us": 13.8
+      },
+      "pairs_per_second": 110752.2,
+      "peak_rss_mib": 27.97
+    },
+    "math-verify": {
+      "outcomes": {
+        "abstained": 24
+      },
+      "version": "0.9.0",
+      "per_pair": {
+        "n": 120,
+        "median_us": 280.7,
+        "p95_us": 386.1
+      },
+      "pairs_per_second": 3362.4,
+      "peak_rss_mib": 65.66
+    }
+  },
+  "dependencies": {
+    "psutil": "7.2.2",
+    "sympy": "1.14.0",
+    "lark": "1.2.2",
+    "latex2sympy2-extended": "1.11.0"
+  },
+  "development_sample": {
+    "revision": "e4e141ec9dea9f8326f4d347be56105859b2bd68",
+    "shard_sha256": "fc09ca74674fdb9b2586b562ec494b94a80b90a899e3550492b952a213e7e7aa",
+    "screened_keys": 8192,
+    "selected_questions": 14,
+    "previous_native_sha256": "f98ec782e2b21e222103e8583e001b5c00c711188ee3fe1b21d65afafce8427d",
+    "previous_default": {
+      "unsupported_expression": 29
+    },
+    "periodic": {
+      "unsupported_expression": 22,
+      "equivalent": 5,
+      "inconclusive": 2
+    },
+    "results": [
+      {
+        "row": 250,
+        "generation": 0,
+        "previous_default": "unsupported_expression",
+        "periodic": "unsupported_expression"
+      },
+      {
+        "row": 250,
+        "generation": 1,
+        "previous_default": "unsupported_expression",
+        "periodic": "unsupported_expression"
+      },
+      {
+        "row": 1010,
+        "generation": 0,
+        "previous_default": "unsupported_expression",
+        "periodic": "unsupported_expression"
+      },
+      {
+        "row": 1010,
+        "generation": 1,
+        "previous_default": "unsupported_expression",
+        "periodic": "unsupported_expression"
+      },
+      {
+        "row": 1304,
+        "generation": 0,
+        "previous_default": "unsupported_expression",
+        "periodic": "unsupported_expression"
+      },
+      {
+        "row": 1304,
+        "generation": 1,
+        "previous_default": "unsupported_expression",
+        "periodic": "unsupported_expression"
+      },
+      {
+        "row": 1340,
+        "generation": 0,
+        "previous_default": "unsupported_expression",
+        "periodic": "unsupported_expression"
+      },
+      {
+        "row": 1340,
+        "generation": 1,
+        "previous_default": "unsupported_expression",
+        "periodic": "unsupported_expression"
+      },
+      {
+        "row": 1618,
+        "generation": 0,
+        "previous_default": "unsupported_expression",
+        "periodic": "unsupported_expression"
+      },
+      {
+        "row": 1618,
+        "generation": 1,
+        "previous_default": "unsupported_expression",
+        "periodic": "equivalent",
+        "matches_source_equation": true
+      },
+      {
+        "row": 2192,
+        "generation": 0,
+        "previous_default": "unsupported_expression",
+        "periodic": "unsupported_expression"
+      },
+      {
+        "row": 2192,
+        "generation": 1,
+        "previous_default": "unsupported_expression",
+        "periodic": "unsupported_expression"
+      },
+      {
+        "row": 2262,
+        "generation": 0,
+        "previous_default": "unsupported_expression",
+        "periodic": "equivalent",
+        "matches_source_equation": true
+      },
+      {
+        "row": 2262,
+        "generation": 1,
+        "previous_default": "unsupported_expression",
+        "periodic": "equivalent",
+        "matches_source_equation": true
+      },
+      {
+        "row": 3298,
+        "generation": 0,
+        "previous_default": "unsupported_expression",
+        "periodic": "unsupported_expression"
+      },
+      {
+        "row": 3298,
+        "generation": 1,
+        "previous_default": "unsupported_expression",
+        "periodic": "unsupported_expression"
+      },
+      {
+        "row": 3976,
+        "generation": 0,
+        "previous_default": "unsupported_expression",
+        "periodic": "unsupported_expression"
+      },
+      {
+        "row": 3976,
+        "generation": 1,
+        "previous_default": "unsupported_expression",
+        "periodic": "unsupported_expression"
+      },
+      {
+        "row": 4213,
+        "generation": 0,
+        "previous_default": "unsupported_expression",
+        "periodic": "unsupported_expression"
+      },
+      {
+        "row": 4213,
+        "generation": 1,
+        "previous_default": "unsupported_expression",
+        "periodic": "unsupported_expression"
+      },
+      {
+        "row": 4213,
+        "generation": 2,
+        "previous_default": "unsupported_expression",
+        "periodic": "unsupported_expression"
+      },
+      {
+        "row": 4213,
+        "generation": 3,
+        "previous_default": "unsupported_expression",
+        "periodic": "unsupported_expression"
+      },
+      {
+        "row": 5577,
+        "generation": 0,
+        "previous_default": "unsupported_expression",
+        "periodic": "unsupported_expression"
+      },
+      {
+        "row": 6178,
+        "generation": 0,
+        "previous_default": "unsupported_expression",
+        "periodic": "unsupported_expression"
+      },
+      {
+        "row": 6178,
+        "generation": 1,
+        "previous_default": "unsupported_expression",
+        "periodic": "unsupported_expression"
+      },
+      {
+        "row": 7538,
+        "generation": 0,
+        "previous_default": "unsupported_expression",
+        "periodic": "equivalent",
+        "matches_source_equation": true
+      },
+      {
+        "row": 7538,
+        "generation": 1,
+        "previous_default": "unsupported_expression",
+        "periodic": "equivalent",
+        "matches_source_equation": true
+      },
+      {
+        "row": 8146,
+        "generation": 0,
+        "previous_default": "unsupported_expression",
+        "periodic": "inconclusive"
+      },
+      {
+        "row": 8146,
+        "generation": 1,
+        "previous_default": "unsupported_expression",
+        "periodic": "inconclusive"
+      }
+    ]
+  }
+}

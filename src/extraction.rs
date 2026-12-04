@@ -328,8 +328,13 @@ fn qualified_intro(context: &str, domain: &Domain) -> bool {
                     .is_some_and(|prior| patterns.iter().any(|p| prior.eq_ignore_ascii_case(p)));
             }
             "close" | "instead" => return true,
+            "periodic" | "family" | "progression" | "solutions" | "solution"
+                if matches!(domain, Domain::Periodic(_)) => {}
             "set" | "finite" | "singleton"
-                if matches!(domain, Domain::Math(_, AnswerType::Set)) => {}
+                if matches!(
+                    domain,
+                    Domain::Math(_, AnswerType::Set) | Domain::Periodic(_)
+                ) => {}
             "is" | "are" | "was" | "be" | "as" | "of" | "to" | "a" | "an" | "the" | "this"
             | "following" | "answer" | "option" | "number" | "value" | "result" | "choice"
             | "equal" | "equals" | "choose" | "submit" | "use" | "select" | "write" | "give"
@@ -455,6 +460,12 @@ fn boxed_subject(line: &str) -> bool {
     })
 }
 
+pub(crate) fn periodic_index(input: &str) -> Option<char> {
+    let at = input.rfind(r"\boxed{")?;
+    let (_, tail) = unbox(input, &input[at..]).ok()?;
+    crate::parser::periodic::boxed_binding(tail).map(|(_, index)| index)
+}
+
 fn boxed_completion<'a>(
     input: &str,
     s: &'a str,
@@ -480,6 +491,11 @@ fn boxed_completion<'a>(
             "box is an operand of a larger expression",
         )
         .at(box_offset)
+    };
+    let tail = if matches!(domain, Domain::Periodic(_)) {
+        crate::parser::periodic::boxed_binding(tail).map_or(tail, |(closing, _)| closing)
+    } else {
+        tail
     };
     let tail = units.peel(tail)?;
     // A unit can be inside a math span and immediately after the closing box.
@@ -513,11 +529,7 @@ fn boxed_completion<'a>(
     let context = before_tex_spacing(raw_context);
     let before = context.trim_end();
     let spaced = context.len() != raw_context.len();
-    if operand::before_box(
-        before,
-        matches!(domain, Domain::Math(_, AnswerType::Set)),
-        matches!(domain, Domain::Complex),
-    ) {
+    if operand::before_box(before, domain) {
         return Err(operand());
     }
     if let Domain::Multivariate(names) = domain {
