@@ -379,3 +379,10 @@ def test_review_accepts_empty_runs_and_respects_end_of_options(command, tmp_path
                  ["batch", "--review", "--review"], ["batch", "--review", "--line", "1"]):
         result = subprocess.run([*command, *args], cwd=tmp_path, input=b"", capture_output=True)
         assert result.returncode == 2 and not result.stdout
+
+def test_boxed_operands_and_explicit_results():
+    corpus = Path(__file__).resolve().parents[1] / "examples" / "boxed-operands.jsonl"
+    run = subprocess.run([sys.executable, "-m", "verimath", "check-labels", str(corpus)],
+                         capture_output=True, check=True)
+    assert json.loads(run.stderr) == {"rows": 46, "counts": {
+        "correct_accept": 19, "correct_reject": 3, "correct_review": 24}}

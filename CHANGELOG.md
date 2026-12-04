@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Completion grading sends recognized mathematical operands and rejected set answers to review when their values are boxed. [Measured examples and recording](benchmarks/boxed-operands.md)
+
 - Compare unions, intersections and differences of finite sets, and filter a finite domain by an exact real predicate. A set used as a boxed operand or explicitly rejected in the final sentence goes to review. [Examples and evidence](benchmarks/finite-set-operations.md)
 
 - Verify natural logarithms of positive rational values and logarithms with an explicit rational base. Ambiguous bases and unsupported identities go to review. [Scope and focused benchmark](benchmarks/logarithms.md)

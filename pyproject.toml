@@ -43,6 +43,7 @@ include = [
     { path = "fixtures/completions.json", format = "sdist" },
     { path = "examples/quickstart.ipynb", format = "sdist" },
     { path = "examples/grading-rubrics.jsonl", format = "sdist" },
+    { path = "examples/boxed-operands.jsonl", format = "sdist" },
     { path = "examples/bounded_reference.py", format = "sdist" },
     { path = "examples/review_choice_keys.py", format = "sdist" },
     { path = "examples/trl_numeric_choices.py", format = "sdist" },

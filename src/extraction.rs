@@ -1,6 +1,7 @@
 mod approximation;
 mod choices;
 mod domain_intro;
+mod operand;
 
 use crate::units::Suffix;
 use crate::{AnswerType, Domain, Extraction, Fault, Status};
@@ -327,7 +328,8 @@ fn qualified_intro(context: &str, domain: &Domain) -> bool {
                     .is_some_and(|prior| patterns.iter().any(|p| prior.eq_ignore_ascii_case(p)));
             }
             "close" | "instead" => return true,
-            "set" if matches!(domain, Domain::Math(_, AnswerType::Set)) => {}
+            "set" | "finite" | "singleton"
+                if matches!(domain, Domain::Math(_, AnswerType::Set)) => {}
             "is" | "are" | "was" | "be" | "as" | "of" | "to" | "a" | "an" | "the" | "this"
             | "following" | "answer" | "option" | "number" | "value" | "result" | "choice"
             | "equal" | "equals" | "choose" | "submit" | "use" | "select" | "write" | "give"
@@ -453,179 +455,6 @@ fn boxed_subject(line: &str) -> bool {
     })
 }
 
-fn complex_operator_before_box(prefix: &str) -> bool {
-    // A box can supply the object of "the conjugate of the complex number ...".
-    // Keep an explicit result introduction ("the conjugate of z is ...").
-    let mut words = prefix
-        .rsplit(|c: char| !c.is_alphabetic())
-        .filter(|s| !s.is_empty())
-        .skip_while(|word| {
-            [
-                "a",
-                "the",
-                "complex",
-                "number",
-                "value",
-                "quantity",
-                "expression",
-            ]
-            .iter()
-            .any(|descriptor| word.eq_ignore_ascii_case(descriptor))
-        });
-    let Some(last) = words.next() else {
-        return false;
-    };
-    if [
-        "conj",
-        "conjugate",
-        "modulus",
-        "abs",
-        "sqrt",
-        "cbrt",
-        "sin",
-        "cos",
-        "tan",
-    ]
-    .iter()
-    .any(|op| last.eq_ignore_ascii_case(op))
-    {
-        return true;
-    }
-    last.eq_ignore_ascii_case("of")
-        && words.next().is_some_and(|prev| {
-            [
-                "conjugate",
-                "modulus",
-                "part",
-                "root",
-                "value",
-                "square",
-                "product",
-                "sum",
-                "quotient",
-            ]
-            .iter()
-            .any(|op| prev.eq_ignore_ascii_case(op))
-        })
-}
-
-fn set_operand_before_box(prefix: &str) -> bool {
-    // "The intersection of A and the set [box]" supplies an operand.
-    // In "the intersection of A and B is the set [box]", it supplies the result.
-    if prefix.ends_with(['.', ';', '!', '?']) {
-        return false;
-    }
-    let sentence = sentence_starts(prefix)
-        .next_back()
-        .map_or(prefix, |(_, tail)| tail);
-    let mut words = sentence
-        .rsplit(|c: char| !c.is_alphabetic())
-        .filter(|s| !s.is_empty());
-    let Some(last) = words.find(|w| {
-        ![
-            "a",
-            "the",
-            "this",
-            "given",
-            "finite",
-            "singleton",
-            "set",
-            "sets",
-        ]
-        .iter()
-        .any(|s| w.eq_ignore_ascii_case(s))
-    }) else {
-        return false;
-    };
-    let operator = |w: &str| {
-        [
-            "union",
-            "intersection",
-            "difference",
-            "complement",
-            "powerset",
-            "power",
-            "subset",
-            "subsets",
-            "subtract",
-            "remove",
-            "filter",
-            "minus",
-            "intersect",
-            "excluding",
-            "without",
-        ]
-        .iter()
-        .any(|s| w.eq_ignore_ascii_case(s))
-    };
-    operator(last)
-        || (["of", "and", "with", "from", "between", "by"]
-            .iter()
-            .any(|s| last.eq_ignore_ascii_case(s))
-            && words.any(operator))
-}
-
-fn logarithm_before_box(prefix: &str) -> bool {
-    fn log_name(text: &str) -> bool {
-        ["ln", "log", "logarithm"]
-            .iter()
-            .any(|name| text.eq_ignore_ascii_case(name))
-    }
-
-    // A separate math span can still supply the argument to an explicit base.
-    let last_word = |s: &str| {
-        s.rsplit(|c: char| !c.is_alphanumeric())
-            .next()
-            .is_some_and(log_name)
-    };
-    if let Some((name, base)) = prefix.rsplit_once('_') {
-        let base = base.trim();
-        if last_word(name.trim_end())
-            && ((!base.is_empty() && base.bytes().all(|c| c.is_ascii_digit()))
-                || base
-                    .strip_prefix('{')
-                    .and_then(split_closing_brace)
-                    .is_some_and(|(_, tail)| tail.is_empty()))
-        {
-            return true;
-        }
-    }
-    let mut words = prefix
-        .rsplit(|c: char| !c.is_alphanumeric())
-        .filter(|w| !w.is_empty());
-    let Some(last) = words.find(|w| {
-        ![
-            "a",
-            "the",
-            "this",
-            "given",
-            "positive",
-            "real",
-            "number",
-            "value",
-            "quantity",
-            "expression",
-        ]
-        .iter()
-        .any(|descriptor| w.eq_ignore_ascii_case(descriptor))
-    }) else {
-        return false;
-    };
-    if log_name(last) {
-        return true;
-    }
-    if !last.eq_ignore_ascii_case("of") {
-        return false;
-    }
-    let Some(previous) = words.next() else {
-        return false;
-    };
-    log_name(previous)
-        || (previous.bytes().all(|c| c.is_ascii_digit())
-            && words.next().is_some_and(|s| s.eq_ignore_ascii_case("base"))
-            && words.next().is_some_and(log_name))
-}
-
 fn boxed_completion<'a>(
     input: &str,
     s: &'a str,
@@ -684,10 +513,11 @@ fn boxed_completion<'a>(
     let context = before_tex_spacing(raw_context);
     let before = context.trim_end();
     let spaced = context.len() != raw_context.len();
-    if (matches!(domain, Domain::Math(_, AnswerType::Set)) && set_operand_before_box(before))
-        || logarithm_before_box(before)
-        || (matches!(domain, Domain::Complex) && complex_operator_before_box(before))
-    {
+    if operand::before_box(
+        before,
+        matches!(domain, Domain::Math(_, AnswerType::Set)),
+        matches!(domain, Domain::Complex),
+    ) {
         return Err(operand());
     }
     if let Domain::Multivariate(names) = domain {

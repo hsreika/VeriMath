@@ -10,6 +10,30 @@ struct Case {
 }
 
 #[test]
+fn prose_operand_points_to_the_original_box() {
+    let v = Verifier::new(Config {
+        extraction: Extraction::Completion,
+        ..Config::default()
+    })
+    .unwrap();
+    for text in [
+        r"The square root of the number \boxed{4}.",
+        r"π times the number \(\boxed{4}\).",
+        r"\(\log_{2}\) \(\boxed{4}\)",
+    ] {
+        let verdict = v.verify("4", text);
+        assert_eq!(verdict.status, Status::Inconclusive);
+        assert_eq!(verdict.offset, text.find(r"\boxed"));
+        assert_eq!(verdict.side, Some("actual"));
+    }
+    assert_eq!(
+        v.verify("4", r"The square root of 16 is \boxed{4}.")
+            .equivalent(),
+        Some(true)
+    );
+}
+
+#[test]
 fn a_box_around_an_operand_does_not_earn_credit() {
     let v = Verifier::new(Config {
         extraction: Extraction::Completion,
