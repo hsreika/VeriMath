@@ -130,6 +130,7 @@ def main():
     assert len(development) == baseline["normalized_development_prompts"]
     graders = {}
     messages, statuses = Counter(), Counter()
+    trig_key_markers = Counter()
     families, unknown, tokens = defaultdict(Counter), defaultdict(Counter), defaultdict(Counter)
     questions = duplicate_rows = 0
     for shard, path in enumerate(shards):
@@ -152,6 +153,9 @@ def main():
                 if token is not None:
                     unknown[side][family] += 1
                     tokens[side][token] += 1
+                    if side == "expected" and token in {r"\cos", r"\sin", r"\tan"}:
+                        marked = re.search(r"\\pi(?![A-Za-z])|π|\\circ(?![A-Za-z])|°", key)
+                        trig_key_markers["pi or degree mark in key" if marked else "no marker"] += 1
     reference = baseline["partitions"]["development"]
     assert statuses == reference["status"] and messages == reference["abstentions"]
     assert sum(sum(c.values()) for c in families.values()) == sum(messages.values())
@@ -160,7 +164,7 @@ def main():
     report = dict(dataset=baseline["dataset"], revision=manifest["revision"], version=version("verimath"),
                   pyarrow=version("pyarrow"), partition="development", questions=questions,
                   generations=statuses.total(), shard_18_duplicate_rows=duplicate_rows,
-                  statuses=statuses, families=families, unknown_families=unknown,
+                  statuses=statuses, families=families, unknown_families=unknown, direct_trig_key_markers=trig_key_markers,
                   top_unknown_tokens={s: dict(sorted(c.items(), key=lambda kv: (-kv[1], kv[0]))[:50]) for s, c in tokens.items()})
     args.output.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     print(questions, "development rows;", statuses.total(), "generations;", messages.total(), "abstentions")

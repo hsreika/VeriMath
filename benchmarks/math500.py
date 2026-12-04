@@ -31,10 +31,12 @@ def evaluate(path):
     assert hashlib.sha256(data).hexdigest() == SHA256
     grade, strict = Verifier(completion=True, workers=1), Verifier(workers=1)
     statuses, controls, reasons = Counter(), defaultdict(Counter), Counter()
+    key_statuses = Counter()
     observed = []
     for line in data.splitlines():
         row = json.loads(line)
         key = row["answer"]
+        key_statuses[strict.verify(key, key).status] += 1
         verdict = grade.verify(key, row["solution"])
         statuses[verdict.status] += 1
         if verdict.equivalent is None:
@@ -48,7 +50,7 @@ def evaluate(path):
     assert statuses.total() == len({r[0] for r in observed}) == 500
     return dict(version=version("verimath"), native_sha256=hashlib.sha256(Path(_native.__file__).read_bytes()).hexdigest(),
                 solution_statuses=statuses, solution_verdicts_sha256=hashlib.sha256(json.dumps(observed).encode()).hexdigest(),
-                abstentions=reasons, rational_controls=controls)
+                abstentions=reasons, key_self_comparisons=key_statuses, rational_controls=controls)
 
 
 if __name__ == "__main__":

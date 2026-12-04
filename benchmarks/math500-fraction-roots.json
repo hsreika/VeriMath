@@ -12,6 +12,11 @@
       "expected | symbol outside the supported grammar": 6,
       "expected | unknown variable, function or command": 60
     },
+    "key_self_comparisons": {
+      "equivalent": 408,
+      "parse_failure": 7,
+      "unsupported_expression": 85
+    },
     "native_sha256": "fa54f2bcf275517b84ce3676065ebc8fa3b3c5ea083d0bcf5750d4505ab33c31",
     "rational_controls": {
       "different": {
@@ -44,6 +49,11 @@
       "expected | ambiguous pair or list; use explicit interval membership": 13,
       "expected | symbol outside the supported grammar": 6,
       "expected | unknown variable, function or command": 60
+    },
+    "key_self_comparisons": {
+      "equivalent": 408,
+      "parse_failure": 7,
+      "unsupported_expression": 85
     },
     "native_sha256": "7a6a52d71962c97b4a931e3e1d575e8cc5fd2943404f8a309022b76aff85557b",
     "rational_controls": {

@@ -1,5 +1,9 @@
 {
   "dataset": "open-r1/OpenR1-Math-220k",
+  "direct_trig_key_markers": {
+    "no marker": 1592,
+    "pi or degree mark in key": 255
+  },
   "families": {
     "actual": {
       "Greek command": 7,

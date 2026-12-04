@@ -33,6 +33,8 @@ A previous blind review of 64 development questions illustrates why missing math
 
 The OpenR1 totals also separate malformed syntax and resource limits. The existing constraints for polynomial degree, coefficient bits, token count, work and input length remain part of the release contract. [Execution limits](../docs/architecture.md) · [Full native diagnostics](openr1-v011-replay.json)
 
+For 1,847 generations the key first stopped at the TeX sine, cosine or tangent command. Only 255 of those keys contain π or a degree mark anywhere in the expression. Even those can contain variables or a non-special angle. The other 1,592 lack either marker. Exact special-angle evaluation alone has a narrower opportunity than the raw function-token count suggests. [Development counts](openr1-v011-development-gaps.json) · [External algebra and extraction checks](external-algebra.md)
+
 ## Architecture and algorithm choices
 
 The Rust parser evaluates directly into typed rational polynomials, exact constants or real solution-set boundaries. Prepared references and batch caches retain these values. Python, JavaScript, WebAssembly and both CLIs use the same Rust implementation. Reusing the existing multiplication and radical operations was sufficient for the first change. Preserve this direct path for rational workloads. Explicit declarations, multiple variables and domains with excluded points warrant separate value types. For example, cancellation in a rational function must retain the original denominator's zeros before comparing domains. [Public APIs](../docs/api.md) · [Mathematical semantics](../docs/semantics.md)
