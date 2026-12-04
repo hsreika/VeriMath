@@ -31,7 +31,7 @@ impl Basis {
     };
 }
 
-#[derive(Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct Constant(pub BTreeMap<Basis, Q>);
 
 fn factor(mut n: u32, b: &mut Budget, mut visit: impl FnMut(u64, u32)) -> Result<(), Fault> {

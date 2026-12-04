@@ -9,6 +9,10 @@ if (angle("60°", "(pi/3) rad").equivalent !== true) throw new Error("angle conv
 if (angle("60°", "pi/3").equivalent !== null) throw new Error("missing unit");
 const choice = createVerifier({ choices: "ABCDE", extraction: "completion" });
 const count = createVerifier({ answerType: "count" });
+const complex = createVerifier({ answerType: "complex" });
+if (complex("3+4i", "3-4i").equivalent !== false) throw new Error("imaginary component");
+// @ts-expect-error Complex scalars do not take a free variable.
+const wrongComplex: VerifierOptions = { answerType: "complex", variable: "i" };
 const polynomial = createVerifier({ variables: "x,y" });
 if (polynomial("x+y", "y+x").equivalent !== true) throw new Error("polynomial variables");
 const dimensions = createVerifier({ assignments: "width,height" });

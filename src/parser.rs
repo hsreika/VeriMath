@@ -38,6 +38,9 @@ enum Kind<'a> {
     Trig(Function),
     Variable(char),
     Indeterminate(usize),
+    Imaginary,
+    Conjugate,
+    TexConjugate,
     Plus,
     Minus,
     Mul,
@@ -110,6 +113,7 @@ fn lex<'a>(
         Domain::Multivariate(names) => Some(names),
         _ => None,
     };
+    let complex = matches!(domain, Domain::Complex);
     let greek = variable.and_then(crate::variable::greek);
     let mut tokens: Vec<Token<'a>> = Vec::new();
     let mut dollar_open = false;
@@ -222,6 +226,13 @@ fn lex<'a>(
                         .count();
                 (
                     match &s[..len] {
+                        "i" if complex => Imaginary,
+                        r"\mathrm" if complex && s[len..].starts_with("{i}") => {
+                            len += 3;
+                            Imaginary
+                        }
+                        "conj" if complex => Conjugate,
+                        r"\overline" | r"\bar" if complex => TexConjugate,
                         name if let Some(index) =
                             polynomial_names.and_then(|names| names.lookup(name)) =>
                         {
@@ -331,6 +342,7 @@ fn lex<'a>(
                                 Indeterminate(index)
                             }
                             c if Some(c) == variable => Variable(c),
+                            'ⅈ' if complex => Imaginary,
                             'π' => Pi,
                             '{' => LBrace,
                             '}' => RBrace,
@@ -373,8 +385,7 @@ fn starts_angle_literal(tokens: &[Token]) -> bool {
 
 struct Parser<'a, 'b, 'c> {
     input: &'a str,
-    rational_functions: bool,
-    multivariate: bool,
+    domain: &'a Domain,
     tokens: Vec<Token<'a>>,
     cursor: usize,
     budget: &'b mut Budget<'c>,
@@ -432,7 +443,7 @@ impl<'a> Parser<'a, '_, '_> {
     }
 
     fn answer(&mut self, answer_type: AnswerType) -> Result<Value, Fault> {
-        if self.rational_functions {
+        if matches!(self.domain, Domain::RationalFunction(_)) {
             return self.rational_function_answer();
         }
         if answer_type == AnswerType::Count {
@@ -1005,10 +1016,15 @@ impl<'a> Parser<'a, '_, '_> {
             .skip_while(|kind| matches!(kind, Kind::Plus | Kind::Minus));
         match primary.next() {
             Some(Kind::LParen | Kind::LeftSize) => true,
-            Some(Kind::Frac) if self.multivariate => {
+            Some(Kind::Imaginary) => primary.next().is_none(),
+            Some(Kind::Frac)
+                if matches!(self.domain, Domain::Multivariate(_) | Domain::Complex) =>
+            {
                 self.tokens[self.cursor - 1].kind == Kind::RBrace
             }
-            Some(Kind::Variable(_)) if self.rational_functions => primary.next().is_none(),
+            Some(Kind::Variable(_)) if matches!(self.domain, Domain::RationalFunction(_)) => {
+                primary.next().is_none()
+            }
             Some(Kind::Number(_)) => primary.next().is_none(),
             _ => false,
         }
@@ -1028,7 +1044,7 @@ impl<'a> Parser<'a, '_, '_> {
                 Arithmetic::Divide
             } else if grouped && !saw_slash && self.may_follow_with_group(start) {
                 Arithmetic::Multiply
-            } else if matches!(self.peek(), Kind::Indeterminate(_)) {
+            } else if matches!(self.peek(), Kind::Indeterminate(_) | Kind::Imaginary) {
                 // Digits, an explicitly delimited fraction and adjacent named factors
                 // may precede a generator. A slash leaves the grouping ambiguous.
                 if saw_slash || !self.follows_on_same_line() {
@@ -1051,6 +1067,12 @@ impl<'a> Parser<'a, '_, '_> {
                 self.peek(),
                 Kind::Variable(_) | Kind::Root(_) | Kind::TexRoot | Kind::Pi | Kind::Binom
             ) {
+                if matches!(self.domain, Domain::Complex) && !self.follows_on_same_line() {
+                    return Err(Fault::unsupported(
+                        "implicit complex factors must be on the same line",
+                    )
+                    .at(offset));
+                }
                 let factor = &self.tokens[start..self.cursor];
                 let mut primary = factor
                     .iter()
@@ -1069,6 +1091,7 @@ impl<'a> Parser<'a, '_, '_> {
                     break;
                 }
                 let pi_product = first == Some(Kind::Pi)
+                    || (first == Some(Kind::Imaginary) && self.follows_on_same_line())
                     || (self.peek() == Kind::Pi
                         && matches!(
                             first,
@@ -1104,10 +1127,12 @@ impl<'a> Parser<'a, '_, '_> {
                 // cancels. Leave numeric spellings such as 0.1(6) undecided.
                 let factors = &self.tokens[previous..self.cursor];
                 self.budget.charge(factors.len() as u64)?;
-                if !factors
-                    .iter()
-                    .any(|t| matches!(t.kind, Kind::Variable(_) | Kind::Indeterminate(_)))
-                {
+                if !factors.iter().any(|t| {
+                    matches!(
+                        t.kind,
+                        Kind::Variable(_) | Kind::Indeterminate(_) | Kind::Imaginary
+                    )
+                }) {
                     return Err(Fault::unsupported(
                         "use explicit multiplication between numeric factors",
                     )
@@ -1145,6 +1170,23 @@ impl<'a> Parser<'a, '_, '_> {
                 self.cursor += 1;
                 Term::Constant(Constant::pi(self.budget).map_err(|e| e.at(offset))?)
             }
+            Kind::Imaginary => {
+                self.cursor += 1;
+                let one = checked(Q::one(), self.budget).map_err(|e| e.at(offset))?;
+                Term::from_complex(crate::complex::Complex::imaginary(Constant::rational(one)))
+            }
+            kind @ (Kind::Conjugate | Kind::TexConjugate) => {
+                self.cursor += 1;
+                let z = if kind == Kind::TexConjugate {
+                    self.group(depth)?
+                } else {
+                    self.require(Kind::LParen, "conjugation requires parentheses")?;
+                    let arg = self.sum(depth + 1)?;
+                    self.require(Kind::RParen, "expected closing conjugation parenthesis")?;
+                    arg
+                };
+                Term::from_complex(z.into_complex()?.conjugate())
+            }
             Kind::Indeterminate(index) => {
                 self.cursor += 1;
                 Term::Multivariate(
@@ -1155,7 +1197,7 @@ impl<'a> Parser<'a, '_, '_> {
             Kind::Variable(_) => {
                 self.cursor += 1;
                 let term = Term::Polynomial(Poly::variable(self.budget).map_err(|e| e.at(offset))?);
-                if self.rational_functions {
+                if matches!(self.domain, Domain::RationalFunction(_)) {
                     Term::Function(term.into_function()?)
                 } else {
                     term
@@ -1206,8 +1248,7 @@ impl<'a> Parser<'a, '_, '_> {
                     self.require(Kind::RParen, "expected closing root parenthesis")?;
                     arg
                 };
-                arg.indexed_root(index, self.budget)
-                    .map_err(|e| e.at(offset))?
+                self.root(arg, index).map_err(|e| e.at(offset))?
             }
             open @ (Kind::Bar | Kind::Abs | Kind::LVert | Kind::LeftBar) => {
                 self.cursor += 1;
@@ -1222,7 +1263,16 @@ impl<'a> Parser<'a, '_, '_> {
                 };
                 let inner = self.sum(depth + 1)?;
                 self.require(close, "expected matching absolute-value delimiter")?;
-                inner.absolute().map_err(|e| e.at(offset))?
+                if matches!(self.domain, Domain::Complex) {
+                    Term::from_constant(
+                        inner
+                            .into_complex()?
+                            .modulus(self.budget)
+                            .map_err(|e| e.at(offset))?,
+                    )
+                } else {
+                    inner.absolute().map_err(|e| e.at(offset))?
+                }
             }
             Kind::LBrace => {
                 return Err(
@@ -1303,13 +1353,25 @@ impl<'a> Parser<'a, '_, '_> {
             n /= common;
             d /= common;
             if d != 1 {
-                base = base
-                    .indexed_root(d, self.budget)
-                    .map_err(|e| e.at(power_offset))?;
+                base = self.root(base, d).map_err(|e| e.at(power_offset))?;
             }
+        }
+        if n == 0 && matches!(self.domain, Domain::Complex) {
+            return base
+                .into_complex()?
+                .power_zero(self.budget)
+                .map_err(|e| e.at(power_offset));
         }
         base.pow(n, negative, self.budget)
             .map_err(|e| e.at(power_offset))
+    }
+
+    fn root(&mut self, arg: Term, index: u32) -> Result<Term, Fault> {
+        if matches!(self.domain, Domain::Complex) {
+            arg.into_complex()?.root(index, self.budget)
+        } else {
+            arg.indexed_root(index, self.budget)
+        }
     }
 
     fn unsigned_exponent(&mut self) -> Result<u32, Fault> {
@@ -1390,7 +1452,9 @@ pub(crate) fn parse(
         Domain::Choices(labels) => return choice::parse(input, s, *labels, budget),
         Domain::Math(variable, answer_type) => (Some(*variable), *answer_type),
         Domain::RationalFunction(variable) => (Some(*variable), AnswerType::Auto),
-        Domain::Assignments(_) | Domain::Multivariate(_) => (None, AnswerType::Auto),
+        Domain::Complex | Domain::Assignments(_) | Domain::Multivariate(_) => {
+            (None, AnswerType::Auto)
+        }
         Domain::Numeric {
             mixed_numbers: true,
             ..
@@ -1406,8 +1470,7 @@ pub(crate) fn parse(
     }
     let mut parser = Parser {
         input,
-        rational_functions: matches!(domain, Domain::RationalFunction(_)),
-        multivariate: matches!(domain, Domain::Multivariate(_)),
+        domain,
         tokens,
         cursor: 0,
         budget,
@@ -1443,7 +1506,11 @@ pub(crate) fn parse(
             missing_unit_at: None,
         });
     }
-    let value = if matches!(domain, Domain::Multivariate(_)) {
+    let value = if matches!(domain, Domain::Complex) {
+        let z = parser.sum(0)?.into_complex().map_err(|e| e.at(offset))?;
+        parser.end()?;
+        Value::Complex(Box::new(z))
+    } else if matches!(domain, Domain::Multivariate(_)) {
         let p = parser
             .sum(0)?
             .into_multivariate()

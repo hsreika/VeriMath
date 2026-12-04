@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Verify complex scalar answers using exact real and imaginary parts, conjugation, moduli and supported principal roots. [Examples and small development replay](benchmarks/complex-numbers.md)
 - Compare exact multivariable polynomials using the question’s declared variables. Variable denominators and conditional answers go to review. [Examples, focused benchmark and recording](benchmarks/multivariate.md)
 - The full algebra milestone decides 223,539 of 456,559 OpenR1 responses. The independent set comparison confirms all 427 decisions added since the preceding milestone. [Replay, source-question audit and timings](benchmarks/algebra-milestone.md)
 - Accept explicit domain restrictions on rational functions, including `x/(x-3), x!=1`. Domain qualifiers attached to a final box can now trigger review. [Grading examples and focused replay](benchmarks/rational-functions.md#writing-domain-restrictions)

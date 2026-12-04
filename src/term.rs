@@ -1,6 +1,7 @@
 use num_traits::{One, Signed};
 
 use crate::algebra::{Poly, Q};
+use crate::complex::Complex;
 use crate::constant::Constant;
 use crate::rational_function::RationalFunction;
 use crate::{Budget, Fault, Value};
@@ -14,6 +15,7 @@ pub(crate) enum Arithmetic {
 
 pub(crate) enum Term {
     Polynomial(Poly),
+    Complex(Box<Complex>),
     Multivariate(crate::multivariate::Polynomial),
     Function(Box<RationalFunction>),
     Magnitude(Poly),
@@ -24,6 +26,7 @@ impl Term {
     pub fn polynomial(self) -> Result<Poly, Fault> {
         match self {
             Self::Polynomial(p) => Ok(p),
+            Self::Complex(_) => Err(Fault::unsupported("this operation requires a real operand")),
             Self::Multivariate(_) => Err(Fault::unsupported(
                 "this operation requires a rational constant",
             )),
@@ -43,6 +46,21 @@ impl Term {
             other => other
                 .constant()
                 .map(crate::multivariate::Polynomial::constant),
+        }
+    }
+
+    pub fn into_complex(self) -> Result<Complex, Fault> {
+        match self {
+            Self::Complex(z) => Ok(*z),
+            other => other.into_constant().map(Complex::real),
+        }
+    }
+
+    pub fn from_complex(z: Complex) -> Self {
+        if z.im.0.is_empty() {
+            Self::from_constant(z.re)
+        } else {
+            Self::Complex(Box::new(z))
         }
     }
 
@@ -112,6 +130,9 @@ impl Term {
                 Multiply => p.mul(&q, b)?,
                 Divide => p.div(q, b)?,
             })),
+            (a @ Self::Complex(_), z) | (a, z @ Self::Complex(_)) => Ok(Self::from_complex(
+                a.into_complex()?.calculate(op, z.into_complex()?, b)?,
+            )),
             (a @ Self::Multivariate(_), z) | (a, z @ Self::Multivariate(_)) => {
                 Ok(Self::Multivariate(a.into_multivariate()?.calculate(
                     op,
@@ -135,6 +156,7 @@ impl Term {
 
     pub fn neg(self) -> Result<Self, Fault> {
         match self {
+            Self::Complex(z) => Ok(Self::from_complex(z.neg())),
             Self::Multivariate(p) => Ok(Self::Multivariate(p.neg())),
             Self::Constant(r) => Ok(Self::Constant(r.neg())),
             Self::Function(f) => Ok(Self::Function(Box::new(f.neg()))),
@@ -149,6 +171,7 @@ impl Term {
             self
         };
         match base {
+            Self::Complex(z) => Ok(Self::from_complex(z.pow(n, b)?)),
             Self::Multivariate(p) => Ok(Self::Multivariate(p.pow(n, b)?)),
             Self::Constant(r) => Ok(Self::from_constant(r.pow(n, b)?)),
             Self::Function(f) => Ok(Self::Function(Box::new(f.pow(n, b)?))),

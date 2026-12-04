@@ -83,7 +83,7 @@ def check_file(browser, checker):
         page.get_by_label("Submitted answer").fill("10000 cm")
         page.get_by_role("button", name="Check answer").click()
         expect(verdict).to_have_text("Different")
-        for example, title in [("choice", "Different"), ("conflict", "Needs review"), ("angle", "Equivalent")]:
+        for example, title in [("complex", "Equivalent"), ("choice", "Different"), ("conflict", "Needs review"), ("angle", "Equivalent")]:
             page.get_by_label("Load an example").select_option(example)
             expect(verdict).to_have_text(title)
         page.get_by_label("Submitted answer").fill("pi/3")
@@ -97,6 +97,11 @@ def check_file(browser, checker):
         page.get_by_label("Reference unit").fill("bogus")
         submit.click()
         expect(verdict).to_have_text("Invalid rule")
+        page.get_by_label("Grading rule").select_option("complex")
+        page.locator("#expected").fill("2i")
+        page.get_by_label("Submitted answer").fill("sqrt(-4)")
+        submit.click()
+        expect(verdict).to_have_text("Equivalent")
         page.get_by_label("Grading rule").select_option("polynomial")
         page.get_by_label("Independent variables").fill("width,height")
         page.locator("#expected").fill("width*(height+1)")
@@ -193,7 +198,7 @@ def check_module(browser, origin):
         ))""", declarations)
         for row, result in zip(declarations, results, strict=True):
             assert result == [row["completion"], row["final_line"]], row["id"]
-        rows = [json.loads(line) for name in ("grading-rubrics.jsonl", "greek-variables.jsonl", "assignments.jsonl", "rational-functions.jsonl", "multivariate.jsonl")
+        rows = [json.loads(line) for name in ("grading-rubrics.jsonl", "greek-variables.jsonl", "assignments.jsonl", "rational-functions.jsonl", "multivariate.jsonl", "complex.jsonl")
                 for line in (ROOT / "examples" / name).read_text(encoding="utf-8").splitlines()]
         page.route(origin + "/rubric-verdict.mjs", lambda route: route.fulfill(
             path=ROOT / "tests/rubric-verdict.mjs", content_type="text/javascript"))

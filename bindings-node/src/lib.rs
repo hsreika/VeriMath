@@ -18,12 +18,13 @@ thread_local! {
 #[wasm_bindgen(typescript_custom_section)]
 const TYPES: &str = r#"
 export type Extraction = "strict" | "completion" | "final_line" | "gsm8k";
-export type AnswerType = "auto" | "count" | "interval" | "mixed_number" | "ratio" | "rational_function" | "tuple" | "set";
+export type AnswerType = "complex" | "auto" | "count" | "interval" | "mixed_number" | "ratio" | "rational_function" | "tuple" | "set";
 export type VerifierOptions = { extraction?: Extraction } & (
     | { variables: string; assignments?: never; choices?: never; variable?: never; answerType?: never; unit?: never; absTol?: never; requireUnit?: false }
     | { assignments: string; variables?: never; choices?: never; variable?: never; answerType?: never; unit?: never; absTol?: never; requireUnit?: false }
     | { choices: string; variables?: never; assignments?: never; variable?: never; answerType?: never; unit?: never; absTol?: never; requireUnit?: false }
-    | { variable?: string; variables?: never; answerType?: AnswerType; assignments?: never; choices?: never; unit?: never; absTol?: never; requireUnit?: false }
+    | { answerType: "complex"; variable?: never; variables?: never; assignments?: never; choices?: never; unit?: never; absTol?: never; requireUnit?: false }
+    | { variable?: string; variables?: never; answerType?: Exclude<AnswerType, "complex">; assignments?: never; choices?: never; unit?: never; absTol?: never; requireUnit?: false }
     | { unit: string; variables?: never; absTol?: string; requireUnit?: boolean; answerType?: "auto" | "mixed_number"; assignments?: never; choices?: never; variable?: never }
     | { absTol: string; variables?: never; unit?: never; requireUnit?: false; answerType?: "auto" | "mixed_number"; assignments?: never; choices?: never; variable?: never }
 );

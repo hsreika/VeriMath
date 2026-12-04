@@ -447,6 +447,62 @@ fn boxed_subject(line: &str) -> bool {
     })
 }
 
+fn complex_operator_before_box(prefix: &str) -> bool {
+    // A box can supply the object of "the conjugate of the complex number ...".
+    // Keep an explicit result introduction ("the conjugate of z is ...").
+    let mut words = prefix
+        .rsplit(|c: char| !c.is_alphabetic())
+        .filter(|s| !s.is_empty())
+        .skip_while(|word| {
+            [
+                "a",
+                "the",
+                "complex",
+                "number",
+                "value",
+                "quantity",
+                "expression",
+            ]
+            .iter()
+            .any(|descriptor| word.eq_ignore_ascii_case(descriptor))
+        });
+    let Some(last) = words.next() else {
+        return false;
+    };
+    if [
+        "conj",
+        "conjugate",
+        "modulus",
+        "abs",
+        "sqrt",
+        "cbrt",
+        "sin",
+        "cos",
+        "tan",
+    ]
+    .iter()
+    .any(|op| last.eq_ignore_ascii_case(op))
+    {
+        return true;
+    }
+    last.eq_ignore_ascii_case("of")
+        && words.next().is_some_and(|prev| {
+            [
+                "conjugate",
+                "modulus",
+                "part",
+                "root",
+                "value",
+                "square",
+                "product",
+                "sum",
+                "quotient",
+            ]
+            .iter()
+            .any(|op| prev.eq_ignore_ascii_case(op))
+        })
+}
+
 fn boxed_completion<'a>(
     input: &str,
     s: &'a str,
@@ -505,6 +561,9 @@ fn boxed_completion<'a>(
     let context = before_tex_spacing(raw_context);
     let before = context.trim_end();
     let spaced = context.len() != raw_context.len();
+    if matches!(domain, Domain::Complex) && complex_operator_before_box(before) {
+        return Err(operand());
+    }
     if let Domain::Multivariate(names) = domain {
         let last_word = before
             .rsplit(|c: char| !c.is_alphabetic())

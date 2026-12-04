@@ -6,6 +6,7 @@ mod budget;
 mod choice;
 #[cfg(feature = "cli")]
 mod cli;
+mod complex;
 mod constant;
 mod diagnostic;
 mod extraction;
@@ -189,6 +190,7 @@ impl Default for Config {
 #[derive(Debug, PartialEq, Eq)]
 enum Value {
     Scalar(Poly),
+    Complex(Box<complex::Complex>),
     Multivariate(multivariate::Polynomial),
     Function(Box<rational_function::RationalFunction>),
     Rational(algebra::Q),
@@ -254,6 +256,7 @@ pub struct Rubric<'a> {
 
 #[derive(Clone, PartialEq, Eq)]
 enum Domain {
+    Complex,
     Math(char, AnswerType),
     RationalFunction(char),
     Assignments(Arc<assignments::Fields>),
@@ -362,10 +365,18 @@ impl Domain {
         if variable.is_none() && answer_type.is_none() {
             return Ok(self.clone());
         }
+        if answer_type == Some("complex") {
+            return if variable.is_none() {
+                Ok(Self::Complex)
+            } else {
+                Err("complex values cannot declare a free variable")
+            };
+        }
         let (letter, format) = match self {
             Self::Math(letter, format) => (*letter, *format),
             Self::RationalFunction(letter) => (*letter, AnswerType::Auto),
-            Self::Choices(_)
+            Self::Complex
+            | Self::Choices(_)
             | Self::Numeric { .. }
             | Self::Assignments(_)
             | Self::Multivariate(_) => ('x', AnswerType::Auto),
@@ -379,7 +390,7 @@ impl Domain {
         let format = answer_type
             .map(str::parse)
             .transpose()
-            .map_err(|_| "answer_type must be auto, count, interval, mixed_number, ratio, rational_function, tuple or set")?
+            .map_err(|_| "answer_type must be auto, complex, count, interval, mixed_number, ratio, rational_function, tuple or set")?
             .unwrap_or(format);
         Ok(Self::Math(letter, format))
     }
@@ -460,6 +471,15 @@ impl Domain {
 
 fn compare(a: &Value, b: &Value, domain: &Domain, budget: &mut Budget) -> Verdict {
     match (a, b) {
+        (Value::Complex(p), Value::Complex(q)) => {
+            if p.re != q.re {
+                Verdict::new(Status::NotEquivalent, "real components differ")
+            } else if p.im != q.im {
+                Verdict::new(Status::NotEquivalent, "imaginary components differ")
+            } else {
+                Verdict::new(Status::Equivalent, "equal real and imaginary components")
+            }
+        }
         (Value::Multivariate(p), Value::Multivariate(q)) => {
             if p == q {
                 Verdict::new(
@@ -1000,6 +1020,7 @@ impl Prepared {
             Value::Ratio(parts) => parts.len(),
             Value::Quantity { magnitude, .. } => magnitude.size(),
             Value::Scalar(p) => p.0.len(),
+            Value::Complex(z) => z.re.0.len() + z.im.0.len(),
             Value::Multivariate(p) => p.len(),
             Value::Function(f) => f.size(),
             Value::Predicate(s) => s.size(),

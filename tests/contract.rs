@@ -544,3 +544,26 @@ fn multivariate_domains_and_limits() {
         );
     }
 }
+
+#[test]
+fn complex_scalars_use_the_declared_domain() {
+    use std::sync::atomic::AtomicBool;
+    let grade = Verifier::with_rubric(
+        Config::default(),
+        verimath::Rubric {
+            answer_type: Some("complex"),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    let key = grade.prepare("2-i").unwrap();
+    assert_eq!(key.verify("sqrt(3-4i)").equivalent(), Some(true));
+    assert_eq!(key.verify("sqrt(3+4i)").equivalent(), Some(false));
+    assert_eq!(key.verify("1/(i^2+1)").equivalent(), None);
+    assert_eq!(
+        grade
+            .verify_cancellable("2-i", "sqrt(3-4i)", &AtomicBool::new(true))
+            .status,
+        Status::Cancelled
+    );
+}
