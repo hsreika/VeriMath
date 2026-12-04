@@ -192,6 +192,7 @@ impl Default for Config {
 enum Value {
     Scalar(Poly),
     Log(Box<logarithm::Logarithm>),
+    Angle(Box<trig::Angle>),
     Complex(Box<complex::Complex>),
     Multivariate(multivariate::Polynomial),
     Function(Box<rational_function::RationalFunction>),
@@ -482,6 +483,36 @@ fn compare(a: &Value, b: &Value, domain: &Domain, budget: &mut Budget) -> Verdic
                 Verdict::new(Status::Equivalent, "equal real and imaginary components")
             }
         }
+        (Value::Angle(p), Value::Angle(q)) => {
+            if p == q {
+                Verdict::new(
+                    Status::Equivalent,
+                    "same quadrant and exact angular displacement",
+                )
+            } else {
+                Verdict::new(
+                    Status::NotEquivalent,
+                    "angles have different quadrants or angular displacements",
+                )
+            }
+        }
+        (Value::Angle(_), Value::Constant(c)) | (Value::Constant(c), Value::Angle(_))
+            if trig::on_angle_grid(c) =>
+        {
+            Verdict::new(
+                Status::NotEquivalent,
+                "the inverse angle is outside the pi/12 grid",
+            )
+        }
+        (Value::Angle(_), Value::Scalar(p)) | (Value::Scalar(p), Value::Angle(_))
+            if p.0.is_empty() =>
+        {
+            Verdict::new(Status::NotEquivalent, "the inverse angle is nonzero")
+        }
+        (Value::Angle(_), _) | (_, Value::Angle(_)) => Verdict::new(
+            Status::Inconclusive,
+            "no exact comparison is available for these angle forms",
+        ),
         (Value::Log(p), Value::Log(q)) => p
             .compare(q, budget)
             .unwrap_or_else(|fault| fault.on("comparison")),
@@ -1034,6 +1065,7 @@ impl Prepared {
             Value::Quantity { magnitude, .. } => magnitude.size(),
             Value::Scalar(p) => p.0.len(),
             Value::Log(p) => p.size(),
+            Value::Angle(a) => a.size(),
             Value::Complex(z) => z.re.0.len() + z.im.0.len(),
             Value::Multivariate(p) => p.len(),
             Value::Function(f) => f.size(),

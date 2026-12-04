@@ -39,6 +39,7 @@ enum Kind<'a> {
     DollarClose,
     DegreeNumber(&'a str),
     Trig(Function),
+    InverseTrig(Function),
     Ln,
     Log,
     Subscript,
@@ -275,6 +276,9 @@ fn lex<'a>(
                         "log" | r"\log" if matches!(domain, Domain::Math(_, AnswerType::Auto)) => {
                             Log
                         }
+                        "arcsin" | "asin" | r"\arcsin" => InverseTrig(Function::Sin),
+                        "arccos" | "acos" | r"\arccos" => InverseTrig(Function::Cos),
+                        "arctan" | "atan" | r"\arctan" => InverseTrig(Function::Tan),
                         "sin" | r"\sin" => Trig(Function::Sin),
                         "cos" | r"\cos" => Trig(Function::Cos),
                         "tan" | r"\tan" => Trig(Function::Tan),
@@ -895,6 +899,7 @@ impl<'a> Parser<'a, '_, '_> {
 
     fn trig_argument(&mut self, function: Function, depth: usize) -> Result<Term, Fault> {
         let call = self.offset();
+        let inverse = matches!(self.peek(), Kind::InverseTrig(_));
         self.cursor += 1;
         if !self.follows_on_same_line() {
             return Err(
@@ -924,7 +929,7 @@ impl<'a> Parser<'a, '_, '_> {
             } else {
                 q
             };
-            function.degrees(q, self.budget)
+            function.degrees(q, self.budget).map(Term::from_constant)
         } else {
             let angle = if closing.is_some() {
                 self.sum(depth + 1)?
@@ -933,6 +938,15 @@ impl<'a> Parser<'a, '_, '_> {
                 let b = self.group(depth)?;
                 a.calculate(Arithmetic::Divide, b, self.budget)
                     .map_err(|e| e.at(number.offset))?
+            } else if inverse && let Kind::Number(digits) = number.kind {
+                self.cursor += 1 + usize::from(signed);
+                let q = decimal(digits, self.budget).map_err(|e| e.at(number.offset))?;
+                let q = if self.tokens[start].kind == Kind::Minus {
+                    -q
+                } else {
+                    q
+                };
+                Term::from_constant(Constant::rational(q))
             } else if self.take(Kind::Pi) {
                 Term::Constant(Constant::pi(self.budget).map_err(|e| e.at(number.offset))?)
             } else {
@@ -941,7 +955,15 @@ impl<'a> Parser<'a, '_, '_> {
                 )
                 .at(call));
             };
-            function.radians(angle.into_constant().map_err(|e| e.at(call))?, self.budget)
+            if inverse {
+                function.inverse(angle.into_constant().map_err(|e| e.at(call))?, self.budget)
+            } else if let Term::Angle(a) = angle {
+                a.apply(function, self.budget)
+            } else {
+                function
+                    .radians(angle.into_constant().map_err(|e| e.at(call))?, self.budget)
+                    .map(Term::from_constant)
+            }
         };
         if let Some(end) = closing {
             if sized {
@@ -966,7 +988,7 @@ impl<'a> Parser<'a, '_, '_> {
             )
             .at(self.offset()));
         }
-        result.map(Term::from_constant).map_err(|e| e.at(call))
+        result.map_err(|e| e.at(call))
     }
 
     fn may_follow_with_group(&self, start: usize) -> bool {
@@ -1017,7 +1039,10 @@ impl<'a> Parser<'a, '_, '_> {
                     .at(offset));
                 }
                 Arithmetic::Multiply
-            } else if matches!(self.peek(), Kind::Trig(_) | Kind::Ln | Kind::Log) {
+            } else if matches!(
+                self.peek(),
+                Kind::Trig(_) | Kind::InverseTrig(_) | Kind::Ln | Kind::Log
+            ) {
                 // A function name starts a new factor, as in x cos(0).
                 if saw_slash || !self.follows_on_same_line() {
                     return Err(Fault::unsupported(
@@ -1115,7 +1140,7 @@ impl<'a> Parser<'a, '_, '_> {
         }
         self.budget.charge(1)?;
         if self.take(Kind::Minus) {
-            return self.signed(depth + 1)?.neg();
+            return self.signed(depth + 1)?.neg(self.budget);
         }
         if self.take(Kind::Plus) {
             return self.signed(depth + 1);
@@ -1123,7 +1148,9 @@ impl<'a> Parser<'a, '_, '_> {
         let offset = self.offset();
         let mut base = match self.peek() {
             Kind::Ln | Kind::Log => self.logarithm(depth)?,
-            Kind::Trig(function) => self.trig_argument(function, depth)?,
+            Kind::Trig(function) | Kind::InverseTrig(function) => {
+                self.trig_argument(function, depth)?
+            }
             Kind::Number(s) => {
                 self.cursor += 1;
                 Term::Polynomial(Poly::constant(

@@ -203,7 +203,9 @@ Write `2π`, `\frac{3}{2}\pi` or an explicit product. A slash followed by juxtap
 
 The development engine evaluates real sine, cosine and tangent at integer multiples of π/12. For example, `sin(pi/12)` equals `(sqrt(6)-sqrt(2))/4` and `\cos 120^{\circ}` equals `-1/2`. Positive and negative angles may span multiple turns. The result uses the same exact rational and radical arithmetic as other scalars. Tangent at an odd multiple of π/2 returns `inconclusive`, even inside `0*tan(90°)`.
 
-Use parentheses or TeX braces for a radian expression, including sized parentheses such as `\sin\left(\frac{\pi}{6}\right)`. A signed decimal degree literal may carry `°`, `^\circ` or `^{\circ}`. An unmarked number in parentheses denotes radians, so `sin(30)` abstains. Degree expressions combining multiple terms, variable-dependent arguments, off-grid angles, inverse functions and `\sin^{-1}` are outside this fragment.
+Use parentheses or TeX braces for a radian expression, including sized parentheses such as `\sin\left(\frac{\pi}{6}\right)`. A signed decimal degree literal may carry `°`, `^\circ` or `^{\circ}`. An unmarked number in parentheses denotes radians, so `sin(30)` abstains. Degree expressions combining multiple terms, variable-dependent arguments, arbitrary radian constants and `\sin^{-1}` are outside this fragment.
+
+Use `arcsin`, `arccos` and `arctan` for principal angles in radians. The first two require arguments in [−1, 1]. For example, `arcsin(1/sqrt(10))` equals `arctan(1/3)`, and adding `2pi` to either gives a different scalar answer. The verifier can also apply a direct trig function to a supported inverse angle when its exact result is representable. [Branch conventions, unsupported cases and validation](../benchmarks/inverse-trig.md)
 
 The ungrouped TeX forms `\sin\pi`, `\sin\frac{\pi}{6}` and `\sin 30^\circ` have a bounded argument. Group the argument before applying an exponent or adjoining another factor, as in `sin(pi/6)^2` and `sin(pi/6)*2`. The extractor withholds credit when only the argument is boxed. [Evidence and reproducible comparison](../benchmarks/trig.md)
 

@@ -1,0 +1,36 @@
+{"id":"angle-trapezoid","expected":"\\arcsin\\frac{1}{\\sqrt{10}}","actual":"\\arctan\\left(\\frac{1}{3}\\right)","expected_decision":"equivalent"}
+{"id":"angle-tetrahedron","expected":"\\arccos\\frac{1}{18}","actual":"acos(2/36)","expected_decision":"equivalent"}
+{"id":"angle-cofunction","expected":"pi/2-asin(2/7)","actual":"acos(2/7)","expected_decision":"equivalent"}
+{"id":"angle-supplement","expected":"acos(-1/3)","actual":"pi-acos(1/3)","expected_decision":"equivalent"}
+{"id":"angle-negative","expected":"atan(-3)","actual":"-atan(3)","expected_decision":"equivalent"}
+{"id":"angle-right-angle","expected":"acos(-1)","actual":"pi","expected_decision":"equivalent"}
+{"id":"angle-endpoint","expected":"asin(-1)","actual":"-pi/2","expected_decision":"equivalent"}
+{"id":"angle-zero","expected":"arctan 0","actual":"0","expected_decision":"equivalent"}
+{"id":"angle-obtuse","expected":"acos(-sqrt(3)/2)","actual":"5pi/6","expected_decision":"equivalent"}
+{"id":"angle-pi-twelfth","expected":"asin((sqrt(6)-sqrt(2))/4)","actual":"pi/12","expected_decision":"equivalent"}
+{"id":"angle-fold","expected":"arcsin(sin(5pi/6))","actual":"pi/6","expected_decision":"equivalent"}
+{"id":"angle-reverse","expected":"sin(pi-asin(1/3))","actual":"1/3","expected_decision":"equivalent"}
+{"id":"angle-direct-tangent","expected":"tan(pi+atan(7/11))","actual":"7/11","expected_decision":"equivalent"}
+{"id":"angle-negative-cosine","expected":"cos(acos(-5/13))","actual":"-5/13","expected_decision":"equivalent"}
+{"id":"angle-difference","expected":"(2pi+atan(2))-atan(2)","actual":"2pi","expected_decision":"equivalent"}
+{"id":"angle-sum","expected":"acos(5/13)+asin(5/13)","actual":"pi/2","expected_decision":"equivalent"}
+{"id":"angle-boxed","expected":"asin(1/3)","actual":"The angle is \\(\\boxed{\\arcsin(\\frac{1}{3})}\\).","expected_decision":"equivalent","extraction":"completion"}
+{"id":"angle-wrong-quadrant","expected":"acos(-1/3)","actual":"acos(1/3)","expected_decision":"not_equivalent"}
+{"id":"angle-same-ray","expected":"atan(1/2)+2pi","actual":"atan(1/2)","expected_decision":"not_equivalent"}
+{"id":"angle-wrong-principal","expected":"asin(sin(5pi/6))","actual":"5pi/6","expected_decision":"not_equivalent"}
+{"id":"angle-nearby","expected":"atan(1/3)","actual":"atan(1/3+1/10^35)","expected_decision":"not_equivalent"}
+{"id":"angle-wrong-sign","expected":"acos(4/5)","actual":"-asin(3/5)","expected_decision":"not_equivalent"}
+{"id":"angle-other-grid","expected":"asin(1/3)","actual":"pi/12","expected_decision":"not_equivalent"}
+{"id":"angle-axis","expected":"atan(1/3)","actual":"0","expected_decision":"not_equivalent"}
+{"id":"angle-minus-pi","expected":"-acos(-1)","actual":"pi","expected_decision":"not_equivalent"}
+{"id":"angle-invalid-arcsin","expected":"0","actual":"asin(2)","expected_decision":"review"}
+{"id":"angle-invalid-arccos","expected":"0","actual":"acos(-1-1/10^30)","expected_decision":"review"}
+{"id":"angle-unmarked-inverse","expected":"pi/6","actual":"\\sin^{-1}(1/2)","expected_decision":"review"}
+{"id":"angle-scope","expected":"asin(1/2)","actual":"arcsin 1/2","expected_decision":"review"}
+{"id":"angle-units","expected":"pi/6","actual":"asin(30°)","expected_decision":"review"}
+{"id":"angle-variable","expected":"x","actual":"atan(tan(x))","expected_decision":"review"}
+{"id":"angle-unknown-identity","expected":"pi/10","actual":"asin((sqrt(5)-1)/4)","expected_decision":"review"}
+{"id":"angle-sum-outside","expected":"0","actual":"atan(1/3)+atan(1/5)","expected_decision":"review"}
+{"id":"angle-operand","expected":"1/3","actual":"Take the arctangent of the number \\boxed{1/3}.","expected_decision":"review","extraction":"completion"}
+{"id":"angle-split-operand","expected":"1/3","actual":"\\(\\arccos\\) \\(\\boxed{1/3}\\)","expected_decision":"review","extraction":"completion"}
+{"id":"angle-reciprocal-operand","expected":"1/3","actual":"\\sin^{-1} \\boxed{1/3}","expected_decision":"review","extraction":"completion"}

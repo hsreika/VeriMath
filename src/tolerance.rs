@@ -101,65 +101,7 @@ impl Magnitude {
         let mut precision = cap.min(32);
         loop {
             b.charge(1)?;
-            let scale = BigInt::one() << precision;
-            let pi = if difference.has_pi() {
-                Some(pi_bounds(precision, b)?)
-            } else {
-                None
-            };
-            let mut lo = BigInt::zero();
-            let mut hi = BigInt::zero();
-            for (basis, coeff) in &difference.0 {
-                b.charge(1)?;
-                let mut bounds = if basis.power == 0 {
-                    PositiveBounds::one(&scale)
-                } else {
-                    pi.as_ref()
-                        .expect("pi term has pi bounds")
-                        .pow(basis.power, &scale, b)?
-                };
-                if basis.radicand != 1 {
-                    let root = (BigInt::from(basis.radicand) << (2 * precision)).sqrt();
-                    bounds = bounds.mul(
-                        &PositiveBounds {
-                            hi: &root + 1,
-                            lo: root,
-                        },
-                        &scale,
-                    );
-                }
-                if basis.fourth != 1 {
-                    b.charge(1)?;
-                    let root = (BigInt::from(basis.fourth) << (4 * precision)).nth_root(4);
-                    bounds = bounds.mul(
-                        &PositiveBounds {
-                            hi: &root + 1,
-                            lo: root,
-                        },
-                        &scale,
-                    );
-                }
-                if !basis.cube.is_one() {
-                    b.charge(1)?;
-                    let scaled =
-                        (BigInt::from(basis.cube.top) << (3 * precision)) / basis.cube.bottom;
-                    let root = scaled.cbrt();
-                    bounds = bounds.mul(
-                        &PositiveBounds {
-                            hi: &root + 1,
-                            lo: root,
-                        },
-                        &scale,
-                    );
-                }
-                let (low_factor, high_factor) = if coeff.is_negative() {
-                    (bounds.hi, bounds.lo)
-                } else {
-                    (bounds.lo, bounds.hi)
-                };
-                lo += (low_factor * coeff.numer()).div_floor(coeff.denom());
-                hi += (high_factor * coeff.numer()).div_ceil(coeff.denom());
-            }
+            let (lo, hi) = difference.enclosure(precision, b)?;
             let lower_n = lower.numer() << precision;
             let upper_n = upper.numer() << precision;
             if &lo * lower.denom() >= lower_n && &hi * upper.denom() <= upper_n {
@@ -175,6 +117,103 @@ impl Magnitude {
             }
             precision = (2 * precision).min(cap);
         }
+    }
+}
+
+impl Constant {
+    pub(crate) fn sign(&self, b: &mut Budget) -> Result<std::cmp::Ordering, Fault> {
+        use std::cmp::Ordering;
+        b.charge(1 + self.0.len() as u64)?;
+        if self.0.is_empty() {
+            return Ok(Ordering::Equal);
+        }
+        // Every basis element is positive.
+        if self.0.values().all(Signed::is_positive) {
+            return Ok(Ordering::Greater);
+        }
+        if self.0.values().all(Signed::is_negative) {
+            return Ok(Ordering::Less);
+        }
+        let cap = b.limits.bits as usize;
+        let mut precision = cap.min(32);
+        loop {
+            let (lo, hi) = self.enclosure(precision, b)?;
+            if lo.is_positive() {
+                return Ok(Ordering::Greater);
+            }
+            if hi.is_negative() {
+                return Ok(Ordering::Less);
+            }
+            if precision >= cap {
+                return Err(Fault::limit(
+                    "constant sign unresolved at the precision limit",
+                ));
+            }
+            precision = (2 * precision).min(cap);
+        }
+    }
+
+    // Outward bounds on the value after multiplication by 2^precision.
+    fn enclosure(&self, precision: usize, b: &mut Budget) -> Result<(BigInt, BigInt), Fault> {
+        let scale = BigInt::one() << precision;
+        let pi = if self.has_pi() {
+            Some(pi_bounds(precision, b)?)
+        } else {
+            None
+        };
+        let mut lo = BigInt::zero();
+        let mut hi = BigInt::zero();
+        for (basis, coeff) in &self.0 {
+            b.charge(1)?;
+            let mut bounds = if basis.power == 0 {
+                PositiveBounds::one(&scale)
+            } else {
+                pi.as_ref()
+                    .expect("pi term has pi bounds")
+                    .pow(basis.power, &scale, b)?
+            };
+            if basis.radicand != 1 {
+                let root = (BigInt::from(basis.radicand) << (2 * precision)).sqrt();
+                bounds = bounds.mul(
+                    &PositiveBounds {
+                        hi: &root + 1,
+                        lo: root,
+                    },
+                    &scale,
+                );
+            }
+            if basis.fourth != 1 {
+                b.charge(1)?;
+                let root = (BigInt::from(basis.fourth) << (4 * precision)).nth_root(4);
+                bounds = bounds.mul(
+                    &PositiveBounds {
+                        hi: &root + 1,
+                        lo: root,
+                    },
+                    &scale,
+                );
+            }
+            if !basis.cube.is_one() {
+                b.charge(1)?;
+                let scaled = (BigInt::from(basis.cube.top) << (3 * precision)) / basis.cube.bottom;
+                let root = scaled.cbrt();
+                bounds = bounds.mul(
+                    &PositiveBounds {
+                        hi: &root + 1,
+                        lo: root,
+                    },
+                    &scale,
+                );
+            }
+            let (low_factor, high_factor) = if coeff.is_negative() {
+                (bounds.hi, bounds.lo)
+            } else {
+                (bounds.lo, bounds.hi)
+            };
+            lo += (low_factor * coeff.numer()).div_floor(coeff.denom());
+            hi += (high_factor * coeff.numer()).div_ceil(coeff.denom());
+        }
+        Ok((lo, hi))
     }
 }
 

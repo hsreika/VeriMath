@@ -624,3 +624,19 @@ fn finite_set_operations_preserve_members_and_scope() {
         Status::Cancelled
     );
 }
+
+#[test]
+fn inverse_angles_preserve_quadrants_and_whole_turns() {
+    use std::sync::atomic::AtomicBool;
+    let v = Verifier::default();
+    let key = v.prepare("arcsin(1/sqrt(10))").unwrap();
+    let same = v.prepare("arctan(1/3)").unwrap();
+    assert_eq!(key.compare(&same).equivalent(), Some(true));
+    assert_eq!(key.verify("2pi+arctan(1/3)").equivalent(), Some(false));
+    assert_eq!(key.verify("pi/10").equivalent(), None);
+    assert_eq!(
+        v.verify_cancellable("0", "atan(1/3)", &AtomicBool::new(true))
+            .status,
+        Status::Cancelled
+    );
+}

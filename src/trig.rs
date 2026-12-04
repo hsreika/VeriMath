@@ -1,3 +1,6 @@
+mod inverse;
+pub(crate) use inverse::{Angle, on_angle_grid};
+
 use num_bigint::BigInt;
 use num_integer::Integer;
 use num_traits::{ToPrimitive, Zero};

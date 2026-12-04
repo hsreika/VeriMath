@@ -17,6 +17,7 @@ pub(crate) enum Arithmetic {
 pub(crate) enum Term {
     Polynomial(Poly),
     Log(Box<Logarithm>),
+    Angle(Box<crate::trig::Angle>),
     Complex(Box<Complex>),
     Multivariate(crate::multivariate::Polynomial),
     Function(Box<RationalFunction>),
@@ -28,6 +29,9 @@ impl Term {
     pub fn polynomial(self) -> Result<Poly, Fault> {
         match self {
             Self::Polynomial(p) => Ok(p),
+            Self::Angle(_) => Err(Fault::unsupported(
+                "this operation requires an explicit angle identity",
+            )),
             Self::Log(_) => Err(Fault::unsupported(
                 "this operation requires a rational polynomial",
             )),
@@ -89,6 +93,7 @@ impl Term {
     pub fn scalar(self) -> Result<Value, Fault> {
         match self {
             Self::Log(p) => Ok(Value::Log(p)),
+            Self::Angle(a) => Ok(Value::Angle(a)),
             Self::Constant(r) => Ok(Value::Constant(r)),
             other => other.polynomial().map(Value::Scalar),
         }
@@ -143,6 +148,21 @@ impl Term {
                 Multiply => p.mul(&q, b)?,
                 Divide => p.div(q, b)?,
             })),
+            (Self::Angle(a), Self::Angle(c)) => a.combine(op, *c, b),
+            (Self::Angle(a), rhs) if matches!(op, Add | Subtract) => {
+                a.shift(rhs, matches!(op, Subtract), b)
+            }
+            (lhs, Self::Angle(a)) if matches!(op, Add | Subtract) => {
+                let a = if matches!(op, Subtract) {
+                    a.neg(b)?
+                } else {
+                    *a
+                };
+                a.shift(lhs, false, b)
+            }
+            (Self::Angle(_), _) | (_, Self::Angle(_)) => Err(Fault::unsupported(
+                "multiplication or division with an inverse angle is unsupported",
+            )),
             (lhs @ Self::Log(_), rhs) | (lhs, rhs @ Self::Log(_)) => lhs
                 .into_logarithm()?
                 .calculate(op, rhs.into_logarithm()?, b),
@@ -170,8 +190,9 @@ impl Term {
         }
     }
 
-    pub fn neg(self) -> Result<Self, Fault> {
+    pub fn neg(self, b: &mut Budget) -> Result<Self, Fault> {
         match self {
+            Self::Angle(a) => Ok(Self::Angle(Box::new(a.neg(b)?))),
             Self::Log(p) => Ok(Self::Log(Box::new(p.neg()))),
             Self::Complex(z) => Ok(Self::from_complex(z.neg())),
             Self::Multivariate(p) => Ok(Self::Multivariate(p.neg())),
@@ -188,10 +209,13 @@ impl Term {
             self
         };
         match base {
-            Self::Log(_) if n == 0 => Ok(Self::Polynomial(Poly::constant(
+            Self::Log(_) | Self::Angle(_) if n == 0 => Ok(Self::Polynomial(Poly::constant(
                 crate::algebra::checked(Q::one(), b)?,
             ))),
-            Self::Log(_) if n == 1 => Ok(base),
+            Self::Log(_) | Self::Angle(_) if n == 1 => Ok(base),
+            Self::Angle(_) => Err(Fault::unsupported(
+                "this operation requires an explicit angle identity",
+            )),
             Self::Log(_) => Err(Fault::unsupported(
                 "nonlinear powers of logarithms are unsupported",
             )),
