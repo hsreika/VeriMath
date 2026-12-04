@@ -53,4 +53,35 @@ impl Fields {
             .iter()
             .position(|f| f.name == name || f.tex == Some(name))
     }
+
+    fn first_value<'a>(&self, text: &'a str) -> Option<&'a str> {
+        let text = text.trim_start();
+        let text = text
+            .strip_prefix(r"\(")
+            .or_else(|| text.strip_prefix(r"\["))
+            .or_else(|| text.strip_prefix("$$"))
+            .or_else(|| text.strip_prefix('$'))
+            .unwrap_or(text);
+        let (name, value) = text.split_once('=')?;
+        self.lookup(name.trim()).map(|_| value.trim_start())
+    }
+
+    pub fn starts_boxed_field(&self, text: &str) -> bool {
+        self.first_value(text)
+            .is_some_and(|v| v.starts_with(r"\boxed{"))
+    }
+
+    pub fn looks_like_record(&self, line: &str) -> bool {
+        self.first_value(line).is_some_and(|value| {
+            self.len() == 1
+                || value.split([',', ';']).skip(1).any(|field| {
+                    self.first_value(field.trim_start().strip_prefix("and ").unwrap_or(field))
+                        .is_some()
+                })
+                || value
+                    .split(" and ")
+                    .skip(1)
+                    .any(|field| self.first_value(field).is_some())
+        })
+    }
 }

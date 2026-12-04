@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Grade complete records of named scalar values in any field order. Declare the expected fields in Rust, Python, JavaScript, the CLI or the development playground. [Examples and focused benchmark](benchmarks/assignments.md)
+- Grade complete records of named scalar values in any field order. Declare the expected fields in Rust, Python, JavaScript, the CLI or the development playground. Each field may carry its own boxed value in an explicitly named final answer. [Examples and focused benchmark](benchmarks/assignments.md)
 - Declare a single Greek letter as the real variable in a question. Unicode and TeX operands share the declaration and report counterexamples in that variable. [Development examples and checks](benchmarks/greek-variables.md)
 - Grade exact sine, cosine and tangent at 15-degree intervals on the v0.2 development branch. A boxed argument following a plain function name now goes to review. [Examples and measured scope](benchmarks/trig.md)
 - Accept a braced fractional coefficient before a square root on the same line. [Development replay and exact checks](benchmarks/radicals.md#fractional-coefficients-on-square-roots)

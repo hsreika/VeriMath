@@ -17,6 +17,11 @@ def test_permutations_and_perturbed_values(values):
         for delta in (0, Fraction(1, 101)):
             text = ";".join(f"{fields[i]}={values[i] + (delta if i == 1 else 0)}" for i in order)
             assert ref.verify(text).equivalent is (delta == 0)
+            boxed = " and ".join(
+                rf"\({fields[i]}=\boxed{{{values[i] + (delta if i == 1 else 0)}}}\)"
+                for i in order
+            )
+            assert ref.verify(boxed).equivalent is (delta == 0)
 
 
 def test_schema_identity_and_invalid_references():
@@ -58,3 +63,23 @@ def test_reward_callbacks_keep_missing_fields_ungraded():
     keys = ["a=1,b=2"] * 3
     assert make_reward(assignments="a,b")(completions=texts, ground_truth=keys) == [1.0, 0.0, None]
     assert make_reward_from_columns()(completions=texts, ground_truth=keys, assignments=["a,b"]*3) == [1.0, 0.0, None]
+
+
+def test_boxed_fields_keep_extraction_and_budget_boundaries():
+    text = r"Final answer: \(\alpha=\boxed{1}\) and \(b=\boxed{2}\)."
+    key = "α=1,b=2"
+    for extraction in ("completion", "final_line"):
+        grader = Verifier(assignments="α,b", extraction=extraction)
+        assert grader.verify(key, text).equivalent is True
+        for prior in (r"We tried \boxed{3}.", "The values are α=0,b=3.", "α=3,b=0.",
+                      "Suppose this.", "Possible answers include the following.", "Do not submit this."):
+            assert grader.verify(key, prior + "\n" + text).equivalent is None
+        assert grader.verify(key, "<think>" + text).equivalent is None
+        assert grader.verify(key, "~~~\n" + text).equivalent is None
+    limited = Verifier(assignments="α,b", completion=True, tokens=8)
+    submission = "<think>解答。</think>\nFinal: α=" + r"\boxed{1}, b=\boxed{2}."
+    result = limited.verify(key, submission)
+    assert (result.status, result.side, result.offset) == (
+        "resource_limit_exceeded", "actual", submission.encode().index(b"b=") + 1)
+    assert limited.verify(key, key).equivalent is True
+    assert Verifier(completion=True).verify("2", text).equivalent is None

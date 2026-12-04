@@ -28,6 +28,12 @@ const TEX_INFIX: &[(&str, Kind<'static>)] = &[
 enum Kind<'a> {
     Number(&'a str),
     Field(usize),
+    FieldBox,
+    And,
+    InlineOpen,
+    InlineClose,
+    DollarOpen,
+    DollarClose,
     DegreeNumber(&'a str),
     Trig(Function),
     Variable(char),
@@ -96,6 +102,7 @@ fn lex<'a>(
     });
     let greek = variable.and_then(crate::variable::greek);
     let mut tokens: Vec<Token<'a>> = Vec::new();
+    let mut dollar_open = false;
     while !s.is_empty() {
         let trimmed = s.trim_start();
         offset += s.len() - trimmed.len();
@@ -109,10 +116,16 @@ fn lex<'a>(
         b.charge(1)?;
         let bytes = s.as_bytes();
         let (kind, len) = match bytes[0] {
+            b'\\' if fields.is_some() && s.starts_with(r"\(") => (InlineOpen, 2),
+            b'\\' if fields.is_some() && s.starts_with(r"\)") => (InlineClose, 2),
+            b'$' if fields.is_some() => {
+                dollar_open = !dollar_open;
+                (if dollar_open { DollarOpen } else { DollarClose }, 1)
+            }
             _ if fields.is_some()
                 && matches!(
                     tokens.last().map(|t| t.kind),
-                    None | Some(Comma | Semicolon)
+                    None | Some(Comma | Semicolon | And | InlineOpen | DollarOpen)
                 ) =>
             {
                 let c = s.chars().next().expect("nonempty input");
@@ -135,10 +148,17 @@ fn lex<'a>(
                     offset += len;
                     continue;
                 }
-                let index = fields.and_then(|f| f.lookup(name)).ok_or_else(|| {
-                    Fault::unsupported("expected a declared assignment field").at(offset)
-                })?;
-                (Field(index), len)
+                if name == "and"
+                    && tokens.last().is_some_and(|t| t.kind == Comma)
+                    && !s[len..].trim_start().starts_with('=')
+                {
+                    (And, len)
+                } else {
+                    let index = fields.and_then(|f| f.lookup(name)).ok_or_else(|| {
+                        Fault::unsupported("expected a declared assignment field").at(offset)
+                    })?;
+                    (Field(index), len)
+                }
             }
             b'0'..=b'9' | b'.' => {
                 let whole = bytes.iter().take_while(|c| c.is_ascii_digit()).count();
@@ -207,6 +227,8 @@ fn lex<'a>(
                         "in" => In,
                         "inf" | r"\infty" => Infinity,
                         "abs" => Abs,
+                        r"\boxed" if fields.is_some() && s[len..].starts_with('{') => FieldBox,
+                        "and" if fields.is_some() => And,
                         "sin" | r"\sin" => Trig(Function::Sin),
                         "cos" | r"\cos" => Trig(Function::Cos),
                         "tan" | r"\tan" => Trig(Function::Tan),
@@ -593,7 +615,15 @@ impl<'a> Parser<'a, '_, '_> {
 
     fn assignments(&mut self, fields: &crate::assignments::Fields) -> Result<Value, Fault> {
         let mut values: Vec<Option<Constant>> = (0..fields.len()).map(|_| None).collect();
+        let mut boxed_record = None;
         loop {
+            let close = if self.take(Kind::InlineOpen) {
+                Some(Kind::InlineClose)
+            } else if self.take(Kind::DollarOpen) {
+                Some(Kind::DollarClose)
+            } else {
+                None
+            };
             let start = self.offset();
             let Kind::Field(index) = self.peek() else {
                 return Err(Fault::parse("expected an assignment field").at(start));
@@ -611,12 +641,26 @@ impl<'a> Parser<'a, '_, '_> {
                 "expected '=' after the assignment field",
             )?;
             let value_start = self.offset();
-            values[index] = Some(
-                self.sum(0)?
-                    .into_constant()
-                    .map_err(|e| e.at(value_start))?,
-            );
-            if !(self.take(Kind::Comma) || self.take(Kind::Semicolon)) {
+            let boxed = self.take(Kind::FieldBox);
+            if *boxed_record.get_or_insert(boxed) != boxed || (close.is_some() && !boxed) {
+                return Err(
+                    Fault::unsupported("box the complete value of every named field")
+                        .at(value_start),
+                );
+            }
+            let value = if boxed { self.group(0)? } else { self.sum(0)? };
+            values[index] = Some(value.into_constant().map_err(|e| e.at(value_start))?);
+            if let Some(end) = close {
+                self.require(
+                    end,
+                    "expected matching math delimiter around the assignment",
+                )?;
+            }
+            if self.take(Kind::Comma) {
+                if boxed {
+                    self.take(Kind::And);
+                }
+            } else if !(self.take(Kind::Semicolon) || (boxed && self.take(Kind::And))) {
                 break;
             }
         }

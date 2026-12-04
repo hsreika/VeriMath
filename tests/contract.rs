@@ -169,6 +169,27 @@ fn named_fields_are_required_on_both_operands() {
 }
 
 #[test]
+fn boxed_fields_consume_the_entire_named_record() {
+    let grader = Verifier::with_assignments(Config::default(), "x,and").unwrap();
+    let key = grader.prepare("and=1/2,x=3").unwrap();
+    for value in [
+        r"x=3,and=1/2",
+        r"$x=\boxed{3}$ and $and=\boxed{\frac{1}{2}}$",
+    ] {
+        assert_eq!(key.verify(value).equivalent(), Some(true));
+    }
+    for value in [
+        r"x=\boxed{3}*2,and=\boxed{1/2}",
+        r"x=\boxed{3},and=1/2",
+        r"x=\boxed{3},z=\boxed{1/2}",
+        r"x=\boxed{3},and=\boxed{1/2},",
+        r"x=\boxed{3},and=\boxed{1/2} or x=2",
+    ] {
+        assert_eq!(key.verify(value).equivalent(), None, "{value}");
+    }
+}
+
+#[test]
 fn greek_commands_respect_declared_symbol_and_rubric() {
     for (symbol, command, different) in [
         ('θ', r"\theta", r"\vartheta"),
