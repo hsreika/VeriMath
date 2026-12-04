@@ -20,6 +20,12 @@ The reader extracted the stored label and terminal submission independently for 
 | 78044a7b15104ee2 | The period is $1,3,2,-1,-3,-2$ with sum zero. Index 100 is the fourth term after 16 full periods, giving $a_{100}=-1$ and $S_{100}=5$. | A |
 | 3f8cb565759b65f3 | For equation $j$, the larger root is $(1+\sqrt{9-0.4/j})/2$, strictly increasing for $j=1,2,3$. | A |
 
+## When the reasoning evaluates several options
+
+On this branch, 105 remaining development abstentions across 97 prompts contain standalone judgments for every declared option, with one affirmed label matching the terminal box. Another 142 generations affirm several labels. In 14 generations the one affirmed label differs from the box. A judgment about a proposition's truth can differ from the submitted answer to a question that asks for the false proposition. These counts identify candidates for future work and contribute zero release decisions. [Screen, question counts, locators and binary hash](choice-table-screen.json) · [Classifier](choice_table_screen.py)
+
+For example, c1752da2e18f4536 asks which statement about $f(x)=\\tfrac12\\sin(2x-\\pi/3)$ is **incorrect**. The response affirms B and submits A. B describes a symmetry axis through a minimum at $x=-\\pi/12$. A proposes a symmetry center at $(-\\pi/6,0)$, but $f(-\\pi/6)=-\\sqrt3/4$, so the point is off the graph. The source question explains why the two letters differ. In contrast, 25b811a915cad2 explicitly asks for the correct operation. Options A, B and C violate addition, squaring and multiplication rules for monomials. Option D uses $a^6/a^3=a^3$ wherever the quotient is defined.
+
 ## Timing and reproduction
 
 On 32 short labelled submissions with shuffled arithmetic options, the new grader correctly accepted 16 and rejected 16. The previous development build and Math-Verify 0.9.0 with string extraction both abstained on all 32. The new grader's median was 2.2 µs and its p95 was 2.3 µs. [Focused measurements](statement-choices-timing.json) · [Benchmark driver](choice_conclusion_timing.py)
@@ -34,5 +40,6 @@ python -m pytest -q tests/test_choice_sentences.py
 OLD_PYTHON benchmarks/choice_conclusions.py DATA --statement-screen --output headings.json
 python benchmarks/choice_conclusions.py DATA --previous-python OLD_PYTHON --review LOCAL_CHANGES.jsonl --output development.json
 python benchmarks/choice_conclusion_timing.py --framing statement --previous-python OLD_PYTHON --output focused.json
+python benchmarks/choice_table_screen.py DATA --output table-screen.json
 python benchmarks/choice_context_timing.py DATA --previous-python OLD_PYTHON --output context.json
 ~~~
