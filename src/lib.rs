@@ -192,6 +192,7 @@ impl Default for Config {
 #[derive(Debug, PartialEq, Eq)]
 enum Value {
     Scalar(Poly),
+    Definition(char, Poly),
     Log(Box<logarithm::Logarithm>),
     Angle(Box<trig::Angle>),
     Periodic(periodic::Periodic),
@@ -561,6 +562,28 @@ fn compare(a: &Value, b: &Value, domain: &Domain, budget: &mut Budget) -> Verdic
         (Value::Log(_), Value::Scalar(_)) | (Value::Scalar(_), Value::Log(_)) => Verdict::new(
             Status::NotEquivalent,
             "a nonrational logarithmic value differs from a rational polynomial",
+        ),
+        (Value::Definition(f, p), Value::Definition(g, q)) if f == g => {
+            if p == q {
+                Verdict::new(
+                    Status::Equivalent,
+                    "identical polynomial rules for the same function",
+                )
+            } else if p.0.get(1..).unwrap_or_default() == q.0.get(1..).unwrap_or_default() {
+                Verdict::new(
+                    Status::NotEquivalent,
+                    "function values differ by a nonzero constant at every input",
+                )
+            } else {
+                Verdict::new(
+                    Status::Inconclusive,
+                    "different polynomial rules may agree on the question's input domain",
+                )
+            }
+        }
+        (Value::Definition(..), _) | (_, Value::Definition(..)) => Verdict::new(
+            Status::Inconclusive,
+            "expected polynomial definitions of the same named function",
         ),
         (Value::Multivariate(p), Value::Multivariate(q)) => {
             if p == q {
@@ -1111,7 +1134,7 @@ impl Prepared {
             Value::Choice(_) | Value::Rational(_) => 1,
             Value::Ratio(parts) => parts.len(),
             Value::Quantity { magnitude, .. } => magnitude.size(),
-            Value::Scalar(p) => p.0.len(),
+            Value::Scalar(p) | Value::Definition(_, p) => p.0.len(),
             Value::Log(p) => p.size(),
             Value::Angle(a) => a.size(),
             Value::Periodic(p) => p.size(),

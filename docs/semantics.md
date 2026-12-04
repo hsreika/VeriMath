@@ -88,6 +88,10 @@ Select `extraction="gsm8k"` for GSM8K records. The final nonempty line of a subm
 
 Working before the marker may contain intermediate numbers. An earlier marker line of either spelling makes the record ambiguous. A missing marker or an unfinished code fence abstains. An optional closed leading reasoning block is skipped on submissions. A fraction, unit suffix, expression or trailing explanation in the numeric field fails parsing. Input size and numeric limits apply to the complete original record and parsed numeral respectively. Source offsets refer to the original UTF-8 bytes, including group separators. [GSM8K evaluation](../benchmarks/gsm8k.md)
 
+## Polynomial function definitions
+
+Automatic grading on the development branch compares explicit single-argument polynomial rules for the same named function. For example, `f(x)=(x-1)^2` equals `f(t)=t^2-2t+1`. A constant nonzero difference separates two rules for every possible input. Other differences can depend on the question's domain and go to review. Submit a standalone rule or use a supported final-answer heading. [Grammar, extraction and examples](../benchmarks/polynomial-definitions.md)
+
 ## Resource limits
 
 Each reference preparation and each candidate evaluation has an independent work counter and cooperative deadline. Input scans, token/node processing and coefficient operations consume work. Size caps bound the work between checks, including individual rational operations. A reduced coefficient may reach the configured bit cap. A single arithmetic step can temporarily require products or a sum of products of two bounded operands. The input, degree, coefficient count and nesting have implementation ceilings even when user-configured limits are higher. Callers requiring a hard wall-clock limit must supervise a process. Time and cancellation are operational outcomes.

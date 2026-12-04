@@ -1,6 +1,5 @@
 """Audit automatic finite-set comparisons on the complete pinned development partition."""
 import argparse
-from collections import Counter
 from fractions import Fraction
 from hashlib import sha256
 import json
@@ -11,12 +10,10 @@ import sys
 
 import sympy as sp
 
-from choice_conclusions import graded_rows, partitions
+from development_delta import compare_development
 from functions_milestone_review import scalar
-from openr1_compare import DECISIONS, HERE, digest
-from openr1_full import question_id
+from openr1_compare import HERE
 from radicals import final_box
-from verimath import _native
 
 
 def timings(previous_python):
@@ -98,41 +95,7 @@ def main():
         return
     if not args.review:
         p.error("provide a local --review file for the development comparison")
-    revision, paths, dev = partitions(args.directory)
-    previous = json.loads(subprocess.check_output(
-        [args.previous_python, HERE / "choice_conclusions.py", args.directory, "--worker"], timeout=600))
-    old_counts, new_counts, transitions = Counter(), Counter(), Counter()
-    with args.review.open("w", encoding="utf-8") as out:
-        for (shard, row, gen, text, _, _, new), old in zip(graded_rows(paths, dev), previous["statuses"], strict=True):
-            old_counts[old] += 1
-            new_counts[new] += 1
-            if old != new:
-                transitions[f"{old} -> {new}"] += 1
-                if old in DECISIONS or new in DECISIONS:
-                    out.write(json.dumps(dict(shard=shard, question_sha256=question_id(row["problem"]).hex(),
-                        generation=gen, before=old, after=new, expected=row["answer"], actual=text,
-                        problem=row["problem"])) + "\n")
-    if old_counts.total() != 440433:
-        raise ValueError("development partition size changed")
-    checked = Counter()
-    fingerprint = sha256()
-    with args.review.open(encoding="utf-8") as review:
-        for line in review:
-            e = json.loads(line)
-            if e["before"] in DECISIONS or e["after"] not in DECISIONS:
-                raise ValueError("previous decision changed")
-            try:
-                audit(e)
-            except (ValueError, TypeError) as error:
-                raise ValueError(f"review {e['shard']}/{e['question_sha256']}/{e['generation']}") from error
-            checked[e["after"]] += 1
-            fingerprint.update(line.encode())
-    report = dict(dataset_revision=revision, partition="development", count=old_counts.total(),
-                  previous_native_sha256=previous["native"], candidate_native_sha256=digest(_native.__file__),
-                  before=old_counts, after=new_counts, transitions=transitions, independently_checked=checked,
-                  changed_records_sha256=fingerprint.hexdigest())
-    args.output.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
-    print(checked, old_counts.total())
+    compare_development(args.directory, args.previous_python, args.review, args.output, audit)
 
 
 if __name__ == "__main__":

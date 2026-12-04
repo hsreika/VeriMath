@@ -397,6 +397,34 @@ fn pos(input: &str, slice: &str) -> usize {
     slice.as_ptr() as usize - input.as_ptr() as usize
 }
 
+/// A function rule can be one branch, an example or an intermediate definition.
+/// Only accept a whole visible answer with an unconditional result heading.
+pub(crate) fn check_definition(input: &str, answer: &str, domain: &Domain) -> Result<(), Fault> {
+    let visible = without_reasoning(input)?;
+    let mut heading = visible[..pos(visible, answer)].trim();
+    for wrapper in [r"\boxed{", r"\(", r"\[", "$$", "$"] {
+        if let Some(rest) = heading.strip_suffix(wrapper) {
+            heading = rest.trim_end();
+        }
+    }
+    let heading = without_connector(heading).trim();
+    if heading.is_empty() || declaration(heading, domain) == Some("") {
+        return Ok(());
+    }
+    let label = heading.trim_end_matches(':').trim_end();
+    if [
+        "the function is",
+        "the polynomial is",
+        "the only solution is",
+    ]
+    .iter()
+    .any(|s| label.eq_ignore_ascii_case(s))
+    {
+        return Ok(());
+    }
+    Err(ambiguous("expected a standalone unconditional function definition").at(pos(input, answer)))
+}
+
 fn unbox<'a>(input: &str, s: &'a str) -> Result<(&'a str, &'a str), Fault> {
     let rest = s
         .strip_prefix(r"\boxed{")

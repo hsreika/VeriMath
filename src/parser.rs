@@ -1,4 +1,5 @@
 mod collection;
+mod definition;
 mod logarithm;
 pub(crate) mod periodic;
 
@@ -1568,6 +1569,15 @@ pub(crate) fn parse(
         Domain::Numeric { .. } => (None, AnswerType::Auto),
     };
     let offset = s.as_ptr() as usize - input.as_ptr() as usize;
+    if let Domain::Math(ambient, AnswerType::Auto) = domain
+        && suffix.found.is_none()
+        && let Some(signature) = definition::Signature::read(s, *ambient)
+    {
+        if mode != Extraction::Strict {
+            crate::extraction::check_definition(input, s, domain)?;
+        }
+        return signature.parse(input, budget);
+    }
     let listed_set = matches!(domain, Domain::Math(_, AnswerType::Auto))
         && (matches!(s, "∅" | r"\emptyset" | r"\varnothing")
             || s.strip_prefix(r"\left")
