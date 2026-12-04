@@ -602,6 +602,8 @@ fn boxed_completion<'a>(
         && declaration(line, domain).is_some_and(|value| choices::payload(value).is_empty());
     let inline = inline_choice(context, line, domain)
         .and_then(|(value, history)| value.is_empty().then_some(history));
+    let result_selection =
+        !choice_heading && inline.is_none() && choices::result_then_selection(prior, line, domain);
     if approximate_history.is_none()
         && !choice_heading
         && markdown_declaration(line.trim()).is_some_and(|payload| !payload.is_empty())
@@ -613,7 +615,7 @@ fn boxed_completion<'a>(
     // "The probability is" immediately before the box introduces this value.
     // A completed line or an earlier assertion in the same sentence still counts.
     let history = approximate_history.or(inline).unwrap_or_else(|| {
-        if choice_heading || boxed_subject(line) {
+        if choice_heading || result_selection || boxed_subject(line) {
             prior
         } else {
             context
@@ -622,7 +624,7 @@ fn boxed_completion<'a>(
     check_answer_history(history, domain, box_offset)?;
     if matches!(domain, Domain::Choices(_))
         && inline.is_none()
-        && !(line.trim().is_empty() || choice_heading)
+        && !(line.trim().is_empty() || choice_heading || result_selection)
     {
         return Err(
             ambiguous("expected a single final choice on its own answer line").at(box_offset),

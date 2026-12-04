@@ -122,6 +122,8 @@ Collection entries use commas. A tuple permits a trailing comma. Braces distingu
 
 On the development branch, `{x in {-2,-1,0,1,2} | x^2=4}` and `{-2,2}` produce the same finite set. Parenthesize mixed operations, for example `({1,2} ∪ {3}) ∖ {2}`. The input limit of 64 listed entries applies across the whole expression. [Syntax, predicate domains and focused benchmarks](../benchmarks/finite-set-operations.md)
 
+On the development branch, a declared choice may also follow a calculation with an explicit selection clause, such as `The sum is 4, which corresponds to option \\boxed{B}.` The choice alphabet comes from the question. [Extraction limits and examples](../benchmarks/choice-conclusions.md)
+
 ### Finite sets of ordered solutions
 
 On the v0.2 development branch, use `answer_type="tuple_set"` when the question asks for **every** coordinate solution. For example, `{(1,2),(3,4)}` equals `(3,4), (1,2), (1,2)`. Swapping the coordinates of a member or omitting a member changes the set. The empty set `{}` differs from `{()}`, which contains the empty tuple. Use `(v,)` for one coordinate.

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Recognize an explicit boxed option after a reported calculation in multiple-choice completions. [Development replay and benchmark](benchmarks/choice-conclusions.md) · [v0.2.0 release milestone](benchmarks/v0.2.0.md)
+
 - Grade complete finite sets of ordered coordinate solutions with the question-supplied `tuple_set` rule. [Examples, focused measurements and terminal recording](benchmarks/tuple-sets.md)
 
 - Compare explicitly marked degree and radian measures without a question-specific rubric. A missing angle unit or a box used as the operand of a complement or supplement goes to review. [Examples, development replay and timings](benchmarks/marked-angles.md)

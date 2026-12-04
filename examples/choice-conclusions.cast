@@ -1,0 +1,7 @@
+{"version": 2, "width": 131, "height": 18, "timestamp": 1796398993, "title": "Reading an explicit choice after a calculation"}
+[0, "o", "$ python -m verimath explain --completion --choices ABCD B 'The sum is 4, which corresponds to option \\boxed{B}.'\r\n"]
+[0.045, "o", "[equivalent] same option label\r\n\r\n"]
+[1.545, "o", "$ python -m verimath explain --completion --choices ABCD A 'The sum is 4, which corresponds to option \\boxed{B}.'\r\n"]
+[1.588, "o", "[not_equivalent] different option labels\r\n\r\n"]
+[3.088, "o", "$ python -m verimath explain --completion --choices ABCD B 'The value is \\boxed{B}.'\r\n"]
+[3.132, "o", "[inconclusive] expected a single final choice on its own answer line\r\n  --> actual:1:14 (byte 13)\r\n1 | The value is \\boxed{B}.\r\n  |              ^\r\n\r\n"]

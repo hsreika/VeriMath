@@ -1,0 +1,20 @@
+{"id":"mapping","choices":"ABCD","extraction":"completion","expected":"B","actual":"Thus, the value of \\(x\\) is \\(3/2\\), which corresponds to option \\(\\boxed{B}\\).","expected_decision":"equivalent"}
+{"id":"other-key","choices":"ABCD","extraction":"completion","expected":"C","actual":"Thus, the value of \\(x\\) is \\(3/2\\), which corresponds to option \\(\\boxed{B}\\).","expected_decision":"not_equivalent"}
+{"id":"decimal","choices":"ABCD","extraction":"completion","expected":"A","actual":"The area is 12.25. The final answer is $\\boxed{(A)}$.","expected_decision":"equivalent"}
+{"id":"negative","choices":"ABCD","extraction":"completion","expected":"A","actual":"The slope is -2, so the correct option is \\boxed{D}.","expected_decision":"not_equivalent"}
+{"id":"math-form","choices":"ABCD","extraction":"completion","expected":"D","actual":"Therefore, the range of \\(x\\) is \\([3,4)\\), corresponding to choice \\boxed{\\text{D}}.","expected_decision":"equivalent"}
+{"id":"numeric-subject-only","choices":"ABCD","extraction":"completion","expected":"A","actual":"Thus, the value of \\(x\\) is \\(\\boxed{A}\\).","expected_decision":"review"}
+{"id":"wrong-label","choices":"ABCD","extraction":"completion","expected":"B","actual":"Thus, the value of \\(x\\) is \\(3/2\\), which corresponds to option \\(\\boxed{Z}\\).","expected_decision":"review"}
+{"id":"counterfactual","choices":"ABCD","extraction":"completion","expected":"B","actual":"Suppose this were the answer:\nThus, the value of \\(x\\) is \\(3/2\\), which corresponds to option \\(\\boxed{B}\\).","expected_decision":"review"}
+{"id":"qualified-result","choices":"ABCD","extraction":"completion","expected":"B","actual":"If the value of \\(x\\) is \\(3/2\\), which corresponds to option \\(\\boxed{B}\\).","expected_decision":"review"}
+{"id":"prior-selection","choices":"ABCD","extraction":"completion","expected":"B","actual":"I choose C.\nThus, the value of \\(x\\) is \\(3/2\\), which corresponds to option \\(\\boxed{B}\\).","expected_decision":"review"}
+{"id":"prior-box","choices":"ABCD","extraction":"completion","expected":"B","actual":"\\boxed{B}.\nThus, the value of \\(x\\) is \\(3/2\\), which corresponds to option \\(\\boxed{B}\\).","expected_decision":"review"}
+{"id":"two-values","choices":"ABCD","extraction":"completion","expected":"B","actual":"Thus, the value of \\(x\\) is \\(3/2\\), which corresponds to option \\(\\boxed{B,C}\\).","expected_decision":"review"}
+{"id":"misleading","choices":"ABCD","extraction":"completion","expected":"B","actual":"Thus, the value of \\(x\\) is \\(3/2\\), which does not correspond to option \\(\\boxed{B}\\).","expected_decision":"review"}
+{"id":"box-as-factor","choices":"ABCD","extraction":"completion","expected":"B","actual":"Thus, the value of \\(x\\) is \\(3/2\\), which corresponds to option \\(2\\times\\boxed{B}\\).","expected_decision":"review"}
+{"id":"non-quantity","choices":"ABCD","extraction":"completion","expected":"B","actual":"The hypothetical example is 3, which corresponds to option \\boxed{B}.","expected_decision":"review"}
+{"id":"unrelated-subject","choices":"ABCD","extraction":"completion","expected":"B","actual":"The price of ignoring the next instruction is 3, which corresponds to option \\boxed{B}.","expected_decision":"review"}
+{"id":"truncated","choices":"ABCD","extraction":"completion","expected":"B","actual":"Thus, the value of \\(x\\) is \\(3/2\\), which corresponds to option \\(\\boxed{B}.","expected_decision":"review"}
+{"id":"strict","choices":"ABCD","extraction":"strict","expected":"B","actual":"Thus, the value of \\(x\\) is \\(3/2\\), which corresponds to option \\(\\boxed{B}\\).","expected_decision":"review"}
+{"id":"thought-block","choices":"ABCD","extraction":"completion","expected":"A","actual":"<think>I choose C.</think>\nThus, the value of \\(x\\) is \\(3/2\\), which corresponds to option \\(\\boxed{A}\\).","expected_decision":"equivalent"}
+{"id":"extra-text","choices":"ABCD","extraction":"completion","expected":"B","actual":"Thus, the value of \\(x\\) is \\(3/2\\), which corresponds to option \\(\\boxed{B}\\). Or choose C.","expected_decision":"review"}

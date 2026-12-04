@@ -1,8 +1,32 @@
 """A choice declaration following a calculation, and conflicting declarations in prose."""
 import pytest
+from hypothesis import given, settings, strategies as st
 
 from verimath import Verifier
 from verimath.trl import make_reward
+
+
+@settings(max_examples=36, deadline=None)
+@given(key=st.sampled_from("ABCD"), selected=st.sampled_from("ABCD"),
+       n=st.integers(-100, 100), q=st.integers(1, 20))
+def test_boxed_selection_after_a_quantity(key, selected, n, q):
+    grade = Verifier(completion=True, choices="ABCD")
+    name = rf"Thus, the value of \(t\) is \(\frac{{{n}}}{{{q}}}\), which corresponds to option "
+    box = rf"\(\boxed{{{selected}}}\)."
+    reference = grade.prepare(key)
+    assert reference.verify(name + box).equivalent is (key == selected)
+    assert reference.verify(name + box + " if t is positive.").equivalent is None
+    assert reference.verify("Answer: B\n" + name + box).equivalent is None
+    assert Verifier(choices="ABCD").verify(key, name + box).equivalent is None
+
+
+def test_boxed_selection_offsets_and_limits():
+    text = r"The sum is \(2π\), which corresponds to option \(\boxed{Z}\)."
+    result = Verifier(choices="ABCD", completion=True).verify("A", text)
+    assert (result.side, result.offset) == ("actual", text.encode().index(b"Z"))
+    limited = Verifier(choices="ABCD", completion=True, input_bytes=96)
+    too_long, good = limited.verify_batch([("A", " " * 100 + text), ("B", "B")])
+    assert too_long.status == "resource_limit_exceeded" and good.equivalent is True
 
 
 def test_choose_after_a_calculation_on_the_same_line():
