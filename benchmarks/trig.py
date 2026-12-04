@@ -71,8 +71,9 @@ def comparator(engine):
     raise ValueError(engine)
 
 
-def worker(engine, rows, rounds):
-    grade = comparator(engine)
+def worker(engine, rows, rounds, grade=None):
+    if grade is None:
+        grade = comparator(engine)
     times, sweeps = [], []
     counts = None
     for trial in range(rounds + 1):

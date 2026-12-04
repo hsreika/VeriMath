@@ -10,6 +10,7 @@ mod constant;
 mod diagnostic;
 mod extraction;
 mod parser;
+mod rational_function;
 mod relation;
 mod term;
 mod tolerance;
@@ -187,6 +188,7 @@ impl Default for Config {
 #[derive(Debug, PartialEq, Eq)]
 enum Value {
     Scalar(Poly),
+    Function(Box<rational_function::RationalFunction>),
     Rational(algebra::Q),
     Quantity {
         magnitude: tolerance::Magnitude,
@@ -251,6 +253,7 @@ pub struct Rubric<'a> {
 #[derive(Clone, PartialEq, Eq)]
 enum Domain {
     Math(char, AnswerType),
+    RationalFunction(char),
     Assignments(Arc<assignments::Fields>),
     Choices(u32),
     Numeric {
@@ -264,9 +267,9 @@ enum Domain {
 impl Domain {
     const DEFAULT: Self = Self::Math('x', AnswerType::Auto);
 
-    fn math(letter: char, answer_type: AnswerType) -> Result<Self, &'static str> {
+    fn validate_variable(letter: char) -> Result<char, &'static str> {
         if letter.is_ascii_lowercase() || variable::greek(letter).is_some() {
-            Ok(Self::Math(letter, answer_type))
+            Ok(letter)
         } else {
             Err(
                 "variable must be a lowercase ASCII letter or a supported Greek letter; pi is reserved",
@@ -347,14 +350,23 @@ impl Domain {
         }
         let (letter, format) = match self {
             Self::Math(letter, format) => (*letter, *format),
+            Self::RationalFunction(letter) => (*letter, AnswerType::Auto),
             Self::Choices(_) | Self::Numeric { .. } | Self::Assignments(_) => {
                 ('x', AnswerType::Auto)
             }
         };
-        Self::math(
-            variable.unwrap_or(letter),
-            answer_type.map(str::parse).transpose()?.unwrap_or(format),
-        )
+        let letter = Self::validate_variable(variable.unwrap_or(letter))?;
+        if answer_type == Some("rational_function")
+            || (answer_type.is_none() && matches!(self, Self::RationalFunction(_)))
+        {
+            return Ok(Self::RationalFunction(letter));
+        }
+        let format = answer_type
+            .map(str::parse)
+            .transpose()
+            .map_err(|_| "answer_type must be auto, count, interval, mixed_number, ratio, rational_function, tuple or set")?
+            .unwrap_or(format);
+        Ok(Self::Math(letter, format))
     }
 
     fn numeric(
@@ -433,6 +445,13 @@ impl Domain {
 
 fn compare(a: &Value, b: &Value, domain: &Domain, budget: &mut Budget) -> Verdict {
     match (a, b) {
+        (Value::Function(p), Value::Function(q)) => {
+            let Domain::RationalFunction(variable) = domain else {
+                unreachable!()
+            };
+            p.compare(q, *variable, budget)
+                .unwrap_or_else(|fault| fault.on("comparison"))
+        }
         (
             Value::Quantity { magnitude: p, .. },
             Value::Quantity {
@@ -633,7 +652,10 @@ impl Verifier {
         variable: char,
         answer_type: AnswerType,
     ) -> Result<Self, &'static str> {
-        Self::build(config, Domain::math(variable, answer_type)?)
+        Self::build(
+            config,
+            Domain::Math(Domain::validate_variable(variable)?, answer_type),
+        )
     }
 
     /// Accept supported real constants whose absolute difference is at most the
@@ -942,6 +964,7 @@ impl Prepared {
             Value::Ratio(parts) => parts.len(),
             Value::Quantity { magnitude, .. } => magnitude.size(),
             Value::Scalar(p) => p.0.len(),
+            Value::Function(f) => f.size(),
             Value::Predicate(s) => s.size(),
             Value::Tuple(v) | Value::Assignments(v) => v.iter().map(|r| 1 + r.0.len()).sum(),
             Value::Set(v) => v.iter().map(|r| 1 + r.0.len()).sum(),

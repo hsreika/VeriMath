@@ -462,3 +462,20 @@ fn serde_preserves_verdict_and_membership_fields() {
         serde_json::json!({"variable":"x", "value":"2", "in_expected":false, "in_actual":true})
     );
 }
+
+#[test]
+fn rational_function_rubric_preserves_excluded_inputs() {
+    let rubric = verimath::Rubric {
+        answer_type: Some("rational_function"),
+        variable: Some('t'),
+        ..Default::default()
+    };
+    let grade = Verifier::with_rubric(Config::default(), rubric).unwrap();
+    let partial_one = grade.prepare("t/t").unwrap();
+    assert_eq!(partial_one.verify("(1/t)^0").equivalent(), Some(true));
+    let result = partial_one.verify("1");
+    assert_eq!(result.status, Status::NotEquivalent);
+    assert_eq!(result.witness, Some("t = 0"));
+    assert_eq!(grade.verify("1", "1/(t-t)").equivalent(), None);
+    assert_eq!(Verifier::default().verify("x/x", "1").equivalent(), None);
+}

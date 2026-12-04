@@ -1,0 +1,8 @@
+{"id":"cancel-hole","answer_type":"rational_function","expected":"(x^2-1)/(x-1)","actual":"x+1","expected_decision":"not_equivalent","reason":"Only the original excludes 1."}
+{"id":"same-hole","answer_type":"rational_function","expected":"(x^2-4*x)/(x^2-8*x+16)","actual":"x/(x-4)","expected_decision":"equivalent","reason":"Both formulas exclude 4."}
+{"id":"no-real-pole","answer_type":"rational_function","expected":"(x^4+x^2+1)/(x^4+x^2+1)","actual":"1","expected_decision":"equivalent","reason":"The denominator is positive for all real x."}
+{"id":"irrational-holes","answer_type":"rational_function","expected":"(x^2-2)/(x^2-2)","actual":"1","expected_decision":"not_equivalent","reason":"The denominator vanishes at both square roots of 2."}
+{"id":"nested-reciprocal","answer_type":"rational_function","expected":"1/(1/x)","actual":"x","expected_decision":"not_equivalent","reason":"Evaluating the inner reciprocal requires a nonzero input."}
+{"id":"lost-factor","answer_type":"rational_function","expected":"(1-2/(x-1))*((x^2-x)/(x^2-6*x+9))","actual":"x/(x-3)","expected_decision":"not_equivalent","reason":"The original also excludes 1."}
+{"id":"undefined-division","answer_type":"rational_function","expected":"1","actual":"(1/(x-x))^0","expected_decision":"review","reason":"The base is undefined everywhere."}
+{"id":"greek-function","answer_type":"rational_function","expected":"θ/θ","actual":"Final: \\boxed{\\frac{\\theta^2}{\\theta^2}}.","expected_decision":"equivalent","reason":"Both reduce to 1 wherever theta is nonzero.","variable":"θ","extraction":"completion"}

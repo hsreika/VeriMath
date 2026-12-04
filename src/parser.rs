@@ -342,6 +342,7 @@ fn starts_angle_literal(tokens: &[Token]) -> bool {
 
 struct Parser<'a, 'b, 'c> {
     input: &'a str,
+    rational_functions: bool,
     tokens: Vec<Token<'a>>,
     cursor: usize,
     budget: &'b mut Budget<'c>,
@@ -370,6 +371,15 @@ impl<'a> Parser<'a, '_, '_> {
     }
 
     fn answer(&mut self, answer_type: AnswerType) -> Result<Value, Fault> {
+        if self.rational_functions {
+            let start = self.offset();
+            let expression = self.sum(0)?;
+            self.end()?;
+            return expression
+                .into_function()
+                .map(Value::Function)
+                .map_err(|e| e.at(start));
+        }
         if answer_type == AnswerType::Count {
             let start = self.offset();
             let value = self.sum(0)?.constant().map_err(|e| e.at(start))?;
@@ -1065,7 +1075,12 @@ impl<'a> Parser<'a, '_, '_> {
             }
             Kind::Variable(_) => {
                 self.cursor += 1;
-                Term::Polynomial(Poly::variable(self.budget).map_err(|e| e.at(offset))?)
+                let term = Term::Polynomial(Poly::variable(self.budget).map_err(|e| e.at(offset))?);
+                if self.rational_functions {
+                    Term::Function(term.into_function()?)
+                } else {
+                    term
+                }
             }
             Kind::LParen | Kind::LeftSize if self.opens_parenthesis() => {
                 let sized = self.take(Kind::LeftSize);
@@ -1295,6 +1310,7 @@ pub(crate) fn parse(
     let (variable, answer_type) = match domain {
         Domain::Choices(labels) => return choice::parse(input, s, *labels, budget),
         Domain::Math(variable, answer_type) => (Some(*variable), *answer_type),
+        Domain::RationalFunction(variable) => (Some(*variable), AnswerType::Auto),
         Domain::Assignments(_) => (None, AnswerType::Auto),
         Domain::Numeric {
             mixed_numbers: true,
@@ -1316,6 +1332,7 @@ pub(crate) fn parse(
     }
     let mut parser = Parser {
         input,
+        rational_functions: matches!(domain, Domain::RationalFunction(_)),
         tokens,
         cursor: 0,
         budget,

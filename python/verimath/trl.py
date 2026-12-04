@@ -115,7 +115,7 @@ def _fixed_scores(verifier: Verifier, on_ungraded: Callable[[Result], Score],
 def make_reward(on_ungraded: Callable[[Result], Score] = default_ungraded, *,
                 variable: str | None = None, choices: str | None = None, assignments: str | None = None,
                 abs_tol: str | None = None, unit: str | None = None, require_unit: bool = False,
-                answer_type: Literal["auto", "count", "interval", "mixed_number", "ratio", "tuple", "set"] | None = None,
+                answer_type: Literal["auto", "count", "interval", "mixed_number", "ratio", "rational_function", "tuple", "set"] | None = None,
                 extraction: Literal["strict", "completion", "final_line", "gsm8k"] = "completion") -> RewardFunction:
     """Create a GRPO-compatible reward callback for text or assistant messages.
 

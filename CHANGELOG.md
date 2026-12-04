@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Grade rational functions in one real variable under an explicit question rubric. Cancellation preserves every excluded input. [Worked examples, benchmark and recording](benchmarks/rational-functions.md)
 - Compare exact quadratic irrational endpoints in real predicates and intervals, including affine absolute values. [Independent checks and recording](benchmarks/quadratic-boundaries.md)
 - Grade real quadratic equations and inequalities with rational coefficients and rational solution boundaries, including repeated roots and quadratics without real roots. [Examples and measured scope](benchmarks/quadratic-relations.md)
 - Grade signed real cube roots and grouped rational powers with reduced denominators 2, 3 or 4. [Examples and measured scope](benchmarks/radicals.md#signed-cube-roots-and-rational-powers)

@@ -9,6 +9,7 @@ Choose the rule from the question before reading the submitted answer. For a bar
 | What the question provides or asks for | Python entry point | Worked example |
 | --- | --- | --- |
 | Exact value or algebraic identity | `verify(expected, actual)` | [Compare two answers](#grading-one-answer) |
+| A rational function whose real domain matters (v0.2 development) | `Verifier(answer_type="rational_function")` | [Grade a cancelled denominator](../benchmarks/rational-functions.md) |
 | A stated rounding allowance | `Verifier(abs_tol="0.01")` | [Set an absolute error](#grading-with-an-absolute-tolerance) |
 | A percentage or proportion | `Verifier(unit="percent")` or `Verifier(unit="ratio")` | [Interpret bare numbers](#grading-percentages-and-ratios) |
 | A physical unit such as minutes | `Verifier(unit="min", require_unit=True)` if submissions must name the unit | [Convert quantities](#grading-physical-quantities) |

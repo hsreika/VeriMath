@@ -1,0 +1,283 @@
+use num_bigint::BigInt;
+use num_traits::{One, Signed, Zero};
+
+use crate::algebra::{Poly, Q, checked};
+use crate::term::Arithmetic;
+use crate::{Budget, Fault, Status, Verdict};
+
+fn one() -> Poly {
+    Poly::constant(Q::one())
+}
+
+impl Poly {
+    fn scaled_to_monic(self, b: &mut Budget) -> Result<Self, Fault> {
+        match self.0.last().cloned() {
+            Some(leading) if !leading.is_one() => self.div(Poly::constant(leading), b),
+            _ => Ok(self),
+        }
+    }
+
+    fn derivative(&self, b: &mut Budget) -> Result<Self, Fault> {
+        let terms = self
+            .0
+            .iter()
+            .enumerate()
+            .skip(1)
+            .map(|(i, c)| checked(c * BigInt::from(i), b))
+            .collect::<Result<_, _>>()?;
+        Ok(Poly(terms))
+    }
+
+    /// Euclidean division over Q. Inputs have already passed the degree bound.
+    fn div_rem(mut self, divisor: &Self, b: &mut Budget) -> Result<(Self, Self), Fault> {
+        let Some(leading) = divisor.0.last() else {
+            return Err(Fault::new(
+                Status::Inconclusive,
+                "division by the zero polynomial",
+            ));
+        };
+        if self.0.len() < divisor.0.len() {
+            return Ok((Poly(vec![]), self));
+        }
+        if divisor.0.len() == 1 {
+            let quotient = if leading.is_one() {
+                self
+            } else {
+                self.div(divisor.clone(), b)?
+            };
+            return Ok((quotient, Poly(vec![])));
+        }
+        let mut quotient = vec![Q::zero(); self.0.len() - divisor.0.len() + 1];
+        while self.0.len() >= divisor.0.len() {
+            let shift = self.0.len() - divisor.0.len();
+            let factor = checked(self.0.pop().expect("nonzero dividend") / leading, b)?;
+            for (c, target) in divisor.0[..divisor.0.len() - 1]
+                .iter()
+                .zip(&mut self.0[shift..])
+            {
+                let product = checked(c * &factor, b)?;
+                *target = checked(&*target - product, b)?;
+            }
+            quotient[shift] = factor;
+            while self.0.last().is_some_and(Zero::is_zero) {
+                self.0.pop();
+            }
+        }
+        Ok((Poly(quotient), self))
+    }
+
+    fn quotient(self, divisor: &Self, b: &mut Budget) -> Result<Self, Fault> {
+        let (quotient, remainder) = self.div_rem(divisor, b)?;
+        if !remainder.0.is_empty() {
+            return Err(Fault::new(
+                Status::InternalExecutionFailure,
+                "inexact polynomial quotient during normalization",
+            ));
+        }
+        Ok(quotient)
+    }
+
+    fn gcd(mut self, mut other: Self, b: &mut Budget) -> Result<Self, Fault> {
+        while !other.0.is_empty() {
+            if other.0.len() == 1 {
+                return Ok(one());
+            }
+            let (_, remainder) = self.div_rem(&other, b)?;
+            self = other;
+            other = remainder.scaled_to_monic(b)?;
+        }
+        self.scaled_to_monic(b)
+    }
+
+    fn square_free(self, b: &mut Budget) -> Result<Self, Fault> {
+        let monic = self.scaled_to_monic(b)?;
+        if monic.0.len() <= 2 {
+            return Ok(monic);
+        }
+        let repeated = monic.clone().gcd(monic.derivative(b)?, b)?;
+        monic.quotient(&repeated, b)
+    }
+
+    /// Nonzero square-free polynomial. Sturm's theorem counts distinct real
+    /// roots by the loss of sign variations from minus to plus infinity.
+    fn has_real_root(mut self, b: &mut Budget) -> Result<bool, Fault> {
+        if self.0.len() <= 1 {
+            return Ok(false);
+        }
+        if self.0.len().is_multiple_of(2) {
+            return Ok(true);
+        }
+        let mut next = self.derivative(b)?;
+        let mut variations = [0usize; 2];
+        while !next.0.is_empty() {
+            b.charge(1)?;
+            let signs = |p: &Poly| {
+                let positive = p.0.last().expect("nonzero Sturm term").is_positive();
+                [positive ^ p.0.len().is_multiple_of(2), positive]
+            };
+            for ((count, prev), following) in
+                variations.iter_mut().zip(signs(&self)).zip(signs(&next))
+            {
+                *count += usize::from(prev != following);
+            }
+            let (_, rem) = self.div_rem(&next, b)?;
+            self = next;
+            next = rem.neg();
+        }
+        Ok(variations[0] > variations[1])
+    }
+}
+
+/// A reduced formula and a monic, square-free polynomial whose real zeros
+/// are precisely the inputs excluded by the original expression.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct RationalFunction {
+    numerator: Poly,
+    denominator: Poly,
+    excluded: Poly,
+}
+
+impl RationalFunction {
+    pub fn polynomial(numerator: Poly) -> Self {
+        Self {
+            numerator,
+            denominator: one(),
+            excluded: one(),
+        }
+    }
+
+    pub fn size(&self) -> usize {
+        self.numerator.0.len() + self.denominator.0.len() + self.excluded.0.len()
+    }
+
+    pub fn neg(mut self) -> Self {
+        self.numerator = self.numerator.neg();
+        self
+    }
+
+    pub fn pow(self, n: u32, b: &mut Budget) -> Result<Self, Fault> {
+        Ok(Self {
+            numerator: self.numerator.pow(n, b)?,
+            denominator: self.denominator.pow(n, b)?,
+            excluded: self.excluded,
+        })
+    }
+
+    /// Union of the zero sets of two square-free monic polynomials.
+    fn union(p: Poly, q: Poly, b: &mut Budget) -> Result<Poly, Fault> {
+        if p.0.len() == 1 || p == q {
+            return Ok(q);
+        }
+        if q.0.len() == 1 {
+            return Ok(p);
+        }
+        let common = p.clone().gcd(q.clone(), b)?;
+        p.quotient(&common, b)?.mul(&q, b)
+    }
+
+    pub fn calculate(self, op: Arithmetic, rhs: Self, b: &mut Budget) -> Result<Self, Fault> {
+        let mut excluded = Self::union(self.excluded, rhs.excluded, b)?;
+        let (num, den) = match op {
+            Arithmetic::Add | Arithmetic::Subtract if self.denominator == rhs.denominator => (
+                self.numerator
+                    .add(&rhs.numerator, matches!(op, Arithmetic::Subtract), b)?,
+                self.denominator,
+            ),
+            Arithmetic::Add | Arithmetic::Subtract => {
+                let left = self.numerator.mul(&rhs.denominator, b)?;
+                let right = rhs.numerator.mul(&self.denominator, b)?;
+                (
+                    left.add(&right, matches!(op, Arithmetic::Subtract), b)?,
+                    self.denominator.mul(&rhs.denominator, b)?,
+                )
+            }
+            Arithmetic::Multiply => (
+                self.numerator.mul(&rhs.numerator, b)?,
+                self.denominator.mul(&rhs.denominator, b)?,
+            ),
+            Arithmetic::Divide => {
+                if rhs.numerator.0.is_empty() {
+                    return Err(Fault::new(
+                        Status::Inconclusive,
+                        "division by the zero rational function",
+                    ));
+                }
+                if rhs.numerator.0.len() > 1 {
+                    excluded = Self::union(excluded, rhs.numerator.clone().square_free(b)?, b)?;
+                }
+                (
+                    self.numerator.mul(&rhs.denominator, b)?,
+                    self.denominator.mul(&rhs.numerator, b)?,
+                )
+            }
+        };
+        if num.0.is_empty() {
+            return Ok(Self {
+                numerator: num,
+                denominator: one(),
+                excluded,
+            });
+        }
+        if den.0.len() == 1 {
+            let numerator = if den.0[0].is_one() {
+                num
+            } else {
+                num.div(den, b)?
+            };
+            return Ok(Self {
+                numerator,
+                denominator: one(),
+                excluded,
+            });
+        }
+        let common = num.clone().gcd(den.clone(), b)?;
+        let numerator = num.quotient(&common, b)?;
+        let denominator = den.quotient(&common, b)?;
+        let leading = denominator.0.last().expect("nonzero denominator").clone();
+        let numerator = if leading.is_one() {
+            numerator
+        } else {
+            numerator.div(Poly::constant(leading), b)?
+        };
+        Ok(Self {
+            numerator,
+            denominator: denominator.scaled_to_monic(b)?,
+            excluded,
+        })
+    }
+
+    pub fn compare(&self, other: &Self, variable: char, b: &mut Budget) -> Result<Verdict, Fault> {
+        b.charge(self.size().min(other.size()) as u64)?;
+        if self.numerator != other.numerator || self.denominator != other.denominator {
+            // Both domains omit only finitely many points. Different reduced
+            // formulas therefore disagree somewhere on their common domain.
+            return Ok(Verdict::new(
+                Status::NotEquivalent,
+                "rational-function values differ",
+            ));
+        }
+        if self.excluded != other.excluded {
+            if self.excluded.0[0].is_zero() != other.excluded.0[0].is_zero() {
+                let mut verdict = Verdict::new(
+                    Status::NotEquivalent,
+                    "rational-function real domains differ",
+                );
+                verdict.witness = crate::variable::at_zero(variable);
+                return Ok(verdict);
+            }
+            let common = self.excluded.clone().gcd(other.excluded.clone(), b)?;
+            for guard in [&self.excluded, &other.excluded] {
+                if guard.clone().quotient(&common, b)?.has_real_root(b)? {
+                    return Ok(Verdict::new(
+                        Status::NotEquivalent,
+                        "rational-function real domains differ",
+                    ));
+                }
+            }
+        }
+        Ok(Verdict::new(
+            Status::Equivalent,
+            "equal rational functions on identical real domains",
+        ))
+    }
+}

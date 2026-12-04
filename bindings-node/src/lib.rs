@@ -18,7 +18,7 @@ thread_local! {
 #[wasm_bindgen(typescript_custom_section)]
 const TYPES: &str = r#"
 export type Extraction = "strict" | "completion" | "final_line" | "gsm8k";
-export type AnswerType = "auto" | "count" | "interval" | "mixed_number" | "ratio" | "tuple" | "set";
+export type AnswerType = "auto" | "count" | "interval" | "mixed_number" | "ratio" | "rational_function" | "tuple" | "set";
 export type VerifierOptions = { extraction?: Extraction } & (
     | { assignments: string; choices?: never; variable?: never; answerType?: never; unit?: never; absTol?: never; requireUnit?: false }
     | { choices: string; assignments?: never; variable?: never; answerType?: never; unit?: never; absTol?: never; requireUnit?: false }

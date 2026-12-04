@@ -356,6 +356,9 @@ impl Conjunction {
     ) -> Result<(), Fault> {
         use Term::{Magnitude, Polynomial};
         match (lhs, rhs) {
+            (Term::Function(_), _) | (_, Term::Function(_)) => Err(Fault::unsupported(
+                "a rational-function answer must be an expression",
+            )),
             (Term::Constant(p), Term::Constant(q)) => {
                 let cmp = Point::from_constant(&p, b)?.cmp(&Point::from_constant(q, b)?);
                 self.left_failures += i32::from(!op.holds(cmp as i8));

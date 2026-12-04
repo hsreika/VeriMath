@@ -21,7 +21,7 @@ class _VerifierLimits(TypedDict, total=False):
 
 @scorer(metrics=[accuracy()])
 def math_answer(*, variable: str | None = None, choices: str | None = None, assignments: str | None = None,
-                answer_type: Literal["auto", "count", "interval", "mixed_number", "ratio", "tuple", "set"] | None = None,
+                answer_type: Literal["auto", "count", "interval", "mixed_number", "ratio", "rational_function", "tuple", "set"] | None = None,
                 unit: str | None = None, require_unit: bool = False, abs_tol: str | None = None,
                 extraction: Literal["strict", "completion", "final_line", "gsm8k"] = "completion",
                 **limits: Unpack[_VerifierLimits]) -> Scorer:
