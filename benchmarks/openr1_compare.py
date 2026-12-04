@@ -37,10 +37,8 @@ def worker(path):
         print(json.dumps([r.status for r in verdicts]))
 
 
-def compare(args):
-    baseline = json.loads((HERE / "openr1-v011-replay.json").read_bytes())
-    manifest = json.loads((HERE / "openr1-v010-shards.json").read_bytes())
-    paths = [args.directory / Path(e["path"]).name for e in manifest["shards"]]
+def verified_partition(directory, manifest, baseline):
+    paths = [directory / Path(e["path"]).name for e in manifest["shards"]]
     development = set()
     for i, (path, entry) in enumerate(zip(paths, manifest["shards"], strict=True)):
         if digest(path) != entry["sha256"]:
@@ -48,6 +46,13 @@ def compare(args):
         if i != 18:
             development.update(question_id(row["problem"]) for row in source(path, ["problem"]))
     assert len(development) == baseline["normalized_development_prompts"]
+    return paths, development
+
+
+def compare(args):
+    baseline = json.loads((HERE / "openr1-v011-replay.json").read_bytes())
+    manifest = json.loads((HERE / "openr1-v010-shards.json").read_bytes())
+    paths, development = verified_partition(args.directory, manifest, baseline)
     totals = defaultdict(Counter)
     transitions = defaultdict(Counter)
     with args.review.open("w", encoding="utf-8") as review:
