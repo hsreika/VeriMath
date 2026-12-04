@@ -287,7 +287,7 @@ fn may_introduce_answer(prior: &str, domain: &Domain) -> bool {
     })
 }
 
-fn qualified_intro(context: &str) -> bool {
+fn qualified_intro(context: &str, domain: &Domain) -> bool {
     // Walk backwards over the words that can introduce the boxed value.
     // A qualifier inside the question's subject (e.g. "numbers that are
     // not divisible by four") does not thereby qualify the submitted answer.
@@ -327,6 +327,7 @@ fn qualified_intro(context: &str) -> bool {
                     .is_some_and(|prior| patterns.iter().any(|p| prior.eq_ignore_ascii_case(p)));
             }
             "close" | "instead" => return true,
+            "set" if matches!(domain, Domain::Math(_, AnswerType::Set)) => {}
             "is" | "are" | "was" | "be" | "as" | "of" | "to" | "a" | "an" | "the" | "this"
             | "following" | "answer" | "option" | "number" | "value" | "result" | "choice"
             | "equal" | "equals" | "choose" | "submit" | "use" | "select" | "write" | "give"
@@ -508,6 +509,62 @@ fn complex_operator_before_box(prefix: &str) -> bool {
         })
 }
 
+fn set_operand_before_box(prefix: &str) -> bool {
+    // "The intersection of A and the set [box]" supplies an operand.
+    // In "the intersection of A and B is the set [box]", it supplies the result.
+    if prefix.ends_with(['.', ';', '!', '?']) {
+        return false;
+    }
+    let sentence = sentence_starts(prefix)
+        .next_back()
+        .map_or(prefix, |(_, tail)| tail);
+    let mut words = sentence
+        .rsplit(|c: char| !c.is_alphabetic())
+        .filter(|s| !s.is_empty());
+    let Some(last) = words.find(|w| {
+        ![
+            "a",
+            "the",
+            "this",
+            "given",
+            "finite",
+            "singleton",
+            "set",
+            "sets",
+        ]
+        .iter()
+        .any(|s| w.eq_ignore_ascii_case(s))
+    }) else {
+        return false;
+    };
+    let operator = |w: &str| {
+        [
+            "union",
+            "intersection",
+            "difference",
+            "complement",
+            "powerset",
+            "power",
+            "subset",
+            "subsets",
+            "subtract",
+            "remove",
+            "filter",
+            "minus",
+            "intersect",
+            "excluding",
+            "without",
+        ]
+        .iter()
+        .any(|s| w.eq_ignore_ascii_case(s))
+    };
+    operator(last)
+        || (["of", "and", "with", "from", "between", "by"]
+            .iter()
+            .any(|s| last.eq_ignore_ascii_case(s))
+            && words.any(operator))
+}
+
 fn logarithm_before_box(prefix: &str) -> bool {
     fn log_name(text: &str) -> bool {
         ["ln", "log", "logarithm"]
@@ -627,7 +684,8 @@ fn boxed_completion<'a>(
     let context = before_tex_spacing(raw_context);
     let before = context.trim_end();
     let spaced = context.len() != raw_context.len();
-    if logarithm_before_box(before)
+    if (matches!(domain, Domain::Math(_, AnswerType::Set)) && set_operand_before_box(before))
+        || logarithm_before_box(before)
         || (matches!(domain, Domain::Complex) && complex_operator_before_box(before))
     {
         return Err(operand());
@@ -660,7 +718,7 @@ fn boxed_completion<'a>(
     }
     domain_intro::check_intro(context, domain, box_offset)?;
     let approximate_history = approximate_box_history(context, domain);
-    if approximate_history.is_none() && qualified_intro(context) {
+    if approximate_history.is_none() && qualified_intro(context, domain) {
         return Err(
             ambiguous("boxed value is introduced as a qualified or rejected answer").at(box_offset),
         );

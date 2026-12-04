@@ -1,3 +1,4 @@
+mod collection;
 mod logarithm;
 
 use crate::algebra::{Poly, Q, binomial, checked, decimal, factorial};
@@ -66,6 +67,9 @@ enum Kind<'a> {
     RightSize,
     In,
     Union,
+    Intersection,
+    SuchThat,
+    Difference,
     Infinity,
     LBrace,
     RBrace,
@@ -107,11 +111,7 @@ fn lex<'a>(
     let variable = variable.filter(|_| {
         !matches!(
             answer_type,
-            AnswerType::Set
-                | AnswerType::Count
-                | AnswerType::Tuple
-                | AnswerType::Ratio
-                | AnswerType::MixedNumber
+            AnswerType::Count | AnswerType::Tuple | AnswerType::Ratio | AnswerType::MixedNumber
         )
     });
     let polynomial_names = match domain {
@@ -292,6 +292,13 @@ fn lex<'a>(
                             len += 1;
                             RightBar
                         }
+                        r"\mid" if answer_type == AnswerType::Set => Kind::SuchThat,
+                        r"\cap" if answer_type == AnswerType::Set => Intersection,
+                        r"\setminus" | r"\smallsetminus" | r"\backslash"
+                            if answer_type == AnswerType::Set =>
+                        {
+                            Difference
+                        }
                         r"\left" => LeftSize,
                         r"\right" => RightSize,
                         r"\frac" | r"\dfrac" | r"\tfrac" => Frac,
@@ -345,6 +352,8 @@ fn lex<'a>(
                             }
                             '∈' => In,
                             '∪' => Union,
+                            '∩' if answer_type == AnswerType::Set => Intersection,
+                            '∖' if answer_type == AnswerType::Set => Difference,
                             '∞' => Infinity,
                             _ if let Some(index) = polynomial_names
                                 .and_then(|names| names.lookup(&s[..c.len_utf8()])) =>
@@ -398,6 +407,7 @@ struct Parser<'a, 'b, 'c> {
     domain: &'a Domain,
     tokens: Vec<Token<'a>>,
     cursor: usize,
+    variable_in_scope: bool,
     budget: &'b mut Budget<'c>,
 }
 
@@ -504,7 +514,7 @@ impl<'a> Parser<'a, '_, '_> {
             )
             .at(self.offset()));
         }
-        let mut lhs = self.sum(0)?;
+        let lhs = self.sum(0)?;
         if !matches!(self.peek(), Kind::Relation(_)) {
             self.end()?;
             if answer_type == AnswerType::Interval {
@@ -514,18 +524,23 @@ impl<'a> Parser<'a, '_, '_> {
             }
             return lhs.scalar();
         }
+        let solution = self.conjunction(lhs, 0)?;
+        self.end()?;
+        Ok(Value::Predicate(solution.finish(self.budget)?))
+    }
+
+    fn conjunction(&mut self, mut lhs: Term, depth: usize) -> Result<Conjunction, Fault> {
         let mut solution = Conjunction::default();
         while let Kind::Relation(op) = self.peek() {
             let offset = self.offset();
             self.cursor += 1;
-            let rhs = self.sum(0)?;
+            let rhs = self.sum(depth)?;
             solution
                 .intersect(lhs, op, &rhs, self.budget)
                 .map_err(|e| e.at(offset))?;
             lhs = rhs;
         }
-        self.end()?;
-        Ok(Value::Predicate(solution.finish(self.budget)?))
+        Ok(solution)
     }
 
     fn unsigned_integer(&mut self) -> Result<Q, Fault> {
@@ -765,68 +780,6 @@ impl<'a> Parser<'a, '_, '_> {
                 .at(self.offset())
             })?;
         Ok(Value::Assignments(complete))
-    }
-
-    fn collection(&mut self, answer_type: AnswerType) -> Result<Value, Fault> {
-        let set = answer_type == AnswerType::Set;
-        if set && self.take(Kind::EmptySet) {
-            self.end()?;
-            return Ok(Value::Set(Default::default()));
-        }
-        let sized = self.take(Kind::LeftSize);
-        let close = match (answer_type, self.peek()) {
-            (AnswerType::Tuple, Kind::LParen) => Kind::RParen,
-            (AnswerType::Set, Kind::LBrace) if !sized => Kind::RBrace,
-            (AnswerType::Set, Kind::EscapedLeftBrace) => Kind::EscapedRightBrace,
-            _ => {
-                return Err(Fault::unsupported(
-                    "expected a parenthesized tuple or a braced finite set",
-                )
-                .at(self.offset()));
-            }
-        };
-        self.cursor += 1;
-        let end = if sized { Kind::RightSize } else { close };
-        let mut tuple = Vec::new();
-        let mut members = std::collections::BTreeSet::new();
-        let mut count = 0;
-        while self.peek() != end {
-            if count == 64 {
-                return Err(Fault::limit("collection exceeds 64 entries").at(self.offset()));
-            }
-            let pos = self.offset();
-            let entry = self.sum(1)?.into_constant().map_err(|e| e.at(pos))?;
-            count += 1;
-            if set {
-                // Structural ordering is used only for canonical storage. Bound the
-                // search cost by tree size and the entered value's basis length.
-                self.budget
-                    .charge(1 + (members.len() * entry.0.len()) as u64)?;
-                members.insert(entry);
-            } else {
-                tuple.push(entry);
-            }
-            if !self.take(Kind::Comma) {
-                if !set && count == 1 {
-                    return Err(Fault::unsupported("use (value,) for a one-element tuple")
-                        .at(self.offset()));
-                }
-                break;
-            }
-            if set && self.peek() == end {
-                return Err(Fault::parse("expected a set member after the comma").at(self.offset()));
-            }
-        }
-        if sized {
-            self.require(Kind::RightSize, "expected a matching TeX right delimiter")?;
-        }
-        self.require(close, "expected the collection's closing delimiter")?;
-        self.end()?;
-        if set {
-            Ok(Value::Set(members))
-        } else {
-            Ok(Value::Tuple(tuple))
-        }
     }
 
     fn interval_union(&mut self) -> Result<Value, Fault> {
@@ -1206,6 +1159,11 @@ impl<'a> Parser<'a, '_, '_> {
                 )
             }
             Kind::Variable(_) => {
+                if !self.variable_in_scope {
+                    return Err(
+                        Fault::unsupported("a finite-set member must be a constant").at(offset)
+                    );
+                }
                 self.cursor += 1;
                 let term = Term::Polynomial(Poly::variable(self.budget).map_err(|e| e.at(offset))?);
                 if matches!(self.domain, Domain::RationalFunction(_)) {
@@ -1484,6 +1442,7 @@ pub(crate) fn parse(
         domain,
         tokens,
         cursor: 0,
+        variable_in_scope: answer_type != AnswerType::Set,
         budget,
     };
     if let (

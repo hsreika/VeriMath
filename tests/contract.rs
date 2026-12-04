@@ -584,3 +584,19 @@ fn logarithms_preserve_domain_and_exactness() {
     );
     assert_eq!(grade.verify("log_2(3)", "log_5(7)").equivalent(), None);
 }
+
+#[test]
+fn finite_set_operations_preserve_members_and_scope() {
+    use std::sync::atomic::AtomicBool;
+    let v = Verifier::with_answer_type(Config::default(), 't', AnswerType::Set).unwrap();
+    let key = v.prepare("{t in ({-2,2} ∪ {0,3}) | t^2=4}").unwrap();
+    assert_eq!(key.verify("{-2,2}").equivalent(), Some(true));
+    assert_eq!(key.verify("{-2,0,2}").equivalent(), Some(false));
+    assert_eq!(key.verify("{t-t}").equivalent(), None);
+    assert_eq!(key.verify("{} ∩ {1/0}").equivalent(), None);
+    assert_eq!(
+        v.verify_cancellable("{}", "{} ∪ {}", &AtomicBool::new(true))
+            .status,
+        Status::Cancelled
+    );
+}

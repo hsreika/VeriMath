@@ -64,7 +64,7 @@
   <main>
     <div class="intro"><h1>Answer checker</h1>
       <div><label for="example">Load an example</label>
-        <select id="example"><option value="fraction">Equivalent fractions</option><option value="boundary">An interval endpoint</option><option value="complex">A principal complex square root</option><option value="angle">Angle conversion</option><option value="area">Area conversion</option><option value="choice">A different choice</option><option value="conflict">Conflicting answers</option><option value="custom" hidden>Custom input</option></select>
+        <select id="example"><option value="fraction">Equivalent fractions</option><option value="boundary">An interval endpoint</option><option value="complex">A principal complex square root</option><option value="finite">Filter a finite set</option><option value="angle">Angle conversion</option><option value="area">Area conversion</option><option value="choice">A different choice</option><option value="conflict">Conflicting answers</option><option value="custom" hidden>Custom input</option></select>
       </div>
     </div>
     <div class="workspace">
@@ -103,6 +103,7 @@ const form = element("checker");
 const examples = {
     fraction: ["1/2", "0.5", "auto", "strict"],
     complex: ["2-i", "sqrt(3-4i)", "complex", "strict"],
+    finite: ["{-2,2}", "{x in {-2,-1,0,1,2} | x^2=4}", "set", "strict"],
     boundary: ["x < 2/3", "x <= 2/3", "auto", "strict"],
     angle: ["60°", "(pi/3) rad", "unit", "strict", "deg"],
     area: ["1 m²", "10000 cm²", "unit", "strict", "m²"],

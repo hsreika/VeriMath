@@ -1,0 +1,8 @@
+{"version": 2, "width": 110, "height": 18, "timestamp": 1796372544, "title": "Finite-set operations and bounded set-builder notation"}
+[0.0, "o", "$ python -m verimath explain --answer-type set -- '{-2,2}' '{x in {-2,-1,0,1,2} | x^2=4}'\r\n"]
+[0.078, "o", "[equivalent] same finite set\r\n\r\n"]
+[0.875, "o", "$ python -m verimath explain --answer-type set -- '{1,2}' '{1,2} ∖ {1}'\r\n"]
+[0.953, "o", "[not_equivalent] finite sets have different members\r\n\r\n"]
+[1.75, "o", "$ python -m verimath explain --answer-type set -- '{1}' '{1} ∪ {2} ∩ {3}'\r\n"]
+[1.828, "o", "[unsupported_expression] parenthesize mixed set operations or repeated set differences\r\n  --> actual:1:11 (byte 12)\r\n1 | {1} ∪ {2} ∩ {3}\r\n  |           ^\r\n\r\n"]
+[2.625, "o", "$ "]

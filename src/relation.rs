@@ -143,6 +143,22 @@ impl Solution {
         1 + self.boundaries.len()
     }
 
+    /// Membership is constant between adjacent boundaries; at a boundary the
+    /// included flag also distinguishes open endpoints and isolated points.
+    pub(crate) fn contains(&self, point: &Point, budget: &mut Budget) -> Result<bool, Fault> {
+        budget.charge(1 + self.size().ilog2() as u64)?;
+        Ok(
+            match self
+                .boundaries
+                .binary_search_by(|edge| edge.point.cmp(point))
+            {
+                Ok(i) => self.boundaries[i].included,
+                Err(0) => self.left_included,
+                Err(i) => self.boundaries[i - 1].right_included,
+            },
+        )
+    }
+
     /// Find one rational where the two canonical membership functions disagree.
     pub(crate) fn distinguish(
         &self,

@@ -385,6 +385,8 @@ False
 
 Use `python -m verimath --answer-type set "{1,2}" "{2,1}"` for a single pair. Use `"answer_type":"tuple"` in a JSON Lines record for a coordinate question. Each tuple or finite set accepts up to 64 numeric entries. [Full grammar](semantics.md#declaring-the-answer-type) · [Model-answer evaluation](../benchmarks/answer-types.md)
 
+On the v0.2 development branch, the same set rubric also accepts unions, intersections, differences and finite filters. For example, `solutions.verify("{2}", "{x in {-1,2} | -1<x<=2}").equivalent` returns `True`. [Set expressions and limits](../benchmarks/finite-set-operations.md)
+
 For whole numbers followed by fractions, see [mixed numbers](#grading-mixed-numbers) and [mixed quantities](#mixed-numbers-with-units-or-a-tolerance).
 
 ## Grading ordered ratios
