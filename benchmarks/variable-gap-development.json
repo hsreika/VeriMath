@@ -1,0 +1,201 @@
+{
+  "by_family": {
+    "bare letter / equivalent": 466,
+    "bare letter / not_equivalent": 14,
+    "equation or inequality / equivalent": 1028,
+    "equation or inequality / not_equivalent": 48,
+    "explicit membership / equivalent": 128,
+    "explicit membership / not_equivalent": 7,
+    "expression / equivalent": 2068,
+    "expression / not_equivalent": 108
+  },
+  "by_parameter": {
+    "a": 854,
+    "b": 125,
+    "c": 55,
+    "d": 10,
+    "f": 2,
+    "h": 7,
+    "k": 339,
+    "l": 2,
+    "m": 401,
+    "n": 1593,
+    "p": 281,
+    "q": 9,
+    "r": 56,
+    "s": 9,
+    "t": 25,
+    "v": 7,
+    "w": 4,
+    "y": 75,
+    "z": 13
+  },
+  "changed_locators_sha256": "a37c470917d8e2f8c6d39bd2a4223b3a63906c6d441c59e224191e028c8a4f28",
+  "dataset_revision": "e4e141ec9dea9f8326f4d347be56105859b2bd68",
+  "distinct_hypothetical_questions": 1681,
+  "first_distinct_questions": {
+    "bare letter": [
+      {
+        "before": "unsupported_expression",
+        "family": "bare letter",
+        "generation": 0,
+        "hypothetical_status": "equivalent",
+        "parameter": "n",
+        "question_sha256": "610e912b517b3dc8d15e98ec4284791ffec35483a31078950444461c5e1fc712",
+        "shard": 0
+      },
+      {
+        "before": "unsupported_expression",
+        "family": "bare letter",
+        "generation": 0,
+        "hypothetical_status": "equivalent",
+        "parameter": "c",
+        "question_sha256": "fa79062a1c15598ec484a97d35eb73334d3012505595f0c2c8b61cebc9600abb",
+        "shard": 0
+      },
+      {
+        "before": "unsupported_expression",
+        "family": "bare letter",
+        "generation": 0,
+        "hypothetical_status": "equivalent",
+        "parameter": "a",
+        "question_sha256": "4c0df178fbde2760780dcf1db79098b80d13a01b1322b40ca2eda4bf2b7575b2",
+        "shard": 0
+      },
+      {
+        "before": "unsupported_expression",
+        "family": "bare letter",
+        "generation": 0,
+        "hypothetical_status": "equivalent",
+        "parameter": "n",
+        "question_sha256": "5f48efe760c6d6c46e7ba8849b0af063d16c92b11490e760884dbb9556ebd92f",
+        "shard": 0
+      }
+    ],
+    "equation or inequality": [
+      {
+        "before": "unsupported_expression",
+        "family": "equation or inequality",
+        "generation": 0,
+        "hypothetical_status": "equivalent",
+        "parameter": "a",
+        "question_sha256": "7cfc5d73370dd9119580b0b731cf7e0a9d07e7ecf489313b3f3ceb3f9533d998",
+        "shard": 0
+      },
+      {
+        "before": "unsupported_expression",
+        "family": "equation or inequality",
+        "generation": 0,
+        "hypothetical_status": "equivalent",
+        "parameter": "m",
+        "question_sha256": "f40e4f3927378c4cfec6be053b5cd27eefa887ab79a8aa0ebc008d1f9636bd76",
+        "shard": 0
+      },
+      {
+        "before": "unsupported_expression",
+        "family": "equation or inequality",
+        "generation": 0,
+        "hypothetical_status": "equivalent",
+        "parameter": "m",
+        "question_sha256": "1688fc496a747f928b7339f2a614bfc35769aac595ddaa98c94a5a09cb691d51",
+        "shard": 0
+      },
+      {
+        "before": "inconclusive",
+        "family": "equation or inequality",
+        "generation": 0,
+        "hypothetical_status": "equivalent",
+        "parameter": "y",
+        "question_sha256": "acfe3affbdb65b882a9f0725239ab6786b183c996ebeaca8fe15f4916b9eef58",
+        "shard": 0
+      }
+    ],
+    "explicit membership": [
+      {
+        "before": "unsupported_expression",
+        "family": "explicit membership",
+        "generation": 0,
+        "hypothetical_status": "equivalent",
+        "parameter": "a",
+        "question_sha256": "dce4e8051b37621122b373e5733eb36ff221eaff4e634d318ef3aba1afc8331c",
+        "shard": 0
+      },
+      {
+        "before": "unsupported_expression",
+        "family": "explicit membership",
+        "generation": 0,
+        "hypothetical_status": "equivalent",
+        "parameter": "t",
+        "question_sha256": "75f913630e1fa82e263fb75477c611d9fa1110e1aee029c48c3551850dcf53da",
+        "shard": 0
+      },
+      {
+        "before": "unsupported_expression",
+        "family": "explicit membership",
+        "generation": 0,
+        "hypothetical_status": "not_equivalent",
+        "parameter": "a",
+        "question_sha256": "738727fae8f4aaedb728fa1be3b281f18292ed60b7f45ef907896d44c30696a6",
+        "shard": 0
+      },
+      {
+        "before": "unsupported_expression",
+        "family": "explicit membership",
+        "generation": 0,
+        "hypothetical_status": "equivalent",
+        "parameter": "n",
+        "question_sha256": "5f230392186023e57de2fd467d4243c66d99cd3229ecbd81f7fefc5464d32c0a",
+        "shard": 1
+      }
+    ],
+    "expression": [
+      {
+        "before": "unsupported_expression",
+        "family": "expression",
+        "generation": 0,
+        "hypothetical_status": "equivalent",
+        "parameter": "p",
+        "question_sha256": "6bfd41ca98519ee3214c2d1a28287d5abe581657d9769ed1bdda559f0d92e94e",
+        "shard": 0
+      },
+      {
+        "before": "unsupported_expression",
+        "family": "expression",
+        "generation": 1,
+        "hypothetical_status": "equivalent",
+        "parameter": "n",
+        "question_sha256": "f73204f89609d7531eae649930e94f4281e2b121c7493148deaeaa2345bb1191",
+        "shard": 0
+      },
+      {
+        "before": "unsupported_expression",
+        "family": "expression",
+        "generation": 0,
+        "hypothetical_status": "equivalent",
+        "parameter": "a",
+        "question_sha256": "0adf71b86017808a5a720a99501ed3e8dfaa4ea64bd2d3c64f22d62bced350d8",
+        "shard": 0
+      },
+      {
+        "before": "unsupported_expression",
+        "family": "expression",
+        "generation": 0,
+        "hypothetical_status": "equivalent",
+        "parameter": "n",
+        "question_sha256": "296a8e75b2fd52283669db6d37c6c7723d296a083377c48de61ad035c9cb2d4c",
+        "shard": 0
+      }
+    ]
+  },
+  "hypothetical_decisions": 3867,
+  "native_sha256": "0b9388695a8f0f2bd0e98ac23688043454189362323c229353637aba47ade23e",
+  "original_decisions": 218593,
+  "original_generations": 440433,
+  "partition": "development",
+  "screened_abstentions": 24471,
+  "transitions": {
+    "inconclusive -> equivalent": 17,
+    "unsupported_expression -> equivalent": 3673,
+    "unsupported_expression -> not_equivalent": 177
+  }
+}

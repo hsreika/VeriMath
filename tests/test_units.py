@@ -10,6 +10,16 @@ from verimath import VerificationError, Verifier, verify
 from verimath.trl import make_reward
 
 
+def test_missing_dimensional_label_does_not_rebind_its_exponent():
+    # The layout-only span in the source key has lost its area unit.
+    # Removing it would turn a reported area of 34 into 34 squared.
+    damaged = r"34\mathrm{~}^{2}"
+    assert verify(damaged, "34").equivalent is None
+    assert verify("34", damaged).equivalent is None
+    assert verify(damaged, "1156").equivalent is None
+    assert verify("34 ^{2}", "1156").equivalent is True
+
+
 def test_marked_angles_against_rational_turns():
     grader = Verifier(workers=1, cache_size=0)
     for turns in map(Fraction, ("-7/3", "-1", "-1/3600", "0", "1/16", "1/3", "1", "19/4")):
