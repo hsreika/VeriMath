@@ -2,6 +2,7 @@
 from fractions import Fraction
 from itertools import pairwise
 import operator
+from math import isqrt
 
 from hypothesis import given, settings, strategies as st
 from verimath import Verifier, verify
@@ -89,7 +90,7 @@ def test_quadratic_chains_and_limits():
         ("1/9*t^2-1/16>=0", "(-inf,-3/4] ∪ [3/4,inf)"),
     ]:
         assert v.verify(key, answer).equivalent is True, (key, answer)
-    for actual, mark in [("t^2<=2", "<="), ("t^3=0", "="), ("1/t=t", "/"), ("t^2<= ", "")]:
+    for actual, mark in [("t^2<=sqrt(2)", "<="), ("t^3=0", "="), ("1/t=t", "/"), ("t^2<= ", "")]:
         result = v.verify("t=0", actual)
         assert result.equivalent is None and result.side == "actual"
         if mark:
@@ -129,3 +130,66 @@ def test_quadratic_solution_sets_and_witnesses(r, s, a, op):
     point = Fraction(witness.value)
     inside = OPS[op](a*(point-r)*(point-s), 0)
     assert (witness.in_expected, witness.in_actual) == (inside, not inside)
+
+
+surd_parameters = st.tuples(st.fractions(-5, 5, max_denominator=5),
+                            st.fractions(-5, 5, max_denominator=5),
+                            st.sampled_from([2, 3, 5, 6, 8, 10, 12, 15, 18]))
+
+
+@settings(derandomize=True, max_examples=64, deadline=None)
+@given(surd_parameters, surd_parameters)
+def test_order_and_affine_preimages_of_quadratic_points(first, second):
+    import sympy as sp
+    v = Verifier(answer_type="interval")
+
+    def point(parameters):
+        a, b, d = parameters
+        return f"({a})+({b})*sqrt({d})", sp.Rational(a) + sp.Rational(b)*sp.sqrt(d)
+
+    lhs, u = point(first)
+    rhs, w = point(second)
+    assert v.verify("x=x", f"{lhs}<{rhs}").equivalent is bool(u < w)
+    assert v.verify("x=x", f"{lhs}={rhs}").equivalent is bool(u == w)
+    if u > w:
+        lhs, rhs, u, w = rhs, lhs, w, u
+    assert v.verify(f"{lhs}<=x<={rhs}", f"[{lhs},{rhs}]").equivalent is True
+    verdict, witness = v.inspect(f"x<({rhs})", f"x<({lhs})")
+    assert verdict.equivalent is bool(u == w)
+    if u != w:
+        x = sp.Rational(witness.value)
+        assert u <= x < w and witness.in_expected and not witness.in_actual
+
+    a, b, d = first
+    # Squaring a shifted variable yields endpoints a ± |b|√d.
+    condition = f"(x-({a}))^2<=({b*b*d})"
+    endpoints = f"[({a})-({abs(b)})*sqrt({d}),({a})+({abs(b)})*sqrt({d})]"
+    assert v.verify(condition, endpoints).equivalent is True
+    assert v.verify(f"abs(2x-({2*a}))<=({2*abs(b)})*sqrt({d})", endpoints).equivalent is True
+
+
+def test_near_coincident_irrational_boundaries_and_witness_limits():
+    v = Verifier(answer_type="interval")
+    scale = 10**80
+    # Independently enclose sqrt(3)-sqrt(2) using two integer square roots.
+    difference = isqrt(3*scale**2) - isqrt(2*scale**2)
+    low, high = (Fraction(difference + offset, scale) for offset in (-1, 1))
+    left, right = f"({low})+sqrt(2)", f"({high})+sqrt(2)"
+    assert v.verify("x=x", f"{left}<sqrt(3)<{right}").equivalent is True
+    result, witness = v.inspect(f"x<sqrt(3)", f"x<{left}")
+    assert result.equivalent is False and witness.in_expected and not witness.in_actual
+    t = Fraction(witness.value)
+    assert t > low and (t-low)**2 > 2 and t*t < 3
+    result, witness = v.inspect("x^2<=2", "x^2<2")
+    assert result.equivalent is False and witness is None
+    assert v.verify("x=x", "|2x+1|>1-sqrt(2)").equivalent is True
+    assert v.verify("x<1-sqrt(2)", "1-2x>2sqrt(2)-1").equivalent is True
+    assert v.verify("x<2", "x in [sqrt(3),sqrt(2)]").status == "inconclusive"
+    for value in ("pi", "sqrt(2)+sqrt(3)", "cbrt(2)", "sqrt(sqrt(2))"):
+        assert v.verify("x=1", f"x<{value}").status == "unsupported_expression"
+    limited = Verifier(work=70, completion=True)
+    answer = "题目\nFinal answer: " + r"\boxed{x^2<=2}"
+    verdict = limited.verify("x=x", answer)
+    assert (verdict.status, verdict.side, verdict.offset) == (
+        "resource_limit_exceeded", "actual", answer.encode().index(b"<="))
+    assert limited.verify("1", "1").equivalent is True

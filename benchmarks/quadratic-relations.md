@@ -1,6 +1,8 @@
 # Real quadratic equations and inequalities
 
-The development engine can compare an expanded quadratic condition with an interval, a chain or another condition over the reals. For example, `2x² − x − 1 ≤ 0` holds from −½ to 1 inclusive. A submission that omits −½ receives a mismatch with that exact endpoint as its counterexample. The following example uses the installed development package. [CLI recording](../examples/quadratic-relations.cast) · [Mathematical contract](../docs/semantics.md)
+This benchmark records commit `6c1631e`, which introduced quadratics with rational boundaries. A later development change handles irrational boundaries. [Follow-up benchmark](quadratic-boundaries.md)
+
+The development engine at that commit can compare an expanded quadratic condition with an interval, a chain or another condition over the reals. For example, `2x² − x − 1 ≤ 0` holds from −½ to 1 inclusive. A submission that omits −½ receives a mismatch with that exact endpoint as its counterexample. The following example uses the installed development package. [CLI recording](../examples/quadratic-relations.cast) · [Mathematical contract](../docs/semantics.md)
 
 ~~~sh
 python -m verimath explain --answer-type interval '2x^2-x-1<=0' '(-1/2,1]'

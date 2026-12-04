@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Compare exact quadratic irrational endpoints in real predicates and intervals, including affine absolute values. [Independent checks and recording](benchmarks/quadratic-boundaries.md)
 - Grade real quadratic equations and inequalities with rational coefficients and rational solution boundaries, including repeated roots and quadratics without real roots. [Examples and measured scope](benchmarks/quadratic-relations.md)
 - Grade signed real cube roots and grouped rational powers with reduced denominators 2, 3 or 4. [Examples and measured scope](benchmarks/radicals.md#signed-cube-roots-and-rational-powers)
 - Grade principal real fourth roots and square roots of a rational multiple of one square root. [Example and focused benchmark](benchmarks/radicals.md#principal-fourth-roots)

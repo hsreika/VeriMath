@@ -70,7 +70,7 @@ def test_undefined_unsupported_and_ambiguous_inputs():
     for answer in ("sqrt(-1)", "0*sqrt(-1)", "1/(sqrt(8)-2sqrt(2))"):
         assert verify("0", answer).status == "inconclusive"
     for answer in ("sqrt(x^2)", "sqrt(1+sqrt(2))", "1/2sqrt(3)", "x*sqrt(3)",
-                   "1/(1+sqrt(2)+sqrt(3))", "x in [0,sqrt(2)]", "sqrt(2)<2"):
+                   "1/(1+sqrt(2)+sqrt(3))", "x in [0,cbrt(2)]", "cbrt(2)<2"):
         assert verify("0", answer).status == "unsupported_expression"
     for answer in (r"\sqrt[5]{8}", r"\sqrt12", "sqrt(2", "sqrt2"):
         assert verify("0", answer).equivalent is None

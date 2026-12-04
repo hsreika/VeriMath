@@ -18,7 +18,7 @@ def test_offsets_with_original_delimiters_and_reasoning():
         ("題目\nFinal answer: 1/(2-2)", "/"),
         ("  " + r"\frac{3}{0}", r"\frac"),
         ("−1+2^2048", "^"),
-        ("x*x = 3", "="),
+        ("x*x = cbrt(3)", "="),
     ]
     for actual, mark in cases:
         result = v.verify("3", actual)
@@ -27,7 +27,7 @@ def test_offsets_with_original_delimiters_and_reasoning():
     for grader, key in [(Verifier(), r"$\boxed{3}"), (Verifier(choices="AB"), r"\text{A")]:
         result = grader.verify(key, "3")
         assert result.side == "expected" and result.offset == 0
-    assert Verifier(answer_type="interval").verify(r"x in [\sqrt{2},4]", "x=2").offset == 6
+    assert Verifier(answer_type="interval").verify(r"x in [\sqrt{2}+\sqrt{3},4]", "x=2").offset == 6
 
 
 def test_excerpts_unicode_clipping_and_missing_source():

@@ -2,7 +2,7 @@ use crate::algebra::{Poly, Q, binomial, checked, decimal, factorial};
 use crate::choice;
 use crate::constant::Constant;
 use crate::extraction::extract;
-use crate::relation::{Conjunction, IntervalUnion, Op};
+use crate::relation::{Conjunction, IntervalUnion, Op, Point};
 use crate::term::{Arithmetic, Term};
 use crate::tolerance::Magnitude;
 use crate::trig::Function;
@@ -775,7 +775,7 @@ impl<'a> Parser<'a, '_, '_> {
         Ok(Value::Predicate(union.finish(self.budget)?))
     }
 
-    fn endpoint(&mut self, lower: bool) -> Result<Option<Q>, Fault> {
+    fn endpoint(&mut self, lower: bool) -> Result<Option<Point>, Fault> {
         let pos = self.offset();
         let sign = self.peek();
         let signed = matches!(sign, Kind::Plus | Kind::Minus);
@@ -790,13 +790,19 @@ impl<'a> Parser<'a, '_, '_> {
             }
             return Ok(None);
         }
-        let p = self.sum(1)?.polynomial().map_err(|e| e.at(pos))?;
-        if p.0.len() > 1 {
-            return Err(
-                Fault::unsupported("interval endpoints must be rational constants").at(pos),
-            );
+        let term = self.sum(1)?;
+        if let Term::Constant(value) = term {
+            return Point::from_constant(&value, self.budget)
+                .map(Some)
+                .map_err(|e| e.at(pos));
         }
-        Ok(Some(p.0.into_iter().next().unwrap_or_default()))
+        let p = term.polynomial().map_err(|e| e.at(pos))?;
+        if p.0.len() > 1 {
+            return Err(Fault::unsupported("interval endpoints must be constants").at(pos));
+        }
+        Ok(Some(Point::Rational(
+            p.0.into_iter().next().unwrap_or_default(),
+        )))
     }
 
     fn end(&self) -> Result<(), Fault> {

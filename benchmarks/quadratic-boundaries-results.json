@@ -1,0 +1,154 @@
+{
+  "controls": {
+    "previous": {
+      "outcomes": {
+        "abstained": 48
+      },
+      "version": "0.1.1",
+      "per_pair": {
+        "n": 144,
+        "median_us": 3.3,
+        "p95_us": 5.6
+      },
+      "pairs_per_second": 263302.2,
+      "peak_rss_mib": 27.74
+    },
+    "development": {
+      "outcomes": {
+        "correct": 48
+      },
+      "version": "0.1.1",
+      "per_pair": {
+        "n": 144,
+        "median_us": 11.2,
+        "p95_us": 15.4
+      },
+      "pairs_per_second": 83420.2,
+      "peak_rss_mib": 27.88
+    },
+    "math-verify": {
+      "outcomes": {
+        "false_rejection": 24,
+        "correct": 24
+      },
+      "version": "0.9.0",
+      "per_pair": {
+        "n": 144,
+        "median_us": 7616.25,
+        "p95_us": 19255.6
+      },
+      "pairs_per_second": 109.9,
+      "peak_rss_mib": 72.48
+    }
+  },
+  "rational_controls": {
+    "previous": {
+      "outcomes": {
+        "correct": 68
+      },
+      "version": "0.1.1",
+      "per_pair": {
+        "n": 204,
+        "median_us": 13.8,
+        "p95_us": 17.6
+      },
+      "pairs_per_second": 71889.2,
+      "peak_rss_mib": 27.78
+    },
+    "development": {
+      "outcomes": {
+        "correct": 68
+      },
+      "version": "0.1.1",
+      "per_pair": {
+        "n": 204,
+        "median_us": 13.0,
+        "p95_us": 16.5
+      },
+      "pairs_per_second": 76378.7,
+      "peak_rss_mib": 27.84
+    }
+  },
+  "pairs": 48,
+  "equal": 24,
+  "timed_sweeps": 3,
+  "corpus_sha256": "fa5c11f1581822b6a2ed61efeac1bc22be6c66b1fcf86174c10eb6f33cba817a",
+  "development_native_sha256": "3ccf9e9cdc74d3ff1abad560db0393b190d9499eacf926cbe8de1b50c7c653e5",
+  "previous_native_sha256": "b3fcc34f698d38bc46614f2cc93d48df3151d7b18b277582b3c77f6b2650d0c9",
+  "development_sample": {
+    "revision": "e4e141ec9dea9f8326f4d347be56105859b2bd68",
+    "shard_sha256": "fc09ca74674fdb9b2586b562ec494b94a80b90a899e3550492b952a213e7e7aa",
+    "input_sha256": "2133bd829fe0fcdcc671afa35302d3c9214ec23588cbb92f0f5b8751b1f67120",
+    "first_questions": 4096,
+    "selected_keys": 38,
+    "generations": 76,
+    "previous": {
+      "unsupported_expression": 64,
+      "parse_failure": 2,
+      "equivalent": 10
+    },
+    "development": {
+      "unsupported_expression": 53,
+      "parse_failure": 2,
+      "equivalent": 17,
+      "inconclusive": 4
+    },
+    "independently_reviewed": {
+      "equivalent": 7
+    },
+    "new_decisions": [
+      {
+        "row": 1011,
+        "generation": 0,
+        "status": "equivalent",
+        "response_sha256": "1291252161a4028bbaae3e949e5bdd8e02b8f9ee0ab4c11452742c6ee46aeac8"
+      },
+      {
+        "row": 1137,
+        "generation": 0,
+        "status": "equivalent",
+        "response_sha256": "7ef7eae5179c831bf8860dfdcece6969b678641c32d6a8f8c78bcd97ecbafcc3"
+      },
+      {
+        "row": 1137,
+        "generation": 1,
+        "status": "equivalent",
+        "response_sha256": "2219bb9ec40117329f52c3872d22bd21ed3189ae98f4973ab1d78cf0ea7fd9dd"
+      },
+      {
+        "row": 2275,
+        "generation": 0,
+        "status": "equivalent",
+        "response_sha256": "ca2e73238123e3404493a34fdb629bba8da18f46678a638957964e957c842df1"
+      },
+      {
+        "row": 2275,
+        "generation": 1,
+        "status": "equivalent",
+        "response_sha256": "1c0bf4612d8937227942988eb8980f81b9f9fa50862376d308fc2b8272243fc8"
+      },
+      {
+        "row": 2786,
+        "generation": 0,
+        "status": "equivalent",
+        "response_sha256": "e96f9778c15977e3f2649b9ad707e82d96a4013afe8f288990ab3b55ac8ead01"
+      },
+      {
+        "row": 2786,
+        "generation": 1,
+        "status": "equivalent",
+        "response_sha256": "0487940849187cdb2f4e600692c9b7f1580133f9d07a4800bad98dc50dde8ee0"
+      }
+    ]
+  },
+  "python": "3.12.16",
+  "platform": "Windows-11-10.0.26200-SP0",
+  "cpu": "AMD64 Family 25 Model 116 Stepping 1, AuthenticAMD",
+  "dependencies": {
+    "sympy": "1.14.0",
+    "pyarrow": "26.0.1",
+    "lark": "1.2.2",
+    "psutil": "7.2.2",
+    "latex2sympy2-extended": "1.11.0"
+  }
+}

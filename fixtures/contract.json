@@ -442,9 +442,30 @@
   },
   {
     "expected": "x^2=2",
-    "actual": "x^2=2",
+    "actual": "x in [-sqrt(2),-sqrt(2)] ∪ [sqrt(2),sqrt(2)]",
+    "status": "equivalent",
+    "reason": "both singleton intervals identify the exact irrational roots",
+    "completion": false
+  },
+  {
+    "expected": "1<x^2<=2",
+    "actual": "x in [-sqrt(2),-1) ∪ (1,sqrt(2)]",
+    "status": "equivalent",
+    "reason": "a chain has two components with exact quadratic endpoints",
+    "completion": false
+  },
+  {
+    "expected": "x^2<2",
+    "actual": "abs(x)<=sqrt(2)",
+    "status": "not_equivalent",
+    "reason": "the two boundary points are the only differences",
+    "completion": false
+  },
+  {
+    "expected": "x in [0,sqrt(2)+sqrt(3)]",
+    "actual": "x<4",
     "status": "unsupported_expression",
-    "reason": "irrational real roots exceed the rational boundary representation",
+    "reason": "a sum of two independent square roots is outside the quadratic boundary domain",
     "completion": false
   },
   {

@@ -1,4 +1,6 @@
 use std::collections::BTreeMap;
+mod point;
+pub(crate) use point::Point;
 
 use num_bigint::BigInt;
 use num_traits::{Signed, Zero};
@@ -42,7 +44,7 @@ impl Op {
 
 #[derive(Debug, PartialEq, Eq)]
 struct Boundary {
-    point: Q,
+    point: Point,
     included: bool,
     right_included: bool,
 }
@@ -92,7 +94,7 @@ impl std::fmt::Display for MembershipWitness {
 
 // On a boundary, read the point and right-hand cell before advancing this side.
 // A boundary supplied only by the other set leaves this side constant.
-fn membership_at(edges: &mut &[Boundary], point: Option<&Q>, left: bool) -> (bool, bool) {
+fn membership_at(edges: &mut &[Boundary], point: Option<&Point>, left: bool) -> (bool, bool) {
     if let Some((edge, rest)) = edges.split_first()
         && Some(&edge.point) == point
     {
@@ -113,6 +115,26 @@ fn interior_point(lower: Option<&Q>, upper: Option<&Q>) -> Q {
         (Some(lo), None) => Q::from_integer(lo.floor().to_integer() + 1),
         (None, Some(hi)) => Q::from_integer(hi.ceil().to_integer() - 1),
         (None, None) => Q::zero(),
+    }
+}
+
+fn rational_between(
+    lower: Option<&Point>,
+    upper: Option<&Point>,
+    b: &mut Budget,
+) -> Result<Option<Q>, Fault> {
+    let mut precision = 0;
+    loop {
+        let lo = lower.map(|p| p.bound(true, precision, b)).transpose()?;
+        let hi = upper.map(|p| p.bound(false, precision, b)).transpose()?;
+        if lo.as_deref().zip(hi.as_deref()).is_none_or(|(a, c)| a < c) {
+            let q = interior_point(lo.as_deref(), hi.as_deref());
+            return Ok((q.numer().bits().max(q.denom().bits()) <= b.limits.bits).then_some(q));
+        }
+        if precision == b.limits.bits {
+            return Ok(None);
+        }
+        precision = (2 * precision).max(8).min(b.limits.bits);
     }
 }
 
@@ -142,20 +164,19 @@ impl Solution {
             let (expected_at, expected_right) =
                 membership_at(&mut expected_edges, next, expected_left);
             let (actual_at, actual_right) = membership_at(&mut actual_edges, next, actual_left);
-            if let Some(point) = next
+            if let Some(Point::Rational(point)) = next
                 && expected_at != actual_at
             {
                 return Ok(Some(MembershipWitness::new(variable, point, expected_at)));
             }
-            if expected_left != actual_left {
-                let point = interior_point(lower, next);
-                if point.numer().bits().max(point.denom().bits()) <= budget.limits.bits {
-                    return Ok(Some(MembershipWitness::new(
-                        variable,
-                        &point,
-                        expected_left,
-                    )));
-                }
+            if expected_left != actual_left
+                && let Some(point) = rational_between(lower, next, budget)?
+            {
+                return Ok(Some(MembershipWitness::new(
+                    variable,
+                    &point,
+                    expected_left,
+                )));
             }
             if next.is_none() {
                 return Ok(None);
@@ -167,13 +188,13 @@ impl Solution {
 
     fn from_counts(
         initial: i32,
-        changes: BTreeMap<Q, Change>,
+        changes: Changes,
         contains: impl Fn(i32) -> bool,
         b: &mut Budget,
     ) -> Result<Self, Fault> {
         let mut count = initial;
         let mut boundaries = Vec::new();
-        for (point, change) in changes {
+        for (point, change) in changes.map {
             b.charge(1)?;
             let left_included = contains(count);
             let included = contains(count + change.at);
@@ -200,6 +221,24 @@ struct Change {
     after: i32,
 }
 
+#[derive(Default)]
+struct Changes {
+    map: BTreeMap<Point, Change>,
+    has_irrational: bool,
+}
+
+impl Changes {
+    fn event(&mut self, point: Point, b: &mut Budget) -> Result<&mut Change, Fault> {
+        self.has_irrational |= matches!(point, Point::Irrational(_));
+        if self.has_irrational {
+            // A tree search uses logarithmically many comparisons. Each costs
+            // a fixed number of rational operations on bounded coefficients.
+            b.charge(8 * u64::from(self.map.len().max(1).ilog2() + 1))?;
+        }
+        Ok(self.map.entry(point).or_default())
+    }
+}
+
 /// Roots occur with multiplicity. The sweep flips sign at a simple root
 /// and flips twice at a double root, where only the point itself is zero.
 fn quadratic_roots(
@@ -207,7 +246,7 @@ fn quadratic_roots(
     linear: &Q,
     constant: &Q,
     b: &mut Budget,
-) -> Result<Option<[Q; 2]>, Fault> {
+) -> Result<Option<[Point; 2]>, Fault> {
     let linear_squared = checked(linear * linear, b)?;
     let product = checked(a * constant, b)?;
     let four_ac = checked(product * BigInt::from(4), b)?;
@@ -218,7 +257,7 @@ fn quadratic_roots(
     let twice_a = checked(a * BigInt::from(2), b)?;
     if discriminant.is_zero() {
         let root = checked(-linear / twice_a, b)?;
-        return Ok(Some([root.clone(), root]));
+        return Ok(Some([Point::Rational(root.clone()), Point::Rational(root)]));
     }
     // The discriminant is reduced. Its square root is rational exactly
     // when its numerator and denominator are both perfect squares.
@@ -228,16 +267,19 @@ fn quadratic_roots(
     if &numerator * &numerator != *discriminant.numer()
         || &denominator * &denominator != *discriminant.denom()
     {
-        return Err(Fault::unsupported(
-            "irrational quadratic solution boundaries",
-        ));
+        let center = checked(-linear / &twice_a, b)?;
+        let square = checked(discriminant / (&twice_a * &twice_a), b)?;
+        return Ok(Some([
+            Point::irrational(center.clone(), square.clone(), false),
+            Point::irrational(center, square, true),
+        ]));
     }
     let radical = Q::new(numerator, denominator);
     let minus = checked(-linear - &radical, b)?;
     let plus = checked(-linear + radical, b)?;
     Ok(Some([
-        checked(minus / &twice_a, b)?,
-        checked(plus / twice_a, b)?,
+        Point::Rational(checked(minus / &twice_a, b)?),
+        Point::Rational(checked(plus / twice_a, b)?),
     ]))
 }
 
@@ -245,14 +287,14 @@ fn quadratic_roots(
 #[derive(Default)]
 pub(crate) struct IntervalUnion {
     left_count: i32,
-    changes: BTreeMap<Q, Change>,
+    changes: Changes,
 }
 
 impl IntervalUnion {
     pub fn insert(
         &mut self,
-        lower: Option<Q>,
-        upper: Option<Q>,
+        lower: Option<Point>,
+        upper: Option<Point>,
         lower_closed: bool,
         upper_closed: bool,
         b: &mut Budget,
@@ -268,7 +310,7 @@ impl IntervalUnion {
                 }
                 std::cmp::Ordering::Equal => {
                     if lower_closed && upper_closed {
-                        self.changes.entry(lo.clone()).or_default().at += 1;
+                        self.changes.event(lo.clone(), b)?.at += 1;
                     }
                     return Ok(());
                 }
@@ -276,14 +318,14 @@ impl IntervalUnion {
             }
         }
         if let Some(lo) = lower {
-            let change = self.changes.entry(lo).or_default();
+            let change = self.changes.event(lo, b)?;
             change.at += i32::from(lower_closed);
             change.after += 1;
         } else {
             self.left_count += 1;
         }
         if let Some(hi) = upper {
-            let change = self.changes.entry(hi).or_default();
+            let change = self.changes.event(hi, b)?;
             change.at -= i32::from(!upper_closed);
             change.after -= 1;
         }
@@ -301,7 +343,7 @@ impl IntervalUnion {
 #[derive(Default)]
 pub(crate) struct Conjunction {
     left_failures: i32,
-    changes: BTreeMap<Q, Change>,
+    changes: Changes,
 }
 
 impl Conjunction {
@@ -314,9 +356,23 @@ impl Conjunction {
     ) -> Result<(), Fault> {
         use Term::{Magnitude, Polynomial};
         match (lhs, rhs) {
-            (Term::Constant(_), _) | (_, Term::Constant(_)) => Err(Fault::unsupported(
-                "irrational relation operands are outside the solver",
-            )),
+            (Term::Constant(p), Term::Constant(q)) => {
+                let cmp = Point::from_constant(&p, b)?.cmp(&Point::from_constant(q, b)?);
+                self.left_failures += i32::from(!op.holds(cmp as i8));
+                Ok(())
+            }
+            (Polynomial(p), Term::Constant(c)) => {
+                self.affine_vs_constant(&p, op, Point::from_constant(c, b)?, b)
+            }
+            (Term::Constant(c), Polynomial(p)) => {
+                self.affine_vs_constant(p, op.reversed(), Point::from_constant(&c, b)?, b)
+            }
+            (Magnitude(p), Term::Constant(c)) => {
+                self.magnitude_vs_constant(&p, op, Point::from_constant(c, b)?, b)
+            }
+            (Term::Constant(c), Magnitude(p)) => {
+                self.magnitude_vs_constant(p, op.reversed(), Point::from_constant(&c, b)?, b)
+            }
             (Polynomial(p), Polynomial(q)) => {
                 let diff = p.add(q, true, b)?;
                 self.record([&diff], op, |[d]| d, b)
@@ -329,6 +385,51 @@ impl Conjunction {
             (Magnitude(p), Polynomial(q)) => self.magnitude_vs_signed(&p, op, q, b),
             (Polynomial(q), Magnitude(p)) => self.magnitude_vs_signed(p, op.reversed(), &q, b),
         }
+    }
+
+    fn affine_vs_constant(
+        &mut self,
+        p: &Poly,
+        op: Op,
+        value: Point,
+        b: &mut Budget,
+    ) -> Result<(), Fault> {
+        let sign = match p.0.as_slice() {
+            [] => Point::Rational(Q::zero()).cmp(&value),
+            [c] => Point::Rational(c.clone()).cmp(&value),
+            [offset, slope] => {
+                let root = value.affine_preimage(offset, slope, b)?;
+                let left = if slope.is_positive() { -1 } else { 1 };
+                return self.sweep([left], vec![(root, 0)], op, |[s]| s, b);
+            }
+            _ => {
+                return Err(Fault::unsupported(
+                    "square-root boundary requires an affine operand",
+                ));
+            }
+        };
+        self.left_failures += i32::from(!op.holds(sign as i8));
+        Ok(())
+    }
+
+    fn magnitude_vs_constant(
+        &mut self,
+        p: &Poly,
+        op: Op,
+        value: Point,
+        b: &mut Budget,
+    ) -> Result<(), Fault> {
+        if value < Point::Rational(Q::zero()) {
+            self.left_failures += i32::from(!op.holds(1));
+            return Ok(());
+        }
+        // A nonconstant magnitude contains exactly one affine polynomial.
+        let [offset, slope] = p.0.as_slice() else {
+            return Err(Fault::unsupported("absolute-value argument must be affine"));
+        };
+        let lower = value.negative().affine_preimage(offset, slope, b)?;
+        let upper = value.affine_preimage(offset, slope, b)?;
+        self.sweep([1], vec![(lower, 0), (upper, 0)], op, |[s]| s, b)
     }
 
     fn magnitude_vs_signed(
@@ -370,7 +471,7 @@ impl Conjunction {
                 [constant] => constant.cmp(&Q::zero()) as i8,
                 [constant, slope] => {
                     let root = checked(-constant / slope, b)?;
-                    roots.push((root, index));
+                    roots.push((Point::Rational(root), index));
                     if slope.is_positive() { -1 } else { 1 }
                 }
                 [constant, linear, a] => {
@@ -386,6 +487,17 @@ impl Conjunction {
                 }
             };
         }
+        self.sweep(signs, roots, op, sign, b)
+    }
+
+    fn sweep<const N: usize>(
+        &mut self,
+        mut signs: [i8; N],
+        mut roots: Vec<(Point, usize)>,
+        op: Op,
+        sign: impl Fn([i8; N]) -> i8,
+        b: &mut Budget,
+    ) -> Result<(), Fault> {
         roots.sort_unstable_by(|a, b| a.0.cmp(&b.0));
         let fails = |state| i32::from(!op.holds(sign(state)));
         let mut before = fails(signs);
@@ -403,7 +515,7 @@ impl Conjunction {
             let here = fails(at);
             let after = fails(signs);
             if here != before || after != before {
-                let change = self.changes.entry(root).or_default();
+                let change = self.changes.event(root, b)?;
                 change.at += here - before;
                 change.after += after - before;
             }
