@@ -1,6 +1,6 @@
 use super::{
     after_lead, ambiguous, check_answer_history, declaration, may_introduce_record, pos,
-    without_connector, without_reasoning,
+    record_prefix, without_connector,
 };
 use crate::{Domain, Fault};
 
@@ -45,13 +45,7 @@ fn record(line: &str) -> Option<&str> {
 // A displayed set following prose can be an operand or a partial solution.
 // Locate the beginning of its framing in the original visible text.
 pub(crate) fn check_listed_set(input: &str, answer: &str, domain: &Domain) -> Result<(), Fault> {
-    let visible = without_reasoning(input)?;
-    let mut lead = &visible[..pos(visible, answer)];
-    for wrapper in [r"\boxed{", r"\(", r"\[", "$$", "$"] {
-        if let Some(prior) = lead.trim_end().strip_suffix(wrapper) {
-            lead = prior;
-        }
-    }
+    let lead = record_prefix(input, answer)?;
     let (prior, line) = lead.rsplit_once('\n').unwrap_or(("", lead));
     let heading = line.trim().is_empty()
         || declaration(line, domain) == Some("")

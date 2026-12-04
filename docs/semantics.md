@@ -88,6 +88,10 @@ Select `extraction="gsm8k"` for GSM8K records. The final nonempty line of a subm
 
 Working before the marker may contain intermediate numbers. An earlier marker line of either spelling makes the record ambiguous. A missing marker or an unfinished code fence abstains. An optional closed leading reasoning block is skipped on submissions. A fraction, unit suffix, expression or trailing explanation in the numeric field fails parsing. Input size and numeric limits apply to the complete original record and parsed numeral respectively. Source offsets refer to the original UTF-8 bytes, including group separators. [GSM8K evaluation](../benchmarks/gsm8k.md)
 
+## Binary answers
+
+On the development branch, an explicit yes/no answer compares with another yes/no answer. True and false form a separate answer family. Both accept a plain word or a single TeX text span. For example, `Yes` and `\text{yes}` agree. A comparison of `Yes` and `True` stays in review. [Completion framing and mathematical checks](../benchmarks/binary-answers.md)
+
 ## Polynomial function definitions
 
 Automatic grading on the development branch compares explicit single-argument polynomial rules for the same named function. For example, `f(x)=(x-1)^2` equals `f(t)=t^2-2t+1`. A constant nonzero difference separates two rules for every possible input. Other differences can depend on the question's domain and go to review. Submit a standalone rule or use a supported final-answer heading. [Grammar, extraction and examples](../benchmarks/polynomial-definitions.md)

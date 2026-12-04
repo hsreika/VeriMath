@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Compare standalone yes/no answers and truth values within their respective families. [Source-question checks and performance](benchmarks/binary-answers.md)
 - Compare standalone named polynomial rules with exact rational coefficients. [Scope, benchmark and development replay](benchmarks/polynomial-definitions.md)
 - Compare explicitly listed finite sets in automatic grading, preserving review for ambiguous singleton braces and partial answers. [Independent checks and benchmark](benchmarks/listed-sets.md)
 

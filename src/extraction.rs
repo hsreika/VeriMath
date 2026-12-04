@@ -397,17 +397,21 @@ fn pos(input: &str, slice: &str) -> usize {
     slice.as_ptr() as usize - input.as_ptr() as usize
 }
 
+fn record_prefix<'a>(input: &'a str, answer: &str) -> Result<&'a str, Fault> {
+    let visible = without_reasoning(input)?;
+    let mut heading = &visible[..pos(visible, answer)];
+    for wrapper in [r"\boxed{", r"\(", r"\[", "$$", "$"] {
+        if let Some(rest) = heading.trim_end().strip_suffix(wrapper) {
+            heading = rest;
+        }
+    }
+    Ok(heading)
+}
+
 /// A function rule can be one branch, an example or an intermediate definition.
 /// Only accept a whole visible answer with an unconditional result heading.
 pub(crate) fn check_definition(input: &str, answer: &str, domain: &Domain) -> Result<(), Fault> {
-    let visible = without_reasoning(input)?;
-    let mut heading = visible[..pos(visible, answer)].trim();
-    for wrapper in [r"\boxed{", r"\(", r"\[", "$$", "$"] {
-        if let Some(rest) = heading.strip_suffix(wrapper) {
-            heading = rest.trim_end();
-        }
-    }
-    let heading = without_connector(heading).trim();
+    let heading = without_connector(record_prefix(input, answer)?.trim()).trim();
     if heading.is_empty() || declaration(heading, domain) == Some("") {
         return Ok(());
     }
@@ -423,6 +427,73 @@ pub(crate) fn check_definition(input: &str, answer: &str, domain: &Domain) -> Re
         return Ok(());
     }
     Err(ambiguous("expected a standalone unconditional function definition").at(pos(input, answer)))
+}
+
+pub(crate) fn check_binary(
+    input: &str,
+    answer: &str,
+    domain: &Domain,
+    truth: bool,
+) -> Result<(), Fault> {
+    let prefix = record_prefix(input, answer)?;
+    let (prior, line) = prefix.rsplit_once('\n').unwrap_or(("", prefix));
+    let at = pos(input, answer);
+    check_answer_history(prior, domain, at)?;
+    let subject = without_connector(line.trim())
+        .trim_end_matches(':')
+        .trim_end();
+    let heading = line.trim().is_empty()
+        || declaration(line, domain) == Some("")
+        || (truth
+            && [
+                "the statement is",
+                "the given statement is",
+                "the assertion is",
+                "the proposition is",
+            ]
+            .iter()
+            .any(|s| subject.eq_ignore_ascii_case(s)));
+    let qualified = prior.split(|c: char| !c.is_alphabetic()).any(|w| {
+        [
+            "yes",
+            "no",
+            "true",
+            "false",
+            "if",
+            "unless",
+            "when",
+            "for",
+            "only",
+            "assuming",
+            "assume",
+            "suppose",
+            "under",
+            "otherwise",
+            "except",
+            "case",
+            "cases",
+            "conditional",
+            "conditionally",
+            "maybe",
+            "perhaps",
+            "example",
+            "quote",
+            "quoted",
+            "pretend",
+            "ignore",
+            "discard",
+        ]
+        .iter()
+        .any(|literal| w.eq_ignore_ascii_case(literal))
+    });
+    if !heading
+        || qualified
+        || prior.contains(r"\boxed")
+        || !may_introduce_record(prior, domain, true)
+    {
+        return Err(ambiguous("expected one unconditional yes/no answer or truth value").at(at));
+    }
+    Ok(())
 }
 
 fn unbox<'a>(input: &str, s: &'a str) -> Result<(&'a str, &'a str), Fault> {

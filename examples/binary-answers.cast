@@ -1,0 +1,9 @@
+{"version": 2, "width": 105, "height": 16, "timestamp": 1796401012, "title": "Comparing binary answers and preserving review"}
+[0.0, "o", "$ python -m verimath explain yes '\\text{Yes}'\r\n"]
+[0.046, "o", "[equivalent] same explicit binary answer\r\n\r\n"]
+[1.246, "o", "$ python -m verimath explain true false\r\n"]
+[1.29, "o", "[not_equivalent] opposite explicit binary answers\r\n\r\n"]
+[2.491, "o", "$ python -m verimath explain yes true\r\n"]
+[2.536, "o", "[inconclusive] expected two yes/no answers or two truth values\r\n\r\n"]
+[3.736, "o", "$ python -m verimath explain --completion yes 'If needed, answer \\boxed{yes}.'\r\n"]
+[3.783, "o", "[inconclusive] expected one unconditional yes/no answer or truth value\r\n  --> actual:1:26 (byte 25)\r\n1 | If needed, answer \\boxed{yes}.\r\n  |                          ^\r\n\r\n"]

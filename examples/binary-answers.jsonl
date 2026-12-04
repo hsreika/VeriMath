@@ -1,0 +1,34 @@
+{"id":"yes-yes","expected":"Yes","actual":"\\text{yes}","expected_decision":"equivalent"}
+{"id":"yes-no","expected":"yes","actual":"No","expected_decision":"not_equivalent"}
+{"id":"no-no","expected":"\\text{No}","actual":"no.","expected_decision":"equivalent"}
+{"id":"truth","expected":"True","actual":"true","expected_decision":"equivalent"}
+{"id":"false","expected":"false","actual":"\\text{False}","expected_decision":"equivalent"}
+{"id":"opposite-truth","expected":"\\text{True}","actual":"\\text{false}","expected_decision":"not_equivalent"}
+{"id":"different-families","expected":"yes","actual":"true","expected_decision":"review"}
+{"id":"different-negative","expected":"no","actual":"false","expected_decision":"review"}
+{"id":"one","expected":"true","actual":"1","expected_decision":"review"}
+{"id":"zero","expected":"0","actual":"false","expected_decision":"review"}
+{"id":"unset","expected":"yes","actual":"maybe","expected_decision":"review"}
+{"id":"chemical","expected":"no","actual":"\\mathrm{NO}","expected_decision":"review"}
+{"id":"shouting","expected":"no","actual":"NO","expected_decision":"review"}
+{"id":"compound","expected":"yes","actual":"yes or no","expected_decision":"review"}
+{"id":"double-negation","expected":"false","actual":"not true","expected_decision":"review"}
+{"id":"doubled-wrapper","expected":"yes","actual":"\\text{\\text{yes}}","expected_decision":"review"}
+{"id":"field","expected":"false","actual":"false=0","expected_decision":"review"}
+{"id":"statement","expected":"yes","actual":"The answer is \\(\\boxed{\\text{Yes}}\\).","expected_decision":"equivalent","extraction":"completion"}
+{"id":"opposing","expected":"yes","actual":"Thus, the answer is \\(\\boxed{No}\\).","expected_decision":"not_equivalent","extraction":"completion"}
+{"id":"complete-reason","expected":"true","actual":"2+2=4.\nFinal answer: \\boxed{true}","expected_decision":"equivalent","extraction":"completion"}
+{"id":"hidden","expected":"no","actual":"<think>Yes or no?</think>\n\\boxed{\\text{No}}","expected_decision":"equivalent","extraction":"completion"}
+{"id":"alternative","expected":"yes","actual":"No.\nFinal answer: \\boxed{Yes}","expected_decision":"review","extraction":"completion"}
+{"id":"earlier-declaration","expected":"yes","actual":"My answer is no.\nFinal answer: \\boxed{yes}","expected_decision":"review","extraction":"completion"}
+{"id":"conditional","expected":"yes","actual":"Suppose the claim holds.\n2+2=4.\nFinal answer: \\boxed{yes}","expected_decision":"review","extraction":"completion"}
+{"id":"sample","expected":"yes","actual":"An example answer is \\boxed{yes}.","expected_decision":"review","extraction":"completion"}
+{"id":"local-statement","expected":"true","actual":"The first statement is \\boxed{True}.","expected_decision":"review","extraction":"completion"}
+{"id":"different-question","expected":"no","actual":"Does the converse hold? \\boxed{No}.","expected_decision":"review","extraction":"completion"}
+{"id":"after","expected":"false","actual":"\\boxed{False} unless x=0.","expected_decision":"review","extraction":"completion"}
+{"id":"two-boxes","expected":"true","actual":"\\boxed{false}. Final answer: \\boxed{true}","expected_decision":"review","extraction":"completion"}
+{"id":"plain-marked","expected":"no","actual":"Final answer: Yes","expected_decision":"not_equivalent","extraction":"final_line"}
+{"id":"broken-think","expected":"false","actual":"<think>Reasoning\n\\boxed{false}","expected_decision":"review","extraction":"completion"}
+{"id":"numeric-mode","expected":"1","actual":"yes","expected_decision":"review","answer_type":"count"}
+{"id":"truth-heading","expected":"false","actual":"Therefore, the given statement is \\(\\boxed{False}\\).","expected_decision":"equivalent","extraction":"completion"}
+{"id":"wrong-heading-family","expected":"yes","actual":"The statement is \\boxed{yes}.","expected_decision":"review","extraction":"completion"}

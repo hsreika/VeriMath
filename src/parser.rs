@@ -1,3 +1,4 @@
+pub(crate) mod binary;
 mod collection;
 mod definition;
 mod logarithm;
@@ -1569,6 +1570,17 @@ pub(crate) fn parse(
         Domain::Numeric { .. } => (None, AnswerType::Auto),
     };
     let offset = s.as_ptr() as usize - input.as_ptr() as usize;
+    if matches!(domain, Domain::Math(_, AnswerType::Auto))
+        && suffix.found.is_none()
+        && let Some(literal) = binary::literal(s, offset, budget)?
+    {
+        if mode != Extraction::Strict {
+            let truth = matches!(literal, Value::Binary(binary::Family::TrueFalse, _));
+            crate::extraction::check_binary(input, s, domain, truth)?;
+        }
+        budget.charge(0)?;
+        return Ok(literal);
+    }
     if let Domain::Math(ambient, AnswerType::Auto) = domain
         && suffix.found.is_none()
         && let Some(signature) = definition::Signature::read(s, *ambient)

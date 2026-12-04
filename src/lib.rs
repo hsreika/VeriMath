@@ -192,6 +192,7 @@ impl Default for Config {
 #[derive(Debug, PartialEq, Eq)]
 enum Value {
     Scalar(Poly),
+    Binary(parser::binary::Family, bool),
     Definition(char, Poly),
     Log(Box<logarithm::Logarithm>),
     Angle(Box<trig::Angle>),
@@ -562,6 +563,17 @@ fn compare(a: &Value, b: &Value, domain: &Domain, budget: &mut Budget) -> Verdic
         (Value::Log(_), Value::Scalar(_)) | (Value::Scalar(_), Value::Log(_)) => Verdict::new(
             Status::NotEquivalent,
             "a nonrational logarithmic value differs from a rational polynomial",
+        ),
+        (Value::Binary(f, p), Value::Binary(g, q)) if f == g => {
+            if p == q {
+                Verdict::new(Status::Equivalent, "same explicit binary answer")
+            } else {
+                Verdict::new(Status::NotEquivalent, "opposite explicit binary answers")
+            }
+        }
+        (Value::Binary(..), _) | (_, Value::Binary(..)) => Verdict::new(
+            Status::Inconclusive,
+            "expected two yes/no answers or two truth values",
         ),
         (Value::Definition(f, p), Value::Definition(g, q)) if f == g => {
             if p == q {
@@ -1131,7 +1143,7 @@ impl Prepared {
         let mut b = Budget::new(self.limits(), None);
         let cost = |value: &Value| match value {
             Value::Constant(r) => r.0.len(),
-            Value::Choice(_) | Value::Rational(_) => 1,
+            Value::Choice(_) | Value::Binary(..) | Value::Rational(_) => 1,
             Value::Ratio(parts) => parts.len(),
             Value::Quantity { magnitude, .. } => magnitude.size(),
             Value::Scalar(p) | Value::Definition(_, p) => p.0.len(),
