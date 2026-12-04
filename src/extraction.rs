@@ -1,4 +1,6 @@
 mod approximation;
+mod cartesian;
+pub(crate) use cartesian::check_cartesian_line;
 mod choices;
 mod domain_intro;
 mod listed_set;

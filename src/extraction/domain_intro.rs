@@ -19,25 +19,7 @@ pub(super) fn check_intro(prior: &str, domain: &Domain, at: usize) -> Result<(),
     let sentence = sentence_starts(line)
         .rfind(|(before, tail)| !before.ends_with([';', '；']) && !tail.is_empty())
         .map_or(line, |(_, tail)| tail);
-    let relation = sentence.contains(['<', '>', '≠', '≤', '≥', '⩽', '⩾', '∈', '∉'])
-        || sentence.contains("!=")
-        || sentence.split('\\').skip(1).any(|rest| {
-            let end = rest
-                .find(|c: char| !c.is_ascii_alphabetic())
-                .unwrap_or(rest.len());
-            matches!(
-                &rest[..end],
-                "ne" | "neq"
-                    | "le"
-                    | "leq"
-                    | "leqslant"
-                    | "ge"
-                    | "geq"
-                    | "geqslant"
-                    | "in"
-                    | "notin"
-            )
-        });
+    let relation = has_domain_relation(sentence);
     let qualified = uses_conditional_language(sentence, |word| match domain {
         Domain::Multivariate(names) => names.contains_word(word),
         Domain::Periodic(_) => word.len() == 1 && word.as_bytes()[0].is_ascii_lowercase(),
@@ -109,7 +91,32 @@ pub(super) fn check_intro(prior: &str, domain: &Domain, at: usize) -> Result<(),
     Ok(())
 }
 
-fn uses_conditional_language(sentence: &str, is_variable: impl Fn(&str) -> bool) -> bool {
+pub(super) fn has_domain_relation(sentence: &str) -> bool {
+    sentence.contains(['<', '>', '≠', '≤', '≥', '⩽', '⩾', '∈', '∉'])
+        || sentence.contains("!=")
+        || sentence.split('\\').skip(1).any(|rest| {
+            let end = rest
+                .find(|c: char| !c.is_ascii_alphabetic())
+                .unwrap_or(rest.len());
+            matches!(
+                &rest[..end],
+                "ne" | "neq"
+                    | "le"
+                    | "leq"
+                    | "leqslant"
+                    | "ge"
+                    | "geq"
+                    | "geqslant"
+                    | "in"
+                    | "notin"
+            )
+        })
+}
+
+pub(super) fn uses_conditional_language(
+    sentence: &str,
+    is_variable: impl Fn(&str) -> bool,
+) -> bool {
     let mut words = sentence
         .split(|c: char| !c.is_alphabetic())
         .filter(|s| !s.is_empty())

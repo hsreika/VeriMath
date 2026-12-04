@@ -1,13 +1,7 @@
 """Independently audit explicit yes/no and true/false answers on the development partition."""
-import argparse
-import json
-from pathlib import Path
 import re
-import subprocess
-import sys
 
-from development_delta import compare_development
-from openr1_compare import HERE
+from development_delta import run_comparison, time_comparisons
 from radicals import final_box
 from verimath import Verifier
 
@@ -60,34 +54,9 @@ def timings(previous):
     rows = [(a, fmt.format(b), a == b)
             for a in OPPOSITE for b in (a, OPPOSITE[a]) for fmt in ("{}", r"\text{{{}}}")]
     controls = [(str(n), f"{2*n}/2", True) for n in range(1, 17)]
-    def run(exe, engine, cases):
-        return json.loads(subprocess.check_output([exe, HERE / "trig.py", "--worker", engine, "--rounds", "5"],
-                          input=json.dumps(cases).encode(), timeout=180))
-    focused = {name: run(exe, engine, rows) for name, exe, engine in (
-        ("previous", previous, "verimath"), ("development", sys.executable, "verimath"),
-        ("math-verify", sys.executable, "math-verify"))}
-    unchanged = {name: run(exe, "verimath", controls) for name, exe in (
-        ("previous", previous), ("development", sys.executable))}
-    assert focused["development"]["outcomes"] == {"correct": len(rows)}
-    assert all(r["outcomes"] == {"correct": len(controls)} for r in unchanged.values())
+    focused, unchanged = time_comparisons(previous, rows, controls)
     return dict(rows=len(rows), equal=len(rows)//2, rounds=5, binary_answers=focused, arithmetic_controls=unchanged)
 
 
-def main():
-    p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("directory", type=Path)
-    p.add_argument("--previous-python", type=Path, required=True)
-    p.add_argument("--review", type=Path)
-    p.add_argument("--timing", action="store_true")
-    p.add_argument("--output", type=Path, required=True)
-    args = p.parse_args()
-    if args.timing:
-        args.output.write_text(json.dumps(timings(args.previous_python), indent=2) + "\n", encoding="utf-8")
-    elif args.review:
-        compare_development(args.directory, args.previous_python, args.review, args.output, audit)
-    else:
-        p.error("provide --review for the development comparison")
-
-
 if __name__ == "__main__":
-    main()
+    run_comparison(__doc__, audit, timings)

@@ -193,7 +193,7 @@ impl Default for Config {
 enum Value {
     Scalar(Poly),
     Binary(parser::binary::Family, bool),
-    Definition(char, Poly),
+    Definition(parser::definition::Output, Poly),
     Log(Box<logarithm::Logarithm>),
     Angle(Box<trig::Angle>),
     Periodic(periodic::Periodic),
@@ -579,12 +579,26 @@ fn compare(a: &Value, b: &Value, domain: &Domain, budget: &mut Budget) -> Verdic
             if p == q {
                 Verdict::new(
                     Status::Equivalent,
-                    "identical polynomial rules for the same function",
+                    match f {
+                        parser::definition::Output::CartesianLine => {
+                            "identical Cartesian line coefficients"
+                        }
+                        parser::definition::Output::Function(_) => {
+                            "identical polynomial rules for the same function"
+                        }
+                    },
                 )
             } else if p.0.get(1..).unwrap_or_default() == q.0.get(1..).unwrap_or_default() {
                 Verdict::new(
                     Status::NotEquivalent,
-                    "function values differ by a nonzero constant at every input",
+                    match f {
+                        parser::definition::Output::CartesianLine => {
+                            "parallel Cartesian lines with different intercepts"
+                        }
+                        parser::definition::Output::Function(_) => {
+                            "function values differ by a nonzero constant at every input"
+                        }
+                    },
                 )
             } else {
                 Verdict::new(
@@ -595,7 +609,7 @@ fn compare(a: &Value, b: &Value, domain: &Domain, budget: &mut Budget) -> Verdic
         }
         (Value::Definition(..), _) | (_, Value::Definition(..)) => Verdict::new(
             Status::Inconclusive,
-            "expected polynomial definitions of the same named function",
+            "expected polynomial rules for the same output",
         ),
         (Value::Multivariate(p), Value::Multivariate(q)) => {
             if p == q {

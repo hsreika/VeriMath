@@ -1,16 +1,10 @@
 """Compare named polynomial rules and independently check each changed development verdict."""
-import argparse
-import json
-from pathlib import Path
 import re
-import subprocess
-import sys
 
 import sympy as sp
 
 from algebra_milestone_review import X, arithmetic
-from development_delta import compare_development
-from openr1_compare import HERE
+from development_delta import run_comparison, time_comparisons
 from radicals import final_box
 from verimath import Verifier
 
@@ -58,34 +52,9 @@ def timings(previous_python):
             assert (read_rule(expected) == read_rule(actual)) is (delta == 0)
             cases.append((expected, actual, delta == 0))
     controls = [(f"({n}+x)^2", f"x^2+{2*n}x+{n*n+d}", d == 0) for n in range(1, 17) for d in (0, 1)]
-    def run(exe, engine, rows):
-        return json.loads(subprocess.check_output([exe, HERE / "trig.py", "--worker", engine, "--rounds", "5"],
-                                                  input=json.dumps(rows).encode(), timeout=180))
-    results = {name: run(exe, engine, cases) for name, exe, engine in (
-        ("previous", previous_python, "verimath"), ("development", sys.executable, "verimath"),
-        ("math-verify", sys.executable, "math-verify"))}
-    plain = {name: run(exe, "verimath", controls) for name, exe in (
-        ("previous", previous_python), ("development", sys.executable))}
-    assert results["development"]["outcomes"] == {"correct": len(cases)}
-    assert all(r["outcomes"] == {"correct": len(controls)} for r in plain.values())
+    results, plain = time_comparisons(previous_python, cases, controls)
     return dict(rows=len(cases), equal=16, rounds=5, rules=results, unchanged_controls=plain)
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("directory", type=Path)
-    parser.add_argument("--previous-python", type=Path, required=True)
-    parser.add_argument("--review", type=Path)
-    parser.add_argument("--timing", action="store_true")
-    parser.add_argument("--output", type=Path, required=True)
-    args = parser.parse_args()
-    if args.timing:
-        args.output.write_text(json.dumps(timings(args.previous_python), indent=2) + "\n", encoding="utf-8")
-    elif args.review:
-        compare_development(args.directory, args.previous_python, args.review, args.output, audit)
-    else:
-        parser.error("provide --review for a development replay")
-
-
 if __name__ == "__main__":
-    main()
+    run_comparison(__doc__, audit, timings)

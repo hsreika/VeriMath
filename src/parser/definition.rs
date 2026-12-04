@@ -1,8 +1,14 @@
 use super::{Kind, Parser, lex};
 use crate::{AnswerType, Budget, Domain, Fault, Value};
 
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum Output {
+    Function(char),
+    CartesianLine,
+}
+
 pub(super) struct Signature<'a> {
-    name: char,
+    pub(super) output: Output,
     parameter: char,
     body: &'a str,
     prefix_tokens: usize,
@@ -10,6 +16,16 @@ pub(super) struct Signature<'a> {
 
 impl<'a> Signature<'a> {
     pub(super) fn read(s: &'a str, ambient: char) -> Option<Self> {
+        if ambient == 'x'
+            && let Some(y) = s.strip_prefix('y')
+        {
+            return Some(Self {
+                output: Output::CartesianLine,
+                parameter: 'x',
+                body: y.trim_start().strip_prefix('=')?.trim_start(),
+                prefix_tokens: 2,
+            });
+        }
         let name = match s.as_bytes().first()? {
             b @ (b'f' | b'g' | b'h') => char::from(*b),
             _ => return None,
@@ -41,7 +57,7 @@ impl<'a> Signature<'a> {
             .strip_prefix('=')?
             .trim_start();
         Some(Self {
-            name,
+            output: Output::Function(name),
             parameter,
             body,
             prefix_tokens: if sized { 7 } else { 5 },
@@ -50,7 +66,7 @@ impl<'a> Signature<'a> {
 
     pub(super) fn parse(self, input: &str, budget: &mut Budget) -> Result<Value, Fault> {
         let offset = self.body.as_ptr() as usize - input.as_ptr() as usize;
-        if budget.limits.depth == 0 {
+        if matches!(self.output, Output::Function(_)) && budget.limits.depth == 0 {
             return Err(Fault::limit("syntax depth exceeded by function parameter").at(offset));
         }
         budget.charge(self.prefix_tokens as u64)?;
@@ -64,9 +80,7 @@ impl<'a> Signature<'a> {
             budget,
         )?;
         if tokens.len() - 1 + self.prefix_tokens > budget.limits.tokens {
-            return Err(
-                Fault::limit("syntax token limit exceeded by function definition").at(offset),
-            );
+            return Err(Fault::limit("syntax token limit exceeded by polynomial rule").at(offset));
         }
         for (i, token) in tokens.iter().enumerate() {
             use Kind::*;
@@ -112,6 +126,11 @@ impl<'a> Signature<'a> {
         let polynomial = parser.sum(0)?.polynomial().map_err(|e| e.at(offset))?;
         parser.end()?;
         parser.budget.charge(0)?;
-        Ok(Value::Definition(self.name, polynomial))
+        if self.output == Output::CartesianLine && polynomial.0.len() > 2 {
+            return Err(
+                Fault::unsupported("expected an affine rule for a Cartesian line").at(offset),
+            );
+        }
+        Ok(Value::Definition(self.output, polynomial))
     }
 }

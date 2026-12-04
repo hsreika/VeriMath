@@ -1,0 +1,74 @@
+{
+  "rows": 32,
+  "equal": 16,
+  "rounds": 5,
+  "lines": {
+    "previous": {
+      "outcomes": {
+        "abstained": 32
+      },
+      "version": "0.1.1",
+      "per_pair": {
+        "n": 160,
+        "median_us": 0.5,
+        "p95_us": 0.9
+      },
+      "pairs_per_second": 1151079.1,
+      "peak_rss_mib": 27.48
+    },
+    "development": {
+      "outcomes": {
+        "correct": 32
+      },
+      "version": "0.1.1",
+      "per_pair": {
+        "n": 160,
+        "median_us": 4.9,
+        "p95_us": 5.2
+      },
+      "pairs_per_second": 190703.2,
+      "peak_rss_mib": 27.8
+    },
+    "math-verify": {
+      "outcomes": {
+        "correct": 32
+      },
+      "version": "0.9.0",
+      "per_pair": {
+        "n": 160,
+        "median_us": 33083.95,
+        "p95_us": 51587.0
+      },
+      "pairs_per_second": 24.4,
+      "peak_rss_mib": 71.89
+    }
+  },
+  "scalar_controls": {
+    "previous": {
+      "outcomes": {
+        "correct": 32
+      },
+      "version": "0.1.1",
+      "per_pair": {
+        "n": 160,
+        "median_us": 4.8,
+        "p95_us": 5.2
+      },
+      "pairs_per_second": 189125.3,
+      "peak_rss_mib": 27.69
+    },
+    "development": {
+      "outcomes": {
+        "correct": 32
+      },
+      "version": "0.1.1",
+      "per_pair": {
+        "n": 160,
+        "median_us": 4.8,
+        "p95_us": 5.2
+      },
+      "pairs_per_second": 194528.9,
+      "peak_rss_mib": 27.71
+    }
+  }
+}

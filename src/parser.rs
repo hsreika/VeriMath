@@ -1,6 +1,6 @@
 pub(crate) mod binary;
 mod collection;
-mod definition;
+pub(crate) mod definition;
 mod logarithm;
 pub(crate) mod periodic;
 
@@ -1586,7 +1586,14 @@ pub(crate) fn parse(
         && let Some(signature) = definition::Signature::read(s, *ambient)
     {
         if mode != Extraction::Strict {
-            crate::extraction::check_definition(input, s, domain)?;
+            match signature.output {
+                definition::Output::Function(_) => {
+                    crate::extraction::check_definition(input, s, domain)?
+                }
+                definition::Output::CartesianLine => {
+                    crate::extraction::check_cartesian_line(input, s, domain)?
+                }
+            }
         }
         return signature.parse(input, budget);
     }

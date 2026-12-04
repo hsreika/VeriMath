@@ -26,7 +26,7 @@ jobs:
           python -m pip install --no-deps "$RUNNER_TEMP"/wheels/*.whl
       - name: Check labelled examples through both CLIs
         run: |
-          for corpus in examples/grading-rubrics.jsonl examples/greek-variables.jsonl examples/assignments.jsonl examples/rational-functions.jsonl examples/multivariate.jsonl examples/complex.jsonl examples/logarithms.jsonl examples/finite-set-operations.jsonl examples/boxed-operands.jsonl examples/inverse-trig.jsonl examples/periodic.jsonl examples/marked-angles.jsonl examples/tuple-sets.jsonl examples/choice-conclusions.jsonl examples/listed-sets.jsonl examples/polynomial-definitions.jsonl examples/binary-answers.jsonl; do
+          for corpus in examples/grading-rubrics.jsonl examples/greek-variables.jsonl examples/assignments.jsonl examples/rational-functions.jsonl examples/multivariate.jsonl examples/complex.jsonl examples/logarithms.jsonl examples/finite-set-operations.jsonl examples/boxed-operands.jsonl examples/inverse-trig.jsonl examples/periodic.jsonl examples/marked-angles.jsonl examples/tuple-sets.jsonl examples/choice-conclusions.jsonl examples/listed-sets.jsonl examples/polynomial-definitions.jsonl examples/binary-answers.jsonl examples/cartesian-lines.jsonl; do
             python -m verimath check-labels "$corpus"
             cargo run --quiet --locked -p verimath -- check-labels "$corpus"
           done

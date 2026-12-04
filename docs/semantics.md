@@ -92,6 +92,10 @@ Working before the marker may contain intermediate numbers. An earlier marker li
 
 On the development branch, an explicit yes/no answer compares with another yes/no answer. True and false form a separate answer family. Both accept a plain word or a single TeX text span. For example, `Yes` and `\text{yes}` agree. A comparison of `Yes` and `True` stays in review. [Completion framing and mathematical checks](../benchmarks/binary-answers.md)
 
+## Cartesian line equations
+
+Automatic grading with the x variable can also compare complete affine equations with y as the output. For example, `y=2*(x-1)` and `y=2x-2` agree. Parallel equations with different intercepts disagree at every input. Lines with different slopes can intersect, so they remain in review without more information about the question's domain. [Line-specific extraction and source-question checks](../benchmarks/cartesian-lines.md)
+
 ## Polynomial function definitions
 
 Automatic grading on the development branch compares explicit single-argument polynomial rules for the same named function. For example, `f(x)=(x-1)^2` equals `f(t)=t^2-2t+1`. A constant nonzero difference separates two rules for every possible input. Other differences can depend on the question's domain and go to review. Submit a standalone rule or use a supported final-answer heading. [Grammar, extraction and examples](../benchmarks/polynomial-definitions.md)
