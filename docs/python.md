@@ -779,6 +779,8 @@ The tolerance, if supplied, is also in the declared unit. With `unit="L"` and `a
 
 When a question asks for a speed in kilometres per hour, declare `km/h`. A response in metres per second can earn credit through exact conversion. Set `require_unit=True` when the student must supply the label.
 
+Requires VeriMath 0.2.0 or later.
+
 ~~~pycon
 >>> from verimath import Verifier
 >>> speed = Verifier(unit="km/h", require_unit=True).prepare("72")
