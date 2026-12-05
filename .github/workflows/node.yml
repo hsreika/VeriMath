@@ -127,3 +127,16 @@ jobs:
           name: documentation-preview
           path: ${{ runner.temp }}/preview
           if-no-files-found: error
+
+  node-required:
+    name: node-required
+    needs: [build, test, browser]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require the build, Node tests and browser tests to succeed
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          jq 'map_values(.result)' <<< "$NEEDS"
+          jq -e 'length == 3 and all(.[]; .result == "success")' <<< "$NEEDS"

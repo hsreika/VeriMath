@@ -314,3 +314,16 @@ jobs:
       - uses: dtolnay/rust-toolchain@nightly
       - run: cargo install cargo-fuzz --locked
       - run: cargo fuzz run answers -- -max_total_time=30 -max_len=2048
+
+  verify-required:
+    name: verify-required
+    needs: [test, trl-reward, verl-reward, audit, fuzz-smoke]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require every verification job to succeed
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          jq 'map_values(.result)' <<< "$NEEDS"
+          jq -e 'length == 5 and all(.[]; .result == "success")' <<< "$NEEDS"
