@@ -74,6 +74,8 @@ A completed line after a heading counts as answer content when the verifier enco
 
 With declared choices, a single boxed option can follow a completed mathematical result and its own answer sentence. For example, `We obtain \(n=2\). The answer is \boxed{C}.` submits C. The question determines whether C is correct. [Examples and measured coverage](../benchmarks/computed-choices.md)
 
+A final answer may put one sentence period between the closing box brace and its matching math delimiter. Completion mode accepts this spelling when the math span is the entire visible submission or has an explicit, unconditional answer heading. An extra digit, another sentence stop or a conflicting declaration sends the answer to review. [Source checks and rounding counterexamples](../benchmarks/display-period.md)
+
 Final-line mode reserves a single ASCII case-insensitive `Final answer:` marker at the start of the last nonempty line, after trimming whitespace. It consumes the whole payload as a strict expression, optionally followed by a sentence period. One closed leading reasoning block is skipped. Earlier boxes are allowed. Missing, empty or repeated marker lines abstain. In both candidate modes, stray or nested reasoning tags are inconclusive. These two modes and strict mode read references as complete mathematical answers.
 
 Final-line mode also checks whether a fenced code block is still open at the marker. A fence opens with at least three backticks or tildes after up to three spaces. A closer uses the same character at least as many times, followed only by whitespace. An unfinished fence makes the submission inconclusive and the diagnostic reports the original byte offset of the opener.

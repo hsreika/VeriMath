@@ -44,3 +44,25 @@
 {"id":"divisor-described","expected":"3","actual":"Divide 18 by a difference of \\boxed{3}.","expected_decision":"review","extraction":"completion"}
 {"id":"multiply-described","expected":"3","actual":"Multiply 2 with a ratio of \\boxed{3}.","expected_decision":"review","extraction":"completion"}
 {"id":"square-of-blank","expected":"649","actual":"N is the square of \\(\\boxed{649}\\).","expected_decision":"review","extraction":"completion"}
+{"id":"display-period","expected":"3","actual":"\\[\\boxed{3}. \\]","extraction":"completion","expected_decision":"equivalent"}
+{"id":"display-dollars-period","expected":"3","actual":"$$\n\\boxed{3}.\n$$","extraction":"completion","expected_decision":"equivalent"}
+{"id":"inline-period","expected":"3","actual":"Final answer: \\(\\boxed{3}.\\)","extraction":"completion","expected_decision":"equivalent"}
+{"id":"inline-dollar-period","expected":"3","actual":"Final answer: $\\boxed{4}.$","extraction":"completion","expected_decision":"not_equivalent"}
+{"id":"period-after-rational","expected":"3","actual":"\\[\\boxed{\\frac{6}{2}}.\\]","extraction":"completion","expected_decision":"equivalent"}
+{"id":"period-after-wrong-sign","expected":"3","actual":"\\[\\boxed{-3}.\\]","extraction":"completion","expected_decision":"not_equivalent"}
+{"id":"period-extra-digit","expected":"3","actual":"\\[\\boxed{3}.14\\]","extraction":"completion","expected_decision":"review"}
+{"id":"period-ellipsis","expected":"3","actual":"\\[\\boxed{3}...\\]","extraction":"completion","expected_decision":"review"}
+{"id":"period-in-product","expected":"3","actual":"\\[2\\times\\boxed{3}.\\]","extraction":"completion","expected_decision":"review"}
+{"id":"period-in-sum","expected":"3","actual":"\\[1+\\boxed{3}.\\]","extraction":"completion","expected_decision":"review"}
+{"id":"period-with-unmatched-open","expected":"3","actual":"\\(\\boxed{3}.\\]","extraction":"completion","expected_decision":"review"}
+{"id":"period-with-mismatched-dollars","expected":"3","actual":"$$\\boxed{3}.$","extraction":"completion","expected_decision":"review"}
+{"id":"period-without-open","expected":"3","actual":"\\boxed{3}.\\]","extraction":"completion","expected_decision":"review"}
+{"id":"period-with-text","expected":"3","actual":"\\[\\boxed{3}. For example.\\]","extraction":"completion","expected_decision":"review"}
+{"id":"period-then-untyped-unit","expected":"3","actual":"\\[\\boxed{3}.\\] cm","extraction":"completion","expected_decision":"review"}
+{"id":"period-conflict","expected":"3","actual":"Final answer: 4.\n\\[\\boxed{3}.\\]","extraction":"completion","expected_decision":"review"}
+{"id":"period-multiple-boxes","expected":"3","actual":"\\[\\boxed{4}+\\boxed{3}.\\]","extraction":"completion","expected_decision":"review"}
+{"id":"period-with-two-stops","expected":"3","actual":"\\[\\boxed{3}.\\].","extraction":"completion","expected_decision":"review"}
+{"id":"rounding-qualification","expected":"7/27","actual":"Rounding to the nearest hundredth.\nFinal answer: \\[\\boxed{0.26}.\\]","extraction":"completion","expected_decision":"review"}
+{"id":"caller-tolerance","expected":"7/27","actual":"Rounding to the nearest hundredth.\nFinal answer: \\[\\boxed{0.26}.\\]","extraction":"completion","expected_decision":"equivalent","abs_tol":"0.005"}
+{"id":"intermediate-integral","expected":"0","actual":"The value of the integral is\n\\[\\boxed{\\frac{1}{2017}}.\\]","extraction":"completion","expected_decision":"review"}
+{"id":"worked-example-only","expected":"3","actual":"Here is an intermediate value.\n\\[\\boxed{3}.\\]","extraction":"completion","expected_decision":"review"}

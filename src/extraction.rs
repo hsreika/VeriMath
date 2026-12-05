@@ -674,7 +674,14 @@ fn boxed_completion<'a>(
     }
     let leading = &s[..i];
     let prefix = leading.trim_end();
-    let tail = tail.strip_suffix('.').unwrap_or(tail).trim_end();
+    // Typeset answers can put the sentence stop just inside the math span.
+    // Only a complete closing delimiter may follow it. The opener and the
+    // contents of the span are checked below against the original input.
+    let punctuated_span = tail
+        .strip_prefix('.')
+        .map(str::trim_start)
+        .filter(|s| matches!(*s, "$" | "$$" | r"\)" | r"\]"));
+    let tail = punctuated_span.unwrap_or_else(|| tail.strip_suffix('.').unwrap_or(tail).trim_end());
     let operand = || {
         Fault::new(
             Status::Inconclusive,
@@ -716,6 +723,22 @@ fn boxed_completion<'a>(
         return Err(Fault::parse("mismatched dollar delimiter around final box").at(box_offset));
     }
     let raw_context = if open.is_empty() { leading } else { before };
+    if punctuated_span.is_some() {
+        // Punctuation can also close a displayed intermediate or rounded result.
+        // Require the whole submission or an explicit, unconditional answer heading.
+        let lead = raw_context.trim_end();
+        let (prior, heading) = lead.rsplit_once('\n').unwrap_or(("", lead));
+        if !lead.is_empty()
+            && (declaration(heading, domain) != Some("")
+                || !may_introduce_record(prior, domain, true)
+                || approximation::needs_precision_rubric(prior, domain))
+        {
+            return Err(ambiguous(
+                "expected an explicit final answer before the punctuated math span",
+            )
+            .at(box_offset));
+        }
+    }
     let context = before_tex_spacing(raw_context);
     let before = context.trim_end();
     let spaced = context.len() != raw_context.len();

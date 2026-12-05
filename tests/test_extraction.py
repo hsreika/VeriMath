@@ -90,3 +90,20 @@ def test_cli_and_mixed_jsonl_extraction(tmp_path):
         "inconclusive", "equivalent", "equivalent", "not_equivalent"]
     assert [r["error"]["code"] for r in out if "error" in r] == ["invalid_record"]*2
     assert json.loads(p.stderr)["invalid_records"] == 2 and p.returncode == 2
+
+
+def test_period_inside_boxed_math_span_preserves_offsets_and_conflicts():
+    grade = Verifier(completion=True)
+    for opening, closing in [(r"\[", r"\]"), (r"\(", r"\)"), ("$$", "$$"), ("$", "$")]:
+        for n in (-15, 0, 7):
+            answer = rf"\boxed{{\frac{{{2*n}}}{{2}}}}"
+            head = "Calcul vérifié.\nFinal answer: " + opening + answer
+            for gap in ("", " ", "\n", "\r\n"):
+                punctuated = head + "." + gap + closing
+                assert grade.verify(str(n), punctuated).equivalent is True
+                assert grade.verify(str(n+1), punctuated).equivalent is False
+                assert grade.verify(str(n), "Final answer: 4.\n"+punctuated).equivalent is None
+        broken = "Résultat.\nFinal answer: " + opening + r"\boxed{1+)}." + closing
+        result = grade.verify("1", broken)
+        assert result.side == "actual"
+        assert result.offset == broken.encode().index(b")")

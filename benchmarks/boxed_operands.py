@@ -23,10 +23,12 @@ def measure(inputs, rounds):
 
     cases, field = inputs
     graders = {}
-    def grade(key, answer, kind, choices=None):
-        policy = (kind, choices)
+    def grade(key, answer, kind, choices=None, abs_tol=None):
+        policy = (kind, choices, abs_tol)
         if policy not in graders:
             opts = {"choices": choices} if choices else {"answer_type": kind}
+            if abs_tol is not None:
+                opts["abs_tol"] = abs_tol
             graders[policy] = Verifier(completion=True, cache_size=0, workers=1, **opts)
         return graders[policy].verify(key, answer)
 
@@ -36,10 +38,16 @@ def measure(inputs, rounds):
         start = perf_counter_ns()
         for row in cases:
             begin = perf_counter_ns()
-            verdict = grade(row["expected"], row["actual"], row.get("answer_type", "auto"))
+            verdict = grade(row["expected"], row["actual"], row.get("answer_type", "auto"),
+                            abs_tol=row.get("abs_tol"))
             if trial:
                 timings.append(perf_counter_ns() - begin)
-            outcomes.append(verdict.status)
+            decision = verdict.status
+            if verdict.side == "expected":
+                decision = "invalid_reference"
+            elif decision in ("inconclusive", "parse_failure", "unsupported_expression"):
+                decision = "review"
+            outcomes.append(decision)
         elapsed = perf_counter_ns() - start
         if trial:
             if outcomes != first:
@@ -104,7 +112,7 @@ def main():
         corrections = []
         for row, verdict in zip(cases, values, strict=True):
             expect = row["expected_decision"]
-            if verdict == expect or (expect == "review" and verdict == "inconclusive"):
+            if verdict == expect:
                 counts["correct_"+expect] += 1
             else:
                 counts[expect+"_graded_"+verdict] += 1

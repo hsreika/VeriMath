@@ -384,5 +384,5 @@ def test_boxed_operands_and_explicit_results():
     corpus = Path(__file__).resolve().parents[1] / "examples" / "boxed-operands.jsonl"
     run = subprocess.run([sys.executable, "-m", "verimath", "check-labels", str(corpus)],
                          capture_output=True, check=True)
-    assert json.loads(run.stderr) == {"rows": 46, "counts": {
-        "correct_accept": 19, "correct_reject": 3, "correct_review": 24}}
+    assert json.loads(run.stderr) == {"rows": 68, "counts": {
+        "correct_accept": 24, "correct_reject": 5, "correct_review": 39}}
