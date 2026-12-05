@@ -18,9 +18,11 @@ The wordmark uses ink `#171523` or `#F6F3FB`. The compact artwork includes cyan 
 
 ## Release and social assets
 
-The [1280 × 640 preview](../website/social-preview.png) uses the official dark wordmark. A repository administrator can upload it under **Settings → General → Social preview → Edit**. GitHub shows the owner’s avatar separately. The preview upload does not require changing the owner’s identity.
+The [1280 × 640 social preview](../website/social-preview.png) aligns the official wordmark, the Georgia headline and the two-line subtitle along one left edge. The [editable SVG](../brand/social-preview.svg) references the [dark wordmark master](../brand/verimath-wordmark-dark.svg) at its original aspect ratio. The text and logo sit at least 89 pixels inside the canvas, leaving room for a centered link-card crop.
 
-To regenerate at the repository root, install Playwright and Pillow in a separate tools environment, install Chromium, and run `python scripts/render_brand.py <output-directory>`. Keep the favicon and icon PNGs under `brand/rendered/` and the social preview in `website/`.
+To reproduce the PNG, use a host with Georgia, Georgia Italic and Arial installed. The reviewed build used Playwright 1.65.3 with its Chromium browser and Pillow 13.0.0. From the repository root, run `python -m playwright install chromium`, then `python scripts/render_brand.py <output-directory>`. The script exports an opaque PNG tagged as sRGB. Keep the favicon and icons under `brand/rendered/` and copy the selected PNG to `website/social-preview.png`.
+
+A repository administrator can apply the image under **Settings → General → Social preview → Edit** when approved.
 
 ## Repository banner and benchmark graphic
 

@@ -116,7 +116,8 @@ def frame(title, path, body, versions, description):
 <meta property="og:type" content="website"><meta property="og:site_name" content="VeriMath">
 <meta property="og:title" content="{title}"><meta property="og:description" content="{description}">
 <meta property="og:url" content="{canonical}"><meta property="og:image" content="{BASE}social-preview.png">
-<meta property="og:image:alt" content="VeriMath. Mathematics, verified. An exact fraction and decimal comparison.">
+<meta property="og:image:width" content="1280"><meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="VeriMath. Mathematics, verified. Exact mathematical verification for evaluation, training and research.">
 <meta name="twitter:card" content="summary_large_image"><link rel="sitemap" type="application/xml" href="{BASE}sitemap.xml">
 </head><body data-base="{base}"><a class="skip" href="#main">Skip to content</a>
 <header class="top">{brand(base)}<button class="mobile-nav" type="button" aria-expanded="false" aria-controls="primary-nav">Menu</button>
