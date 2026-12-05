@@ -1,5 +1,8 @@
 # VeriMath
 
+![VeriMath](https://raw.githubusercontent.com/hsreika/VeriMath/064c1aa88431ff47ac4a3c8897404c00d346fe49/brand/verimath-compact.svg)
+
+
 Compare mathematical answers with exact arithmetic in Rust. Prepare an answer key once and reuse it across submissions. Each verdict carries a status and diagnostic.
 
 ```sh

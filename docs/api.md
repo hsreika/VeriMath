@@ -1,6 +1,6 @@
 # Stable public API
 
-The v0.1.1 maintenance release preserves the v0.1.0 interfaces and corrects extraction of a box that marks a factor. The exact result of a comparison has three meanings across languages.
+The v0.2.0 candidate preserves the v0.1.x three-way API. Available rubrics and engine capabilities depend on the installed version. The exact result of a comparison has three meanings across languages.
 
 | Meaning | Rust | Python | JavaScript | Single-pair CLI |
 | --- | --- | --- | --- | --- |

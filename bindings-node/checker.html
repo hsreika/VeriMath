@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none'">
   <title>Answer checker · VeriMath</title>
   <style>
     * { box-sizing: border-box; }
@@ -57,12 +57,27 @@
       .result { min-height: auto; }
       .pair { grid-template-columns: 1fr; }
     }
+    :root { color-scheme:light; color:#171523; background:#fcfbf8; }
+    header,main,footer {max-width:1320px;width:min(92vw,1320px)}
+    header {gap:1rem}.brand img{width:142px;height:auto}.brand .dark{display:none}.local{margin-left:auto}
+    form,.result{border-radius:3px}.result{background:#252236;border-color:#ad93eb}.result[data-state=different]{border-color:#f4ad78}
+    form{background:#fff;border-color:#d7d3dd}.options{background:#f0edf7;border-color:#7549d6}
+    select,input[type=text],textarea{border-color:#aaa3b3;color:#171523}button{background:#503396}button:hover{background:#38246a}
+    h1{font-style:normal}.intro{align-items:center}.local,footer{color:#544e62}.toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+    .minor{padding:.35rem .65rem;background:transparent;color:inherit;border:1px solid #81798e}.minor:hover{background:#81798e24}
+    :focus-visible{outline-color:#9568ee}.result .minor{margin-top:8px}.skip:not(:focus){position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+    html[data-theme=dark]{color-scheme:dark;background:#171523;color:#f6f3fb}
+    html[data-theme=dark] .brand .light{display:none}html[data-theme=dark] .brand .dark{display:block}
+    html[data-theme=dark] form,html[data-theme=dark] select,html[data-theme=dark] textarea,html[data-theme=dark] input[type=text]{background:#211f2c;color:#f6f3fb;border-color:#686175}
+    html[data-theme=dark] .options{background:#312a42}html[data-theme=dark] .local,html[data-theme=dark] footer{color:#d2cadf}
+    @media(max-width:740px){.brand img{width:110px}.local{font-size:12px}.intro{align-items:start}}
   </style>
 </head>
 <body>
-  <header><span class="brand"><span class="mark" aria-hidden="true">v</span>VeriMath</span><span class="local">Runs on this device</span></header>
-  <main>
-    <div class="intro"><h1>Answer checker</h1>
+  <a class="skip" href="#workspace">Skip to editors</a>
+  <header><span class="brand"><img class="light" src="data:image/svg+xml;base64,__WORDMARK_LIGHT__" alt="VeriMath"><img class="dark" src="data:image/svg+xml;base64,__WORDMARK_DARK__" alt="VeriMath"></span><span class="local">Local WebAssembly · <span id="engineVersion">Loading</span></span><button type="button" class="minor" id="theme">Theme</button></header>
+  <main id="workspace" tabindex="-1">
+    <div class="intro"><h1>Verification workspace</h1>
       <div><label for="example">Load an example</label>
         <select id="example"><option value="fraction">Equivalent fractions</option><option value="boundary">An interval endpoint</option><option value="complex">A principal complex square root</option><option value="finite">Filter a finite set</option><option value="tuples">Compare sets of coordinates</option><option value="periodic">Compare periodic solutions</option><option value="angle">Angle conversion</option><option value="area">Area conversion</option><option value="choice">A different choice</option><option value="conflict">Conflicting answers</option><option value="custom" hidden>Custom input</option></select>
       </div>
@@ -83,13 +98,13 @@
         <div class="options" id="polynomialOptions" hidden><label for="variables">Independent variables (comma-separated)</label><input id="variables" type="text" value="x,y" spellcheck="false"></div>
         <div class="options" id="assignmentOptions" hidden><label for="assignments">Required field names (comma-separated)</label><input id="assignments" type="text" value="width,height" spellcheck="false"></div>
         <div class="options" id="choiceOptions" hidden><label for="choices">Allowed labels</label><input id="choices" type="text" value="ABCDE" spellcheck="false"></div>
-        <button id="check" type="submit" disabled>Check answer</button>
+        <div class="toolbar"><button id="check" type="submit" disabled>Check answer</button><button type="button" id="resetExample" class="minor">Reset</button><button type="button" id="share" class="minor">Copy example link</button></div><span id="feedback" role="status"></span>
       </form>
       <section class="result" data-state="pending" aria-label="Grading result">
         <span class="legend">Verdict</span>
         <div role="status" aria-live="polite" aria-atomic="true"><h2 id="verdict">Loading…</h2><p id="message"></p><p id="counterexample" hidden></p><p id="location" class="location" hidden></p></div>
         <button type="button" id="goToSource" aria-describedby="location" hidden>Go to source</button>
-        <details id="details" hidden><summary>View result JSON</summary><pre id="json"></pre></details>
+        <details id="details" hidden><summary>View result JSON</summary><pre id="json"></pre><button type="button" id="copyResult" class="minor">Copy JSON</button></details>
       </section>
     </div>
     <noscript><p>Enable JavaScript to run the local WebAssembly grader.</p></noscript>
@@ -100,6 +115,39 @@
 
 const element = id => document.getElementById(id);
 const form = element("checker");
+const preferredTheme = () => matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+try { document.documentElement.dataset.theme = localStorage.getItem("verimath-theme") || preferredTheme(); }
+catch { document.documentElement.dataset.theme = preferredTheme(); }
+element("theme").onclick = () => {
+    const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+    document.documentElement.dataset.theme = next;
+    try { localStorage.setItem("verimath-theme", next); } catch {}
+};
+async function copy(text, success) {
+    try { await navigator.clipboard.writeText(text); element("feedback").textContent = success; }
+    catch { element("feedback").textContent = "Clipboard unavailable in this browser."; }
+}
+element("copyResult").onclick = () => copy(element("json").textContent, "Result JSON copied.");
+element("share").onclick = () => {
+    const url = new URL(location.href);
+    if (!["https:", "http:"].includes(url.protocol)) {
+        element("feedback").textContent = "Open the hosted workspace to share a built-in example.";
+        return;
+    }
+    const example = element("example").value;
+    if (!Object.hasOwn(examples, example)) {
+        element("feedback").textContent = "Select a built-in example to share its link. Custom answers stay on this device.";
+        return;
+    }
+    url.hash = example;
+    copy(url.href, "Example link copied.");
+};
+element("resetExample").onclick = () => {
+    form.reset();
+    element("example").value = "fraction";
+    element("example").dispatchEvent(new Event("change"));
+    element("feedback").textContent = "Default comparison restored.";
+};
 const examples = {
     fraction: ["1/2", "0.5", "auto", "strict"],
     tuples: ["{(-4,-3),(4,3)}", "(4,3), (-4,-3)", "tuple_set", "strict"],
@@ -216,6 +264,7 @@ try {
     const bytes = new Uint8Array(binary.length);
     for (let i = 0; i < bytes.length; i++) bytes[i] = binary.charCodeAt(i);
     initSync({ module: bytes });
+    element("engineVersion").textContent = engineVersion();
     element("check").disabled = false;
     form.addEventListener("submit", event => { event.preventDefault(); check(); });
     form.addEventListener("input", () => {
@@ -234,7 +283,11 @@ try {
         showOptions();
         check();
     });
-    check();
+    const preset = location.hash.slice(1);
+    if (Object.hasOwn(examples, preset)) {
+        element("example").value = preset;
+        element("example").dispatchEvent(new Event("change"));
+    } else check();
     performance.mark("verimath-first-verdict");
 } catch (error) {
     show("error", "Unable to start", error.message);

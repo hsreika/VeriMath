@@ -10,10 +10,13 @@ concurrency:
   cancel-in-progress: false
 jobs:
   build:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
       - run: python3 -m pip install --require-hashes --target "$RUNNER_TEMP/site-deps" -r website/requirements.txt
+      - name: Require matching published documentation and engine coordinates
+        run: python3 -c 'import json,tomllib; v=json.load(open("website/published.json")); assert v["documentation"] == v["registry"] == v["browser"] == tomllib.load(open("Cargo.toml","rb"))["package"]["version"]'
       - run: PYTHONPATH="$RUNNER_TEMP/site-deps" python3 scripts/build_site.py "$RUNNER_TEMP/site"
       - name: Check live grading, navigation and search before deployment
         run: |

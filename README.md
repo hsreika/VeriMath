@@ -1,28 +1,18 @@
 # VeriMath
 
+<picture><source media="(prefers-color-scheme: dark)" srcset="brand/verimath-wordmark-dark.svg"><img src="brand/verimath-wordmark-light.svg" alt="VeriMath" width="265"></picture>
+
+Verify mathematical answers with exact arithmetic, explicit domains and three outcomes: **equivalent**, **different**, or **needs review**. The Rust engine runs in Python, JavaScript, a native CLI and the browser. Applications can retain the reason, source position and counterexample for each verdict.
+
+[Documentation](https://hsreika.github.io/VeriMath/) · [Live playground](https://hsreika.github.io/VeriMath/checker.html) · [Frozen release benchmarks](benchmarks/release-020.md)
+
 [![PyPI version](https://img.shields.io/pypi/v/verimath)](https://pypi.org/project/verimath/) [![Apache 2.0 license](https://img.shields.io/badge/license-Apache%202.0-blue)](LICENSE) [![Verification tests](https://github.com/hsreika/VeriMath/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/hsreika/VeriMath/actions/workflows/ci.yml)
-
-VeriMath compares a mathematical answer key with a submission and returns **equivalent**, **different**, or **needs review**. Its Rust engine uses exact arithmetic for supported mathematics and explains why a comparison was undecidable. Use it to grade model responses, build training rewards or audit a dataset.
-
-[Try the live playground](https://hsreika.github.io/VeriMath/) · [Read the API guide](docs/api.md) · [Reproduce the benchmarks](benchmarks/stable.md)
 
 ## Get your first verdict
 
 ~~~sh
 python -m pip install verimath
 python -m verimath "1/2" "0.5"
-~~~
-
-The command prints this verdict.
-
-~~~json
-{"status":"equivalent","message":"identical polynomial coefficients","side":null,"offset":null,"witness":null}
-~~~
-
-To try the CLI with uv, run
-
-~~~sh
-uvx verimath "1/2" "0.5"
 ~~~
 
 ~~~python
@@ -33,7 +23,7 @@ assert verify("x < 2", "x <= 2").equivalent is False
 assert verify("1", "x/x").equivalent is None
 ~~~
 
-The inequality endpoints differ at two. Cancelling `x/x` would lose the restriction at zero, so the verifier sends that comparison to review.
+The second comparison differs at two. The third submission is undefined at zero. [Tutorial](docs/first-comparison.md) · [API reference](docs/api.md)
 
 ## Choose a build
 
@@ -46,23 +36,20 @@ The inequality endpoints differ at two. Cancelling `x/x` would lose the restrict
 
 ## Supported mathematics
 
-Compare integers, fractions, finite decimals, square roots, univariate polynomials, affine relations and intervals. A question can declare an answer type, unit, choice set or absolute tolerance. Completion grading extracts a final answer from worked text. Conflicting declarations, unsupported expressions and exhausted resource budgets carry structured diagnostics. General calculus and proof grading are outside the supported domain. [Mathematical contract](docs/semantics.md) · [Extraction and resource limits](docs/api.md)
-
-## Integrations
-
-- **Audit data** with [Polars and Parquet](benchmarks/choice-key-review.md) or [Hugging Face Datasets](docs/huggingface-datasets.md).
-- **Train with explicit reward policies** using [TRL](docs/python.md#using-trl), [veRL](docs/verl.md) or the [Math-Verify migration adapter](docs/compat.md).
-- **Evaluate models** with [lm-eval](docs/lm-eval.md) or [Inspect AI](docs/inspect.md).
+The v0.2.0 candidate adds bounded multivariate polynomial, rational-function, radical, complex, logarithmic, interval, periodic-set and matrix comparisons. Some require a question-supplied rubric. Exact units and variable domains matter. General proof grading and arbitrary symbolic calculus remain outside the contract. Unpinned installations fetch the published version. [Mathematical contract](docs/semantics.md) · [Supported domains](docs/mathematics.md) · [Migration guide](docs/migration-020.md)
 
 ## Benchmark evidence
 
-| Published study | Result | What it measures |
+| Pinned study | Result | Interpretation |
 | --- | --- | --- |
-| OpenR1 v0.1.0, all 456,559 generations | 222,534 decisions (48.74%) | Coverage under the dataset grading rules. The other 234,025 went to review. |
-| GSM8K v0.1.0, 5,276 archived responses | 5,261 decisions agreed with supplied labels, 15 abstentions | Agreement with that archive's labels. |
-| AQuA v0.1.1, 97,975 rows | Nine groups contained conflicting keys across 20 rows | Literal consistency after resolving shuffled option labels to their texts. |
-| 128 repeated fraction and polynomial comparisons | Median 0.322 ms for VeriMath v0.1.0, 140.789 ms for Math-Verify 0.9.0 | Warm serial time on one Windows host. Both engines decided all 16 distinct pairs correctly. |
+| OpenR1, all 456,559 generations | v0.2.0 candidate 225,973 decisions (49.49%); v0.1.1 222,534 (48.74%) | Coverage under the original question rubrics. The candidate abstained on 230,586 responses. |
+| Complete responses, 516-item development sample | Median 11.25 µs, p95 33.75 µs per candidate call | One Windows host, warm serial calls. Dataset I/O excluded. |
+| AQuA, v0.1.1, 97,975 rows | Nine groups contained conflicting keys across 20 rows | Consistency after resolving shuffled option labels to their texts. |
 
-The full reports include pinned versions, source hashes, independent controls, false acceptances and rejections, tail latency and memory. [Stable comparison and reproduction commands](benchmarks/stable.md) · [AQuA audit](benchmarks/choice-key-review.md) · [Historical measurements](benchmarks/README.md#release-candidate-field-results)
+A match with a stored key does not establish that the key solves the question. [Replay, independent checks and competitor comparisons](benchmarks/release-020.md) · [AQuA audit](benchmarks/choice-key-review.md) · [Historical studies](benchmarks/stable.md)
 
-[Contributing](CONTRIBUTING.md) · [Release history](CHANGELOG.md) · [Citation](https://github.com/hsreika/VeriMath/blob/main/CITATION.cff)
+## Integrations
+
+Grade datasets with Hugging Face or Polars. Use structured results in TRL, veRL, lm-eval and Inspect AI, and check the Math-Verify adapter’s supported arguments before migrating. [Integration guides](docs/integrations.md)
+
+[Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Changelog](CHANGELOG.md) · [Citation](https://github.com/hsreika/VeriMath/blob/main/CITATION.cff) · [Apache 2.0](LICENSE)

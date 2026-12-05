@@ -15,6 +15,9 @@ from urllib.request import urlopen
 from zipfile import ZipFile
 from xml.etree import ElementTree as ET
 
+from site_layout import NAV, brand, guide_body
+from latex2mathml.converter import convert as mathml
+import tomllib
 import markdown
 from markdown.extensions.toc import slugify_unicode
 
@@ -23,14 +26,10 @@ ASSETS = ROOT / "website"
 REPO = "https://github.com/hsreika/VeriMath"
 BASE = "https://hsreika.github.io/VeriMath/"
 DOWNLOAD_SUFFIXES = {".cast", ".json", ".jsonl", ".md", ".mjs", ".py", ".rs", ".txt", ".yaml"}
-GUIDES = {"Install": "install", "Python": "python", "JavaScript": "node", "Rust": "rust", "CLI": "cli",
-          "Mathematical semantics": "semantics", "Math-Verify migration": "compat", "Stable API": "api",
-          "OpenR1": "openr1", "Hugging Face Datasets": "huggingface-datasets", "veRL": "verl"}
-
-
 def render_markdown(text):
-    return markdown.markdown(text, extensions=["tables", "fenced_code", "toc", "sane_lists"],
-                             extension_configs={"toc": {"slugify": slugify_unicode}})
+    text = re.sub(r"^~~~math\n(.*?)\n~~~[ \t]*$", lambda m: mathml(m[1], display="block"), text, flags=re.M | re.S)
+    return markdown.markdown(text, extensions=["tables", "fenced_code", "codehilite", "toc", "sane_lists"],
+                             extension_configs={"toc": {"slugify": slugify_unicode}, "codehilite": {"guess_lang": False}})
 
 
 def repository_target(source, url):
@@ -69,7 +68,7 @@ def publish_markdown(out, rendered_guides):
     while pending:
         source = pending.pop()
         path = ROOT / source
-        if path.suffix not in DOWNLOAD_SUFFIXES and source != "LICENSE":
+        if path.suffix not in DOWNLOAD_SUFFIXES and source != "LICENSE" and not ((source.startswith("brand/") or source == "website/social-preview.png") and path.suffix in {".svg", ".png", ".ico"}):
             raise ValueError(f"Unsupported documentation download: {source}. Link to its public archive instead.")
         dest = out / source
         dest.parent.mkdir(parents=True, exist_ok=True)
@@ -103,20 +102,25 @@ def frame(title, path, body, versions, description):
     canonical = BASE if path == "index.html" else BASE + path
     description = html.escape(description, quote=True)
     title = html.escape(title, quote=True) + " · VeriMath"
-    nav = f'<a href="{base}docs/install.html">Docs</a><a href="{base}checker.html">Playground</a><a href="{base}benchmarks/stable.html">Benchmarks</a>'
+    nav = "".join(f'<a href="{base}{dest}">{label}</a>' for label, dest in NAV.items())
+    nav += f'<a href="{REPO}">GitHub</a>'
+    preview = '<meta name="robots" content="noindex">' if versions.get("preview") else ""
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="{description}">
+{preview}<link rel="icon" href="{base}brand/verimath-micro.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="{base}brand/rendered/compact-512.png">
+<script src="{base}theme.js"></script><meta name="description" content="{description}">
 <title>{title}</title><link rel="stylesheet" href="{base}site.css"><link rel="canonical" href="{canonical}">
 <meta property="og:type" content="website"><meta property="og:site_name" content="VeriMath">
 <meta property="og:title" content="{title}"><meta property="og:description" content="{description}">
 <meta property="og:url" content="{canonical}"><meta property="og:image" content="{BASE}social-preview.png">
-<meta property="og:image:alt" content="VeriMath playground comparing two inequalities with different endpoints.">
+<meta property="og:image:alt" content="VeriMath. Mathematics, verified. An exact fraction and decimal comparison.">
 <meta name="twitter:card" content="summary_large_image"><link rel="sitemap" type="application/xml" href="{BASE}sitemap.xml">
 </head><body data-base="{base}"><a class="skip" href="#main">Skip to content</a>
-<header><a class="brand" href="{base}index.html"><b aria-hidden="true">v</b> VeriMath</a><nav aria-label="Primary">{nav}
-<div class="search"><input type="search" id="search" aria-controls="hits" aria-label="Search documentation" placeholder="Search docs"><span id="search-status" class="sr-only" role="status"></span><ul id="hits" aria-label="Search results" hidden></ul></div></nav></header>
-<main id="main" tabindex="-1">{body}</main><footer>Docs {versions['documentation']} · Registry {versions['registry']} · Playground {versions['browser']}
-<a href="{REPO}">GitHub</a><a href="{base}llms.txt">Machine-readable docs</a></footer>
+<header class="top">{brand(base)}<button class="mobile-nav" type="button" aria-expanded="false" aria-controls="primary-nav">Menu</button>
+<nav id="primary-nav" aria-label="Primary">{nav}</nav>
+<div class="search"><input type="search" id="search" aria-controls="hits" aria-label="Search documentation" placeholder="Search docs"><span id="search-status" class="sr-only" role="status"></span><ul id="hits" aria-label="Search results" hidden></ul></div>
+<button class="theme" type="button" aria-label="Toggle color theme">Theme</button></header>
+<main id="main" tabindex="-1">{body}</main><footer>{brand(base)}<span class="versions">Docs {versions['documentation']} · Registry {versions['registry']} · Playground {versions['browser']}</span>
+<a href="{base}docs/community.html">Community</a><a href="{base}llms.txt">Machine-readable docs</a></footer>
 <script type="module" src="{base}site.js"></script></body></html>"""
 
 
@@ -129,7 +133,7 @@ def links(source, rendered, pages):
             return match[0]
         if target in pages:
             dest = posixpath.relpath(pages[target], posixpath.dirname(pages[source]) or ".")
-        elif attr == "src" or target.endswith(".cast"):
+        elif attr == "src" or Path(target).suffix in DOWNLOAD_SUFFIXES or target == "LICENSE":
             dest = url.path
         else:
             dest = f"{REPO}/blob/main/{quote(target)}"
@@ -145,25 +149,39 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
     parser.add_argument("--release-cache", type=Path)
+    parser.add_argument("--candidate-dist", type=Path, help="Preview a locally built candidate browser distribution")
     args = parser.parse_args()
     out = args.output
     out.mkdir(parents=True, exist_ok=True)
     versions = json.loads((ASSETS / "published.json").read_bytes())
     release = versions["browser"]
-    data = artifact(args.release_cache, release, f"verimath-browser-{release}.zip", versions["module_sha256"])
+    package = tomllib.loads((ROOT / "Cargo.toml").read_text())["package"]["version"]
+    versions["documentation"] = package
     engine = out / "engine"
     engine.mkdir(exist_ok=True)
-    with ZipFile(BytesIO(data)) as archive:
-        for name in ("LICENSE", "THIRD-PARTY-NOTICES.txt", "verimath.js", "verimath_bg.wasm"):
-            (engine / name).write_bytes(archive.read(name))
-    (out / "checker.html").write_bytes(artifact(args.release_cache, release, "verimath-checker.html", versions["checker_sha256"]))
-    for name in ("site.css", "site.js", "published.json", "social-preview.png"):
+    files = ("LICENSE", "THIRD-PARTY-NOTICES.txt", "verimath.js", "verimath_bg.wasm")
+    if args.candidate_dist:
+        release = versions["browser"] = package
+        versions["preview"] = True
+        for name in files:
+            shutil.copyfile(args.candidate_dist / "browser" / name, engine / name)
+        shutil.copyfile(args.candidate_dist / "verimath-checker.html", out / "checker.html")
+    else:
+        data = artifact(args.release_cache, release, f"verimath-browser-{release}.zip", versions["module_sha256"])
+        with ZipFile(BytesIO(data)) as archive:
+            for name in files:
+                (engine / name).write_bytes(archive.read(name))
+        (out / "checker.html").write_bytes(artifact(args.release_cache, release, "verimath-checker.html", versions["checker_sha256"]))
+    for name in ("site.css", "site.js", "theme.js", "social-preview.png"):
         shutil.copyfile(ASSETS / name, out / name)
+    shutil.copytree(ROOT / "brand", out / "brand", dirs_exist_ok=True)
+    (out / "published.json").write_text(json.dumps(versions, indent=2) + "\n", encoding="utf-8")
+    (out / "robots.txt").write_text(("User-agent: *\nDisallow: /\n" if versions.get("preview") else "User-agent: *\nAllow: /\nSitemap: " + BASE + "sitemap.xml\n"), encoding="utf-8")
     home = frame("Math answer verification", "index.html", (ASSETS / "home.html").read_text(encoding="utf-8"), versions,
                  "Try exact mathematical answer verification in your browser. Install VeriMath for Python, Rust or JavaScript and reproduce its evaluation benchmarks.")
     (out / "index.html").write_text(home, encoding="utf-8")
     guides = [p for p in sorted((ROOT / "docs").glob("*.md")) if p.stem not in {"pypi", "crates-io"}]
-    sources = guides + sorted((ROOT / "benchmarks").glob("*.md"))
+    sources = [ROOT / n for n in ("CHANGELOG.md", "CONTRIBUTING.md", "SECURITY.md", "CODE_OF_CONDUCT.md")] + guides + sorted((ROOT / "benchmarks").glob("*.md"))
     pages = {p.relative_to(ROOT).as_posix(): p.relative_to(ROOT).with_suffix(".html").as_posix() for p in sources}
     search, summary = [], ["# VeriMath", "", "Exact math answer verification. Documentation " + versions["documentation"] + ".", ""]
     rendered_guides = {}
@@ -172,9 +190,7 @@ def main():
         title = next(line[2:].strip() for line in text.splitlines() if line.startswith("# "))
         rendered = render_markdown(text)
         rendered_guides[source] = rendered
-        side = "".join(f'<a href="../docs/{slug}.html"' + (' aria-current="page"' if target == f"docs/{slug}.html" else '')
-                       + f'>{label}</a>' for label, slug in GUIDES.items())
-        body = f'<div class="layout"><aside aria-label="Guides"><strong>Guides</strong>{side}</aside><article>{links(source, rendered, pages)}</article></div>'
+        body = guide_body(target, links(source, rendered, pages), pages)
         page = out / target
         page.parent.mkdir(exist_ok=True)
         paragraph = re.search(r"<p>(.*?)</p>", rendered, re.S)
@@ -190,7 +206,7 @@ def main():
     ET.ElementTree(sitemap).write(out / "sitemap.xml", encoding="utf-8", xml_declaration=True)
     (out / "llms.txt").write_text("\n".join(summary) + "\n", encoding="utf-8")
     (out / "search.json").write_text(json.dumps(search, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-    print(f"Built {len(pages)} searchable guides and benchmarks, {downloads} linked files and published browser engine {release}.")
+    print(f"Built {len(pages)} searchable guides and benchmarks, {downloads} linked files and browser engine {release}.")
 
 
 if __name__ == "__main__":

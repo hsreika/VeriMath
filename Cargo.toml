@@ -5,10 +5,12 @@ resolver = "2"
 
 [package]
 name = "verimath"
-version = "0.1.1"
+version = "0.2.0"
 edition = "2024"
 license = "Apache-2.0"
-description = "Rust-native mathematical answer verification for model evaluation and training, with exact grading and structured diagnostics"
+description = "Exact mathematical answer verification with domain-aware comparisons and structured diagnostics"
+documentation = "https://hsreika.github.io/VeriMath/docs/rust.html"
+keywords = ["mathematics", "verification", "symbolic", "evaluation"]
 readme = "docs/crates-io.md"
 repository = "https://github.com/hsreika/VeriMath"
 include = [

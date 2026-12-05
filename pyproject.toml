@@ -4,10 +4,11 @@ build-backend = "maturin"
 
 [project]
 name = "verimath"
-version = "0.1.1"
+version = "0.2.0"
 requires-python = ">=3.10"
-description = "Rust-native mathematical answer verification for model evaluation and training, with exact grading and structured diagnostics"
+description = "Exact mathematical answer verification with domain-aware comparisons and structured diagnostics"
 license = "Apache-2.0"
+keywords = ["mathematics", "verification", "symbolic mathematics", "model evaluation"]
 license-files = ["LICENSE", "THIRD-PARTY-NOTICES.txt"]
 readme = "docs/pypi.md"
 

@@ -175,3 +175,9 @@ pub fn inspect(
     Ok(compare(&verifier, expected, actual, true)?
         .serialize(&serde_wasm_bindgen::Serializer::json_compatible())?)
 }
+
+/// Version of the compiled verification engine.
+#[wasm_bindgen(js_name = engineVersion)]
+pub fn engine_version() -> String {
+    env!("CARGO_PKG_VERSION").to_owned()
+}

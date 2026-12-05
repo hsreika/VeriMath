@@ -1,6 +1,6 @@
 # Official VeriMath visual identity
 
-Use the [original vectors](https://github.com/hsreika/VeriMath/tree/release/v0.2.0/brand) at their intrinsic aspect ratios. The nine supplied masters are the source for all raster derivatives.
+Use the [original vectors](https://github.com/hsreika/VeriMath/tree/064c1aa88431ff47ac4a3c8897404c00d346fe49/brand) at their intrinsic aspect ratios. The nine supplied masters are the source for all raster derivatives.
 
 | Surface | Asset | Treatment |
 | --- | --- | --- |

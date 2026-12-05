@@ -47,7 +47,7 @@ def check(origin, *, video=None):
             expect(page.get_by_role("link", name="Skip to content")).to_be_focused()
             page.keyboard.press("Enter")
             expect(page.locator("main")).to_be_focused()
-            expect(page.get_by_role("heading", level=1)).to_contain_text("Grade mathematical answers")
+            expect(page.get_by_role("heading", level=1)).to_contain_text("Mathematics,")
             output = page.locator("output")
             expect(output).to_contain_text("Different")
             if video:
@@ -79,6 +79,7 @@ def check(origin, *, video=None):
             expect(page.locator('a[aria-current="page"]')).to_have_text("Math-Verify migration")
             if video:
                 page.wait_for_timeout(1200)
+            page.get_by_role("button", name="Menu", exact=True).click()
             page.get_by_role("link", name="Playground", exact=True).click()
             expect(page.locator("#verdict")).to_have_text("Equivalent")
             page.get_by_label("Answer format").select_option("completion")

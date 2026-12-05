@@ -37,7 +37,7 @@ def api(path, *, download=False):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--branch", choices=("main", "release/0.1.x"), default="main")
+    parser.add_argument("--branch", choices=("main", "release/0.1.x", "release/v0.2.0"), default="main")
     parser.add_argument("--sha", required=True)
     parser.add_argument("--version", required=True)
     parser.add_argument("--verify-run", required=True, type=int)
@@ -46,6 +46,8 @@ def main():
     args = parser.parse_args()
     if not re.fullmatch(r"[0-9a-f]{40}", args.sha) or not re.fullmatch(r"\d+\.\d+\.\d+", args.version):
         parser.error("Specify a full Git SHA and stable package version")
+    if args.branch == "release/v0.2.0" and args.version != "0.2.0":
+        parser.error("The frozen release branch stages only 0.2.0")
     if args.branch == "release/0.1.x" and not args.version.startswith("0.1."):
         parser.error("The maintenance branch stages only 0.1 releases")
     if args.out.exists():
