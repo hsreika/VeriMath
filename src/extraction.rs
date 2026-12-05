@@ -104,15 +104,12 @@ fn without_connector(line: &str) -> &str {
 
 // A decimal point or punctuation inside a word does not start an answer sentence.
 fn sentence_starts(line: &str) -> impl DoubleEndedIterator<Item = (&str, &str)> {
-    line.char_indices().filter_map(|(i, mark)| {
-        let wide = matches!(mark, '。' | '．' | '！' | '？' | '；');
-        if !wide && !matches!(mark, '.' | '!' | '?' | ';') {
-            return None;
-        }
-        let (before, after) = line.split_at(i + mark.len_utf8());
-        let tail = after.trim_start();
-        (wide || after.len() != tail.len()).then_some((before, tail))
-    })
+    line.match_indices(['.', '!', '?', ';', '。', '．', '！', '？', '；'])
+        .filter_map(|(i, mark)| {
+            let (before, after) = line.split_at(i + mark.len());
+            let tail = after.trim_start();
+            (mark.len() > 1 || after.len() != tail.len()).then_some((before, tail))
+        })
 }
 
 fn inline_choice<'a>(text: &'a str, line: &'a str, domain: &Domain) -> Option<(&'a str, &'a str)> {

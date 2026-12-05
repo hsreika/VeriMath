@@ -2,9 +2,9 @@ use super::{after_lead, sentence_starts, without_connector};
 use crate::Domain;
 
 // A correct statement in the working can differ from the option the task asks
-// the model to select. Require an explicit positive selection as well as a
+// the model to select. Require an explicit selection criterion as well as a
 // complete review of the supplied alphabet.
-pub(super) fn selection(line: &str) -> Option<&str> {
+pub(super) fn selection(line: &str) -> Option<(bool, &str)> {
     let line = without_connector(line.trim());
     let framed = match line.as_bytes().first()?.to_ascii_lowercase() {
         b't' => None,
@@ -44,10 +44,20 @@ pub(super) fn selection(line: &str) -> Option<&str> {
         _ => return None,
     };
     let field = framed.unwrap_or(line);
-    let (prefix, rest) = field.split_at_checked("the correct ".len())?;
-    if !prefix.eq_ignore_ascii_case("the correct ") {
+    let (article, adjective) = field.split_at_checked(4)?;
+    if !article.eq_ignore_ascii_case("the ") {
         return None;
     }
+    let (word, rest) = adjective.split_once(' ')?;
+    let wants_true = if word.eq_ignore_ascii_case("correct") {
+        true
+    } else if framed.is_none()
+        && (word.eq_ignore_ascii_case("incorrect") || word.eq_ignore_ascii_case("false"))
+    {
+        false
+    } else {
+        return None;
+    };
     let nouns: &[&str] = if framed.is_none() {
         &[
             "statement is",
@@ -65,7 +75,7 @@ pub(super) fn selection(line: &str) -> Option<&str> {
     } else {
         &["answer is", "choice is", "option is"]
     };
-    after_lead(rest, nouns)
+    Some((wants_true, after_lead(rest, nouns)?))
 }
 
 fn named_field(text: &str) -> &str {
@@ -160,9 +170,12 @@ pub(super) fn confirms(prior: &str, line: &str, answer: &str, domain: &Domain) -
     let Some((selected, "")) = label(answer.trim()) else {
         return false;
     };
-    if alphabet & selected == 0 || selection(line) != Some("") || prior.is_empty() {
+    if alphabet & selected == 0 || prior.is_empty() {
         return false;
     }
+    let Some((wants_true, "")) = selection(line) else {
+        return false;
+    };
     let mut reviewed = 0;
     let mut pending = None;
     for (index, line) in prior
@@ -264,9 +277,10 @@ pub(super) fn confirms(prior: &str, line: &str, answer: &str, domain: &Domain) -
             let result =
                 assertion(sentence.trim()).or_else(|| Some((pending?, verdict_word(sentence)?)));
             if let Some((bit, positive)) = result {
+                let meets_criterion = positive == wants_true;
                 if alphabet & bit == 0
                     || reviewed & bit != 0
-                    || positive != (bit == selected)
+                    || meets_criterion != (bit == selected)
                     || pending.take().is_some_and(|heading| heading != bit)
                 {
                     return false;

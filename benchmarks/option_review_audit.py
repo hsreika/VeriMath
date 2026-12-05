@@ -38,15 +38,18 @@ def audit(record):
     claims = list(CLAIM.finditer(prior))
     if sorted(m["label"] for m in claims) != sorted(alphabet):
         raise ValueError("expected one separate judgment for each available choice")
-    positives = [m["label"] for m in claims if m["verdict"].lower() in ("true", "correct")]
-    if positives != [selected]:
+    final = prior.rstrip().splitlines()[-1].lower()
+    negative_request = re.search(r"\bthe (?:incorrect|false) \w+ is\b", final) is not None
+    requested = ("false", "incorrect") if negative_request else ("true", "correct")
+    unique = [m["label"] for m in claims if m["verdict"].lower() in requested]
+    if unique != [selected]:
         raise ValueError("the marked selection disagrees with the complete ballot")
     grade = Verifier(completion=True, choices=alphabet)
     if grade.verify(key, text).status != record["status"]:
         raise ValueError("installed grader disagrees with the replay")
     for m in claims:
         start, end = m.span("verdict")
-        opposite = "incorrect" if m["label"] == selected else "correct"
+        opposite = "incorrect" if m["verdict"].lower() in ("true", "correct") else "correct"
         changed = text[:offset + start] + opposite + text[offset + end:]
         omitted = text[:offset + m.start("label")] + text[offset + m.end():]
         if grade.verify(key, changed).equivalent is not None or grade.verify(key, omitted).equivalent is not None:

@@ -46,3 +46,19 @@ python benchmarks/option_review_audit.py LOCAL_CHANGES.jsonl development.json --
 python benchmarks/choice_conclusion_timing.py --framing review --previous-python OLD_PYTHON --output timing.json
 python benchmarks/choice_context_timing.py DATA --previous-python OLD_PYTHON --output context-timing.json
 ~~~
+
+## Selecting the incorrect statement
+
+When the final selection explicitly asks for the false or incorrect statement, the complete review must contain exactly one negative judgment. The boxed label must name that statement. A generic reference to an incorrect answer, an intermediate false claim or a count of false statements cannot select an option. On the complete development replay, this added three matches and preserved every prior status, bringing decisions to **218,753 of 440,433**. The independent reader checked all 12 judgments. All 24 individual removals and polarity reversals abstained. [Replay](negative-choice-development.json) · [Audit](negative-choice-audit.json)
+
+Three counterexamples establish the false statements directly from the questions.
+
+| Prompt | Choice | Counterexample |
+|---|---|---|
+| `95c30819e3fc` | C | For f(x) = x³+x², f(1) = 2 and f(−1) = 0. An odd function would require f(−1) = −2. |
+| `0a40fc42a7eb` | D | At x = y = 1, x²+y² equals 2 and (x+y)² equals 4. |
+| `81718d76dd3c` | C | At a = b = 1, exp(ab) equals e and exp(a)exp(b) equals e². The log-base product in another option uses the usual admissible logarithm bases. |
+
+On 32 generated negative-choice reviews the candidate correctly accepted 16 and rejected 16. The positive-review build abstained on all 32. Math-Verify 0.9.0 with string extraction returned 16 correct judgments, 3 false accepts and 13 false rejects. Candidate median and p95 latency were 3.7 and 6.1 µs. To reproduce, use `--framing negative-review` in the focused timing command and build the previous wheel from `8d16191`. [Focused timings](negative-choice-timing.json)
+
+The integrated build also uses Rust’s string-pattern search to locate sentence punctuation while preserving the whitespace and Unicode rules. On the 256 complete development responses, comparisons against `5816dda` gave 59,618 versus 62,900 pairs/s in the first run and 56,064 versus 63,912 in the repeat. Candidate p95 was 29.05 and 28.6 µs, respectively, against 30.1 and 31.3 µs. Both runs produced identical verdicts. Peak process memory stayed below 35 MiB in the median process measurements. These figures describe this sample and machine. [Both runs and per-process results](negative-choice-context-timing.json)
