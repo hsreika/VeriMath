@@ -25,7 +25,7 @@ def development(path, classify):
     return counts
 
 
-def heldout(directory, baseline_python, transitions, classify, baseline_report):
+def heldout(directory, baseline_python, transitions, classify, baseline_report, *, with_question=False):
     baseline = json.loads(baseline_report.read_bytes())
     manifest = json.loads((HERE / "openr1-v010-shards.json").read_bytes())
     paths, known = verified_partition(directory, manifest, baseline)
@@ -44,7 +44,8 @@ def heldout(directory, baseline_python, transitions, classify, baseline_report):
             if before in DECISIONS and before != result.status:
                 raise ValueError("previous held-out decision changed")
             if before not in DECISIONS and result.status in DECISIONS:
-                outcomes[classify(row["answer"], response, result.status)] += 1
+                context = (row,) if with_question else ()
+                outcomes[classify(row["answer"], response, result.status, *context)] += 1
     assert sha256(b"".join(sorted(seen))).hexdigest() == baseline["holdout_sha256"]
     assert previous == transitions["previous_statuses"]["holdout"]
     return outcomes

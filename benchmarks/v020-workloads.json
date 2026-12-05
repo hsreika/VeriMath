@@ -1,0 +1,395 @@
+{
+  "platform": "Windows-11-10.0.26300-SP0",
+  "cpu": "AMD64 Family 25 Model 116 Stepping 1, AuthenticAMD",
+  "corpus_sha256": "b708aa21c2346db2035d07d991db829685bbf1ebf987f3af24fccaed4aefae4d",
+  "runs": [
+    {
+      "version": "0.1.1",
+      "native_sha256": "7a6a52d71962c97b4a931e3e1d575e8cc5fd2943404f8a309022b76aff85557b",
+      "python": "3.12.16",
+      "workloads": {
+        "scalar": {
+          "pairs": 300,
+          "repetitions": 3,
+          "median_us": 2.0,
+          "p95_us": 3.6,
+          "p99_us": 5.3,
+          "calls_per_second": 440270.032286469,
+          "outcomes": {
+            "equivalent": 600,
+            "not_equivalent": 300
+          }
+        },
+        "expanded": {
+          "pairs": 300,
+          "repetitions": 3,
+          "median_us": 0.5,
+          "p95_us": 0.7,
+          "p99_us": 0.9,
+          "calls_per_second": 1810500.9052504527,
+          "outcomes": {
+            "unsupported_expression": 900
+          }
+        },
+        "completions": {
+          "pairs": 516,
+          "repetitions": 3,
+          "median_us": 11.25,
+          "p95_us": 33.2,
+          "p99_us": 43.6,
+          "calls_per_second": 80667.01406982803,
+          "outcomes": {
+            "equivalent": 762,
+            "inconclusive": 195,
+            "unsupported_expression": 498,
+            "parse_failure": 54,
+            "not_equivalent": 27,
+            "resource_limit_exceeded": 12
+          }
+        }
+      },
+      "end_rss_mib": 47.01953125,
+      "peak_working_set_mib": 47.01953125
+    },
+    {
+      "version": "0.2.0",
+      "native_sha256": "6614d982cb1dca3032b6e479848bc6ff16df5f4808e06574c56449318a7b0583",
+      "python": "3.12.16",
+      "workloads": {
+        "scalar": {
+          "pairs": 300,
+          "repetitions": 3,
+          "median_us": 1.7,
+          "p95_us": 3.3,
+          "p99_us": 4.6,
+          "calls_per_second": 481772.9243616509,
+          "outcomes": {
+            "equivalent": 600,
+            "not_equivalent": 300
+          }
+        },
+        "expanded": {
+          "pairs": 300,
+          "repetitions": 3,
+          "median_us": 2.4,
+          "p95_us": 5.5,
+          "p99_us": 8.0,
+          "calls_per_second": 343800.137520055,
+          "outcomes": {
+            "not_equivalent": 450,
+            "equivalent": 450
+          }
+        },
+        "completions": {
+          "pairs": 516,
+          "repetitions": 3,
+          "median_us": 11.7,
+          "p95_us": 36.2,
+          "p99_us": 49.5,
+          "calls_per_second": 73731.48972855571,
+          "outcomes": {
+            "equivalent": 774,
+            "inconclusive": 261,
+            "unsupported_expression": 444,
+            "parse_failure": 30,
+            "not_equivalent": 27,
+            "resource_limit_exceeded": 12
+          }
+        }
+      },
+      "end_rss_mib": 47.3125,
+      "peak_working_set_mib": 47.3125
+    },
+    {
+      "version": "0.2.0",
+      "native_sha256": "6614d982cb1dca3032b6e479848bc6ff16df5f4808e06574c56449318a7b0583",
+      "python": "3.12.16",
+      "workloads": {
+        "scalar": {
+          "pairs": 300,
+          "repetitions": 3,
+          "median_us": 1.8,
+          "p95_us": 3.8,
+          "p99_us": 5.3,
+          "calls_per_second": 447672.10505372065,
+          "outcomes": {
+            "equivalent": 600,
+            "not_equivalent": 300
+          }
+        },
+        "expanded": {
+          "pairs": 300,
+          "repetitions": 3,
+          "median_us": 2.2,
+          "p95_us": 4.3,
+          "p99_us": 4.5,
+          "calls_per_second": 415186.60331226647,
+          "outcomes": {
+            "not_equivalent": 450,
+            "equivalent": 450
+          }
+        },
+        "completions": {
+          "pairs": 516,
+          "repetitions": 3,
+          "median_us": 11.0,
+          "p95_us": 33.3,
+          "p99_us": 43.8,
+          "calls_per_second": 79350.02691134633,
+          "outcomes": {
+            "equivalent": 774,
+            "inconclusive": 261,
+            "unsupported_expression": 444,
+            "parse_failure": 30,
+            "not_equivalent": 27,
+            "resource_limit_exceeded": 12
+          }
+        }
+      },
+      "end_rss_mib": 47.28515625,
+      "peak_working_set_mib": 47.28515625
+    },
+    {
+      "version": "0.1.1",
+      "native_sha256": "7a6a52d71962c97b4a931e3e1d575e8cc5fd2943404f8a309022b76aff85557b",
+      "python": "3.12.16",
+      "workloads": {
+        "scalar": {
+          "pairs": 300,
+          "repetitions": 3,
+          "median_us": 2.0,
+          "p95_us": 3.8,
+          "p99_us": 5.6,
+          "calls_per_second": 434383.8988368164,
+          "outcomes": {
+            "equivalent": 600,
+            "not_equivalent": 300
+          }
+        },
+        "expanded": {
+          "pairs": 300,
+          "repetitions": 3,
+          "median_us": 0.4,
+          "p95_us": 0.7,
+          "p99_us": 0.9,
+          "calls_per_second": 2412221.9244170464,
+          "outcomes": {
+            "unsupported_expression": 900
+          }
+        },
+        "completions": {
+          "pairs": 516,
+          "repetitions": 3,
+          "median_us": 11.1,
+          "p95_us": 34.4,
+          "p99_us": 43.7,
+          "calls_per_second": 80633.39931242837,
+          "outcomes": {
+            "equivalent": 762,
+            "inconclusive": 195,
+            "unsupported_expression": 498,
+            "parse_failure": 54,
+            "not_equivalent": 27,
+            "resource_limit_exceeded": 12
+          }
+        }
+      },
+      "end_rss_mib": 46.71484375,
+      "peak_working_set_mib": 46.71484375
+    },
+    {
+      "version": "0.1.1",
+      "native_sha256": "7a6a52d71962c97b4a931e3e1d575e8cc5fd2943404f8a309022b76aff85557b",
+      "python": "3.12.16",
+      "workloads": {
+        "scalar": {
+          "pairs": 300,
+          "repetitions": 3,
+          "median_us": 2.0,
+          "p95_us": 3.6,
+          "p99_us": 4.0,
+          "calls_per_second": 445368.17102137767,
+          "outcomes": {
+            "equivalent": 600,
+            "not_equivalent": 300
+          }
+        },
+        "expanded": {
+          "pairs": 300,
+          "repetitions": 3,
+          "median_us": 0.3,
+          "p95_us": 0.5,
+          "p99_us": 0.5,
+          "calls_per_second": 2842703.727100442,
+          "outcomes": {
+            "unsupported_expression": 900
+          }
+        },
+        "completions": {
+          "pairs": 516,
+          "repetitions": 3,
+          "median_us": 11.2,
+          "p95_us": 33.6,
+          "p99_us": 43.8,
+          "calls_per_second": 80505.08097313376,
+          "outcomes": {
+            "equivalent": 762,
+            "inconclusive": 195,
+            "unsupported_expression": 498,
+            "parse_failure": 54,
+            "not_equivalent": 27,
+            "resource_limit_exceeded": 12
+          }
+        }
+      },
+      "end_rss_mib": 46.8359375,
+      "peak_working_set_mib": 46.8359375
+    },
+    {
+      "version": "0.2.0",
+      "native_sha256": "6614d982cb1dca3032b6e479848bc6ff16df5f4808e06574c56449318a7b0583",
+      "python": "3.12.16",
+      "workloads": {
+        "scalar": {
+          "pairs": 300,
+          "repetitions": 3,
+          "median_us": 1.8,
+          "p95_us": 4.4,
+          "p99_us": 5.2,
+          "calls_per_second": 439925.70143709064,
+          "outcomes": {
+            "equivalent": 600,
+            "not_equivalent": 300
+          }
+        },
+        "expanded": {
+          "pairs": 300,
+          "repetitions": 3,
+          "median_us": 2.4,
+          "p95_us": 4.2,
+          "p99_us": 5.0,
+          "calls_per_second": 396877.8939013097,
+          "outcomes": {
+            "not_equivalent": 450,
+            "equivalent": 450
+          }
+        },
+        "completions": {
+          "pairs": 516,
+          "repetitions": 3,
+          "median_us": 11.1,
+          "p95_us": 33.3,
+          "p99_us": 44.0,
+          "calls_per_second": 78294.910830796,
+          "outcomes": {
+            "equivalent": 774,
+            "inconclusive": 261,
+            "unsupported_expression": 444,
+            "parse_failure": 30,
+            "not_equivalent": 27,
+            "resource_limit_exceeded": 12
+          }
+        }
+      },
+      "end_rss_mib": 47.421875,
+      "peak_working_set_mib": 47.421875
+    },
+    {
+      "version": "0.2.0",
+      "native_sha256": "6614d982cb1dca3032b6e479848bc6ff16df5f4808e06574c56449318a7b0583",
+      "python": "3.12.16",
+      "workloads": {
+        "scalar": {
+          "pairs": 300,
+          "repetitions": 3,
+          "median_us": 2.4,
+          "p95_us": 5.1,
+          "p99_us": 5.4,
+          "calls_per_second": 380807.3115003808,
+          "outcomes": {
+            "equivalent": 600,
+            "not_equivalent": 300
+          }
+        },
+        "expanded": {
+          "pairs": 300,
+          "repetitions": 3,
+          "median_us": 2.3,
+          "p95_us": 4.6,
+          "p99_us": 6.7,
+          "calls_per_second": 376852.8598944812,
+          "outcomes": {
+            "not_equivalent": 450,
+            "equivalent": 450
+          }
+        },
+        "completions": {
+          "pairs": 516,
+          "repetitions": 3,
+          "median_us": 11.4,
+          "p95_us": 34.2,
+          "p99_us": 50.3,
+          "calls_per_second": 75944.15063237732,
+          "outcomes": {
+            "equivalent": 774,
+            "inconclusive": 261,
+            "unsupported_expression": 444,
+            "parse_failure": 30,
+            "not_equivalent": 27,
+            "resource_limit_exceeded": 12
+          }
+        }
+      },
+      "end_rss_mib": 47.28125,
+      "peak_working_set_mib": 47.28125
+    },
+    {
+      "version": "0.1.1",
+      "native_sha256": "7a6a52d71962c97b4a931e3e1d575e8cc5fd2943404f8a309022b76aff85557b",
+      "python": "3.12.16",
+      "workloads": {
+        "scalar": {
+          "pairs": 300,
+          "repetitions": 3,
+          "median_us": 2.0,
+          "p95_us": 3.6,
+          "p99_us": 5.3,
+          "calls_per_second": 434929.6863673706,
+          "outcomes": {
+            "equivalent": 600,
+            "not_equivalent": 300
+          }
+        },
+        "expanded": {
+          "pairs": 300,
+          "repetitions": 3,
+          "median_us": 0.4,
+          "p95_us": 0.5,
+          "p99_us": 0.7,
+          "calls_per_second": 2655650.6344054295,
+          "outcomes": {
+            "unsupported_expression": 900
+          }
+        },
+        "completions": {
+          "pairs": 516,
+          "repetitions": 3,
+          "median_us": 10.9,
+          "p95_us": 32.5,
+          "p99_us": 43.1,
+          "calls_per_second": 82959.97770584578,
+          "outcomes": {
+            "equivalent": 762,
+            "inconclusive": 195,
+            "unsupported_expression": 498,
+            "parse_failure": 54,
+            "not_equivalent": 27,
+            "resource_limit_exceeded": 12
+          }
+        }
+      },
+      "end_rss_mib": 46.90234375,
+      "peak_working_set_mib": 46.921875
+    }
+  ]
+}
