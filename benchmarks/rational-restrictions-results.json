@@ -1,0 +1,169 @@
+{
+  "controls": {
+    "auto": {
+      "outcomes": {
+        "abstained": 32
+      },
+      "version": "0.1.1",
+      "per_pair": {
+        "n": 96,
+        "median_us": 5.25,
+        "p95_us": 8.9
+      },
+      "pairs_per_second": 177777.8,
+      "peak_rss_mib": 28.22,
+      "native_sha256": "5162ebaeae493b147de185e4667dd9a40c950090018179b727a63bc477662573"
+    },
+    "rational_function": {
+      "outcomes": {
+        "correct": 32
+      },
+      "version": "0.1.1",
+      "per_pair": {
+        "n": 96,
+        "median_us": 13.6,
+        "p95_us": 47.0
+      },
+      "pairs_per_second": 54570.3,
+      "peak_rss_mib": 28.12,
+      "native_sha256": "5162ebaeae493b147de185e4667dd9a40c950090018179b727a63bc477662573"
+    },
+    "math-verify": {
+      "outcomes": {
+        "correct": 20,
+        "false_rejection": 12
+      },
+      "version": "0.9.0",
+      "per_pair": {
+        "n": 96,
+        "median_us": 6430.3,
+        "p95_us": 8647.3
+      },
+      "pairs_per_second": 170.3,
+      "peak_rss_mib": 71.14
+    },
+    "previous_rational_function": {
+      "outcomes": {
+        "abstained": 32
+      },
+      "version": "0.1.1",
+      "per_pair": {
+        "n": 96,
+        "median_us": 8.9,
+        "p95_us": 18.4
+      },
+      "pairs_per_second": 97620.5,
+      "peak_rss_mib": 28.13,
+      "native_sha256": "0aac451af6e2e697ea107622b8da46756ad3ace8042a80e91a85358ba363eade"
+    }
+  },
+  "pairs": 32,
+  "equal": 16,
+  "timed_sweeps": 3,
+  "corpus_sha256": "3ac579c428f8ac9f6f11a5373132689f1e0428dd2f4c9a10c442fa38f60ed472",
+  "native_sha256": "5162ebaeae493b147de185e4667dd9a40c950090018179b727a63bc477662573",
+  "development_sample": {
+    "revision": "e4e141ec9dea9f8326f4d347be56105859b2bd68",
+    "first_questions_per_shard": 4096,
+    "shard_sha256": [
+      "fc09ca74674fdb9b2586b562ec494b94a80b90a899e3550492b952a213e7e7aa",
+      "9c3aa4f99ccc3c3a9a3ca7e9da5d88335fc4a062e1f2972d9099b7cacf56b7ea"
+    ],
+    "counts": {
+      "auto": {
+        "unsupported_expression": 14
+      },
+      "rational_function": {
+        "equivalent": 8,
+        "inconclusive": 2,
+        "unsupported_expression": 4
+      }
+    },
+    "reviewed_domains": [
+      {
+        "shard": 0,
+        "row": 2806,
+        "generation": 0,
+        "reference": "(x^2-4*x)/(x^2-8*x+16)",
+        "status": "equivalent"
+      },
+      {
+        "shard": 0,
+        "row": 2806,
+        "generation": 1,
+        "reference": "(x^2-4*x)/(x^2-8*x+16)",
+        "status": "equivalent"
+      },
+      {
+        "shard": 1,
+        "row": 945,
+        "generation": 0,
+        "reference": "(x-2)*(x-1)/(2*x-1), x!=0, x!=1, x!=2",
+        "status": "not_equivalent"
+      },
+      {
+        "shard": 1,
+        "row": 945,
+        "generation": 1,
+        "reference": "(x-2)*(x-1)/(2*x-1), x!=0, x!=1, x!=2",
+        "status": "not_equivalent"
+      },
+      {
+        "shard": 1,
+        "row": 1309,
+        "generation": 0,
+        "reference": "(1-2/(x-1))*((x^2-x)/(x^2-6*x+9))",
+        "status": "not_equivalent"
+      },
+      {
+        "shard": 1,
+        "row": 1309,
+        "generation": 1,
+        "reference": "(1-2/(x-1))*((x^2-x)/(x^2-6*x+9))",
+        "status": "not_equivalent"
+      },
+      {
+        "shard": 1,
+        "row": 2391,
+        "generation": 0,
+        "reference": "x*(x^4-8*x^2+32)/(x^2-4)^2",
+        "status": "equivalent"
+      },
+      {
+        "shard": 1,
+        "row": 2391,
+        "generation": 1,
+        "reference": "x*(x^4-8*x^2+32)/(x^2-4)^2",
+        "status": "equivalent"
+      }
+    ],
+    "previous_report_lf_sha256": "1f8affa29ad4971fcac93a0b5bde468267e229829288e92b0f37a9cf19b979c3",
+    "generation_count": 14
+  },
+  "python": "3.12.16",
+  "platform": "Windows-11-10.0.26200-SP0",
+  "cpu": "AMD64 Family 25 Model 116 Stepping 1, AuthenticAMD",
+  "dependencies": {
+    "sympy": "1.14.0",
+    "pyarrow": "26.0.1",
+    "psutil": "7.2.2",
+    "latex2sympy2-extended": "1.11.0"
+  },
+  "changed_generations": [
+    {
+      "shard": 1,
+      "row": 2391,
+      "generation": 0,
+      "key_sha256": "dc7b9731fd7cf8e56ecbc336562444563740b2efc1c6d11340546764b4600c47",
+      "response_sha256": "7ce86a4410ec79040f699378170aa35eb150396b171264c293c6e6a8ae30c09b",
+      "previous": [
+        "parse_failure",
+        "actual"
+      ],
+      "current": [
+        "equivalent",
+        null
+      ]
+    }
+  ]
+}

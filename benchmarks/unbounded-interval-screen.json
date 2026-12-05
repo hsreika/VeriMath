@@ -1,0 +1,37 @@
+{
+  "revision": "e4e141ec9dea9f8326f4d347be56105859b2bd68",
+  "partition": "development",
+  "generations": 440433,
+  "native_sha256": "dbee9fe1776ab49b7e6c533452586e06c2fca755bcce79e4324ce14b23a087ca",
+  "selected_abstentions": 1337,
+  "hypothetical": {
+    "equivalent": 820,
+    "not_equivalent": 39
+  },
+  "distinct_questions": 424,
+  "independent": {
+    "equivalent / equivalent": 820,
+    "not_equivalent / not_equivalent": 39
+  },
+  "records_sha256": "9a1d3faca45d2b210212200975b8a103c40eaa5659e227c6333b89dd6f15bf5b",
+  "reviewed_mismatches": {
+    "cd5ef74d8bf4e43b813914b7876640a415b78e10f66e569056469e9e1b760e4c": {
+      "shard": 0,
+      "generation": 1,
+      "key": "(0, +\\infty)",
+      "submitted": "[0, +\\infty)"
+    },
+    "026249c05a4457e24c357c2cbcfc6fbe3473d46feda899ff06be90b8a4bdf38a": {
+      "shard": 0,
+      "generation": 0,
+      "key": "(0, +\\infty)",
+      "submitted": "(-\\infty, 0) \\cup (0, \\infty)"
+    },
+    "c7c923d48d723ff653638fccdc6eae86a09480c16c6d42facd4f8f28b7c76ea4": {
+      "shard": 7,
+      "generation": 1,
+      "key": "(4, +\\infty)",
+      "submitted": "[4, +\\infty)"
+    }
+  }
+}

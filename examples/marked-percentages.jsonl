@@ -1,0 +1,33 @@
+{"id":"decimal","expected":"12.5%","actual":"\\frac{25}{2}\\%","expected_decision":"equivalent"}
+{"id":"word","expected":"25 percent","actual":"25\uff05","expected_decision":"equivalent"}
+{"id":"text","expected":"25\\,\\text{\\%}","actual":"25%","expected_decision":"equivalent"}
+{"id":"different","expected":"25%","actual":"24%","expected_decision":"not_equivalent"}
+{"id":"exact","expected":"0.333333%","actual":"1/3 %","expected_decision":"not_equivalent"}
+{"id":"negative","expected":"-125%","actual":"-125 percent","expected_decision":"equivalent"}
+{"id":"zero","expected":"0%","actual":"0.00 percent","expected_decision":"equivalent"}
+{"id":"arithmetic","expected":"(20+5)%","actual":"25%","expected_decision":"equivalent"}
+{"id":"grouped-radical","expected":"(sqrt(4)+1)%","actual":"3%","expected_decision":"equivalent"}
+{"id":"other-scale","expected":"25%","actual":"0.25","expected_decision":"review"}
+{"id":"bare","expected":"25%","actual":"25","expected_decision":"review"}
+{"id":"zero-bare","expected":"0","actual":"0%","expected_decision":"review"}
+{"id":"angle","expected":"0\u00b0","actual":"0%","expected_decision":"review"}
+{"id":"percent-pi","expected":"pi%","actual":"\\pi^\\circ","expected_decision":"review"}
+{"id":"points","expected":"5%","actual":"5 percentage points","expected_decision":"review"}
+{"id":"unlabelled-sum","expected":"25%","actual":"20+5%","expected_decision":"review"}
+{"id":"two-labels","expected":"25%","actual":"25%%","expected_decision":"review"}
+{"id":"of","expected":"25%","actual":"25% of 100","expected_decision":"review"}
+{"id":"divide","expected":"25%","actual":"50/2%","expected_decision":"review"}
+{"id":"grouped-fraction","expected":"25%","actual":"(50/2)%","expected_decision":"equivalent"}
+{"id":"undefined","expected":"25%","actual":"(1/0)%","expected_decision":"review"}
+{"id":"variable","expected":"25%","actual":"(x-x+25)%","expected_decision":"review"}
+{"id":"outside-box","expected":"25%","actual":"The percentage is \\(\\boxed{25}\\)\\%.","expected_decision":"equivalent","extraction":"completion"}
+{"id":"inside-box","expected":"25%","actual":"Final answer: \\boxed{24\\%}.","expected_decision":"not_equivalent","extraction":"completion"}
+{"id":"only-factor","expected":"25%","actual":"2 times \\boxed{25\\%}.","expected_decision":"review","extraction":"completion"}
+{"id":"approx","expected":"25%","actual":"Approximately \\boxed{25\\%}.","expected_decision":"review","extraction":"completion"}
+{"id":"prior-round","expected":"25%","actual":"The result is rounded.\nFinal answer: \\boxed{25\\%}.","expected_decision":"review","extraction":"completion"}
+{"id":"competing-confidence","expected":"99%","actual":"Another interpretation gives 1%. The likely answer is 99%.\nFinal answer: \\boxed{99\\%}.","expected_decision":"review","extraction":"completion"}
+{"id":"auxiliary","expected":"25%","actual":"The error margin is \\boxed{25\\%}.","expected_decision":"review","extraction":"completion"}
+{"id":"hidden","expected":"25%","actual":"<think>5% or 25%?</think>\nFinal answer: \\boxed{25\\%}.","expected_decision":"equivalent","extraction":"completion"}
+{"id":"two-boxes","expected":"25%","actual":"\\boxed{5\\%} or \\boxed{25\\%}.","expected_decision":"review","extraction":"completion"}
+{"id":"trailing","expected":"25%","actual":"\\boxed{25\\%} if the price rises.","expected_decision":"review","extraction":"completion"}
+{"id":"zero-ratio","expected":"0%","actual":"0 ratio","expected_decision":"review"}

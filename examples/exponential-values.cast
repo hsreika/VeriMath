@@ -1,0 +1,11 @@
+{"version": 2, "width": 104, "height": 25, "timestamp": 1796440737, "title": "Exact integer exponentials and a local binding in a limit"}
+[0.0, "o", "$ python -m verimath explain -- '\\exp(-2)' '1/\\exp{2}'\r\n"]
+[0.211, "o", "[equivalent] equal exact exponential values\r\n\r\n"]
+[0.711, "o", "$ python -m verimath explain -- 'exp(3)' '\u2147^2'\r\n"]
+[0.896, "o", "[not_equivalent] exact exponential values differ\r\n\r\n"]
+[1.396, "o", "$ python -m verimath explain -- 'e^2' 'exp(2)'\r\n"]
+[1.569, "o", "[inconclusive] the value of the base e is unspecified\r\n\r\n"]
+[2.069, "o", "$ python -m verimath explain --completion -- 'e^2' 'Evaluate \\(\\lim_{n\\to\\infty} (1+1/n)^{2n}\\).\r\n\\[\r\nL = e^2\r\n\\]\r\nThe limit is \\boxed{e^2}.'\r\n"]
+[2.236, "o", "[equivalent] equal polynomial expressions for every value of the same base\r\n\r\n"]
+[2.736, "o", "$ python -m verimath explain --completion -- 'e^2' 'Use \\(e=3\\).\r\nEvaluate \\(\\lim_{n\\to\\infty} (1+1/n)^{2n}\\).\r\n\\[\r\nL = e^2\r\n\\]\r\nThe limit is \\boxed{e^2}.'\r\n"]
+[2.919, "o", "[inconclusive] expected a complete unconditional exponential value\r\n  --> actual:6:21 (byte 92)\r\n6 | The limit is \\boxed{e^2}.\r\n  |                     ^\r\n\r\n"]

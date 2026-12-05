@@ -18,12 +18,15 @@ thread_local! {
 #[wasm_bindgen(typescript_custom_section)]
 const TYPES: &str = r#"
 export type Extraction = "strict" | "completion" | "final_line" | "gsm8k";
-export type AnswerType = "auto" | "count" | "interval" | "mixed_number" | "ratio" | "tuple" | "set";
+export type AnswerType = "complex" | "auto" | "count" | "interval" | "linear_factorization" | "matrix" | "mixed_number" | "periodic" | "ratio" | "rational_function" | "tuple" | "tuple_set" | "set";
 export type VerifierOptions = { extraction?: Extraction } & (
-    | { choices: string; variable?: never; answerType?: never; unit?: never; absTol?: never; requireUnit?: false }
-    | { variable?: string; answerType?: AnswerType; choices?: never; unit?: never; absTol?: never; requireUnit?: false }
-    | { unit: string; absTol?: string; requireUnit?: boolean; answerType?: "auto" | "mixed_number"; choices?: never; variable?: never }
-    | { absTol: string; unit?: never; requireUnit?: false; answerType?: "auto" | "mixed_number"; choices?: never; variable?: never }
+    | { variables: string; assignments?: never; choices?: never; variable?: never; answerType?: never; unit?: never; absTol?: never; requireUnit?: false }
+    | { assignments: string; variables?: never; choices?: never; variable?: never; answerType?: never; unit?: never; absTol?: never; requireUnit?: false }
+    | { choices: string; variables?: never; assignments?: never; variable?: never; answerType?: never; unit?: never; absTol?: never; requireUnit?: false }
+    | { answerType: "complex"; variable?: never; variables?: never; assignments?: never; choices?: never; unit?: never; absTol?: never; requireUnit?: false }
+    | { variable?: string; variables?: never; answerType?: Exclude<AnswerType, "complex">; assignments?: never; choices?: never; unit?: never; absTol?: never; requireUnit?: false }
+    | { unit: string; variables?: never; absTol?: string; requireUnit?: boolean; answerType?: "auto" | "mixed_number"; assignments?: never; choices?: never; variable?: never }
+    | { absTol: string; variables?: never; unit?: never; requireUnit?: false; answerType?: "auto" | "mixed_number"; assignments?: never; choices?: never; variable?: never }
 );
 export type Verdict = (
     | { status: "equivalent"; equivalent: true }
@@ -171,4 +174,10 @@ pub fn inspect(
     let verifier = options::verifier(options)?;
     Ok(compare(&verifier, expected, actual, true)?
         .serialize(&serde_wasm_bindgen::Serializer::json_compatible())?)
+}
+
+/// Version of the compiled verification engine.
+#[wasm_bindgen(js_name = engineVersion)]
+pub fn engine_version() -> String {
+    env!("CARGO_PKG_VERSION").to_owned()
 }

@@ -73,7 +73,11 @@ pub(crate) fn checked(value: Q, budget: &mut Budget) -> Result<Q, Fault> {
 pub(crate) fn decimal(s: &str, budget: &mut Budget) -> Result<Q, Fault> {
     let (integer, fractional) = s.split_once('.').unwrap_or((s, ""));
     let fractional = fractional.trim_end_matches('0');
-    let digits = format!("{integer}{fractional}");
+    let digits = if fractional.is_empty() {
+        std::borrow::Cow::Borrowed(integer)
+    } else {
+        std::borrow::Cow::Owned(format!("{integer}{fractional}"))
+    };
     let significant = digits.trim_start_matches('0');
     // log2(10) > 3. This conservative preflight bounds conversion scratch
     // while permitting reduction of common factors of ten in the next step.
@@ -89,10 +93,14 @@ pub(crate) fn decimal(s: &str, budget: &mut Budget) -> Result<Q, Fault> {
     } else {
         BigInt::parse_bytes(significant.as_bytes(), 10).ok_or(Fault::parse("invalid decimal"))?
     };
-    checked(
-        Q::new(n, BigInt::from(10u8).pow(fractional.len() as u32)),
-        budget,
-    )
+    if fractional.is_empty() {
+        checked(Q::from_integer(n), budget)
+    } else {
+        checked(
+            Q::new(n, BigInt::from(10u8).pow(fractional.len() as u32)),
+            budget,
+        )
+    }
 }
 
 impl Poly {

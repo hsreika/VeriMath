@@ -1,0 +1,48 @@
+{
+  "dataset_revision": "e4e141ec9dea9f8326f4d347be56105859b2bd68",
+  "generations": 440433,
+  "layout": {
+    "changed_locators_sha256": "4f221e4162899aef49f87d8b38e3d7b01577fb7db0447913ca3d21b55b9d2d02",
+    "distinct_changed_questions": 186,
+    "eligible_abstentions": 4662,
+    "hypothetical_decisions": 296,
+    "outcomes": {
+      "empty upright span with exponent / not_equivalent": 102,
+      "empty upright span without exponent / equivalent": 153,
+      "empty upright span without exponent / not_equivalent": 13,
+      "other layout / equivalent": 21,
+      "other layout / not_equivalent": 7
+    },
+    "side": {
+      "reference / equivalent": 171,
+      "reference / not_equivalent": 122,
+      "submission / equivalent": 3
+    },
+    "squares_counterexample": [
+      {
+        "altered_key": "34 ^{2}",
+        "generation": 0,
+        "hypothetical_status": "not_equivalent",
+        "original_key": "34\\mathrm{~}^{2}",
+        "original_status": "unsupported_expression",
+        "question_sha256": "18f88a1234e8cb5c22278f83e25f16029fba65f6fe1a81b08572797e631768de",
+        "shard": 0,
+        "submitted_box": "34"
+      }
+    ],
+    "tokens": {
+      "\\,": 28,
+      "\\mathrm{~}": 268
+    }
+  },
+  "native_sha256": "0b9388695a8f0f2bd0e98ac23688043454189362323c229353637aba47ade23e",
+  "original_decisions": 218593,
+  "paired_notation_screens": {
+    "same named variable and explicit relation": 1138,
+    "two explicit disjunctions": 44,
+    "two leading plus-minus signs": 37,
+    "two matrix environments": 52,
+    "two possible explicit units": 199
+  },
+  "partition": "development"
+}

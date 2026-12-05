@@ -1,0 +1,45 @@
+{
+  "dataset_revision": "e4e141ec9dea9f8326f4d347be56105859b2bd68",
+  "partition": "development",
+  "native_sha256": "3ab0a0874d08aa79247198ec08e2f2c3c71b4018a0dec8a6c64c79bc7e733062",
+  "counts": {
+    "generations": 440433,
+    "decided": 218767
+  },
+  "named_reference_screen": {
+    "named_left_side": 1133,
+    "parenthesized_box_without_named_left_side": 376,
+    "named_left_side_in_box": 15
+  },
+  "equal_terminal_entries_by_arity": {
+    "2": 3767,
+    "3": 579,
+    "4": 84,
+    "7": 4,
+    "5": 1,
+    "6": 4
+  },
+  "distinct_prompts_by_arity": {
+    "2": 1724,
+    "3": 241,
+    "4": 35,
+    "7": 1,
+    "5": 1,
+    "6": 1
+  },
+  "locators_sha256": "7071fcbfe55846d866e67a7a0f3c72171ddb3bec0a4dc2076e51397764cd0573",
+  "source_witnesses": {
+    "diophantine_witnesses": [
+      [
+        225,
+        5
+      ],
+      [
+        100352,
+        2240
+      ]
+    ],
+    "symmetric_real_solutions": 6,
+    "nonregular_quadrilateral_squared_distance_sum": 16
+  }
+}

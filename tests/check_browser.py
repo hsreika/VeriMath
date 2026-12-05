@@ -69,12 +69,28 @@ def check_file(browser, checker):
         page.get_by_label("Answer key", exact=True).fill("x <= 2/3")
         page.get_by_role("button", name="Check answer").click()
         expect(point).to_have_text("x = 2/3 satisfies only the answer key.")
+        page.get_by_label("Grading rule").select_option("linear_factorization")
+        page.get_by_label("Answer key", exact=True).fill("x^2-1")
+        for submitted, decision in [("(x-1)(x+1)", "Equivalent"), ("(x-1)(x+2)", "Different"),
+                                    ("x^2-1", "Needs review")]:
+            page.get_by_label("Submitted answer").fill(submitted)
+            page.get_by_role("button", name="Check answer").click()
+            expect(verdict).to_have_text(decision)
+        page.get_by_label("Grading rule").select_option("assignments")
+        page.get_by_label("Required field names").fill("width,height")
+        page.get_by_label("Answer key", exact=True).fill("width=3,height=4")
+        page.get_by_label("Submitted answer").fill("height=4,width=3")
+        page.get_by_role("button", name="Check answer").click()
+        expect(verdict).to_have_text("Equivalent")
+        page.get_by_label("Submitted answer").fill("height=4")
+        page.get_by_role("button", name="Check answer").click()
+        expect(verdict).to_have_text("Needs review")
         page.get_by_label("Load an example").select_option("area")
         expect(verdict).to_have_text("Equivalent")
         page.get_by_label("Submitted answer").fill("10000 cm")
         page.get_by_role("button", name="Check answer").click()
         expect(verdict).to_have_text("Different")
-        for example, title in [("choice", "Different"), ("conflict", "Needs review"), ("angle", "Equivalent")]:
+        for example, title in [("tuples", "Equivalent"), ("periodic", "Equivalent"), ("finite", "Equivalent"), ("complex", "Equivalent"), ("choice", "Different"), ("conflict", "Needs review"), ("angle", "Equivalent")]:
             page.get_by_label("Load an example").select_option(example)
             expect(verdict).to_have_text(title)
         page.get_by_label("Submitted answer").fill("pi/3")
@@ -88,6 +104,23 @@ def check_file(browser, checker):
         page.get_by_label("Reference unit").fill("bogus")
         submit.click()
         expect(verdict).to_have_text("Invalid rule")
+        page.get_by_label("Grading rule").select_option("complex")
+        page.locator("#expected").fill("2i")
+        page.get_by_label("Submitted answer").fill("sqrt(-4)")
+        submit.click()
+        expect(verdict).to_have_text("Equivalent")
+        page.get_by_label("Grading rule").select_option("polynomial")
+        page.get_by_label("Independent variables").fill("width,height")
+        page.locator("#expected").fill("width*(height+1)")
+        page.get_by_label("Submitted answer").fill("width*height+width")
+        submit.click()
+        expect(verdict).to_have_text("Equivalent")
+        page.get_by_label("Grading rule").select_option("rational_function")
+        page.locator("#expected").fill("x/x")
+        page.get_by_label("Submitted answer").fill("1")
+        submit.click()
+        expect(verdict).to_have_text("Different")
+        assert json.loads(page.locator("#json").text_content())["witness"] == "x = 0"
         page.get_by_label("Grading rule").select_option("count")
         page.locator("#expected").fill("20")
         page.get_by_label("Submitted answer").fill(r"\binom{6}{3}")
@@ -172,8 +205,8 @@ def check_module(browser, origin):
         ))""", declarations)
         for row, result in zip(declarations, results, strict=True):
             assert result == [row["completion"], row["final_line"]], row["id"]
-        rows = [json.loads(line) for line in
-                (ROOT / "examples/grading-rubrics.jsonl").read_text(encoding="utf-8").splitlines()]
+        rows = [json.loads(line) for name in ("grading-rubrics.jsonl", "greek-variables.jsonl", "assignments.jsonl", "rational-functions.jsonl", "multivariate.jsonl", "complex.jsonl", "logarithms.jsonl", "finite-set-operations.jsonl", "boxed-operands.jsonl", "inverse-trig.jsonl", "periodic.jsonl", "marked-angles.jsonl", "tuple-sets.jsonl", "choice-conclusions.jsonl", "listed-sets.jsonl", "polynomial-definitions.jsonl", "binary-answers.jsonl", "cartesian-lines.jsonl", "marked-percentages.jsonl", "named-affine.jsonl", "statement-choices.jsonl", "matrices.jsonl", "measured-quantities.jsonl", "exponential-values.jsonl", "named-polynomials.jsonl", "named-systems.jsonl")
+                for line in (ROOT / "examples" / name).read_text(encoding="utf-8").splitlines()]
         page.route(origin + "/rubric-verdict.mjs", lambda route: route.fulfill(
             path=ROOT / "tests/rubric-verdict.mjs", content_type="text/javascript"))
         decisions = page.evaluate("""async rows => {

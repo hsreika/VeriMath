@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="0 0 1280 640"
+     role="img" aria-labelledby="title description">
+  <title id="title">VeriMath — Mathematics, verified.</title>
+  <desc id="description">Exact mathematical verification for evaluation, training and research.</desc>
+  <rect width="1280" height="640" fill="#171523"/>
+  <image href="verimath-wordmark-dark.svg" x="82" y="68" width="489" height="132.61"/>
+  <text x="95" y="352" fill="#F6F3FB" font-family="Georgia, serif" font-size="115"
+        letter-spacing="-4.2">Mathematics, <tspan font-style="italic">verified.</tspan></text>
+  <text fill="#D2CADF" font-family="Arial, sans-serif" font-size="42">
+    <tspan x="99" y="469">Exact mathematical verification</tspan>
+    <tspan x="99" y="521">for evaluation, training and research.</tspan>
+  </text>
+</svg>

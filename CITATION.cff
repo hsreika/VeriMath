@@ -7,8 +7,7 @@ authors:
 repository-code: "https://github.com/hsreika/VeriMath"
 url: "https://hsreika.github.io/VeriMath/"
 license: Apache-2.0
-version: 0.1.1
-date-released: 2026-12-04
+version: 0.2.0
 abstract: "Rust-native mathematical answer verification with exact arithmetic, structured abstentions and configurable resource limits."
 keywords:
   - mathematical verification

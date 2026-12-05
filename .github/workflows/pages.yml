@@ -9,7 +9,22 @@ concurrency:
   group: github-pages
   cancel-in-progress: false
 jobs:
+  publication:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - id: pins
+        name: Check whether source and published versions are ready to deploy
+        run: |
+          ready=$(python3 scripts/check_site_pins.py)
+          echo "ready=$ready" >> "$GITHUB_OUTPUT"
+          if [[ "$ready" == false ]]; then echo "Waiting for the post-publication pins PR."; fi
+    outputs:
+      ready: ${{ steps.pins.outputs.ready }}
   build:
+    needs: publication
+    if: needs.publication.outputs.ready == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262

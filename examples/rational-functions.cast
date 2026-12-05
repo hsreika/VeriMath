@@ -1,0 +1,8 @@
+{"version": 2, "width": 105, "height": 16, "timestamp": 1796366939, "title": "Rational functions and excluded inputs on development/v0.2"}
+[0.0, "o", "$ python -m verimath explain --answer-type rational_function 1 '(x^2+1)/(x^2+1)'\r\n"]
+[0.083, "o", "[equivalent] equal rational functions on identical real domains\r\n\r\n"]
+[1.885, "o", "$ python -m verimath explain --answer-type rational_function x/x 1\r\n"]
+[2.17, "o", "[not_equivalent] rational-function real domains differ\r\n  witness: x = 0\r\n\r\n"]
+[3.97, "o", "$ python -m verimath explain --answer-type rational_function 1 '1/(x-x)'\r\n"]
+[4.048, "o", "[inconclusive] division by the zero rational function\r\n  --> actual:1:2 (byte 1)\r\n1 | 1/(x-x)\r\n  |  ^\r\n\r\n"]
+[5.848, "o", "$ "]

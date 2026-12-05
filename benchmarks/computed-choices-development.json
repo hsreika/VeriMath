@@ -1,0 +1,53 @@
+{
+  "revision": "e4e141ec9dea9f8326f4d347be56105859b2bd68",
+  "partition": "development",
+  "generations": 440433,
+  "baseline_native_sha256": "5a581ecf48515a04a2c1251af9af1c49dfd3a98756edf344fbd1f1d223e85d8b",
+  "candidate_native_sha256": "8cdace26c7f62e3b619a9051f850f33b6a0b2cd5343dafccef857ed9efd9160f",
+  "baseline": {
+    "equivalent": 213884,
+    "unsupported_expression": 132747,
+    "inconclusive": 73224,
+    "not_equivalent": 4730,
+    "parse_failure": 14717,
+    "resource_limit_exceeded": 1131
+  },
+  "candidate": {
+    "equivalent": 213956,
+    "unsupported_expression": 132747,
+    "inconclusive": 73152,
+    "not_equivalent": 4730,
+    "parse_failure": 14717,
+    "resource_limit_exceeded": 1131
+  },
+  "changed": {
+    "inconclusive -> equivalent": 72
+  },
+  "independent_checks": 72,
+  "changes_sha256": "a088c51fc6d4627060106f4d375452bb250b38871342670e0754a784481ea18d",
+  "changed_by_shard": {
+    "0": 2,
+    "1": 2,
+    "2": 4,
+    "3": 3,
+    "4": 5,
+    "5": 2,
+    "6": 8,
+    "7": 3,
+    "8": 3,
+    "9": 5,
+    "10": 5,
+    "11": 5,
+    "12": 4,
+    "13": 2,
+    "14": 7,
+    "15": 3,
+    "16": 2,
+    "17": 2,
+    "18": 1,
+    "19": 4
+  },
+  "positive_controls": 72,
+  "negative_controls": 72,
+  "conflict_controls": 72
+}

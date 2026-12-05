@@ -1,0 +1,33 @@
+{
+  "dataset_revision": "e4e141ec9dea9f8326f4d347be56105859b2bd68",
+  "partition": "development",
+  "count": 440433,
+  "previous_native_sha256": "1c2d6f2d74536fcd1a35c1ff240284368fee5bc4e1a239a52c9843a37187fac6",
+  "candidate_native_sha256": "0b9388695a8f0f2bd0e98ac23688043454189362323c229353637aba47ade23e",
+  "before": {
+    "equivalent": 213852,
+    "unsupported_expression": 134212,
+    "inconclusive": 71862,
+    "not_equivalent": 4730,
+    "parse_failure": 14653,
+    "resource_limit_exceeded": 1124
+  },
+  "after": {
+    "equivalent": 213863,
+    "unsupported_expression": 133777,
+    "inconclusive": 72308,
+    "not_equivalent": 4730,
+    "parse_failure": 14631,
+    "resource_limit_exceeded": 1124
+  },
+  "transitions": {
+    "unsupported_expression -> inconclusive": 414,
+    "parse_failure -> inconclusive": 32,
+    "unsupported_expression -> parse_failure": 10,
+    "unsupported_expression -> equivalent": 11
+  },
+  "independently_checked": {
+    "equivalent": 11
+  },
+  "changed_records_sha256": "48c4d748f306d1b4c9710bde23077f86f031fc6162a343829439732f997f985d"
+}

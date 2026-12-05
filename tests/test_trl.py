@@ -34,6 +34,15 @@ def test_invalid_message_and_reference_are_actionable():
         reward(["1"], [None])
 
 
+def test_multivariate_rewards():
+    from verimath.trl import make_reward_from_columns
+
+    keys = ["x+y"] * 3
+    answers = ["y+x", "x-y", "(x^2+x*y)/x"]
+    assert make_reward(variables="x,y")(answers, keys) == [1., 0., None]
+    assert make_reward_from_columns()(answers, keys, variables=["y,x"]*3) == [1., 0., None]
+
+
 def test_problem_variable_is_shared_across_rollouts():
     grade = make_reward(variable="a")
     assert grade(["[3,inf)", "a in (3,inf)", "x>=3", r"a \boxed{3}"],

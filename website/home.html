@@ -1,60 +1,87 @@
-<div class="hero">
-  <div>
-    <h1>Grade mathematical answers exactly.</h1>
+<section class="hero">
+  <div class="hero-copy">
+    <h1>Mathematics,<br /><em>verified.</em></h1>
     <p>
-      Compare an answer key with a model response. VeriMath distinguishes a
-      match, a proven difference, and an answer that needs review.
+      Compare mathematical answers with exact arithmetic and explicit domains.
+      Build a verifier into an application, evaluate a model, or audit a
+      dataset.
     </p>
-    <a class="action" href="docs/install.html">Install VeriMath</a>
-    <a class="secondary" href="docs/semantics.html">Supported mathematics</a>
+    <div class="actions">
+      <a class="action" href="docs/install.html"
+        >Get started <span aria-hidden="true">→</span></a
+      ><a href="checker.html">Open playground</a>
+    </div>
   </div>
   <form id="demo">
-    <h2>Try the grader</h2>
-    <label
-      >Answer key<input id="key" value="x &lt; 2" spellcheck="false" required
-    /></label>
-    <label
-      >Submitted answer<input
-        id="answer"
-        value="x &lt;= 2"
-        spellcheck="false"
-        required
-    /></label>
-    <button type="submit" disabled>Check answer</button>
-    <output aria-live="polite">Loading the verifier…</output>
-    <a href="checker.html">Open the full playground →</a>
+    <h2>Check an interval endpoint</h2>
+    <label for="key">Answer key</label
+    ><input id="key" value="x &lt; 2" required spellcheck="false" />
+    <label for="answer">Submitted answer</label
+    ><input id="answer" value="x &lt;= 2" required spellcheck="false" />
+    <button type="submit" disabled>Check answer</button
+    ><output aria-live="polite">Loading the verifier…</output>
   </form>
-</div>
-<section class="start">
-  <h2>Start grading</h2>
-  <div class="guides">
-    <a href="docs/python.html"
-      ><h3>Python</h3>
-      <p>
-        Grade pairs, prepare a reusable key, or stream an evaluation dataset.
-      </p></a
-    >
-    <a href="docs/node.html"
-      ><h3>JavaScript &amp; TypeScript</h3>
-      <p>
-        Install the WebAssembly engine from npm and grade in a Node worker.
-      </p></a
-    >
-    <a href="docs/rust.html"
-      ><h3>Rust &amp; CLI</h3>
-      <p>Embed the native library or grade JSON Lines from the terminal.</p></a
-    >
+</section>
+<section class="band">
+  <div>
+    <h2>Install VeriMath</h2>
+    <p>The same Rust core powers all four interfaces.</p>
+  </div>
+  <div class="installs">
+    <div>
+      <a href="docs/python.html">Python &amp; CLI</a
+      ><code>python -m pip install verimath</code>
+    </div>
+    <div>
+      <a href="docs/node.html">JavaScript &amp; TypeScript</a
+      ><code>npm install verimath</code>
+    </div>
+    <div>
+      <a href="docs/rust.html">Rust library</a><code>cargo add verimath</code>
+    </div>
   </div>
 </section>
-<section class="start">
-  <h2>Evaluate a verifier</h2>
-  <p>
-    Inspect the supported grammar, reproduce measured results, and choose how
-    your application handles abstentions.
-  </p>
-  <div class="links">
-    <a href="docs/semantics.html">Mathematical semantics</a
-    ><a href="benchmarks/stable.html">Release benchmarks</a
-    ><a href="docs/compat.html">Migrate from Math-Verify</a>
+<section class="band">
+  <div>
+    <h2>What a verdict means</h2>
+    <p><a href="docs/semantics.html">Read the mathematical contract →</a></p>
+  </div>
+  <dl class="verdicts">
+    <dt>Equivalent</dt>
+    <dd>The answers coincide under the selected mathematical rules.</dd>
+    <dt>Different</dt>
+    <dd>
+      An exact comparison establishes a difference. Some comparisons also return
+      a counterexample.
+    </dd>
+    <dt>Needs review</dt>
+    <dd>
+      An ambiguous conclusion, unsupported expression or resource limit leaves
+      the comparison undecided.
+    </dd>
+  </dl>
+</section>
+<section class="band">
+  <div>
+    <h2>Explore the engine</h2>
+    <p>
+      Choose the contract for your question and inspect the evidence for your
+      workload.
+    </p>
+  </div>
+  <div class="directory">
+    <a href="docs/mathematics.html"
+      >Supported mathematics
+      <span>Domains, exact values and question-specific rubrics</span></a
+    ><a href="docs/integrations.html"
+      >Research integrations
+      <span>Datasets, reward functions and evaluation harnesses</span></a
+    ><a href="benchmarks/release-020.html"
+      >Frozen OpenR1 evaluation
+      <span>Coverage, latency, independent review and reproducibility</span></a
+    ><a href="docs/community.html"
+      >Contribute
+      <span>Report a grading discrepancy or propose an integration</span></a
+    >
   </div>
 </section>

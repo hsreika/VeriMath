@@ -1,0 +1,47 @@
+{
+  "baseline": {
+    "native_sha256": "7a6a52d71962c97b4a931e3e1d575e8cc5fd2943404f8a309022b76aff85557b",
+    "version": "0.1.1"
+  },
+  "baseline_report_sha256": "3b0851c3f18f9fee59bda92df48ea985ff8f5439fa2aa267d305ac2fe1646fc6",
+  "candidate_native_sha256": "6363746c217df02749445a489c79092ce7a11dcd25701331079bf6a2d48d9b79",
+  "changed_statuses": {
+    "development": {
+      "parse_failure -> equivalent": 294,
+      "parse_failure -> inconclusive": 31,
+      "parse_failure -> not_equivalent": 16,
+      "parse_failure -> unsupported_expression": 177,
+      "unsupported_expression -> equivalent": 242,
+      "unsupported_expression -> inconclusive": 70,
+      "unsupported_expression -> not_equivalent": 9,
+      "unsupported_expression -> parse_failure": 37
+    },
+    "holdout": {
+      "parse_failure -> equivalent": 7,
+      "parse_failure -> not_equivalent": 1,
+      "parse_failure -> unsupported_expression": 5,
+      "unsupported_expression -> equivalent": 9,
+      "unsupported_expression -> inconclusive": 1,
+      "unsupported_expression -> parse_failure": 3
+    }
+  },
+  "previous_statuses": {
+    "development": {
+      "equivalent": 210791,
+      "inconclusive": 64129,
+      "not_equivalent": 4636,
+      "parse_failure": 15311,
+      "resource_limit_exceeded": 1116,
+      "unsupported_expression": 144450
+    },
+    "holdout": {
+      "equivalent": 6947,
+      "inconclusive": 2785,
+      "not_equivalent": 160,
+      "parse_failure": 414,
+      "resource_limit_exceeded": 34,
+      "unsupported_expression": 5786
+    }
+  },
+  "revision": "e4e141ec9dea9f8326f4d347be56105859b2bd68"
+}

@@ -1,0 +1,33 @@
+{"id":"expand","expected":"f(x)=(x-2)^2","actual":"f(t)=t^2-4t+4","expected_decision":"equivalent"}
+{"id":"renamed","expected":"g(u)=u+1","actual":"g(n)=1+n","expected_decision":"equivalent"}
+{"id":"fractions","expected":"f(x)=\\frac{x+1}{2}","actual":"f(n)=\\frac{1}{2}*(n+1)","expected_decision":"equivalent"}
+{"id":"sizes","expected":"h\\left( t \\right)=2t","actual":"h(a)=a+a","expected_decision":"equivalent"}
+{"id":"cancel","expected":"f(x)=x-x","actual":"f(t)=0","expected_decision":"equivalent"}
+{"id":"constant-gap","expected":"g(x)=x+1","actual":"g(t)=t+2","expected_decision":"not_equivalent"}
+{"id":"constant-functions","expected":"h(t)=0","actual":"h(z)=2","expected_decision":"not_equivalent"}
+{"id":"possible-restriction","expected":"f(x)=x","actual":"f(t)=t^2","expected_decision":"review"}
+{"id":"other-name","expected":"f(x)=x","actual":"g(x)=x","expected_decision":"review"}
+{"id":"bare","expected":"f(x)=x","actual":"x","expected_decision":"review"}
+{"id":"value","expected":"f(x)=x","actual":"f(0)=0","expected_decision":"review"}
+{"id":"free","expected":"f(x)=x","actual":"f(t)=x","expected_decision":"review"}
+{"id":"pole","expected":"f(x)=x+1","actual":"f(t)=(t^2-1)/(t-1)","expected_decision":"review"}
+{"id":"undefined","expected":"f(x)=1","actual":"f(t)=1/0","expected_decision":"review"}
+{"id":"zero-zero","expected":"f(x)=1","actual":"f(t)=0^0","expected_decision":"review"}
+{"id":"zero-exp","expected":"f(x)=1","actual":"f(t)=t^0","expected_decision":"review"}
+{"id":"root","expected":"f(x)=x","actual":"f(t)=(t^2)^{1/2}","expected_decision":"review"}
+{"id":"recursive","expected":"f(x)=x","actual":"f(t)=f(t)","expected_decision":"review"}
+{"id":"pointwise","expected":"f(x)=x","actual":"f(x,y)=x","expected_decision":"review"}
+{"id":"domain-in-rule","expected":"f(x)=x","actual":"f(t)=t, t>0","expected_decision":"review"}
+{"id":"unit","expected":"f(x)=x","actual":"f(x)=x°","expected_decision":"review"}
+{"id":"derivative","expected":"f(x)=x","actual":"f'(x)=x","expected_decision":"review"}
+{"id":"partial","expected":"f(x)=x","actual":"One example is \\(\\boxed{f(t)=t}\\).","expected_decision":"review","extraction":"completion"}
+{"id":"range-before","expected":"f(x)=x","actual":"For x>0 only.\nFinal answer: \\boxed{f(x)=x}","expected_decision":"review","extraction":"completion"}
+{"id":"exception","expected":"f(n)=n-1","actual":"Take f(1)=1 and f(n)=n-1 for n≥2.\nFinal answer: \\boxed{f(n)=n-1}","expected_decision":"review","extraction":"completion"}
+{"id":"prior-rule","expected":"f(x)=x","actual":"f(x)=x+1.\nFinal answer: \\boxed{f(x)=x}","expected_decision":"review","extraction":"completion"}
+{"id":"after-box","expected":"f(x)=x","actual":"\\boxed{f(x)=x} for x>0.","expected_decision":"review","extraction":"completion"}
+{"id":"positive-heading","expected":"f(x)=x","actual":"Therefore, the function is \\(\\boxed{f(t)=t}\\).","expected_decision":"equivalent","extraction":"completion"}
+{"id":"thought","expected":"f(x)=x","actual":"<think>Maybe f(0)=1?</think>\n\\[\\boxed{f(t)=t}\\]","expected_decision":"equivalent","extraction":"completion"}
+{"id":"heading-only","expected":"f(x)=x","actual":"Final answer:\n\\[\\boxed{f(t)=t}\\]","expected_decision":"equivalent","extraction":"completion"}
+{"id":"marked-conflict","expected":"f(x)=x","actual":"Only for t=0.\nFinal answer: f(t)=t","expected_decision":"review","extraction":"final_line"}
+{"id":"named-e","expected":"f(x)=x","actual":"f(e)=e","expected_decision":"review"}
+{"id":"nonfunction","expected":"f(x)=x","actual":"f(x)x","expected_decision":"review"}

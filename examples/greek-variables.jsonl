@@ -1,0 +1,10 @@
+{"id":"theta-square","variable":"θ","expected":"(θ+1)^2","actual":"\\theta^2+2\\theta+1","expected_decision":"equivalent","reason":"The expansion has coefficients 1, 2, 1 in the declared real variable."}
+{"id":"alpha-constant","variable":"α","expected":"α+2","actual":"\\alpha+1","expected_decision":"not_equivalent","reason":"At alpha equal to zero the two sides evaluate to two and one."}
+{"id":"lambda-interval","variable":"λ","answer_type":"interval","expected":"\\lambda in [0,2)","actual":"0≤λ<2","expected_decision":"equivalent","reason":"Both intervals include zero and exclude two."}
+{"id":"lambda-missing-endpoint","variable":"λ","answer_type":"interval","expected":"\\lambda in [0,2)","actual":"0<λ<2","expected_decision":"not_equivalent","reason":"Zero belongs only to the reference."}
+{"id":"reserved-pi","variable":"θ","expected":"θ+1","actual":"\\theta+\\pi/π","expected_decision":"equivalent","reason":"The nonzero constant pi divided by itself equals one."}
+{"id":"variant-identity","variable":"φ","expected":"φ","actual":"\\phi","expected_decision":"review","reason":"The declared phi glyph corresponds to varphi. The submission names the distinct phi symbol."}
+{"id":"omega-unit","expected":"10","actual":"10 Ω","expected_decision":"review","reason":"This scalar question supplies no electrical unit or variable declaration."}
+{"id":"undeclared-variable","expected":"1","actual":"α-α+1","expected_decision":"review","reason":"The default real variable is x. Alpha has no declared meaning."}
+{"id":"excluded-point","variable":"θ","expected":"1","actual":"\\theta/θ","expected_decision":"review","reason":"Cancellation would discard the undefined point at zero."}
+{"id":"boxed-factor","variable":"β","extraction":"completion","expected":"2","actual":"β \\boxed{2}","expected_decision":"review","reason":"The box contains only one factor of a product."}

@@ -1,0 +1,28 @@
+{"id":"imaginary-unit","answer_type":"complex","expected":"-1","actual":"i^2","expected_decision":"equivalent"}
+{"id":"upright-i","answer_type":"complex","expected":"2i","actual":"\\mathrm{i}+ⅈ","expected_decision":"equivalent"}
+{"id":"separate-components","answer_type":"complex","expected":"3+4i","actual":"3-4i","expected_decision":"not_equivalent"}
+{"id":"equal-moduli","answer_type":"complex","expected":"3+4i","actual":"4+3i","expected_decision":"not_equivalent"}
+{"id":"norm","answer_type":"complex","expected":"5","actual":"|3-4i|","expected_decision":"equivalent"}
+{"id":"gaussian-product","answer_type":"complex","expected":"5-5i","actual":"(2+i)(1-3i)","expected_decision":"equivalent"}
+{"id":"division","answer_type":"complex","expected":"\\frac{1+3i}{2}","actual":"\\overline{\\frac{2-i}{1+i}}","expected_decision":"equivalent"}
+{"id":"conjugate","answer_type":"complex","expected":"2+3i","actual":"conj(2+3i)","expected_decision":"not_equivalent"}
+{"id":"reciprocal","answer_type":"complex","expected":"(1+i)/2","actual":"(1-i)^(-1)","expected_decision":"equivalent"}
+{"id":"root-negative-real","answer_type":"complex","expected":"2i","actual":"sqrt(-4)","expected_decision":"equivalent"}
+{"id":"root-quadrant","answer_type":"complex","expected":"1-2i","actual":"sqrt(-3-4i)","expected_decision":"equivalent"}
+{"id":"other-root","answer_type":"complex","expected":"-1+2i","actual":"sqrt(-3-4i)","expected_decision":"not_equivalent"}
+{"id":"sqrt-imaginary","answer_type":"complex","expected":"(1+i)/sqrt(2)","actual":"i^(1/2)","expected_decision":"equivalent"}
+{"id":"radical-coefficients","answer_type":"complex","expected":"3+2i*sqrt(2)","actual":"(sqrt(2)+i)^2+2","expected_decision":"equivalent"}
+{"id":"large-power","answer_type":"complex","expected":"-1","actual":"i^2022","expected_decision":"equivalent"}
+{"id":"root-sign","answer_type":"complex","expected":"sqrt(-2)*sqrt(-3)","actual":"sqrt(6)","expected_decision":"not_equivalent"}
+{"id":"division-zero","answer_type":"complex","expected":"1","actual":"1/(1+i^2)","expected_decision":"review"}
+{"id":"zero-power","answer_type":"complex","expected":"1","actual":"(1+i^2)^0","expected_decision":"review"}
+{"id":"branch-cube","answer_type":"complex","expected":"-2","actual":"(-8)^(1/3)","expected_decision":"review"}
+{"id":"unknown-letter","answer_type":"complex","expected":"2i","actual":"2j","expected_decision":"review"}
+{"id":"ambiguous-slash","answer_type":"complex","expected":"-2i","actual":"2/1i","expected_decision":"review"}
+{"id":"newline-product","answer_type":"complex","expected":"2i","actual":"2\nsqrt(-1)","expected_decision":"review"}
+{"id":"complex-order","answer_type":"complex","expected":"i","actual":"i>0","expected_decision":"review"}
+{"id":"operator-box","answer_type":"complex","expected":"i","actual":"conj \\boxed{i}","expected_decision":"review","extraction":"completion"}
+{"id":"qualified-box","answer_type":"complex","expected":"i","actual":"The conjugate of \\boxed{i}.","expected_decision":"review","extraction":"completion"}
+{"id":"standalone-box","answer_type":"complex","expected":"1+i","actual":"The quotient is \\(\\boxed{i+1}\\).","expected_decision":"equivalent","extraction":"completion"}
+{"id":"named-boxed-operand","answer_type":"complex","expected":"1+i","actual":"Take the conjugate of the complex number \\boxed{1+i}.","expected_decision":"review","extraction":"completion"}
+{"id":"named-result","answer_type":"complex","expected":"1+i","actual":"The conjugate of z is \\boxed{1+i}.","expected_decision":"equivalent","extraction":"completion"}

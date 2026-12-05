@@ -13,6 +13,20 @@ from verimath import Verifier
 from verimath.hf_datasets import grade_dataset
 
 
+def test_multivariate_rubric_column():
+    data = datasets.Dataset.from_dict({"expected": ["x+y", "width*height"], "actual": ["y+x", "width+height"],
+                                       "names": ["x,y", "width,height"]})
+    graded = grade_dataset(data, rubric_columns={"variables": "names"})
+    assert [r["status"] for r in graded["verdict"]] == ["equivalent", "not_equivalent"]
+
+
+def test_declared_assignment_columns():
+    data = datasets.Dataset.from_dict({"expected": ["p=1,q=0"]*2,
+        "actual": ["q=0,p=1", "p=1"], "fields": ["p,q", "p,q"]})
+    graded = grade_dataset(data, rubric_columns={"assignments": "fields"})
+    assert [r["status"] for r in graded["verdict"]] == ["equivalent", "inconclusive"]
+
+
 def test_mixed_rubrics_match_full_cli_verdicts_in_order(tmp_path):
     source = Path(__file__).resolve().parents[1] / "examples/grading-rubrics.jsonl"
     rows = [json.loads(line) for line in source.read_text(encoding="utf-8").splitlines()]

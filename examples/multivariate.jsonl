@@ -1,0 +1,20 @@
+{"id":"cross-term","variables":"x,y","expected":"(x+y)^2","actual":"x^2+2x y+y^2","expected_decision":"equivalent"}
+{"id":"missing-cross-term","variables":"x,y","expected":"(x+y)^2","actual":"x^2+y^2","expected_decision":"not_equivalent"}
+{"id":"factor-order","variables":"x,y","expected":"(x-5y)(x+5y)","actual":"x^2-25y^2","expected_decision":"equivalent"}
+{"id":"polynomial-zero","variables":"x,y","expected":"0","actual":"x*y-y*x","expected_decision":"equivalent"}
+{"id":"named-quantities","variables":"width,height","expected":"width*height+height","actual":"(width+1)*height","expected_decision":"equivalent"}
+{"id":"different-generators","variables":"x,y","expected":"x","actual":"y","expected_decision":"not_equivalent"}
+{"id":"greek-spellings","variables":"α,β","expected":"\\frac{1}{2}\\left(\\alpha+\\beta\\right)","actual":"(β+α)/2","expected_decision":"equivalent"}
+{"id":"constant-factor","variables":"a,b","expected":"\\frac{3}{2} a b","actual":"(3*b*a)/2","expected_decision":"equivalent"}
+{"id":"rounding","variables":"a,b","expected":"a/3+b","actual":"0.33333a+b","expected_decision":"not_equivalent"}
+{"id":"hole","variables":"x,y","expected":"y","actual":"(x*y)/x","expected_decision":"review"}
+{"id":"singular-zero","variables":"x,y","expected":"0","actual":"0/(x-x)","expected_decision":"review"}
+{"id":"unknown-variable","variables":"x,y","expected":"x+y","actual":"x+z","expected_decision":"review"}
+{"id":"joined-name","variables":"x,y","expected":"x*y","actual":"xy","expected_decision":"review"}
+{"id":"declared-joined-name","variables":"x,y,xy","expected":"x*y","actual":"xy","expected_decision":"not_equivalent"}
+{"id":"function-spelling","variables":"rate,x","expected":"rate*x","actual":"rate(x)","expected_decision":"review"}
+{"id":"split-line","variables":"x,y","expected":"x*y","actual":"x\ny","expected_decision":"review"}
+{"id":"slash-precedence","variables":"x,y","expected":"x*y/2","actual":"x/2 y","expected_decision":"review"}
+{"id":"qualified-box","variables":"x,y","expected":"x","actual":"When x=y, \\boxed{x}","expected_decision":"review","extraction":"completion"}
+{"id":"boxed-factor","variables":"width,height","expected":"height","actual":"width \\boxed{height}","expected_decision":"review","extraction":"completion"}
+{"id":"boxed-answer","variables":"width,height","expected":"width+height","actual":"Work\nFinal answer: \\boxed{height+width}","expected_decision":"equivalent","extraction":"completion"}

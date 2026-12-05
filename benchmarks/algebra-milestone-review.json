@@ -1,0 +1,26 @@
+{
+  "candidate_native_sha256": "5162ebaeae493b147de185e4667dd9a40c950090018179b727a63bc477662573",
+  "oracle_sha256": {
+    "algebra_milestone_review.py": "057e6a2c6172cb3e8c6d80823e68a95d686b377eef20f4c436ae4b0d1f777dd5",
+    "milestone_review.py": "3cf8bbb84824dd6866a340bf8ee701e4ccd7ce76e46e500839b6e09ab506f52d",
+    "openr1_compare.py": "ba9930e76a420736782389e5034ce6b56ffbe1333ff5baed872c0c42d99d4680",
+    "openr1_full.py": "31985866ce3923ca15a0941bcc8aea2fb4e1254ac9bc428403a3b0ba7fe166b6",
+    "quadratic_boundaries.py": "093dfc8803c5aa6af563ec1238e4bc15556369d7f1a389fb94e9d95f1372cf40",
+    "radicals.py": "d2aa0a828675256e875e6c20c8e1fc61a971978b6e57ce23ed00bc13fbb04101"
+  },
+  "outcomes": {
+    "development": {
+      "equivalent": 389,
+      "not_equivalent": 20
+    },
+    "holdout": {
+      "equivalent": 13,
+      "not_equivalent": 5
+    }
+  },
+  "revision": "e4e141ec9dea9f8326f4d347be56105859b2bd68",
+  "versions": {
+    "lark": "1.2.2",
+    "sympy": "1.14.0"
+  }
+}

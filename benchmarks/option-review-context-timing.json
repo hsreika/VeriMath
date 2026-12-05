@@ -1,0 +1,375 @@
+{
+  "dataset_revision": "e4e141ec9dea9f8326f4d347be56105859b2bd68",
+  "partition": "development",
+  "generations": 256,
+  "timed_sweeps": 7,
+  "platform": "Windows-11-10.0.26300-SP0",
+  "python": "3.12.16",
+  "corpus_sha256": "68fab97286f54a1a6be8da4e277a3d6f97426aa2b500a20a9d57b0ee752272ca",
+  "median_over_processes": {
+    "previous": {
+      "median_us": 16.1,
+      "p95_us": 32.5,
+      "pairs_per_second": 55071.95,
+      "peak_rss_mib": 34.595
+    },
+    "development": {
+      "median_us": 17.475,
+      "p95_us": 35.7,
+      "pairs_per_second": 50723.2,
+      "peak_rss_mib": 34.655
+    }
+  },
+  "runs": {
+    "previous": [
+      {
+        "decision_sha256": "fcd67d0248dfdf0df9370d34305043677743a3f95ec23e08e0e025c09782b030",
+        "counts": {
+          "equivalent": 160,
+          "inconclusive": 94,
+          "not_equivalent": 2
+        },
+        "median_us": 15.7,
+        "p95_us": 30.7,
+        "pairs_per_second": 56590.8,
+        "peak_rss_mib": 34.64
+      },
+      {
+        "decision_sha256": "fcd67d0248dfdf0df9370d34305043677743a3f95ec23e08e0e025c09782b030",
+        "counts": {
+          "equivalent": 160,
+          "inconclusive": 94,
+          "not_equivalent": 2
+        },
+        "median_us": 16.5,
+        "p95_us": 34.2,
+        "pairs_per_second": 53553.1,
+        "peak_rss_mib": 34.48
+      },
+      {
+        "decision_sha256": "fcd67d0248dfdf0df9370d34305043677743a3f95ec23e08e0e025c09782b030",
+        "counts": {
+          "equivalent": 160,
+          "inconclusive": 94,
+          "not_equivalent": 2
+        },
+        "median_us": 15.7,
+        "p95_us": 30.8,
+        "pairs_per_second": 59056.9,
+        "peak_rss_mib": 34.62
+      },
+      {
+        "decision_sha256": "fcd67d0248dfdf0df9370d34305043677743a3f95ec23e08e0e025c09782b030",
+        "counts": {
+          "equivalent": 160,
+          "inconclusive": 94,
+          "not_equivalent": 2
+        },
+        "median_us": 17.7,
+        "p95_us": 38.9,
+        "pairs_per_second": 48515.2,
+        "peak_rss_mib": 34.57
+      }
+    ],
+    "development": [
+      {
+        "decision_sha256": "fcd67d0248dfdf0df9370d34305043677743a3f95ec23e08e0e025c09782b030",
+        "counts": {
+          "equivalent": 160,
+          "inconclusive": 94,
+          "not_equivalent": 2
+        },
+        "median_us": 17.5,
+        "p95_us": 35.5,
+        "pairs_per_second": 49727.1,
+        "peak_rss_mib": 34.54
+      },
+      {
+        "decision_sha256": "fcd67d0248dfdf0df9370d34305043677743a3f95ec23e08e0e025c09782b030",
+        "counts": {
+          "equivalent": 160,
+          "inconclusive": 94,
+          "not_equivalent": 2
+        },
+        "median_us": 17.45,
+        "p95_us": 35.9,
+        "pairs_per_second": 51719.3,
+        "peak_rss_mib": 34.85
+      },
+      {
+        "decision_sha256": "fcd67d0248dfdf0df9370d34305043677743a3f95ec23e08e0e025c09782b030",
+        "counts": {
+          "equivalent": 160,
+          "inconclusive": 94,
+          "not_equivalent": 2
+        },
+        "median_us": 15.1,
+        "p95_us": 31.3,
+        "pairs_per_second": 57655.1,
+        "peak_rss_mib": 34.63
+      },
+      {
+        "decision_sha256": "fcd67d0248dfdf0df9370d34305043677743a3f95ec23e08e0e025c09782b030",
+        "counts": {
+          "equivalent": 160,
+          "inconclusive": 94,
+          "not_equivalent": 2
+        },
+        "median_us": 18.8,
+        "p95_us": 45.8,
+        "pairs_per_second": 42303.6,
+        "peak_rss_mib": 34.68
+      }
+    ]
+  },
+  "repeat": {
+    "dataset_revision": "e4e141ec9dea9f8326f4d347be56105859b2bd68",
+    "partition": "development",
+    "generations": 256,
+    "timed_sweeps": 7,
+    "platform": "Windows-11-10.0.26300-SP0",
+    "python": "3.12.16",
+    "corpus_sha256": "68fab97286f54a1a6be8da4e277a3d6f97426aa2b500a20a9d57b0ee752272ca",
+    "median_over_processes": {
+      "previous": {
+        "median_us": 15.75,
+        "p95_us": 31.55,
+        "pairs_per_second": 54364.8,
+        "peak_rss_mib": 34.515
+      },
+      "development": {
+        "median_us": 16.075,
+        "p95_us": 33.7,
+        "pairs_per_second": 56064.85,
+        "peak_rss_mib": 34.64
+      }
+    },
+    "runs": {
+      "previous": [
+        {
+          "decision_sha256": "fcd67d0248dfdf0df9370d34305043677743a3f95ec23e08e0e025c09782b030",
+          "counts": {
+            "equivalent": 160,
+            "inconclusive": 94,
+            "not_equivalent": 2
+          },
+          "median_us": 15.8,
+          "p95_us": 31.6,
+          "pairs_per_second": 54778.1,
+          "peak_rss_mib": 34.67
+        },
+        {
+          "decision_sha256": "fcd67d0248dfdf0df9370d34305043677743a3f95ec23e08e0e025c09782b030",
+          "counts": {
+            "equivalent": 160,
+            "inconclusive": 94,
+            "not_equivalent": 2
+          },
+          "median_us": 15.2,
+          "p95_us": 30.1,
+          "pairs_per_second": 57859.6,
+          "peak_rss_mib": 34.54
+        },
+        {
+          "decision_sha256": "fcd67d0248dfdf0df9370d34305043677743a3f95ec23e08e0e025c09782b030",
+          "counts": {
+            "equivalent": 160,
+            "inconclusive": 94,
+            "not_equivalent": 2
+          },
+          "median_us": 16.0,
+          "p95_us": 31.8,
+          "pairs_per_second": 53951.5,
+          "peak_rss_mib": 34.49
+        },
+        {
+          "decision_sha256": "fcd67d0248dfdf0df9370d34305043677743a3f95ec23e08e0e025c09782b030",
+          "counts": {
+            "equivalent": 160,
+            "inconclusive": 94,
+            "not_equivalent": 2
+          },
+          "median_us": 15.7,
+          "p95_us": 31.5,
+          "pairs_per_second": 53042.7,
+          "peak_rss_mib": 34.47
+        }
+      ],
+      "development": [
+        {
+          "decision_sha256": "fcd67d0248dfdf0df9370d34305043677743a3f95ec23e08e0e025c09782b030",
+          "counts": {
+            "equivalent": 160,
+            "inconclusive": 94,
+            "not_equivalent": 2
+          },
+          "median_us": 15.7,
+          "p95_us": 32.4,
+          "pairs_per_second": 58811.4,
+          "peak_rss_mib": 34.9
+        },
+        {
+          "decision_sha256": "fcd67d0248dfdf0df9370d34305043677743a3f95ec23e08e0e025c09782b030",
+          "counts": {
+            "equivalent": 160,
+            "inconclusive": 94,
+            "not_equivalent": 2
+          },
+          "median_us": 16.45,
+          "p95_us": 35.0,
+          "pairs_per_second": 54127.2,
+          "peak_rss_mib": 34.39
+        },
+        {
+          "decision_sha256": "fcd67d0248dfdf0df9370d34305043677743a3f95ec23e08e0e025c09782b030",
+          "counts": {
+            "equivalent": 160,
+            "inconclusive": 94,
+            "not_equivalent": 2
+          },
+          "median_us": 18.55,
+          "p95_us": 39.2,
+          "pairs_per_second": 45704.5,
+          "peak_rss_mib": 34.66
+        },
+        {
+          "decision_sha256": "fcd67d0248dfdf0df9370d34305043677743a3f95ec23e08e0e025c09782b030",
+          "counts": {
+            "equivalent": 160,
+            "inconclusive": 94,
+            "not_equivalent": 2
+          },
+          "median_us": 15.3,
+          "p95_us": 30.8,
+          "pairs_per_second": 58002.5,
+          "peak_rss_mib": 34.62
+        }
+      ]
+    }
+  },
+  "aa": {
+    "dataset_revision": "e4e141ec9dea9f8326f4d347be56105859b2bd68",
+    "partition": "development",
+    "generations": 256,
+    "timed_sweeps": 7,
+    "platform": "Windows-11-10.0.26300-SP0",
+    "python": "3.12.16",
+    "corpus_sha256": "68fab97286f54a1a6be8da4e277a3d6f97426aa2b500a20a9d57b0ee752272ca",
+    "median_over_processes": {
+      "previous": {
+        "median_us": 16.5,
+        "p95_us": 33.7,
+        "pairs_per_second": 53403.399999999994,
+        "peak_rss_mib": 34.605000000000004
+      },
+      "development": {
+        "median_us": 16.175,
+        "p95_us": 33.3,
+        "pairs_per_second": 53487.8,
+        "peak_rss_mib": 34.645
+      }
+    },
+    "runs": {
+      "previous": [
+        {
+          "decision_sha256": "fcd67d0248dfdf0df9370d34305043677743a3f95ec23e08e0e025c09782b030",
+          "counts": {
+            "equivalent": 160,
+            "inconclusive": 94,
+            "not_equivalent": 2
+          },
+          "median_us": 15.65,
+          "p95_us": 32.4,
+          "pairs_per_second": 56072.7,
+          "peak_rss_mib": 34.59
+        },
+        {
+          "decision_sha256": "fcd67d0248dfdf0df9370d34305043677743a3f95ec23e08e0e025c09782b030",
+          "counts": {
+            "equivalent": 160,
+            "inconclusive": 94,
+            "not_equivalent": 2
+          },
+          "median_us": 16.1,
+          "p95_us": 34.0,
+          "pairs_per_second": 52936.3,
+          "peak_rss_mib": 34.62
+        },
+        {
+          "decision_sha256": "fcd67d0248dfdf0df9370d34305043677743a3f95ec23e08e0e025c09782b030",
+          "counts": {
+            "equivalent": 160,
+            "inconclusive": 94,
+            "not_equivalent": 2
+          },
+          "median_us": 16.9,
+          "p95_us": 33.4,
+          "pairs_per_second": 53396.7,
+          "peak_rss_mib": 34.54
+        },
+        {
+          "decision_sha256": "fcd67d0248dfdf0df9370d34305043677743a3f95ec23e08e0e025c09782b030",
+          "counts": {
+            "equivalent": 160,
+            "inconclusive": 94,
+            "not_equivalent": 2
+          },
+          "median_us": 17.0,
+          "p95_us": 34.1,
+          "pairs_per_second": 53410.1,
+          "peak_rss_mib": 34.68
+        }
+      ],
+      "development": [
+        {
+          "decision_sha256": "fcd67d0248dfdf0df9370d34305043677743a3f95ec23e08e0e025c09782b030",
+          "counts": {
+            "equivalent": 160,
+            "inconclusive": 94,
+            "not_equivalent": 2
+          },
+          "median_us": 16.3,
+          "p95_us": 33.5,
+          "pairs_per_second": 53400.1,
+          "peak_rss_mib": 34.7
+        },
+        {
+          "decision_sha256": "fcd67d0248dfdf0df9370d34305043677743a3f95ec23e08e0e025c09782b030",
+          "counts": {
+            "equivalent": 160,
+            "inconclusive": 94,
+            "not_equivalent": 2
+          },
+          "median_us": 18.0,
+          "p95_us": 35.1,
+          "pairs_per_second": 45765.0,
+          "peak_rss_mib": 34.52
+        },
+        {
+          "decision_sha256": "fcd67d0248dfdf0df9370d34305043677743a3f95ec23e08e0e025c09782b030",
+          "counts": {
+            "equivalent": 160,
+            "inconclusive": 94,
+            "not_equivalent": 2
+          },
+          "median_us": 16.05,
+          "p95_us": 33.1,
+          "pairs_per_second": 53575.5,
+          "peak_rss_mib": 34.59
+        },
+        {
+          "decision_sha256": "fcd67d0248dfdf0df9370d34305043677743a3f95ec23e08e0e025c09782b030",
+          "counts": {
+            "equivalent": 160,
+            "inconclusive": 94,
+            "not_equivalent": 2
+          },
+          "median_us": 14.9,
+          "p95_us": 29.9,
+          "pairs_per_second": 59279.8,
+          "peak_rss_mib": 34.7
+        }
+      ]
+    }
+  }
+}

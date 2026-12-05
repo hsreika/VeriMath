@@ -1,0 +1,38 @@
+{
+  "interval_decimal_digits": 35,
+  "lost_development_decisions": [
+    {
+      "after": "inconclusive",
+      "before": "equivalent",
+      "locator": [
+        0,
+        5834,
+        1
+      ]
+    }
+  ],
+  "native_sha256": "8689fc3648581b73fd218c468cf11001343465143e0be7e18edda1ce5560340e",
+  "oracle_sha256": {
+    "algebra_milestone_review.py": "057e6a2c6172cb3e8c6d80823e68a95d686b377eef20f4c436ae4b0d1f777dd5",
+    "functions_milestone_review.py": "f211f650ca349d5215f40b17dadfa20154d35c1d5cb0d4eb4b31dfeacaf74a6d",
+    "milestone_review.py": "3cf8bbb84824dd6866a340bf8ee701e4ccd7ce76e46e500839b6e09ab506f52d",
+    "openr1_compare.py": "ba9930e76a420736782389e5034ce6b56ffbe1333ff5baed872c0c42d99d4680",
+    "openr1_full.py": "31985866ce3923ca15a0941bcc8aea2fb4e1254ac9bc428403a3b0ba7fe166b6",
+    "radicals.py": "d2aa0a828675256e875e6c20c8e1fc61a971978b6e57ce23ed00bc13fbb04101"
+  },
+  "outcomes": {
+    "development": {
+      "equivalent": 701,
+      "not_equivalent": 24
+    },
+    "holdout": {
+      "equivalent": 17
+    }
+  },
+  "revision": "e4e141ec9dea9f8326f4d347be56105859b2bd68",
+  "versions": {
+    "lark": "1.2.2",
+    "mpmath": "1.3.0",
+    "sympy": "1.14.0"
+  }
+}

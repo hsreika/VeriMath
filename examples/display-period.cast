@@ -1,0 +1,7 @@
+{"version": 2, "width": 118, "height": 22, "timestamp": 1796434054, "title": "Sentence punctuation in a displayed final answer"}
+[0.0, "o", "$ python -m verimath explain --completion -- 3 'Final answer: \\[\\boxed{6/2}.\\]'\r\n"]
+[0.062, "o", "[equivalent] identical polynomial coefficients\r\n\r\n"]
+[0.656, "o", "$ python -m verimath explain --completion -- 3 'Final answer: \\[\\boxed{4}.\\]'\r\n"]
+[0.703, "o", "[not_equivalent] polynomial coefficients differ\r\n  witness: x = 0\r\n\r\n"]
+[1.312, "o", "$ python -m verimath explain --completion -- 7/27 'Rounding to the nearest hundredth.\r\nFinal answer: \\[\\boxed{0.26}.\\]'\r\n"]
+[1.375, "o", "[inconclusive] expected an explicit final answer before the punctuated math span\r\n  --> actual:2:17 (byte 51)\r\n2 | Final answer: \\[\\boxed{0.26}.\\]\r\n  |                 ^\r\n\r\n"]

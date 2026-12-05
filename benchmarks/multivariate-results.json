@@ -1,0 +1,140 @@
+{
+  "rows": 32,
+  "equal": 16,
+  "unequal": 16,
+  "rounds": 5,
+  "platform": "Windows-11-10.0.26200-SP0",
+  "cpu": "AMD64 Family 25 Model 116 Stepping 1, AuthenticAMD",
+  "python": "3.12.16",
+  "sympy": "1.14.0",
+  "corpus_sha256": "e0f04544ff0f6f19b62914761b517f99bbde15b8e616f624da7536baf9e5bd37",
+  "native_sha256": "f3ed27e9841f195049741263bd07402d136736ed7068924f1c84869c66eca0c9",
+  "dependencies": {
+    "latex2sympy2-extended": "1.11.0",
+    "psutil": "7.2.2"
+  },
+  "runs": {
+    "verimath": {
+      "outcomes": {
+        "correct": 32
+      },
+      "version": "0.1.1",
+      "per_pair": {
+        "n": 160,
+        "median_us": 14.75,
+        "p95_us": 26.7
+      },
+      "pairs_per_second": 58575.9,
+      "peak_rss_mib": 27.58
+    },
+    "math-verify": {
+      "outcomes": {
+        "correct": 32
+      },
+      "version": "0.9.0",
+      "per_pair": {
+        "n": 160,
+        "median_us": 27006.35,
+        "p95_us": 50426.1
+      },
+      "pairs_per_second": 34.5,
+      "peak_rss_mib": 73.36
+    }
+  },
+  "development_sample": {
+    "revision": "e4e141ec9dea9f8326f4d347be56105859b2bd68",
+    "shard_sha256": "fc09ca74674fdb9b2586b562ec494b94a80b90a899e3550492b952a213e7e7aa",
+    "results": [
+      {
+        "row": 655,
+        "generation": 0,
+        "variables": "a,b",
+        "status": "unsupported_expression",
+        "side": "actual",
+        "message": "unknown variable, function or command",
+        "default": "unsupported_expression"
+      },
+      {
+        "row": 655,
+        "generation": 1,
+        "variables": "a,b",
+        "status": "unsupported_expression",
+        "side": "actual",
+        "message": "unknown variable, function or command",
+        "default": "unsupported_expression"
+      },
+      {
+        "row": 892,
+        "generation": 0,
+        "variables": "a,b",
+        "status": "parse_failure",
+        "side": "actual",
+        "message": "unexpected text following the final box",
+        "default": "unsupported_expression"
+      },
+      {
+        "row": 892,
+        "generation": 1,
+        "variables": "a,b",
+        "status": "equivalent",
+        "side": null,
+        "message": "identical multivariate polynomial coefficients",
+        "default": "unsupported_expression"
+      },
+      {
+        "row": 1424,
+        "generation": 0,
+        "variables": "n,p",
+        "status": "equivalent",
+        "side": null,
+        "message": "identical multivariate polynomial coefficients",
+        "default": "unsupported_expression"
+      },
+      {
+        "row": 1424,
+        "generation": 1,
+        "variables": "n,p",
+        "status": "equivalent",
+        "side": null,
+        "message": "identical multivariate polynomial coefficients",
+        "default": "unsupported_expression"
+      },
+      {
+        "row": 1741,
+        "generation": 0,
+        "variables": "x,y",
+        "status": "equivalent",
+        "side": null,
+        "message": "identical multivariate polynomial coefficients",
+        "default": "unsupported_expression"
+      },
+      {
+        "row": 1741,
+        "generation": 1,
+        "variables": "x,y",
+        "status": "equivalent",
+        "side": null,
+        "message": "identical multivariate polynomial coefficients",
+        "default": "unsupported_expression"
+      },
+      {
+        "row": 2054,
+        "generation": 0,
+        "variables": "m,n",
+        "status": "equivalent",
+        "side": null,
+        "message": "identical multivariate polynomial coefficients",
+        "default": "unsupported_expression"
+      },
+      {
+        "row": 2054,
+        "generation": 1,
+        "variables": "m,n",
+        "status": "equivalent",
+        "side": null,
+        "message": "identical multivariate polynomial coefficients",
+        "default": "unsupported_expression"
+      }
+    ]
+  }
+}

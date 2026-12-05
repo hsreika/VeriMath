@@ -101,7 +101,7 @@ class _GradeAlternatives(_GradeBatch):
         return {self.column: grades}
 
 
-_RULE_TYPES = {"answer_type": str, "choices": str, "variable": str, "unit": str,
+_RULE_TYPES = {"answer_type": str, "choices": str, "assignments": str, "variables": str, "variable": str, "unit": str,
                "require_unit": bool, "abs_tol": str, "extraction": str, "completion": bool}
 
 

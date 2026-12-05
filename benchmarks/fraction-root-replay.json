@@ -1,0 +1,339 @@
+{
+  "config": "all",
+  "dataset": "open-r1/OpenR1-Math-220k",
+  "generations": 456559,
+  "holdout_sha256": "c473ae89fa65f5c22e378bb3818beab47d78a63517bf4ceffffa9dd977cff022",
+  "normalized_development_prompts": 182988,
+  "normalized_holdout_prompts": 7885,
+  "partitions": {
+    "development": {
+      "abstentions": {
+        "inconclusive | actual | answer declaration has no value": 1,
+        "inconclusive | actual | box is an operand of a larger expression": 658,
+        "inconclusive | actual | boxed value is introduced as a qualified or rejected answer": 515,
+        "inconclusive | actual | choice follows a qualified introduction": 1,
+        "inconclusive | actual | expected a single final choice on its own answer line": 28681,
+        "inconclusive | actual | expected a standalone box after the Markdown answer heading": 132,
+        "inconclusive | actual | multiple boxed answers in the final text": 26263,
+        "inconclusive | actual | multiple final answer declarations": 1650,
+        "inconclusive | actual | nested reasoning block": 1,
+        "inconclusive | actual | reasoning block has no final answer": 5078,
+        "inconclusive | actual | unexpected reasoning marker in final text": 48,
+        "inconclusive | actual | unfinished code fence in final text": 466,
+        "inconclusive | both | a predicate and a scalar have different answer types": 695,
+        "parse_failure | actual | TeX argument requires braces": 4,
+        "parse_failure | actual | expected a number, variable or grouped expression": 20,
+        "parse_failure | actual | expected closing argument brace": 7,
+        "parse_failure | actual | expected closing dollar delimiter after final box": 41,
+        "parse_failure | actual | expected digits after decimal point": 25,
+        "parse_failure | actual | unclosed boxed answer": 17,
+        "parse_failure | actual | unexpected text following the final box": 12863,
+        "parse_failure | expected | TeX argument requires braces": 600,
+        "parse_failure | expected | expected a number, variable or grouped expression": 1520,
+        "parse_failure | expected | expected an interval closing delimiter": 2,
+        "parse_failure | expected | expected an interval endpoint separator": 4,
+        "parse_failure | expected | expected an interval opening delimiter": 103,
+        "parse_failure | expected | expected closing argument brace": 69,
+        "parse_failure | expected | expected closing exponent brace": 2,
+        "parse_failure | expected | expected closing parenthesis": 4,
+        "parse_failure | expected | expected digits after decimal point": 21,
+        "parse_failure | expected | unclosed math delimiter": 28,
+        "parse_failure | expected | unexpected trailing token": 39,
+        "resource_limit_exceeded | actual | coefficient bit limit exceeded": 11,
+        "resource_limit_exceeded | actual | input byte limit exceeded": 208,
+        "resource_limit_exceeded | expected | coefficient bit limit exceeded": 865,
+        "resource_limit_exceeded | expected | degree limit exceeded": 16,
+        "resource_limit_exceeded | expected | radicand numerator or denominator exceeds 32 bits": 16,
+        "unsupported_expression | actual | a rational polynomial is required here": 19,
+        "unsupported_expression | actual | a sequence of answers is ambiguous": 23,
+        "unsupported_expression | actual | adjacent terms require an explicit operator": 57,
+        "unsupported_expression | actual | ambiguous pair or list; use explicit interval membership": 677,
+        "unsupported_expression | actual | expected integer exponent": 1,
+        "unsupported_expression | actual | expected one uppercase option label": 143,
+        "unsupported_expression | actual | exponent must be a single integer": 4,
+        "unsupported_expression | actual | irrational relation operands are outside the solver": 2,
+        "unsupported_expression | actual | radical denominator has more than two basis terms": 1,
+        "unsupported_expression | actual | relation difference must be affine": 5,
+        "unsupported_expression | actual | symbol outside the supported grammar": 188,
+        "unsupported_expression | actual | unknown variable, function or command": 20422,
+        "unsupported_expression | actual | use explicit multiplication between numeric factors": 82,
+        "unsupported_expression | actual | use explicit multiplication or group the denominator": 2,
+        "unsupported_expression | expected | a rational constant is required here": 196,
+        "unsupported_expression | expected | a rational polynomial is required here": 1116,
+        "unsupported_expression | expected | a sequence of answers is ambiguous": 8122,
+        "unsupported_expression | expected | adjacent terms require an explicit operator": 1448,
+        "unsupported_expression | expected | ambiguous pair or list; use explicit interval membership": 14945,
+        "unsupported_expression | expected | denominator contains unlike powers of pi": 20,
+        "unsupported_expression | expected | division by a nonconstant would require a domain analysis": 454,
+        "unsupported_expression | expected | expected integer exponent": 158,
+        "unsupported_expression | expected | exponent must be a single integer": 68,
+        "unsupported_expression | expected | fractional exponent": 2,
+        "unsupported_expression | expected | irrational relation operands are outside the solver": 211,
+        "unsupported_expression | expected | radical denominator has more than two basis terms": 8,
+        "unsupported_expression | expected | relation difference must be affine": 171,
+        "unsupported_expression | expected | standalone brace groups are ambiguous": 540,
+        "unsupported_expression | expected | symbol outside the supported grammar": 5142,
+        "unsupported_expression | expected | unknown variable, function or command": 89431,
+        "unsupported_expression | expected | use explicit multiplication between numeric factors": 376,
+        "unsupported_expression | expected | use explicit multiplication or group the denominator": 80,
+        "unsupported_expression | expected | variable absolute value requires a whole relation operand": 8
+      },
+      "generations_per_question": {
+        "1": 1372,
+        "2": 212057,
+        "3": 47,
+        "4": 3605,
+        "5": 16,
+        "6": 51
+      },
+      "status": {
+        "equivalent": 210994,
+        "inconclusive": 64189,
+        "not_equivalent": 4643,
+        "parse_failure": 15369,
+        "resource_limit_exceeded": 1116,
+        "unsupported_expression": 144122
+      },
+      "upstream_agreement": {
+        "equivalent/False": 972,
+        "equivalent/True": 210022,
+        "inconclusive/False": 11064,
+        "inconclusive/True": 53125,
+        "not_equivalent/False": 4623,
+        "not_equivalent/True": 20,
+        "parse_failure/False": 3456,
+        "parse_failure/True": 11913,
+        "resource_limit_exceeded/False": 283,
+        "resource_limit_exceeded/True": 833,
+        "unsupported_expression/False": 56246,
+        "unsupported_expression/True": 87876
+      }
+    },
+    "holdout": {
+      "abstentions": {
+        "inconclusive | actual | box is an operand of a larger expression": 38,
+        "inconclusive | actual | boxed value is introduced as a qualified or rejected answer": 20,
+        "inconclusive | actual | expected a single final choice on its own answer line": 1328,
+        "inconclusive | actual | multiple boxed answers in the final text": 1137,
+        "inconclusive | actual | multiple final answer declarations": 74,
+        "inconclusive | actual | reasoning block has no final answer": 147,
+        "inconclusive | actual | unexpected reasoning marker in final text": 1,
+        "inconclusive | actual | unfinished code fence in final text": 15,
+        "inconclusive | both | a predicate and a scalar have different answer types": 26,
+        "parse_failure | actual | expected digits after decimal point": 1,
+        "parse_failure | actual | unexpected text following the final box": 301,
+        "parse_failure | expected | TeX argument requires braces": 14,
+        "parse_failure | expected | expected a number, variable or grouped expression": 91,
+        "parse_failure | expected | expected an interval opening delimiter": 2,
+        "parse_failure | expected | expected digits after decimal point": 2,
+        "parse_failure | expected | unclosed math delimiter": 2,
+        "parse_failure | expected | unexpected trailing token": 4,
+        "resource_limit_exceeded | actual | input byte limit exceeded": 4,
+        "resource_limit_exceeded | expected | coefficient bit limit exceeded": 30,
+        "unsupported_expression | actual | a rational polynomial is required here": 4,
+        "unsupported_expression | actual | a sequence of answers is ambiguous": 2,
+        "unsupported_expression | actual | adjacent terms require an explicit operator": 3,
+        "unsupported_expression | actual | ambiguous pair or list; use explicit interval membership": 20,
+        "unsupported_expression | actual | expected one uppercase option label": 7,
+        "unsupported_expression | actual | symbol outside the supported grammar": 6,
+        "unsupported_expression | actual | unknown variable, function or command": 939,
+        "unsupported_expression | actual | use explicit multiplication between numeric factors": 2,
+        "unsupported_expression | expected | a rational constant is required here": 3,
+        "unsupported_expression | expected | a rational polynomial is required here": 42,
+        "unsupported_expression | expected | a sequence of answers is ambiguous": 300,
+        "unsupported_expression | expected | absolute-value argument must be affine": 2,
+        "unsupported_expression | expected | adjacent terms require an explicit operator": 40,
+        "unsupported_expression | expected | ambiguous pair or list; use explicit interval membership": 540,
+        "unsupported_expression | expected | denominator contains unlike powers of pi": 2,
+        "unsupported_expression | expected | division by a nonconstant would require a domain analysis": 14,
+        "unsupported_expression | expected | expected integer exponent": 4,
+        "unsupported_expression | expected | exponent must be a single integer": 2,
+        "unsupported_expression | expected | irrational relation operands are outside the solver": 18,
+        "unsupported_expression | expected | relation difference must be affine": 10,
+        "unsupported_expression | expected | standalone brace groups are ambiguous": 17,
+        "unsupported_expression | expected | symbol outside the supported grammar": 193,
+        "unsupported_expression | expected | unknown variable, function or command": 3597,
+        "unsupported_expression | expected | use explicit multiplication between numeric factors": 4,
+        "unsupported_expression | expected | use explicit multiplication or group the denominator": 4
+      },
+      "generations_per_question": {
+        "1": 74,
+        "2": 7795,
+        "3": 2,
+        "4": 101,
+        "5": 2,
+        "6": 7
+      },
+      "status": {
+        "equivalent": 6954,
+        "inconclusive": 2786,
+        "not_equivalent": 160,
+        "parse_failure": 417,
+        "resource_limit_exceeded": 34,
+        "unsupported_expression": 5775
+      },
+      "upstream_agreement": {
+        "equivalent/False": 28,
+        "equivalent/True": 6926,
+        "inconclusive/False": 414,
+        "inconclusive/True": 2372,
+        "not_equivalent/False": 160,
+        "parse_failure/False": 148,
+        "parse_failure/True": 269,
+        "resource_limit_exceeded/False": 8,
+        "resource_limit_exceeded/True": 26,
+        "unsupported_expression/False": 2784,
+        "unsupported_expression/True": 2991
+      }
+    }
+  },
+  "platform": "Windows-11-10.0.26200-SP0",
+  "pyarrow": "26.0.1",
+  "python": "3.12.16",
+  "questions": 225129,
+  "revision": "e4e141ec9dea9f8326f4d347be56105859b2bd68",
+  "shards": [
+    {
+      "generations": 22809,
+      "questions": 11257,
+      "seconds": 1.326,
+      "shard": 0,
+      "verdict_sha256": "88ca12d75edd26e6198a3726a8599fc94481c1eb9a8eb48b3b96ce331cb586d7"
+    },
+    {
+      "generations": 22826,
+      "questions": 11257,
+      "seconds": 1.16,
+      "shard": 1,
+      "verdict_sha256": "4de825ebd726fd50b1b9853dac00030aa27b32709aa0c13b36090770b4a23bad"
+    },
+    {
+      "generations": 22829,
+      "questions": 11257,
+      "seconds": 1.16,
+      "shard": 2,
+      "verdict_sha256": "051e8898093e23fdc2838f606f6e1a5f7e5be67ee517609c4a6f48c943d09795"
+    },
+    {
+      "generations": 22876,
+      "questions": 11257,
+      "seconds": 1.174,
+      "shard": 3,
+      "verdict_sha256": "177cff5621f25c3292ac839e9f98a644b53d755b54352d599ec1ef174a99c3f3"
+    },
+    {
+      "generations": 22857,
+      "questions": 11257,
+      "seconds": 1.203,
+      "shard": 4,
+      "verdict_sha256": "da946183bf7fb8f23a1d001dbf2acdb35437db77996d050d504c2e156604be84"
+    },
+    {
+      "generations": 22861,
+      "questions": 11257,
+      "seconds": 1.178,
+      "shard": 5,
+      "verdict_sha256": "e13f176793f77986be3122e882ffb532516492b482d46b1294485bafcaa82607"
+    },
+    {
+      "generations": 22767,
+      "questions": 11257,
+      "seconds": 1.181,
+      "shard": 6,
+      "verdict_sha256": "9033dc1729a50ce92635edec42efab014eed20ff5f23e0ea9247892a2074e99d"
+    },
+    {
+      "generations": 22804,
+      "questions": 11257,
+      "seconds": 1.17,
+      "shard": 7,
+      "verdict_sha256": "bac03e2710900f2c67e6ef4470c6da37f253fade2b5cb273fc802c2faad4934d"
+    },
+    {
+      "generations": 22852,
+      "questions": 11257,
+      "seconds": 1.228,
+      "shard": 8,
+      "verdict_sha256": "1e9c85404b84894cca76fab868f4d9d455ef66a5e49dc9c7fc42f616e903efc1"
+    },
+    {
+      "generations": 22858,
+      "questions": 11256,
+      "seconds": 1.175,
+      "shard": 9,
+      "verdict_sha256": "3f83a871f4c8b9e552b0deaaa6573762b165c43b335ca7f4c9b5f627f4b0a318"
+    },
+    {
+      "generations": 22868,
+      "questions": 11256,
+      "seconds": 1.379,
+      "shard": 10,
+      "verdict_sha256": "26869ac9d0e443f92a316737c9aaa68a14d835739fe72c5947c6c025c65b3022"
+    },
+    {
+      "generations": 22786,
+      "questions": 11256,
+      "seconds": 1.211,
+      "shard": 11,
+      "verdict_sha256": "5b6ddc879c5c94f5b29802749b357bd0f73e90af4c1a6af67a4155b8b2b309f8"
+    },
+    {
+      "generations": 22801,
+      "questions": 11256,
+      "seconds": 1.25,
+      "shard": 12,
+      "verdict_sha256": "0ea43b986a0e542591c90cacffb232370d4b7b10d70efece21dae9b5a7246bc3"
+    },
+    {
+      "generations": 22849,
+      "questions": 11256,
+      "seconds": 1.21,
+      "shard": 13,
+      "verdict_sha256": "07946b7ad0c5f3e9c1b559340cb2cb44596fea77c1017f06e953f2be0bd6ea86"
+    },
+    {
+      "generations": 22812,
+      "questions": 11256,
+      "seconds": 1.174,
+      "shard": 14,
+      "verdict_sha256": "782c48806078ab6cfbf5c7f5b74d3fba1d209b281b2518d6c79b8dd495017dc2"
+    },
+    {
+      "generations": 22784,
+      "questions": 11256,
+      "seconds": 1.181,
+      "shard": 15,
+      "verdict_sha256": "6770bf3a326a84b9a1b1423f8e83db3e739c87d57822e6d6af38ad212000bf98"
+    },
+    {
+      "generations": 22777,
+      "questions": 11256,
+      "seconds": 1.209,
+      "shard": 16,
+      "verdict_sha256": "0780c8a7573836cf89a99553daac4b8939b421d188b1aca2961b892492b1d31e"
+    },
+    {
+      "generations": 22852,
+      "questions": 11256,
+      "seconds": 1.165,
+      "shard": 17,
+      "verdict_sha256": "e8e6368cadef67fb8ac59438b714f69a7ae23c63812ff2ad419e200311e89883"
+    },
+    {
+      "generations": 22821,
+      "questions": 11256,
+      "seconds": 1.204,
+      "shard": 18,
+      "verdict_sha256": "d96f7674d513a3793fbb738fb0a26bbb75753464c56bb4735939af909d9cc853"
+    },
+    {
+      "generations": 22870,
+      "questions": 11256,
+      "seconds": 1.178,
+      "shard": 19,
+      "verdict_sha256": "04d3a13a052adddb2d7bfc969c197fb1975c955743e7f3728763b320fd11e7de"
+    }
+  ],
+  "split": "train",
+  "verimath": "0.1.1"
+}

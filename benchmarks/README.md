@@ -23,6 +23,8 @@ The full Windows run includes two pinned Math-Verify source checkouts. The two r
 
 ## Measured changes
 
+The v0.2 functions milestone decided 224,280 of 456,559 OpenR1 responses. The changed-verdict audit checks both the comparisons against stored keys and the source questions behind new rejections. [Results, limitations and reproduction](functions-milestone.md)
+
 RC58 matched 12 original submissions with cubic units against independently calculated volumes and rejected each comparison when the reference changed by one litre or millilitre. [Calculations, timing and recording](metric-volume.md)
 
 RC57 correctly graded 28 additional original inequality responses and sent a boxed operand in a slanted comparison to review. [Endpoint calculations, full replay and recording](slanted-relations.md)

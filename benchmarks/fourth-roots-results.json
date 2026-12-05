@@ -1,0 +1,156 @@
+{
+  "rows": 32,
+  "equal": 16,
+  "unequal": 16,
+  "timed_sweeps": 3,
+  "corpus_sha256": "41254cd8ced2b374003069f9ac7206f32279f149ee8663af1df17fd6a5293fcd",
+  "native_sha256": "f08b25a114b38c8c8c7df02a86d611fd1251dd6fc637f1f502ab488a0a50c9b5",
+  "python": "3.12.16",
+  "platform": "Windows-11-10.0.26200-SP0",
+  "cpu": "AMD64 Family 25 Model 116 Stepping 1, AuthenticAMD",
+  "controls": {
+    "stable": {
+      "outcomes": {
+        "abstained": 32
+      },
+      "version": "0.1.1",
+      "per_pair": {
+        "n": 96,
+        "median_us": 1.3,
+        "p95_us": 1.4
+      },
+      "pairs_per_second": 631163.7,
+      "peak_rss_mib": 29.8
+    },
+    "development": {
+      "outcomes": {
+        "correct": 32
+      },
+      "version": "0.1.1",
+      "per_pair": {
+        "n": 96,
+        "median_us": 6.35,
+        "p95_us": 26.3
+      },
+      "pairs_per_second": 94646.6,
+      "peak_rss_mib": 27.66
+    },
+    "sympy": {
+      "outcomes": {
+        "correct": 32
+      },
+      "version": "1.14.0",
+      "per_pair": {
+        "n": 96,
+        "median_us": 113812.75,
+        "p95_us": 298857.7
+      },
+      "pairs_per_second": 7.2,
+      "peak_rss_mib": 69.48
+    },
+    "math-verify": {
+      "outcomes": {
+        "correct": 32
+      },
+      "version": "0.9.0",
+      "per_pair": {
+        "n": 96,
+        "median_us": 2806.75,
+        "p95_us": 9742.5
+      },
+      "pairs_per_second": 259.7,
+      "peak_rss_mib": 70.68
+    }
+  },
+  "development_sample": {
+    "revision": "e4e141ec9dea9f8326f4d347be56105859b2bd68",
+    "shard_sha256": "fc09ca74674fdb9b2586b562ec494b94a80b90a899e3550492b952a213e7e7aa",
+    "first_questions": 4096,
+    "generations": [
+      {
+        "row": 931,
+        "generation": 0,
+        "key_sha256": "9113fbd6ef2b53cd262b4b60a7796f4166377df921dd1eb64ce913a0f29ddfa6",
+        "response_sha256": "f5607fbd837fe5e129ed46ec608fac7be2dbb5ed8df914630cb352766b85687d",
+        "stable": [
+          "parse_failure",
+          "expected"
+        ],
+        "development": [
+          "equivalent",
+          null
+        ]
+      },
+      {
+        "row": 931,
+        "generation": 1,
+        "key_sha256": "9113fbd6ef2b53cd262b4b60a7796f4166377df921dd1eb64ce913a0f29ddfa6",
+        "response_sha256": "f2e3c44c1774f88a5e7afbd4588767051b50d4cba2dfa9b121691068d828f4c0",
+        "stable": [
+          "parse_failure",
+          "expected"
+        ],
+        "development": [
+          "equivalent",
+          null
+        ]
+      },
+      {
+        "row": 1429,
+        "generation": 0,
+        "key_sha256": "2fff28759b9617070a8975eb3cc00889f06b9bfaaaf5ab0218e40daac9f6367e",
+        "response_sha256": "4ab7a47e9814bd1779f1be38462537b4fc2aa1e83fb0b50d24ff002f37244b7d",
+        "stable": [
+          "parse_failure",
+          "expected"
+        ],
+        "development": [
+          "unsupported_expression",
+          "expected"
+        ]
+      },
+      {
+        "row": 1429,
+        "generation": 1,
+        "key_sha256": "2fff28759b9617070a8975eb3cc00889f06b9bfaaaf5ab0218e40daac9f6367e",
+        "response_sha256": "470e99dcedd317e133cde654781cf705ad051483731f1f759b9faa9aef9709c2",
+        "stable": [
+          "parse_failure",
+          "expected"
+        ],
+        "development": [
+          "unsupported_expression",
+          "expected"
+        ]
+      },
+      {
+        "row": 2229,
+        "generation": 0,
+        "key_sha256": "646cdb1207adf3a473ec5c365bbfa3a3fcbda4276773346cfecc5c9243de5d03",
+        "response_sha256": "3769dd351bf34721910e2e1300905380ac5e589f72603f873c905aa36105ce06",
+        "stable": [
+          "parse_failure",
+          "expected"
+        ],
+        "development": [
+          "equivalent",
+          null
+        ]
+      },
+      {
+        "row": 2229,
+        "generation": 1,
+        "key_sha256": "646cdb1207adf3a473ec5c365bbfa3a3fcbda4276773346cfecc5c9243de5d03",
+        "response_sha256": "2e0d8dd249ced36545fa2906afa557b6c90c611c4eb42466ee59265b4aa81f00",
+        "stable": [
+          "parse_failure",
+          "expected"
+        ],
+        "development": [
+          "equivalent",
+          null
+        ]
+      }
+    ]
+  }
+}

@@ -1,7 +1,10 @@
 use num_traits::{One, Signed};
 
 use crate::algebra::{Poly, Q};
+use crate::complex::Complex;
 use crate::constant::Constant;
+use crate::logarithm::Logarithm;
+use crate::rational_function::RationalFunction;
 use crate::{Budget, Fault, Value};
 
 pub(crate) enum Arithmetic {
@@ -13,6 +16,11 @@ pub(crate) enum Arithmetic {
 
 pub(crate) enum Term {
     Polynomial(Poly),
+    Log(Box<Logarithm>),
+    Angle(Box<crate::trig::Angle>),
+    Complex(Box<Complex>),
+    Multivariate(crate::multivariate::Polynomial),
+    Function(Box<RationalFunction>),
     Magnitude(Poly),
     Constant(Constant),
 }
@@ -21,6 +29,19 @@ impl Term {
     pub fn polynomial(self) -> Result<Poly, Fault> {
         match self {
             Self::Polynomial(p) => Ok(p),
+            Self::Angle(_) => Err(Fault::unsupported(
+                "this operation requires an explicit angle identity",
+            )),
+            Self::Log(_) => Err(Fault::unsupported(
+                "this operation requires a rational polynomial",
+            )),
+            Self::Complex(_) => Err(Fault::unsupported("this operation requires a real operand")),
+            Self::Multivariate(_) => Err(Fault::unsupported(
+                "this operation requires a rational constant",
+            )),
+            Self::Function(_) => Err(Fault::unsupported(
+                "this operation requires a polynomial without domain restrictions",
+            )),
             Self::Magnitude(_) => Err(Fault::unsupported(
                 "variable absolute value requires a whole relation operand",
             )),
@@ -28,8 +49,51 @@ impl Term {
         }
     }
 
+    pub fn into_multivariate(self) -> Result<crate::multivariate::Polynomial, Fault> {
+        match self {
+            Self::Multivariate(p) => Ok(p),
+            other => other
+                .constant()
+                .map(crate::multivariate::Polynomial::constant),
+        }
+    }
+
+    pub fn into_complex(self) -> Result<Complex, Fault> {
+        match self {
+            Self::Complex(z) => Ok(*z),
+            other => other.into_constant().map(Complex::real),
+        }
+    }
+
+    pub fn from_complex(z: Complex) -> Self {
+        if z.im.0.is_empty() {
+            Self::from_constant(z.re)
+        } else {
+            Self::Complex(Box::new(z))
+        }
+    }
+
+    fn into_logarithm(self) -> Result<Logarithm, Fault> {
+        match self {
+            Self::Log(value) => Ok(*value),
+            other => other.constant().map(Logarithm::rational),
+        }
+    }
+
+    pub fn into_function(self) -> Result<Box<RationalFunction>, Fault> {
+        match self {
+            Self::Function(f) => Ok(f),
+            Self::Polynomial(p) => Ok(Box::new(RationalFunction::polynomial(p))),
+            _ => Err(Fault::unsupported(
+                "rational functions require rational polynomial operands",
+            )),
+        }
+    }
+
     pub fn scalar(self) -> Result<Value, Fault> {
         match self {
+            Self::Log(p) => Ok(Value::Log(p)),
+            Self::Angle(a) => Ok(Value::Angle(a)),
             Self::Constant(r) => Ok(Value::Constant(r)),
             other => other.polynomial().map(Value::Scalar),
         }
@@ -57,6 +121,25 @@ impl Term {
         }
     }
 
+    pub fn indexed_root(self, index: u32, b: &mut Budget) -> Result<Self, Fault> {
+        match index {
+            2 => self.square_root(b),
+            3 => Constant::cube_root(self.constant()?, b).map(Self::from_constant),
+            4 => self.square_root(b)?.square_root(b),
+            _ => Err(Fault::unsupported(
+                "supported real root indices are 2, 3 and 4",
+            )),
+        }
+    }
+
+    fn square_root(self, b: &mut Budget) -> Result<Self, Fault> {
+        match self {
+            Self::Constant(c) => c.nested_root(b),
+            other => Constant::root(other.constant()?, b),
+        }
+        .map(Self::from_constant)
+    }
+
     pub fn calculate(self, op: Arithmetic, rhs: Self, b: &mut Budget) -> Result<Self, Fault> {
         use Arithmetic::*;
         match (self, rhs) {
@@ -65,6 +148,37 @@ impl Term {
                 Multiply => p.mul(&q, b)?,
                 Divide => p.div(q, b)?,
             })),
+            (Self::Angle(a), Self::Angle(c)) => a.combine(op, *c, b),
+            (Self::Angle(a), rhs) if matches!(op, Add | Subtract) => {
+                a.shift(rhs, matches!(op, Subtract), b)
+            }
+            (lhs, Self::Angle(a)) if matches!(op, Add | Subtract) => {
+                let a = if matches!(op, Subtract) {
+                    a.neg(b)?
+                } else {
+                    *a
+                };
+                a.shift(lhs, false, b)
+            }
+            (Self::Angle(_), _) | (_, Self::Angle(_)) => Err(Fault::unsupported(
+                "multiplication or division with an inverse angle is unsupported",
+            )),
+            (lhs @ Self::Log(_), rhs) | (lhs, rhs @ Self::Log(_)) => lhs
+                .into_logarithm()?
+                .calculate(op, rhs.into_logarithm()?, b),
+            (a @ Self::Complex(_), z) | (a, z @ Self::Complex(_)) => Ok(Self::from_complex(
+                a.into_complex()?.calculate(op, z.into_complex()?, b)?,
+            )),
+            (a @ Self::Multivariate(_), z) | (a, z @ Self::Multivariate(_)) => {
+                Ok(Self::Multivariate(a.into_multivariate()?.calculate(
+                    op,
+                    z.into_multivariate()?,
+                    b,
+                )?))
+            }
+            (a @ Self::Function(_), z) | (a, z @ Self::Function(_)) => Ok(Self::Function(
+                Box::new(a.into_function()?.calculate(op, *z.into_function()?, b)?),
+            )),
             (left, right) => {
                 let (p, q) = (left.into_constant()?, right.into_constant()?);
                 Ok(Self::from_constant(match op {
@@ -76,9 +190,14 @@ impl Term {
         }
     }
 
-    pub fn neg(self) -> Result<Self, Fault> {
+    pub fn neg(self, b: &mut Budget) -> Result<Self, Fault> {
         match self {
+            Self::Angle(a) => Ok(Self::Angle(Box::new(a.neg(b)?))),
+            Self::Log(p) => Ok(Self::Log(Box::new(p.neg()))),
+            Self::Complex(z) => Ok(Self::from_complex(z.neg())),
+            Self::Multivariate(p) => Ok(Self::Multivariate(p.neg())),
             Self::Constant(r) => Ok(Self::Constant(r.neg())),
+            Self::Function(f) => Ok(Self::Function(Box::new(f.neg()))),
             other => Ok(Self::Polynomial(other.polynomial()?.neg())),
         }
     }
@@ -90,7 +209,20 @@ impl Term {
             self
         };
         match base {
+            Self::Log(_) | Self::Angle(_) if n == 0 => Ok(Self::Polynomial(Poly::constant(
+                crate::algebra::checked(Q::one(), b)?,
+            ))),
+            Self::Log(_) | Self::Angle(_) if n == 1 => Ok(base),
+            Self::Angle(_) => Err(Fault::unsupported(
+                "this operation requires an explicit angle identity",
+            )),
+            Self::Log(_) => Err(Fault::unsupported(
+                "nonlinear powers of logarithms are unsupported",
+            )),
+            Self::Complex(z) => Ok(Self::from_complex(z.pow(n, b)?)),
+            Self::Multivariate(p) => Ok(Self::Multivariate(p.pow(n, b)?)),
             Self::Constant(r) => Ok(Self::from_constant(r.pow(n, b)?)),
+            Self::Function(f) => Ok(Self::Function(Box::new(f.pow(n, b)?))),
             other => Ok(Self::Polynomial(other.polynomial()?.pow(n, b)?)),
         }
     }

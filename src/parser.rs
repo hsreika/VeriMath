@@ -1,11 +1,24 @@
+mod affine;
+pub(crate) mod binary;
+mod collection;
+pub(crate) mod definition;
+mod factorization;
+mod linear_system;
+mod logarithm;
+pub(crate) mod matrix;
+mod named_tuple;
+pub(crate) mod periodic;
+pub(crate) mod power;
+
 use crate::algebra::{Poly, Q, binomial, checked, decimal, factorial};
 use crate::choice;
 use crate::constant::Constant;
 use crate::extraction::extract;
-use crate::relation::{Conjunction, IntervalUnion, Op};
+use crate::relation::{Conjunction, IntervalUnion, Op, Point};
 use crate::term::{Arithmetic, Term};
 use crate::tolerance::Magnitude;
-use crate::{AnswerType, Budget, Domain, Extraction, Fault, Value};
+use crate::trig::Function;
+use crate::{AnswerType, Budget, Domain, Extraction, Fault, Status, Value};
 use num_traits::{One, Signed, Zero};
 
 const TEX_INFIX: &[(&str, Kind<'static>)] = &[
@@ -26,7 +39,30 @@ const TEX_INFIX: &[(&str, Kind<'static>)] = &[
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Kind<'a> {
     Number(&'a str),
+    Field(usize),
+    Boxed,
+    And,
+    InlineOpen,
+    InlineClose,
+    DollarOpen,
+    DollarClose,
+    DegreeNumber(&'a str),
+    Trig(Function),
+    InverseTrig(Function),
+    Ln,
+    Log,
+    Exp,
+    Euler,
+    Subscript,
     Variable(char),
+    Indeterminate(usize),
+    Imaginary,
+    MatrixOpen(u8),
+    MatrixClose(u8),
+    MatrixRow,
+    MatrixColumn,
+    Conjugate,
+    TexConjugate,
     Plus,
     Minus,
     Mul,
@@ -47,12 +83,16 @@ enum Kind<'a> {
     RightSize,
     In,
     Union,
+    Intersection,
+    SuchThat,
+    Integers,
+    Difference,
     Infinity,
     LBrace,
     RBrace,
     Frac,
     Binom,
-    Root,
+    Root(u32),
     TexRoot,
     Pi,
     Abs,
@@ -72,14 +112,48 @@ struct Token<'a> {
 }
 
 fn lex<'a>(
+    s: &'a str,
+    offset: usize,
+    variable: Option<char>,
+    answer_type: AnswerType,
+    domain: &Domain,
+    b: &mut Budget,
+) -> Result<Vec<Token<'a>>, Fault> {
+    lex_expression(s, offset, variable, answer_type, domain, false, b)
+}
+
+fn lex_expression<'a>(
     mut s: &'a str,
     mut offset: usize,
     variable: Option<char>,
     answer_type: AnswerType,
+    domain: &Domain,
+    exponential: bool,
     b: &mut Budget,
 ) -> Result<Vec<Token<'a>>, Fault> {
     use Kind::*;
-    let mut tokens = Vec::new();
+    let fields = if let Domain::Assignments(f) = domain {
+        Some(f.as_ref())
+    } else {
+        None
+    };
+    let variable = variable.filter(|_| {
+        !matches!(
+            answer_type,
+            AnswerType::Count | AnswerType::Tuple | AnswerType::Ratio | AnswerType::MixedNumber
+        )
+    });
+    let polynomial_names = match domain {
+        Domain::Multivariate(names) => Some(names),
+        _ => None,
+    };
+    let complex = matches!(domain, Domain::Complex);
+    let periodic = matches!(domain, Domain::Periodic(_));
+    let tuple_set = matches!(domain, Domain::TupleSet);
+    let inline_members = fields.is_some() || tuple_set;
+    let greek = variable.and_then(crate::variable::greek);
+    let mut tokens: Vec<Token<'a>> = Vec::new();
+    let mut dollar_open = false;
     while !s.is_empty() {
         let trimmed = s.trim_start();
         offset += s.len() - trimmed.len();
@@ -93,6 +167,71 @@ fn lex<'a>(
         b.charge(1)?;
         let bytes = s.as_bytes();
         let (kind, len) = match bytes[0] {
+            b'\\'
+                if matches!(domain, Domain::Matrix)
+                    && let Some(token) = matrix::delimiter(s) =>
+            {
+                token
+            }
+            b'&' if matches!(domain, Domain::Matrix) => (MatrixColumn, 1),
+            b'\\' if inline_members && s.starts_with(r"\(") => (InlineOpen, 2),
+            b'\\' if inline_members && s.starts_with(r"\)") => (InlineClose, 2),
+            b'$' if inline_members => {
+                dollar_open = !dollar_open;
+                (if dollar_open { DollarOpen } else { DollarClose }, 1)
+            }
+            b'\\'
+                if (periodic || tuple_set)
+                    && let Some(space) =
+                        [r"\quad", r"\qquad", r"\,", r"\;"].into_iter().find(|sp| {
+                            s.strip_prefix(sp).is_some_and(|tail| {
+                                !sp.ends_with("quad")
+                                    || !tail.starts_with(|c: char| c.is_ascii_alphabetic())
+                            })
+                        }) =>
+            {
+                s = &s[space.len()..];
+                offset += space.len();
+                continue;
+            }
+            _ if fields.is_some()
+                && matches!(
+                    tokens.last().map(|t| t.kind),
+                    None | Some(Comma | Semicolon | And | InlineOpen | DollarOpen)
+                ) =>
+            {
+                let c = s.chars().next().expect("nonempty input");
+                let len = if c == '\\' {
+                    1 + bytes[1..]
+                        .iter()
+                        .take_while(|b| b.is_ascii_alphabetic())
+                        .count()
+                } else if c.is_ascii_alphabetic() {
+                    bytes
+                        .iter()
+                        .take_while(|b| b.is_ascii_alphanumeric() || **b == b'_')
+                        .count()
+                } else {
+                    c.len_utf8()
+                };
+                let name = &s[..len];
+                if matches!(name, r"\quad" | r"\qquad") {
+                    s = &s[len..];
+                    offset += len;
+                    continue;
+                }
+                if name == "and"
+                    && tokens.last().is_some_and(|t| t.kind == Comma)
+                    && !s[len..].trim_start().starts_with('=')
+                {
+                    (And, len)
+                } else {
+                    let index = fields.and_then(|f| f.lookup(name)).ok_or_else(|| {
+                        Fault::unsupported("expected a declared assignment field").at(offset)
+                    })?;
+                    (Field(index), len)
+                }
+            }
             b'0'..=b'9' | b'.' => {
                 let whole = bytes.iter().take_while(|c| c.is_ascii_digit()).count();
                 let mut len = whole;
@@ -108,12 +247,38 @@ fn lex<'a>(
                     }
                     len += 1 + places;
                 }
-                (Number(&s[..len]), len)
+                let digits = &s[..len];
+                // A marked literal belongs to a function argument. Keep the
+                // standalone angle and physical-unit grammars independent.
+                let rest = &s[len..];
+                let mark = if rest.starts_with('°') {
+                    "°"
+                } else if rest.starts_with(r"^{\circ}") {
+                    r"^{\circ}"
+                } else if rest
+                    .strip_prefix(r"^\circ")
+                    .is_some_and(|s| !s.starts_with(|c: char| c.is_ascii_alphabetic()))
+                {
+                    r"^\circ"
+                } else {
+                    ""
+                };
+                if !mark.is_empty() && starts_angle_literal(&tokens) {
+                    (DegreeNumber(digits), len + mark.len())
+                } else {
+                    (Number(digits), len)
+                }
             }
-            b'\\' if answer_type == AnswerType::Set && s.starts_with(r"\{") => {
+            b'\\'
+                if (answer_type == AnswerType::Set || periodic || tuple_set)
+                    && s.starts_with(r"\{") =>
+            {
                 (EscapedLeftBrace, 2)
             }
-            b'\\' if answer_type == AnswerType::Set && s.starts_with(r"\}") => {
+            b'\\'
+                if (answer_type == AnswerType::Set || periodic || tuple_set)
+                    && s.starts_with(r"\}") =>
+            {
                 (EscapedRightBrace, 2)
             }
             b'a'..=b'z' | b'A'..=b'Z' | b'\\' => {
@@ -125,30 +290,92 @@ fn lex<'a>(
                         .count();
                 (
                     match &s[..len] {
-                        _ if len == 1
-                            && variable == Some(bytes[0] as char)
-                            && !matches!(
-                                answer_type,
-                                AnswerType::Set
-                                    | AnswerType::Count
-                                    | AnswerType::Tuple
-                                    | AnswerType::Ratio
-                                    | AnswerType::MixedNumber
-                            ) =>
+                        "Z" if periodic => Integers,
+                        r"\mathbb" if periodic && s[len..].starts_with("{Z}") => {
+                            len += 3;
+                            Integers
+                        }
+                        r"\inZ" if periodic => {
+                            len = 3;
+                            In
+                        }
+                        name if periodic
+                            && name.len() == 1
+                            && name.as_bytes()[0].is_ascii_lowercase() =>
                         {
+                            Variable(name.as_bytes()[0] as char)
+                        }
+                        "and" if tuple_set => And,
+                        r"\text" if tuple_set => {
+                            let body = s[len..].strip_prefix('{').and_then(|v| v.split_once('}'));
+                            let Some((_, tail)) = body.filter(|(v, _)| v.trim() == "and") else {
+                                return Err(Fault::unsupported(
+                                    "only a final and is supported in a tuple list",
+                                )
+                                .at(offset));
+                            };
+                            len = s.len() - tail.len();
+                            And
+                        }
+                        "exp" | r"\exp" if exponential => Exp,
+                        "i" if complex => Imaginary,
+                        r"\mathrm" if complex && s[len..].starts_with("{i}") => {
+                            len += 3;
+                            Imaginary
+                        }
+                        "conj" if complex => Conjugate,
+                        r"\overline" | r"\bar" if complex => TexConjugate,
+                        name if let Some(index) =
+                            polynomial_names.and_then(|names| names.lookup(name)) =>
+                        {
+                            Indeterminate(index)
+                        }
+                        _ if len == 1 && variable == Some(bytes[0] as char) => {
                             Variable(bytes[0] as char)
                         }
+                        name if greek.as_ref().is_some_and(|g| name == g.command) => {
+                            Variable(variable.expect("declared Greek variable"))
+                        }
                         r"\emptyset" | r"\varnothing"
-                            if matches!(answer_type, AnswerType::Set | AnswerType::Interval) =>
+                            if periodic
+                                || tuple_set
+                                || matches!(
+                                    answer_type,
+                                    AnswerType::Set | AnswerType::Interval
+                                ) =>
                         {
                             EmptySet
+                        }
+                        r"\quad" | r"\qquad"
+                            if matches!(domain, Domain::RationalFunction(_))
+                                && matches!(
+                                    tokens.last().map(|t| t.kind),
+                                    Some(Comma | Semicolon)
+                                ) =>
+                        {
+                            s = &s[len..];
+                            offset += len;
+                            continue;
                         }
                         r"\colon" if answer_type == AnswerType::Ratio => Colon,
                         "in" => In,
                         "inf" | r"\infty" => Infinity,
                         "abs" => Abs,
+                        r"\boxed" if inline_members && s[len..].starts_with('{') => Boxed,
+                        "and" if fields.is_some() => And,
+                        "ln" | r"\ln" if matches!(domain, Domain::Math(_, AnswerType::Auto)) => Ln,
+                        "log" | r"\log" if matches!(domain, Domain::Math(_, AnswerType::Auto)) => {
+                            Log
+                        }
+                        "arcsin" | "asin" | r"\arcsin" => InverseTrig(Function::Sin),
+                        "arccos" | "acos" | r"\arccos" => InverseTrig(Function::Cos),
+                        "arctan" | "atan" | r"\arctan" => InverseTrig(Function::Tan),
+                        "sin" | r"\sin" => Trig(Function::Sin),
+                        "cos" | r"\cos" => Trig(Function::Cos),
+                        "tan" | r"\tan" => Trig(Function::Tan),
                         "pi" | r"\pi" => Pi,
-                        "sqrt" => Root,
+                        "sqrt" => Root(2),
+                        "cbrt" => Root(3),
                         r"\sqrt" => TexRoot,
                         r"\lvert" => LVert,
                         r"\rvert" => RVert,
@@ -159,6 +386,13 @@ fn lex<'a>(
                         r"\right" if s[len..].starts_with('|') => {
                             len += 1;
                             RightBar
+                        }
+                        r"\mid" if answer_type == AnswerType::Set || periodic => Kind::SuchThat,
+                        r"\cap" if answer_type == AnswerType::Set => Intersection,
+                        r"\setminus" | r"\smallsetminus" | r"\backslash"
+                            if answer_type == AnswerType::Set =>
+                        {
+                            Difference
                         }
                         r"\left" => LeftSize,
                         r"\right" => RightSize,
@@ -195,6 +429,7 @@ fn lex<'a>(
                             '/' => Div,
                             '^' => Pow,
                             '!' if answer_type == AnswerType::Count => Factorial,
+                            '_' if tokens.last().is_some_and(|t| t.kind == Log) => Subscript,
                             '|' => Bar,
                             '(' => LParen,
                             ')' => RParen,
@@ -203,17 +438,30 @@ fn lex<'a>(
                             ',' => Comma,
                             ';' => Semicolon,
                             ':' | '∶' if answer_type == AnswerType::Ratio => Colon,
-                            '∅' if matches!(
-                                answer_type,
-                                AnswerType::Set | AnswerType::Interval
-                            ) =>
+                            'ℤ' if periodic => Integers,
+                            '∅' if periodic
+                                || tuple_set
+                                || matches!(
+                                    answer_type,
+                                    AnswerType::Set | AnswerType::Interval
+                                ) =>
                             {
                                 EmptySet
                             }
                             '∈' => In,
                             '∪' => Union,
+                            '∩' if answer_type == AnswerType::Set => Intersection,
+                            '∖' if answer_type == AnswerType::Set => Difference,
                             '∞' => Infinity,
+                            _ if let Some(index) = polynomial_names
+                                .and_then(|names| names.lookup(&s[..c.len_utf8()])) =>
+                            {
+                                Indeterminate(index)
+                            }
+                            c if Some(c) == variable => Variable(c),
+                            'ⅈ' if complex => Imaginary,
                             'π' => Pi,
+                            'ⅇ' if exponential => Euler,
                             '{' => LBrace,
                             '}' => RBrace,
                             '=' => Relation(Op::Eq),
@@ -242,10 +490,23 @@ fn lex<'a>(
     Ok(tokens)
 }
 
+fn starts_angle_literal(tokens: &[Token]) -> bool {
+    let mut previous = tokens.iter().rev().map(|t| t.kind).peekable();
+    previous.next_if(|k| matches!(k, Kind::Plus | Kind::Minus));
+    if previous.next_if_eq(&Kind::LParen).is_some() {
+        previous.next_if_eq(&Kind::LeftSize);
+    } else {
+        previous.next_if_eq(&Kind::LBrace);
+    }
+    matches!(previous.next(), Some(Kind::Trig(_)))
+}
+
 struct Parser<'a, 'b, 'c> {
     input: &'a str,
+    domain: &'a Domain,
     tokens: Vec<Token<'a>>,
     cursor: usize,
+    variable_in_scope: bool,
     budget: &'b mut Budget<'c>,
 }
 
@@ -271,7 +532,39 @@ impl<'a> Parser<'a, '_, '_> {
         }
     }
 
+    fn rational_function_answer(&mut self) -> Result<Value, Fault> {
+        let start = self.offset();
+        let mut value = *self.sum(0)?.into_function().map_err(|e| e.at(start))?;
+        while self.take(Kind::Comma) || self.take(Kind::Semicolon) {
+            let clause = self.offset();
+            let left = self.sum(0)?;
+            let relation = self.offset();
+            self.require(
+                Kind::Relation(Op::Ne),
+                "expected != in a domain restriction",
+            )?;
+            let right = self.sum(0)?;
+            let difference = left
+                .calculate(Arithmetic::Subtract, right, self.budget)
+                .map_err(|e| e.at(relation))?;
+            let Term::Function(difference) = difference else {
+                return Err(Fault::unsupported(
+                    "a domain restriction must use the declared variable",
+                )
+                .at(clause));
+            };
+            value = value
+                .restrict_nonzero(*difference, self.budget)
+                .map_err(|e| e.at(relation))?;
+        }
+        self.end()?;
+        Ok(Value::Function(Box::new(value)))
+    }
+
     fn answer(&mut self, answer_type: AnswerType) -> Result<Value, Fault> {
+        if matches!(self.domain, Domain::RationalFunction(_)) {
+            return self.rational_function_answer();
+        }
         if answer_type == AnswerType::Count {
             let start = self.offset();
             let value = self.sum(0)?.constant().map_err(|e| e.at(start))?;
@@ -320,7 +613,7 @@ impl<'a> Parser<'a, '_, '_> {
             )
             .at(self.offset()));
         }
-        let mut lhs = self.sum(0)?;
+        let lhs = self.sum(0)?;
         if !matches!(self.peek(), Kind::Relation(_)) {
             self.end()?;
             if answer_type == AnswerType::Interval {
@@ -330,18 +623,23 @@ impl<'a> Parser<'a, '_, '_> {
             }
             return lhs.scalar();
         }
+        let solution = self.conjunction(lhs, 0)?;
+        self.end()?;
+        Ok(Value::Predicate(solution.finish(self.budget)?))
+    }
+
+    fn conjunction(&mut self, mut lhs: Term, depth: usize) -> Result<Conjunction, Fault> {
         let mut solution = Conjunction::default();
         while let Kind::Relation(op) = self.peek() {
             let offset = self.offset();
             self.cursor += 1;
-            let rhs = self.sum(0)?;
+            let rhs = self.sum(depth)?;
             solution
                 .intersect(lhs, op, &rhs, self.budget)
                 .map_err(|e| e.at(offset))?;
             lhs = rhs;
         }
-        self.end()?;
-        Ok(Value::Predicate(solution.finish(self.budget)?))
+        Ok(solution)
     }
 
     fn unsigned_integer(&mut self) -> Result<Q, Fault> {
@@ -416,6 +714,41 @@ impl<'a> Parser<'a, '_, '_> {
         let value =
             checked(whole + numerator / denominator, self.budget).map_err(|e| e.at(start))?;
         Ok(Some(if sign == Kind::Minus { -value } else { value }))
+    }
+
+    fn check_marked_quantity_scope(&self) -> Result<(), Fault> {
+        let mut nesting = 0usize;
+        for token in &self.tokens {
+            match token.kind {
+                Kind::LParen | Kind::LBrace => nesting += 1,
+                Kind::RParen | Kind::RBrace => nesting = nesting.saturating_sub(1),
+                Kind::Variable(_) => {
+                    return Err(Fault::unsupported(
+                        "a marked quantity requires a constant magnitude",
+                    )
+                    .at(token.offset));
+                }
+                // The quantity parser checks the placement of signs, products and
+                // division. Other operations must be enclosed with their operands.
+                Kind::Number(_)
+                | Kind::Pi
+                | Kind::Frac
+                | Kind::Plus
+                | Kind::Minus
+                | Kind::Mul
+                | Kind::Div
+                | Kind::LeftSize
+                | Kind::RightSize
+                | Kind::End => {}
+                _ if nesting == 0 => {
+                    return Err(
+                        Fault::unsupported("group the expression before its unit").at(token.offset)
+                    );
+                }
+                _ => {}
+            }
+        }
+        Ok(())
     }
 
     fn quantity_magnitude(
@@ -516,66 +849,71 @@ impl<'a> Parser<'a, '_, '_> {
         Ok(Value::Ratio(parts))
     }
 
-    fn collection(&mut self, answer_type: AnswerType) -> Result<Value, Fault> {
-        let set = answer_type == AnswerType::Set;
-        if set && self.take(Kind::EmptySet) {
-            self.end()?;
-            return Ok(Value::Set(Default::default()));
-        }
-        let sized = self.take(Kind::LeftSize);
-        let close = match (answer_type, self.peek()) {
-            (AnswerType::Tuple, Kind::LParen) => Kind::RParen,
-            (AnswerType::Set, Kind::LBrace) if !sized => Kind::RBrace,
-            (AnswerType::Set, Kind::EscapedLeftBrace) => Kind::EscapedRightBrace,
-            _ => {
-                return Err(Fault::unsupported(
-                    "expected a parenthesized tuple or a braced finite set",
-                )
-                .at(self.offset()));
-            }
-        };
-        self.cursor += 1;
-        let end = if sized { Kind::RightSize } else { close };
-        let mut tuple = Vec::new();
-        let mut members = std::collections::BTreeSet::new();
-        let mut count = 0;
-        while self.peek() != end {
-            if count == 64 {
-                return Err(Fault::limit("collection exceeds 64 entries").at(self.offset()));
-            }
-            let pos = self.offset();
-            let entry = self.sum(1)?.into_constant().map_err(|e| e.at(pos))?;
-            count += 1;
-            if set {
-                // Structural ordering is used only for canonical storage. Bound the
-                // search cost by tree size and the entered value's basis length.
-                self.budget
-                    .charge(1 + (members.len() * entry.0.len()) as u64)?;
-                members.insert(entry);
+    fn assignments(&mut self, fields: &crate::assignments::Fields) -> Result<Value, Fault> {
+        let mut values: Vec<Option<Constant>> = (0..fields.len()).map(|_| None).collect();
+        let mut boxed_record = None;
+        loop {
+            let close = if self.take(Kind::InlineOpen) {
+                Some(Kind::InlineClose)
+            } else if self.take(Kind::DollarOpen) {
+                Some(Kind::DollarClose)
             } else {
-                tuple.push(entry);
+                None
+            };
+            let start = self.offset();
+            let Kind::Field(index) = self.peek() else {
+                return Err(Fault::parse("expected an assignment field").at(start));
+            };
+            if values[index].is_some() {
+                return Err(Fault::new(
+                    crate::Status::Inconclusive,
+                    "assignment field appears more than once",
+                )
+                .at(start));
             }
-            if !self.take(Kind::Comma) {
-                if !set && count == 1 {
-                    return Err(Fault::unsupported("use (value,) for a one-element tuple")
-                        .at(self.offset()));
+            self.cursor += 1;
+            self.require(
+                Kind::Relation(Op::Eq),
+                "expected '=' after the assignment field",
+            )?;
+            let value_start = self.offset();
+            let boxed = self.take(Kind::Boxed);
+            if *boxed_record.get_or_insert(boxed) != boxed || (close.is_some() && !boxed) {
+                return Err(
+                    Fault::unsupported("box the complete value of every named field")
+                        .at(value_start),
+                );
+            }
+            let value = if boxed { self.group(0)? } else { self.sum(0)? };
+            values[index] = Some(value.into_constant().map_err(|e| e.at(value_start))?);
+            if let Some(end) = close {
+                self.require(
+                    end,
+                    "expected matching math delimiter around the assignment",
+                )?;
+            }
+            if self.take(Kind::Comma) {
+                if boxed {
+                    self.take(Kind::And);
                 }
+            } else if !(self.take(Kind::Semicolon) || (boxed && self.take(Kind::And))) {
                 break;
             }
-            if set && self.peek() == end {
-                return Err(Fault::parse("expected a set member after the comma").at(self.offset()));
-            }
         }
-        if sized {
-            self.require(Kind::RightSize, "expected a matching TeX right delimiter")?;
-        }
-        self.require(close, "expected the collection's closing delimiter")?;
         self.end()?;
-        if set {
-            Ok(Value::Set(members))
-        } else {
-            Ok(Value::Tuple(tuple))
-        }
+        // Store values in declaration-independent name order. Domain identity
+        // carries the names when comparing these independently prepared vectors.
+        let complete = values
+            .into_iter()
+            .collect::<Option<Vec<_>>>()
+            .ok_or_else(|| {
+                Fault::new(
+                    crate::Status::Inconclusive,
+                    "one or more required assignment fields are missing",
+                )
+                .at(self.offset())
+            })?;
+        Ok(Value::Assignments(complete))
     }
 
     fn interval_union(&mut self) -> Result<Value, Fault> {
@@ -610,7 +948,7 @@ impl<'a> Parser<'a, '_, '_> {
         Ok(Value::Predicate(union.finish(self.budget)?))
     }
 
-    fn endpoint(&mut self, lower: bool) -> Result<Option<Q>, Fault> {
+    fn endpoint(&mut self, lower: bool) -> Result<Option<Point>, Fault> {
         let pos = self.offset();
         let sign = self.peek();
         let signed = matches!(sign, Kind::Plus | Kind::Minus);
@@ -625,13 +963,19 @@ impl<'a> Parser<'a, '_, '_> {
             }
             return Ok(None);
         }
-        let p = self.sum(1)?.polynomial().map_err(|e| e.at(pos))?;
-        if p.0.len() > 1 {
-            return Err(
-                Fault::unsupported("interval endpoints must be rational constants").at(pos),
-            );
+        let term = self.sum(1)?;
+        if let Term::Constant(value) = term {
+            return Point::from_constant(&value, self.budget)
+                .map(Some)
+                .map_err(|e| e.at(pos));
         }
-        Ok(Some(p.0.into_iter().next().unwrap_or_default()))
+        let p = term.polynomial().map_err(|e| e.at(pos))?;
+        if p.0.len() > 1 {
+            return Err(Fault::unsupported("interval endpoints must be constants").at(pos));
+        }
+        Ok(Some(Point::Rational(
+            p.0.into_iter().next().unwrap_or_default(),
+        )))
     }
 
     fn end(&self) -> Result<(), Fault> {
@@ -683,6 +1027,100 @@ impl<'a> Parser<'a, '_, '_> {
             .ends_with(char::is_whitespace)
     }
 
+    fn trig_argument(&mut self, function: Function, depth: usize) -> Result<Term, Fault> {
+        let call = self.offset();
+        let inverse = matches!(self.peek(), Kind::InverseTrig(_));
+        self.cursor += 1;
+        if !self.follows_on_same_line() {
+            return Err(
+                Fault::unsupported("expected a trigonometric argument on the same line").at(call),
+            );
+        }
+        let sized = self.take(Kind::LeftSize);
+        let closing = if sized || self.peek() == Kind::LParen {
+            self.require(
+                Kind::LParen,
+                "expected a trigonometric argument in parentheses",
+            )?;
+            Some(Kind::RParen)
+        } else if self.take(Kind::LBrace) {
+            Some(Kind::RBrace)
+        } else {
+            None
+        };
+        let start = self.cursor;
+        let signed = matches!(self.peek(), Kind::Plus | Kind::Minus);
+        let number = self.tokens[start + usize::from(signed)];
+        let result = if let Kind::DegreeNumber(digits) = number.kind {
+            self.cursor += 1 + usize::from(signed);
+            let q = decimal(digits, self.budget).map_err(|e| e.at(number.offset))?;
+            let q = if self.tokens[start].kind == Kind::Minus {
+                -q
+            } else {
+                q
+            };
+            function.degrees(q, self.budget).map(Term::from_constant)
+        } else {
+            let angle = if closing.is_some() {
+                self.sum(depth + 1)?
+            } else if self.take(Kind::Frac) {
+                let a = self.group(depth)?;
+                let b = self.group(depth)?;
+                a.calculate(Arithmetic::Divide, b, self.budget)
+                    .map_err(|e| e.at(number.offset))?
+            } else if inverse && let Kind::Number(digits) = number.kind {
+                self.cursor += 1 + usize::from(signed);
+                let q = decimal(digits, self.budget).map_err(|e| e.at(number.offset))?;
+                let q = if self.tokens[start].kind == Kind::Minus {
+                    -q
+                } else {
+                    q
+                };
+                Term::from_constant(Constant::rational(q))
+            } else if self.take(Kind::Pi) {
+                Term::Constant(Constant::pi(self.budget).map_err(|e| e.at(number.offset))?)
+            } else {
+                return Err(Fault::unsupported(
+                    "group the trigonometric argument or supply a marked degree literal",
+                )
+                .at(call));
+            };
+            if inverse {
+                function.inverse(angle.into_constant().map_err(|e| e.at(call))?, self.budget)
+            } else if let Term::Angle(a) = angle {
+                a.apply(function, self.budget)
+            } else {
+                function
+                    .radians(angle.into_constant().map_err(|e| e.at(call))?, self.budget)
+                    .map(Term::from_constant)
+            }
+        };
+        if let Some(end) = closing {
+            if sized {
+                self.require(Kind::RightSize, "expected a matching TeX right delimiter")?;
+            }
+            self.require(end, "expected a matching trigonometric argument delimiter")?;
+        } else if !matches!(
+            self.peek(),
+            Kind::End
+                | Kind::Plus
+                | Kind::Minus
+                | Kind::Relation(_)
+                | Kind::Comma
+                | Kind::Semicolon
+                | Kind::RParen
+                | Kind::RBrace
+                | Kind::RightSize
+                | Kind::RBracket
+        ) {
+            return Err(Fault::unsupported(
+                "group the trigonometric argument to clarify its extent",
+            )
+            .at(self.offset()));
+        }
+        result.map_err(|e| e.at(call))
+    }
+
     fn may_follow_with_group(&self, start: usize) -> bool {
         if !self.follows_on_same_line() {
             return false;
@@ -693,6 +1131,23 @@ impl<'a> Parser<'a, '_, '_> {
             .skip_while(|kind| matches!(kind, Kind::Plus | Kind::Minus));
         match primary.next() {
             Some(Kind::LParen | Kind::LeftSize) => true,
+            Some(Kind::Imaginary) => primary.next().is_none(),
+            Some(Kind::Frac)
+                if matches!(
+                    self.domain,
+                    Domain::Multivariate(_) | Domain::Complex | Domain::Periodic(_)
+                ) =>
+            {
+                self.tokens[self.cursor - 1].kind == Kind::RBrace
+            }
+            Some(Kind::Variable(_))
+                if matches!(
+                    self.domain,
+                    Domain::RationalFunction(_) | Domain::LinearFactorization(_)
+                ) =>
+            {
+                primary.next().is_none()
+            }
             Some(Kind::Number(_)) => primary.next().is_none(),
             _ => false,
         }
@@ -710,12 +1165,49 @@ impl<'a> Parser<'a, '_, '_> {
             } else if self.take(Kind::Div) {
                 saw_slash = true;
                 Arithmetic::Divide
-            } else if grouped && !saw_slash && self.may_follow_with_group(start) {
+            } else if !saw_slash
+                && (grouped && self.may_follow_with_group(start)
+                    || matches!(self.domain, Domain::Periodic(_))
+                        && self.peek() == Kind::Frac
+                        && self.tokens[self.cursor - 1].kind == Kind::RParen
+                        && self.follows_on_same_line())
+            {
                 Arithmetic::Multiply
             } else if matches!(
                 self.peek(),
-                Kind::Variable(_) | Kind::Root | Kind::TexRoot | Kind::Pi | Kind::Binom
+                Kind::Indeterminate(_) | Kind::Imaginary | Kind::Euler
             ) {
+                // Digits, an explicitly delimited fraction and adjacent named factors
+                // may precede a generator. A slash leaves the grouping ambiguous.
+                if saw_slash || !self.follows_on_same_line() {
+                    return Err(Fault::unsupported(
+                        "use explicit multiplication or group the denominator",
+                    )
+                    .at(offset));
+                }
+                Arithmetic::Multiply
+            } else if matches!(
+                self.peek(),
+                Kind::Trig(_) | Kind::InverseTrig(_) | Kind::Ln | Kind::Log | Kind::Exp
+            ) {
+                // A function name starts a new factor, as in x cos(0).
+                if saw_slash || !self.follows_on_same_line() {
+                    return Err(Fault::unsupported(
+                        "use explicit multiplication before the function",
+                    )
+                    .at(offset));
+                }
+                Arithmetic::Multiply
+            } else if matches!(
+                self.peek(),
+                Kind::Variable(_) | Kind::Root(_) | Kind::TexRoot | Kind::Pi | Kind::Binom
+            ) {
+                if matches!(self.domain, Domain::Complex) && !self.follows_on_same_line() {
+                    return Err(Fault::unsupported(
+                        "implicit complex factors must be on the same line",
+                    )
+                    .at(offset));
+                }
                 let factor = &self.tokens[start..self.cursor];
                 let mut primary = factor
                     .iter()
@@ -734,19 +1226,25 @@ impl<'a> Parser<'a, '_, '_> {
                     break;
                 }
                 let pi_product = first == Some(Kind::Pi)
+                    || (first == Some(Kind::Imaginary) && self.follows_on_same_line())
                     || (self.peek() == Kind::Pi
                         && matches!(
                             first,
                             Some(
                                 Kind::Number(_)
                                     | Kind::Frac
-                                    | Kind::Root
+                                    | Kind::Root(_)
                                     | Kind::TexRoot
                                     | Kind::LParen
                                     | Kind::LeftSize
                             )
                         ));
-                if saw_slash || !(literal_number || pi_product) {
+                // A braced fraction delimits its denominator. A following root
+                // on the same line is a factor, as in (3/4) * sqrt(2).
+                let fraction_root = first == Some(Kind::Frac)
+                    && matches!(self.peek(), Kind::Root(_) | Kind::TexRoot)
+                    && self.follows_on_same_line();
+                if saw_slash || !(literal_number || pi_product || fraction_root) {
                     return Err(Fault::unsupported(
                         "use explicit multiplication or group the denominator",
                     )
@@ -764,7 +1262,12 @@ impl<'a> Parser<'a, '_, '_> {
                 // cancels. Leave numeric spellings such as 0.1(6) undecided.
                 let factors = &self.tokens[previous..self.cursor];
                 self.budget.charge(factors.len() as u64)?;
-                if !factors.iter().any(|t| matches!(t.kind, Kind::Variable(_))) {
+                if !factors.iter().any(|t| {
+                    matches!(
+                        t.kind,
+                        Kind::Variable(_) | Kind::Indeterminate(_) | Kind::Imaginary
+                    )
+                }) {
                     return Err(Fault::unsupported(
                         "use explicit multiplication between numeric factors",
                     )
@@ -784,13 +1287,22 @@ impl<'a> Parser<'a, '_, '_> {
         }
         self.budget.charge(1)?;
         if self.take(Kind::Minus) {
-            return self.signed(depth + 1)?.neg();
+            return self.signed(depth + 1)?.neg(self.budget);
         }
         if self.take(Kind::Plus) {
             return self.signed(depth + 1);
         }
         let offset = self.offset();
         let mut base = match self.peek() {
+            Kind::Euler => {
+                self.cursor += 1;
+                self.exponential_base()?
+            }
+            Kind::Exp => self.integer_exponential(depth)?,
+            Kind::Ln | Kind::Log => self.logarithm(depth)?,
+            Kind::Trig(function) | Kind::InverseTrig(function) => {
+                self.trig_argument(function, depth)?
+            }
             Kind::Number(s) => {
                 self.cursor += 1;
                 Term::Polynomial(Poly::constant(
@@ -801,9 +1313,43 @@ impl<'a> Parser<'a, '_, '_> {
                 self.cursor += 1;
                 Term::Constant(Constant::pi(self.budget).map_err(|e| e.at(offset))?)
             }
-            Kind::Variable(_) => {
+            Kind::Imaginary => {
                 self.cursor += 1;
-                Term::Polynomial(Poly::variable(self.budget).map_err(|e| e.at(offset))?)
+                let one = checked(Q::one(), self.budget).map_err(|e| e.at(offset))?;
+                Term::from_complex(crate::complex::Complex::imaginary(Constant::rational(one)))
+            }
+            kind @ (Kind::Conjugate | Kind::TexConjugate) => {
+                self.cursor += 1;
+                let z = if kind == Kind::TexConjugate {
+                    self.group(depth)?
+                } else {
+                    self.require(Kind::LParen, "conjugation requires parentheses")?;
+                    let arg = self.sum(depth + 1)?;
+                    self.require(Kind::RParen, "expected closing conjugation parenthesis")?;
+                    arg
+                };
+                Term::from_complex(z.into_complex()?.conjugate())
+            }
+            Kind::Indeterminate(index) => {
+                self.cursor += 1;
+                Term::Multivariate(
+                    crate::multivariate::Polynomial::variable(index, self.budget)
+                        .map_err(|e| e.at(offset))?,
+                )
+            }
+            Kind::Variable(_) => {
+                if !self.variable_in_scope {
+                    return Err(
+                        Fault::unsupported("a finite-set member must be a constant").at(offset)
+                    );
+                }
+                self.cursor += 1;
+                let term = Term::Polynomial(Poly::variable(self.budget).map_err(|e| e.at(offset))?);
+                if matches!(self.domain, Domain::RationalFunction(_)) {
+                    Term::Function(term.into_function()?)
+                } else {
+                    term
+                }
             }
             Kind::LParen | Kind::LeftSize if self.opens_parenthesis() => {
                 let sized = self.take(Kind::LeftSize);
@@ -830,19 +1376,27 @@ impl<'a> Parser<'a, '_, '_> {
                     binomial(n, k, self.budget).map_err(|e| e.at(offset))?,
                 ))
             }
-            kind @ (Kind::Root | Kind::TexRoot) => {
+            kind @ (Kind::Root(_) | Kind::TexRoot) => {
                 let offset = self.offset();
                 self.cursor += 1;
+                let index = match kind {
+                    Kind::Root(n) => n,
+                    _ if self.take(Kind::LBracket) => {
+                        let n = self.unsigned_exponent()?;
+                        self.require(Kind::RBracket, "expected closing root index bracket")?;
+                        n
+                    }
+                    _ => 2,
+                };
                 let arg = if kind == Kind::TexRoot {
                     self.group(depth)?
                 } else {
-                    self.require(Kind::LParen, "sqrt requires a parenthesized argument")?;
+                    self.require(Kind::LParen, "root requires a parenthesized argument")?;
                     let arg = self.sum(depth + 1)?;
-                    self.require(Kind::RParen, "expected closing square-root parenthesis")?;
+                    self.require(Kind::RParen, "expected closing root parenthesis")?;
                     arg
                 };
-                let q = arg.constant().map_err(|e| e.at(offset))?;
-                Term::from_constant(Constant::root(q, self.budget).map_err(|e| e.at(offset))?)
+                self.root(arg, index).map_err(|e| e.at(offset))?
             }
             open @ (Kind::Bar | Kind::Abs | Kind::LVert | Kind::LeftBar) => {
                 self.cursor += 1;
@@ -857,7 +1411,16 @@ impl<'a> Parser<'a, '_, '_> {
                 };
                 let inner = self.sum(depth + 1)?;
                 self.require(close, "expected matching absolute-value delimiter")?;
-                inner.absolute().map_err(|e| e.at(offset))?
+                if matches!(self.domain, Domain::Complex) {
+                    Term::from_constant(
+                        inner
+                            .into_complex()?
+                            .modulus(self.budget)
+                            .map_err(|e| e.at(offset))?,
+                    )
+                } else {
+                    inner.absolute().map_err(|e| e.at(offset))?
+                }
             }
             Kind::LBrace => {
                 return Err(
@@ -899,33 +1462,99 @@ impl<'a> Parser<'a, '_, '_> {
         } else {
             None
         };
-        let negative = self.take(Kind::Minus);
-        if !negative {
-            self.take(Kind::Plus);
-        }
-        let Kind::Number(s) = self.peek() else {
-            return Err(Fault::unsupported("expected integer exponent").at(self.offset()));
+        let mut negative = self.negative_sign();
+        let tex_fraction = closing.is_some() && self.take(Kind::Frac);
+        let (mut n, mut d) = if tex_fraction {
+            self.require(Kind::LBrace, "expected a braced exponent numerator")?;
+            negative ^= self.negative_sign();
+            let n = self.unsigned_exponent()?;
+            self.require(Kind::RBrace, "expected closing exponent numerator brace")?;
+            (n, self.braced_exponent()?)
+        } else {
+            let n = self.unsigned_exponent()?;
+            let d = if closing.is_some() && self.take(Kind::Div) {
+                self.unsigned_exponent()?
+            } else {
+                1
+            };
+            (n, d)
         };
-        if s.contains('.') {
-            return Err(Fault::unsupported("fractional exponent").at(self.offset()));
-        }
-        let n: u32 = s
-            .parse()
-            .map_err(|_| Fault::limit("exponent exceeds 32 bits").at(self.offset()))?;
-        self.cursor += 1;
         if let Some((end, message)) = closing {
             if matches!(
                 self.peek(),
                 Kind::Plus | Kind::Minus | Kind::Mul | Kind::Div | Kind::Pow | Kind::Variable(_)
             ) {
-                return Err(
-                    Fault::unsupported("exponent must be a single integer").at(self.offset())
-                );
+                return Err(Fault::unsupported(
+                    "expected an integer or a grouped fraction exponent",
+                )
+                .at(self.offset()));
             }
             self.require(end, message)?;
         }
+        if d == 0 {
+            return Err(
+                Fault::new(Status::Inconclusive, "zero denominator in exponent").at(power_offset),
+            );
+        }
+        if d != 1 {
+            let common = num_integer::gcd(n, d);
+            n /= common;
+            d /= common;
+            if d != 1 {
+                base = self.root(base, d).map_err(|e| e.at(power_offset))?;
+            }
+        }
+        if n == 0 && matches!(self.domain, Domain::Complex) {
+            return base
+                .into_complex()?
+                .power_zero(self.budget)
+                .map_err(|e| e.at(power_offset));
+        }
         base.pow(n, negative, self.budget)
             .map_err(|e| e.at(power_offset))
+    }
+
+    fn root(&mut self, arg: Term, index: u32) -> Result<Term, Fault> {
+        if matches!(self.domain, Domain::Complex) {
+            arg.into_complex()?.root(index, self.budget)
+        } else {
+            arg.indexed_root(index, self.budget)
+        }
+    }
+
+    fn unsigned_exponent(&mut self) -> Result<u32, Fault> {
+        let Kind::Number(s) = self.peek() else {
+            return Err(
+                Fault::unsupported("expected unsigned integer in root index or exponent")
+                    .at(self.offset()),
+            );
+        };
+        if s.contains('.') {
+            return Err(Fault::unsupported("decimal root index or exponent").at(self.offset()));
+        }
+        let n = s.parse().map_err(|_| {
+            Fault::limit("root index or exponent exceeds 32 bits").at(self.offset())
+        })?;
+        self.cursor += 1;
+        Ok(n)
+    }
+
+    fn negative_sign(&mut self) -> bool {
+        if self.take(Kind::Minus) {
+            return true;
+        }
+        self.take(Kind::Plus);
+        false
+    }
+
+    fn braced_exponent(&mut self) -> Result<u32, Fault> {
+        self.require(
+            Kind::LBrace,
+            "expected a braced integer in the exponent fraction",
+        )?;
+        let n = self.unsigned_exponent()?;
+        self.require(Kind::RBrace, "expected closing exponent fraction brace")?;
+        Ok(n)
     }
 
     fn group(&mut self, depth: usize) -> Result<Term, Fault> {
@@ -939,6 +1568,21 @@ impl<'a> Parser<'a, '_, '_> {
 pub(crate) enum Operand {
     Reference(Extraction),
     Candidate(Extraction),
+}
+
+fn listed_set_text(s: &str) -> bool {
+    // Ordinary ASCII scalar expressions never contain a leading set marker.
+    if s.as_bytes()
+        .first()
+        .is_some_and(|c| c.is_ascii() && !c.is_ascii_whitespace() && *c != b'\\')
+    {
+        return false;
+    }
+    matches!(s, "∅" | r"\emptyset" | r"\varnothing")
+        || s.strip_prefix(r"\left")
+            .unwrap_or(s)
+            .trim_start()
+            .starts_with(r"\{")
 }
 
 pub(crate) fn parse(
@@ -956,10 +1600,13 @@ pub(crate) fn parse(
         Operand::Reference(_) => Extraction::Strict,
         Operand::Candidate(mode) => mode,
     };
-    let mut suffix = crate::units::Suffix::new(
-        input,
-        matches!(domain, Domain::Numeric { unit: Some(_), .. }),
-    );
+    let mut suffix = crate::units::Suffix::new(input, domain);
+    let external_index = if matches!(domain, Domain::Periodic(_)) && mode == Extraction::Completion
+    {
+        crate::extraction::periodic_index(input)
+    } else {
+        None
+    };
     let (s, text) = if mode == Extraction::Gsm8k {
         crate::extraction::gsm8k(input, matches!(operand, Operand::Reference(_)))?
     } else {
@@ -970,6 +1617,14 @@ pub(crate) fn parse(
     let (variable, answer_type) = match domain {
         Domain::Choices(labels) => return choice::parse(input, s, *labels, budget),
         Domain::Math(variable, answer_type) => (Some(*variable), *answer_type),
+        Domain::RationalFunction(variable)
+        | Domain::LinearFactorization(variable)
+        | Domain::Periodic(variable) => (Some(*variable), AnswerType::Auto),
+        Domain::Matrix
+        | Domain::Complex
+        | Domain::TupleSet
+        | Domain::Assignments(_)
+        | Domain::Multivariate(_) => (None, AnswerType::Auto),
         Domain::Numeric {
             mixed_numbers: true,
             ..
@@ -977,7 +1632,161 @@ pub(crate) fn parse(
         Domain::Numeric { .. } => (None, AnswerType::Auto),
     };
     let offset = s.as_ptr() as usize - input.as_ptr() as usize;
-    let mut tokens = lex(&text, offset, variable, answer_type, budget)?;
+    if suffix.found.is_none() {
+        if let Domain::Assignments(fields) = domain
+            && linear_system::starts(s, fields)
+        {
+            return linear_system::read(
+                input,
+                s,
+                fields,
+                matches!(operand, Operand::Candidate(_)),
+                budget,
+            );
+        }
+        if matches!(
+            domain,
+            Domain::Math('x', AnswerType::Auto) | Domain::Assignments(_)
+        ) {
+            if let Some(header) = named_tuple::header(s) {
+                return named_tuple::parse(input, s, header, domain, mode, budget);
+            }
+            if mode == Extraction::Completion
+                && (s.starts_with('(') || s.starts_with(r"\left("))
+                && s.contains(',')
+                && let Some(names) = crate::extraction::tuple_heading_names(input, s)
+            {
+                return named_tuple::parse(
+                    input,
+                    s,
+                    named_tuple::Binding::in_heading(names, s),
+                    domain,
+                    mode,
+                    budget,
+                );
+            }
+        }
+    }
+    if let Domain::LinearFactorization(name) = domain {
+        if let Some((_, at)) = suffix.found {
+            return Err(
+                Fault::unsupported("a polynomial factorization cannot carry a unit").at(at),
+            );
+        }
+        return factorization::parse(input, s, *name, domain, mode, budget);
+    }
+    if matches!(domain, Domain::Matrix)
+        || (matches!(domain, Domain::Math(_, AnswerType::Auto)) && matrix::starts(s))
+    {
+        if let Some((_, at)) = suffix.found {
+            return Err(Fault::unsupported("units on matrices are unsupported").at(at));
+        }
+        if mode != Extraction::Strict {
+            crate::extraction::check_matrix(input, s, domain)?;
+        }
+        return matrix::parse(input, s, offset, budget);
+    }
+    if matches!(domain, Domain::Math(_, AnswerType::Auto))
+        && suffix.found.is_none()
+        && let Some(literal) = binary::literal(s, offset, budget)?
+    {
+        if mode != Extraction::Strict {
+            let truth = matches!(literal, Value::Binary(binary::Family::TrueFalse, _));
+            crate::extraction::check_binary(input, s, domain, truth)?;
+        }
+        budget.charge(0)?;
+        return Ok(literal);
+    }
+    if let Domain::Math(ambient, AnswerType::Auto) = domain
+        && suffix.found.is_none()
+        && let Some(signature) = definition::Signature::read(s, *ambient)
+    {
+        if mode != Extraction::Strict {
+            match signature.output {
+                definition::Output::Function(_) => {
+                    crate::extraction::check_definition(input, s, domain)?
+                }
+                definition::Output::CartesianLine => {
+                    crate::extraction::check_cartesian_line(input, s, domain)?
+                }
+            }
+        }
+        return signature.parse(input, budget);
+    }
+    let listed_set = matches!(domain, Domain::Math(_, AnswerType::Auto)) && listed_set_text(s);
+    let syntax = if listed_set {
+        AnswerType::Set
+    } else {
+        answer_type
+    };
+    let mut tokens = match lex(&text, offset, variable, syntax, domain, budget) {
+        Ok(tokens) => tokens,
+        Err(fault)
+            if fault.status == Status::UnsupportedExpression
+                && matches!(domain, Domain::Math('x', AnswerType::Auto))
+                && !listed_set
+                && suffix.found.is_none()
+                && let Some(at) = fault.offset.and_then(|p| p.checked_sub(offset))
+                && let Some(name) = affine::parameter(s, at) =>
+        {
+            if mode != Extraction::Strict {
+                crate::extraction::check_affine_expression(input, s, domain, name)?;
+            }
+            return affine::parse(input, s, offset, name, budget);
+        }
+        Err(fault)
+            if fault.status == Status::UnsupportedExpression
+                && matches!(domain, Domain::Math(_, AnswerType::Auto))
+                && !listed_set
+                && suffix.found.is_none()
+                && let Some(at) = fault.offset.and_then(|p| p.checked_sub(offset))
+                && let Some(notation) = power::notation(s, at)
+                && (notation == power::Notation::Exp || variable == Some('x')) =>
+        {
+            let value = power::parse(input, s, offset, notation, budget)?;
+            let subject = match (mode, notation) {
+                (Extraction::Strict, _) | (_, power::Notation::Exp) => None,
+                (_, power::Notation::Named('e')) => {
+                    crate::extraction::check_exponential(input, s, domain)?;
+                    None
+                }
+                (_, power::Notation::Named(name)) => {
+                    crate::extraction::check_polynomial_expression(input, s, domain, name, budget)?
+                }
+            };
+            if let (Some((subject, factored)), Value::NamedPolynomial(name, coefficients)) =
+                (subject, &value)
+            {
+                factorization::check_subject(
+                    input,
+                    subject,
+                    s,
+                    *name,
+                    coefficients,
+                    factored,
+                    budget,
+                )?;
+            }
+            return Ok(value);
+        }
+        Err(fault) => return Err(fault),
+    };
+    // In an ungrouped trigonometric call the final degree mark belongs to
+    // its numeric argument, even when it is also the end of the answer.
+    if let Some(len) = suffix.attached_degree_mark_len(offset + s.len())
+        && let [prior @ .., literal, end] = tokens.as_mut_slice()
+        && let Kind::Number(number) = literal.kind
+        && starts_angle_literal(prior)
+    {
+        literal.kind = Kind::DegreeNumber(number);
+        end.offset += len;
+        suffix.found = None;
+    }
+    if external_index.is_some() && tokens.len().saturating_sub(1) + 3 > budget.limits.tokens {
+        return Err(
+            Fault::limit("syntax token limit exceeded by integer declaration").at(offset + s.len()),
+        );
+    }
     // Group separators are the only removed bytes. All non-end tokens start
     // before them (a sign and a decimal), so only the sentinel needs remapping.
     if s.len() != text.len() {
@@ -985,20 +1794,20 @@ pub(crate) fn parse(
     }
     let mut parser = Parser {
         input,
+        domain,
         tokens,
         cursor: 0,
+        variable_in_scope: syntax != AnswerType::Set,
         budget,
     };
-    if let (
-        Domain::Numeric {
-            unit: Some(target), ..
-        },
-        Some((source, position)),
-    ) = (domain, suffix.found)
-    {
+    if let Some((source, position)) = suffix.found {
         // The sentinel occupies one slot. Count the suffix as a syntax token.
         if parser.tokens.len() > parser.budget.limits.tokens {
             return Err(Fault::limit("syntax token limit exceeded").at(position));
+        }
+        let automatic = matches!(domain, Domain::Math(_, AnswerType::Auto));
+        if automatic {
+            parser.check_marked_quantity_scope()?;
         }
         let attached_unit = (position == offset + s.len()).then_some(position);
         let number = parser.quantity_magnitude(
@@ -1006,21 +1815,66 @@ pub(crate) fn parse(
             attached_unit,
             answer_type == AnswerType::MixedNumber,
         )?;
+        if automatic && source == crate::units::Unit::PERCENT {
+            if mode != Extraction::Strict {
+                crate::extraction::check_percentage(input, s, domain)?;
+            }
+            parser.budget.charge(0)?;
+            return Ok(Value::Percentage(number));
+        }
+        let physical = if automatic {
+            source.physical_base()
+        } else {
+            None
+        };
+        if let Some(base) = physical
+            && mode != Extraction::Strict
+        {
+            crate::extraction::check_measurement(input, s, domain, base)?;
+        }
+        let target = match domain {
+            Domain::Numeric {
+                unit: Some(target), ..
+            } => *target,
+            _ => physical.unwrap_or(crate::units::Unit::Radians),
+        };
         let converted = source
             .convert(
                 number,
-                *target,
+                target,
                 matches!(operand, Operand::Reference(_)),
                 parser.budget,
             )
             .map_err(|e| e.at(position))?;
         parser.budget.charge(0)?;
+        if let Some(base) = physical {
+            return Ok(Value::Measurement(base, converted));
+        }
         return Ok(Value::Quantity {
             magnitude: converted,
             missing_unit_at: None,
         });
     }
-    let value = if answer_type == AnswerType::MixedNumber {
+    let value = if listed_set {
+        parser.automatic_listed_set(s, mode)?
+    } else if matches!(domain, Domain::TupleSet) {
+        parser.tuple_set()?
+    } else if let Domain::Periodic(target) = domain {
+        Value::Periodic(parser.periodic(*target, external_index)?)
+    } else if matches!(domain, Domain::Complex) {
+        let z = parser.sum(0)?.into_complex().map_err(|e| e.at(offset))?;
+        parser.end()?;
+        Value::Complex(Box::new(z))
+    } else if matches!(domain, Domain::Multivariate(_)) {
+        let p = parser
+            .sum(0)?
+            .into_multivariate()
+            .map_err(|e| e.at(offset))?;
+        parser.end()?;
+        Value::Multivariate(p)
+    } else if let Domain::Assignments(fields) = domain {
+        parser.assignments(fields)?
+    } else if answer_type == AnswerType::MixedNumber {
         let q = if let Some(value) = parser.mixed_literal(text.trim(), None)? {
             value
         } else {

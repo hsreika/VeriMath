@@ -1,0 +1,28 @@
+{"id":"delimiters","expected":"\\begin{pmatrix}1&2\\\\3&4\\end{pmatrix}","actual":"\\begin{bmatrix}1&2\\\\3&4\\end{bmatrix}","expected_decision":"equivalent"}
+{"id":"typed-different","expected":"\\begin{pmatrix}1&2\\\\3&4\\end{pmatrix}","actual":"\\begin{pmatrix}0&1\\\\1&0\\end{pmatrix}","expected_decision":"not_equivalent","answer_type":"matrix"}
+{"id":"two-bases","expected":"\\begin{pmatrix}1&2\\\\3&4\\end{pmatrix}","actual":"\\begin{pmatrix}0&1\\\\1&0\\end{pmatrix}","expected_decision":"review"}
+{"id":"shape","expected":"\\begin{pmatrix}1&2\\end{pmatrix}","actual":"\\begin{pmatrix}1\\\\2\\end{pmatrix}","expected_decision":"not_equivalent","answer_type":"matrix"}
+{"id":"scalar","expected":"\\begin{pmatrix}2\\end{pmatrix}","actual":"2","expected_decision":"review"}
+{"id":"scalar-reference","expected":"2","actual":"\\begin{pmatrix}2\\end{pmatrix}","expected_decision":"review"}
+{"id":"exact-entry","expected":"\\begin{pmatrix}2\\end{pmatrix}","actual":"\\begin{pmatrix}\\sqrt{8}/\\sqrt{2}\\end{pmatrix}","expected_decision":"equivalent"}
+{"id":"product","expected":"\\begin{pmatrix}2&1\\\\4&3\\end{pmatrix}","actual":"\\begin{pmatrix}1&2\\\\3&4\\end{pmatrix}\\cdot\\begin{pmatrix}0&1\\\\1&0\\end{pmatrix}","expected_decision":"equivalent"}
+{"id":"order","expected":"\\begin{pmatrix}2&1\\\\4&3\\end{pmatrix}","actual":"\\begin{pmatrix}0&1\\\\1&0\\end{pmatrix}*\\begin{pmatrix}1&2\\\\3&4\\end{pmatrix}","expected_decision":"not_equivalent","answer_type":"matrix"}
+{"id":"adjacency","expected":"\\begin{pmatrix}2&1\\\\4&3\\end{pmatrix}","actual":"\\begin{pmatrix}1&2\\\\3&4\\end{pmatrix} \\begin{pmatrix}0&1\\\\1&0\\end{pmatrix}","expected_decision":"equivalent"}
+{"id":"difference","expected":"\\begin{pmatrix}1&2\\\\3&4\\end{pmatrix}","actual":"(\\begin{pmatrix}1&2\\\\3&4\\end{pmatrix}+\\begin{pmatrix}0&1\\\\1&0\\end{pmatrix})-\\begin{pmatrix}0&1\\\\1&0\\end{pmatrix}","expected_decision":"equivalent"}
+{"id":"invalid-product","expected":"\\begin{pmatrix}1&2\\\\3&4\\end{pmatrix}","actual":"\\begin{pmatrix}1&2\\\\3&4\\end{pmatrix}*\\begin{pmatrix}1&2\\end{pmatrix}","expected_decision":"review"}
+{"id":"two-lines","expected":"\\begin{pmatrix}2&1\\\\4&3\\end{pmatrix}","actual":"\\begin{pmatrix}1&2\\\\3&4\\end{pmatrix}\n\\begin{pmatrix}0&1\\\\1&0\\end{pmatrix}","expected_decision":"review"}
+{"id":"ragged","expected":"\\begin{pmatrix}1&2\\\\3&4\\end{pmatrix}","actual":"\\begin{pmatrix}1&2\\\\3\\end{pmatrix}","expected_decision":"review"}
+{"id":"empty","expected":"\\begin{pmatrix}1&2\\\\3&4\\end{pmatrix}","actual":"\\begin{pmatrix}\\end{pmatrix}","expected_decision":"review"}
+{"id":"empty-cell","expected":"\\begin{pmatrix}1&2\\\\3&4\\end{pmatrix}","actual":"\\begin{pmatrix}1&\\end{pmatrix}","expected_decision":"review"}
+{"id":"mismatched-end","expected":"\\begin{pmatrix}1&2\\\\3&4\\end{pmatrix}","actual":"\\begin{pmatrix}1&2\\\\3&4\\end{bmatrix}","expected_decision":"review"}
+{"id":"undefined","expected":"\\begin{pmatrix}1&2\\\\3&4\\end{pmatrix}","actual":"\\begin{pmatrix}1/0&2\\\\3&4\\end{pmatrix}","expected_decision":"review"}
+{"id":"determinant","expected":"\\begin{pmatrix}1&2\\\\3&4\\end{pmatrix}","actual":"\\begin{vmatrix}1&2\\\\3&4\\end{vmatrix}","expected_decision":"review"}
+{"id":"variable-entry","expected":"\\begin{pmatrix}1&2\\\\3&4\\end{pmatrix}","actual":"\\begin{pmatrix}x&2\\\\3&4\\end{pmatrix}","expected_decision":"review"}
+{"id":"units","expected":"\\begin{pmatrix}1&2\\\\3&4\\end{pmatrix}","actual":"\\begin{pmatrix}1&2\\\\3&4\\end{pmatrix} cm","expected_decision":"review"}
+{"id":"conclusion","expected":"\\begin{pmatrix}1&2\\\\3&4\\end{pmatrix}","actual":"Final answer: \\boxed{\\begin{pmatrix}1&2\\\\3&4\\end{pmatrix}}","expected_decision":"equivalent","extraction":"completion"}
+{"id":"excluded","expected":"\\begin{pmatrix}1&2\\\\3&4\\end{pmatrix}","actual":"Do not submit \\boxed{\\begin{pmatrix}1&2\\\\3&4\\end{pmatrix}}","expected_decision":"review","extraction":"completion"}
+{"id":"factor","expected":"\\begin{pmatrix}1&2\\\\3&4\\end{pmatrix}","actual":"\\begin{pmatrix}0&1\\\\1&0\\end{pmatrix}*\\boxed{\\begin{pmatrix}1&2\\\\3&4\\end{pmatrix}}","expected_decision":"review","extraction":"completion"}
+{"id":"conflict","expected":"\\begin{pmatrix}1&2\\\\3&4\\end{pmatrix}","actual":"Final answer: 1.\nFinal answer: \\boxed{\\begin{pmatrix}1&2\\\\3&4\\end{pmatrix}}","expected_decision":"review","extraction":"completion"}
+{"id":"example","expected":"\\begin{pmatrix}1&2\\\\3&4\\end{pmatrix}","actual":"For example.\nThe matrix is \\boxed{\\begin{pmatrix}1&2\\\\3&4\\end{pmatrix}}","expected_decision":"review","extraction":"completion"}
+{"id":"conditional","expected":"\\begin{pmatrix}1&2\\\\3&4\\end{pmatrix}","actual":"If the rank is two.\nThe matrix is \\boxed{\\begin{pmatrix}1&2\\\\3&4\\end{pmatrix}}","expected_decision":"review","extraction":"completion"}
+{"id":"one-vector","expected":"\\begin{pmatrix}1&2\\\\3&4\\end{pmatrix}","actual":"One basis vector is \\boxed{\\begin{pmatrix}1&2\\\\3&4\\end{pmatrix}}","expected_decision":"review","extraction":"completion"}

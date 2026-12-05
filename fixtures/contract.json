@@ -1,5 +1,26 @@
 [
   {
+    "expected": "sqrt(75)/4",
+    "actual": "Therefore \\(\\boxed{\\frac{5}{4}\\sqrt{3}}\\).",
+    "status": "equivalent",
+    "reason": "the braced denominator ends before the square root",
+    "completion": true
+  },
+  {
+    "expected": "5/(4*sqrt(3))",
+    "actual": "\\frac{5}{4}\\sqrt{3}",
+    "status": "not_equivalent",
+    "reason": "moving the root into the denominator divides this positive answer by three",
+    "completion": false
+  },
+  {
+    "expected": "0",
+    "actual": "1/\\frac{5}{4}\\sqrt{3}",
+    "status": "unsupported_expression",
+    "reason": "the outer slash leaves the scope of the denominator ambiguous",
+    "completion": false
+  },
+  {
     "expected": "39\\pi-\\frac{13\\sqrt{3}}{2}",
     "actual": "Therefore \\(\\boxed{13*(6π-sqrt(3))/2}\\).",
     "status": "equivalent",
@@ -401,8 +422,50 @@
   {
     "expected": "x^2=0",
     "actual": "x=0",
+    "status": "equivalent",
+    "reason": "a double root contributes one isolated solution",
+    "completion": false
+  },
+  {
+    "expected": "2x^2-x-1<=0",
+    "actual": "x in [-1/2,1]",
+    "status": "equivalent",
+    "reason": "upward quadratic includes both rational roots",
+    "completion": false
+  },
+  {
+    "expected": "2x^2-x-1<=0",
+    "actual": "x in (-1/2,1]",
+    "status": "not_equivalent",
+    "reason": "the submitted interval omits the root -1/2",
+    "completion": false
+  },
+  {
+    "expected": "x^2=2",
+    "actual": "x in [-sqrt(2),-sqrt(2)] ∪ [sqrt(2),sqrt(2)]",
+    "status": "equivalent",
+    "reason": "both singleton intervals identify the exact irrational roots",
+    "completion": false
+  },
+  {
+    "expected": "1<x^2<=2",
+    "actual": "x in [-sqrt(2),-1) ∪ (1,sqrt(2)]",
+    "status": "equivalent",
+    "reason": "a chain has two components with exact quadratic endpoints",
+    "completion": false
+  },
+  {
+    "expected": "x^2<2",
+    "actual": "abs(x)<=sqrt(2)",
+    "status": "not_equivalent",
+    "reason": "the two boundary points are the only differences",
+    "completion": false
+  },
+  {
+    "expected": "x in [0,sqrt(2)+sqrt(3)]",
+    "actual": "x<4",
     "status": "unsupported_expression",
-    "reason": "non-affine difference",
+    "reason": "a sum of two independent square roots is outside the quadratic boundary domain",
     "completion": false
   },
   {
@@ -697,6 +760,188 @@
     "actual": "2 ⩽ \\boxed{3}",
     "status": "inconclusive",
     "reason": "the boxed operand is part of a comparison",
+    "completion": true
+  },
+  {
+    "expected": "(sqrt(6)-sqrt(2))/4",
+    "actual": "\\sin\\left(\\frac{\\pi}{12}\\right)",
+    "status": "equivalent",
+    "reason": "angle subtraction gives the exact sine of fifteen degrees",
+    "completion": false
+  },
+  {
+    "expected": "1/2",
+    "actual": "\\cos 120^{\\circ}",
+    "status": "not_equivalent",
+    "reason": "cosine is negative in the second quadrant",
+    "completion": false
+  },
+  {
+    "expected": "0",
+    "actual": "0*tan(90°)",
+    "status": "inconclusive",
+    "reason": "the right factor has a tangent pole",
+    "completion": false
+  },
+  {
+    "expected": "1/2",
+    "actual": "sin(30)",
+    "status": "unsupported_expression",
+    "reason": "a bare argument denotes radians",
+    "completion": false
+  },
+  {
+    "expected": "1/4",
+    "actual": "sin(30°)^2",
+    "status": "equivalent",
+    "reason": "the exponent applies to the completed sine call",
+    "completion": false
+  },
+  {
+    "expected": "0",
+    "actual": "cos \\boxed{0}",
+    "status": "inconclusive",
+    "reason": "the box contains only the cosine argument",
+    "completion": true
+  },
+  {
+    "expected": "2-sqrt(3)",
+    "actual": "Final: \\boxed{\\tan\\frac{\\pi}{12}}.",
+    "status": "equivalent",
+    "reason": "a whole boxed call has an exact fifteen-degree tangent",
+    "completion": true
+  },
+  {
+    "expected": "3/2",
+    "actual": "\\sqrt[4]{81/16}",
+    "status": "equivalent",
+    "reason": "The nonnegative fourth root of 81/16 is 3/2.",
+    "completion": false
+  },
+  {
+    "expected": "\\sqrt[4]{12}",
+    "actual": "sqrt(2sqrt(3))",
+    "status": "equivalent",
+    "reason": "Both positive quantities have fourth power 12.",
+    "completion": false
+  },
+  {
+    "expected": "2",
+    "actual": "\\sqrt[4]{8}*\\sqrt[4]{2}",
+    "status": "equivalent",
+    "reason": "The product is positive and has fourth power 16.",
+    "completion": false
+  },
+  {
+    "expected": "1/(1+\\sqrt[4]{2})",
+    "actual": "(\\sqrt[4]{2}-1)*(sqrt(2)+1)",
+    "status": "equivalent",
+    "reason": "Multiplying the proposed inverse by its denominator gives 2-1.",
+    "completion": false
+  },
+  {
+    "expected": "\\sqrt[4]{2}",
+    "actual": "1.1892",
+    "status": "not_equivalent",
+    "reason": "The fourth power of this rational approximation differs from 2.",
+    "completion": false
+  },
+  {
+    "expected": "0",
+    "actual": "0*\\sqrt[4]{-16}",
+    "status": "inconclusive",
+    "reason": "The real fourth root of a negative number is undefined.",
+    "completion": false
+  },
+  {
+    "expected": "1",
+    "actual": "1/(\\sqrt[4]{12}-sqrt(2sqrt(3)))",
+    "status": "inconclusive",
+    "reason": "The two exact radical terms cancel in the denominator.",
+    "completion": false
+  },
+  {
+    "expected": "4\\sqrt[4]{2}",
+    "actual": "Final: \\boxed{4\\sqrt[4]{2}}.",
+    "status": "equivalent",
+    "reason": "The box contains the coefficient and the complete real root.",
+    "completion": true
+  },
+  {
+    "expected": "2",
+    "actual": "Final: \\sqrt[4] \\boxed{2}.",
+    "status": "inconclusive",
+    "reason": "Only the radicand is boxed.",
+    "completion": true
+  },
+  {
+    "expected": "-2",
+    "actual": "\\sqrt[3]{-8}",
+    "status": "equivalent",
+    "reason": "The unique real number whose cube is -8 is -2.",
+    "completion": false
+  },
+  {
+    "expected": "2/3",
+    "actual": "\\sqrt[3]{8/27}",
+    "status": "equivalent",
+    "reason": "Cubing 2/3 gives 8/27.",
+    "completion": false
+  },
+  {
+    "expected": "cbrt(2)/3",
+    "actual": "\\sqrt[3]{2/27}",
+    "status": "equivalent",
+    "reason": "Cubing the positive values removes the cube roots.",
+    "completion": false
+  },
+  {
+    "expected": "cbrt(2)",
+    "actual": "2^{\\frac{1}{3}}",
+    "status": "equivalent",
+    "reason": "Both positive values have cube two.",
+    "completion": false
+  },
+  {
+    "expected": "-1/2",
+    "actual": "(-8)^(-1/3)",
+    "status": "equivalent",
+    "reason": "The reduced exponent gives the reciprocal of the real cube root.",
+    "completion": false
+  },
+  {
+    "expected": "-2",
+    "actual": "-8^(2/3)",
+    "status": "not_equivalent",
+    "reason": "The leading minus applies after the power, so the submitted value is -4.",
+    "completion": false
+  },
+  {
+    "expected": "cbrt(2)",
+    "actual": "1.26",
+    "status": "not_equivalent",
+    "reason": "Cubing the decimal gives 2.000376, which differs from two.",
+    "completion": false
+  },
+  {
+    "expected": "0",
+    "actual": "0*(1/(cbrt(16)-2cbrt(2)))",
+    "status": "inconclusive",
+    "reason": "The two identical radical terms cancel in the denominator.",
+    "completion": false
+  },
+  {
+    "expected": "1",
+    "actual": "Final: cbrt \\boxed{1}.",
+    "status": "inconclusive",
+    "reason": "The box supplies a function argument.",
+    "completion": true
+  },
+  {
+    "expected": "cbrt(3)",
+    "actual": "Final: \\boxed{\\sqrt[3]{3}}.",
+    "status": "equivalent",
+    "reason": "The entire real cube root is boxed.",
     "completion": true
   }
 ]

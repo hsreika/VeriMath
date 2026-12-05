@@ -1,0 +1,235 @@
+{
+  "pairs": 32,
+  "rounds": 5,
+  "corpus_sha256": "f5a1ad1635681c35ac7583d581541d429ab992586b0aa597417b65863b75ed1b",
+  "runs": {
+    "previous": {
+      "outcomes": {
+        "abstained": 32
+      },
+      "version": "0.1.1",
+      "per_pair": {
+        "n": 160,
+        "median_us": 0.6,
+        "p95_us": 0.7
+      },
+      "pairs_per_second": 1155234.7,
+      "peak_rss_mib": 27.49
+    },
+    "development": {
+      "outcomes": {
+        "correct": 32
+      },
+      "version": "0.1.1",
+      "per_pair": {
+        "n": 160,
+        "median_us": 6.65,
+        "p95_us": 10.0
+      },
+      "pairs_per_second": 143305.0,
+      "peak_rss_mib": 27.77
+    },
+    "math-verify": {
+      "outcomes": {
+        "correct": 25,
+        "false_rejection": 7
+      },
+      "version": "0.9.0",
+      "per_pair": {
+        "n": 160,
+        "median_us": 2177.4,
+        "p95_us": 6085.0
+      },
+      "pairs_per_second": 318.0,
+      "peak_rss_mib": 70.35
+    }
+  },
+  "unmarked": {
+    "pairs": 32,
+    "rounds": 25,
+    "corpus_sha256": "1036d839c6157f291c69fbe72ef119783459b55e02571db051125f6f660a4d3d",
+    "runs": {
+      "previous": {
+        "outcomes": {
+          "correct": 32
+        },
+        "version": "0.1.1",
+        "per_pair": {
+          "n": 800,
+          "median_us": 6.9,
+          "p95_us": 8.3
+        },
+        "pairs_per_second": 169312.2,
+        "peak_rss_mib": 27.64
+      },
+      "development": {
+        "outcomes": {
+          "correct": 32
+        },
+        "version": "0.1.1",
+        "per_pair": {
+          "n": 800,
+          "median_us": 6.65,
+          "p95_us": 7.9
+        },
+        "pairs_per_second": 176698.0,
+        "peak_rss_mib": 27.68
+      }
+    }
+  },
+  "development_sample": {
+    "revision": "e4e141ec9dea9f8326f4d347be56105859b2bd68",
+    "shard_sha256": "fc09ca74674fdb9b2586b562ec494b94a80b90a899e3550492b952a213e7e7aa",
+    "screened": 2048,
+    "selected_questions": 9,
+    "previous_native_sha256": "8689fc3648581b73fd218c468cf11001343465143e0be7e18edda1ce5560340e",
+    "current_native_sha256": "1f86072d5bcbe4174b262dfc66cdc4b0bb72bb991464055d53fa781116b19b87",
+    "previous": {
+      "unsupported_expression": 20
+    },
+    "current": {
+      "equivalent": 9,
+      "inconclusive": 9,
+      "unsupported_expression": 2
+    },
+    "results": [
+      {
+        "row": 170,
+        "generation": 0,
+        "before": "unsupported_expression",
+        "after": "equivalent",
+        "box_answers_question": true
+      },
+      {
+        "row": 170,
+        "generation": 1,
+        "before": "unsupported_expression",
+        "after": "equivalent",
+        "box_answers_question": true
+      },
+      {
+        "row": 170,
+        "generation": 2,
+        "before": "unsupported_expression",
+        "after": "inconclusive"
+      },
+      {
+        "row": 170,
+        "generation": 3,
+        "before": "unsupported_expression",
+        "after": "inconclusive"
+      },
+      {
+        "row": 216,
+        "generation": 0,
+        "before": "unsupported_expression",
+        "after": "inconclusive"
+      },
+      {
+        "row": 216,
+        "generation": 1,
+        "before": "unsupported_expression",
+        "after": "inconclusive"
+      },
+      {
+        "row": 472,
+        "generation": 0,
+        "before": "unsupported_expression",
+        "after": "equivalent",
+        "box_answers_question": true
+      },
+      {
+        "row": 472,
+        "generation": 1,
+        "before": "unsupported_expression",
+        "after": "equivalent",
+        "box_answers_question": true
+      },
+      {
+        "row": 813,
+        "generation": 0,
+        "before": "unsupported_expression",
+        "after": "equivalent",
+        "box_answers_question": true
+      },
+      {
+        "row": 813,
+        "generation": 1,
+        "before": "unsupported_expression",
+        "after": "inconclusive"
+      },
+      {
+        "row": 1192,
+        "generation": 0,
+        "before": "unsupported_expression",
+        "after": "unsupported_expression"
+      },
+      {
+        "row": 1192,
+        "generation": 1,
+        "before": "unsupported_expression",
+        "after": "unsupported_expression"
+      },
+      {
+        "row": 1259,
+        "generation": 0,
+        "before": "unsupported_expression",
+        "after": "equivalent",
+        "box_answers_question": true
+      },
+      {
+        "row": 1259,
+        "generation": 1,
+        "before": "unsupported_expression",
+        "after": "equivalent",
+        "box_answers_question": true
+      },
+      {
+        "row": 1406,
+        "generation": 0,
+        "before": "unsupported_expression",
+        "after": "inconclusive"
+      },
+      {
+        "row": 1406,
+        "generation": 1,
+        "before": "unsupported_expression",
+        "after": "inconclusive"
+      },
+      {
+        "row": 1450,
+        "generation": 0,
+        "before": "unsupported_expression",
+        "after": "inconclusive"
+      },
+      {
+        "row": 1450,
+        "generation": 1,
+        "before": "unsupported_expression",
+        "after": "inconclusive"
+      },
+      {
+        "row": 1665,
+        "generation": 0,
+        "before": "unsupported_expression",
+        "after": "equivalent"
+      },
+      {
+        "row": 1665,
+        "generation": 1,
+        "before": "unsupported_expression",
+        "after": "equivalent"
+      }
+    ]
+  },
+  "python": "3.12.16",
+  "platform": "Windows-11-10.0.26200-SP0",
+  "cpu": "AMD64 Family 25 Model 116 Stepping 1, AuthenticAMD",
+  "dependencies": {
+    "sympy": "1.14.0",
+    "lark": "1.2.2",
+    "psutil": "7.2.2",
+    "latex2sympy2-extended": "1.11.0",
+    "pyarrow": "26.0.1"
+  }
+}

@@ -1,0 +1,42 @@
+{
+  "candidate_native_sha256": "6614d982cb1dca3032b6e479848bc6ff16df5f4808e06574c56449318a7b0583",
+  "outcomes": {
+    "development": {
+      "Cartesian line": 17,
+      "binary word": 9,
+      "choice identifier": 296,
+      "degree measure": 945,
+      "exact function": 727,
+      "explicit angle": 58,
+      "exponential polynomial": 10,
+      "finite set": 248,
+      "matrix entries": 4,
+      "named coordinates": 3,
+      "percentage": 11,
+      "physical measurement": 24,
+      "polynomial identity": 7,
+      "radical": 581,
+      "real solution set": 409
+    },
+    "holdout": {
+      "Cartesian line": 2,
+      "choice identifier": 8,
+      "degree measure": 19,
+      "exact function": 17,
+      "explicit angle": 2,
+      "finite set": 7,
+      "physical measurement": 1,
+      "radical": 17,
+      "real solution set": 18
+    }
+  },
+  "reader_versions": {
+    "lark": "1.2.2",
+    "mpmath": "1.3.0",
+    "sympy": "1.14.0"
+  },
+  "revision": "e4e141ec9dea9f8326f4d347be56105859b2bd68",
+  "withdrawn_development": {
+    "equivalent -> inconclusive": 1
+  }
+}

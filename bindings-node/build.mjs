@@ -28,7 +28,10 @@ if (browser) {
     const glue = read("verimath.js");
     if (/<\/script/i.test(glue)) throw new Error("Generated module contains an HTML script end tag");
     const template = readFileSync(new URL("./checker.html", import.meta.url), "utf8");
-    const page = template.replace("/*__VERIMATH_MODULE__*/", () => glue)
+    const wordmark = theme => readFileSync(new URL("../brand/verimath-wordmark-" + theme + ".svg", import.meta.url))
+        .toString("base64");
+    const page = template.replace("__WORDMARK_LIGHT__", () => wordmark("light"))
+        .replace("__WORDMARK_DARK__", () => wordmark("dark")).replace("/*__VERIMATH_MODULE__*/", () => glue)
         .replace("__WASM_BASE64__", () => wasm).replace("__LICENSE_TEXT__", () => notices);
     writeFileSync(new URL("../verimath-checker.html", output), page);
 } else {

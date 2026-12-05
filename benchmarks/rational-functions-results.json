@@ -1,0 +1,317 @@
+{
+  "controls": {
+    "auto": {
+      "outcomes": {
+        "abstained": 32
+      },
+      "version": "0.1.1",
+      "per_pair": {
+        "n": 96,
+        "median_us": 6.0,
+        "p95_us": 23.6
+      },
+      "pairs_per_second": 133891.2,
+      "peak_rss_mib": 27.76
+    },
+    "rational_function": {
+      "outcomes": {
+        "correct": 32
+      },
+      "version": "0.1.1",
+      "per_pair": {
+        "n": 96,
+        "median_us": 18.7,
+        "p95_us": 60.9
+      },
+      "pairs_per_second": 35967.2,
+      "peak_rss_mib": 27.81
+    },
+    "math-verify": {
+      "outcomes": {
+        "correct": 20,
+        "false_acceptance": 12
+      },
+      "version": "0.9.0",
+      "per_pair": {
+        "n": 96,
+        "median_us": 4078.45,
+        "p95_us": 18465.5
+      },
+      "pairs_per_second": 172.6,
+      "peak_rss_mib": 71.13
+    }
+  },
+  "pairs": 32,
+  "equal": 16,
+  "timed_sweeps": 3,
+  "corpus_sha256": "a4afa026ca25f56552df366af9aa6924cca69e5f88d705b9cc8bfa20274ec8eb",
+  "native_sha256": "859a50809bc891f01faf84f42faafe175681cfe3c77017d8332d8fb46745b5f6",
+  "development_sample": {
+    "revision": "e4e141ec9dea9f8326f4d347be56105859b2bd68",
+    "first_questions_per_shard": 4096,
+    "shard_sha256": [
+      "fc09ca74674fdb9b2586b562ec494b94a80b90a899e3550492b952a213e7e7aa",
+      "9c3aa4f99ccc3c3a9a3ca7e9da5d88335fc4a062e1f2972d9099b7cacf56b7ea"
+    ],
+    "generations": [
+      {
+        "shard": 0,
+        "row": 2806,
+        "generation": 0,
+        "outcomes": {
+          "auto": [
+            "unsupported_expression",
+            "expected"
+          ],
+          "rational_function": [
+            "equivalent",
+            null
+          ]
+        },
+        "key_sha256": "4b9ee63727af9b90ed2511f039cdfee1802af8942a3f3f3f75ad9a338f490f35",
+        "response_sha256": "e5d8aea5ce9d4cb3c3c931bdb33463fac6a60928d893f88e6b41c9b77a78be92"
+      },
+      {
+        "shard": 0,
+        "row": 2806,
+        "generation": 1,
+        "outcomes": {
+          "auto": [
+            "unsupported_expression",
+            "expected"
+          ],
+          "rational_function": [
+            "equivalent",
+            null
+          ]
+        },
+        "key_sha256": "4b9ee63727af9b90ed2511f039cdfee1802af8942a3f3f3f75ad9a338f490f35",
+        "response_sha256": "15f9f542b9c740bf9fdf2d5fd36ee91b6f651d1eb0efa591e7fee3bb715fc348"
+      },
+      {
+        "shard": 0,
+        "row": 3454,
+        "generation": 0,
+        "outcomes": {
+          "auto": [
+            "unsupported_expression",
+            "expected"
+          ],
+          "rational_function": [
+            "inconclusive",
+            "actual"
+          ]
+        },
+        "key_sha256": "91f05d35335d07aca3130bf09d92d20068614682e326314bac82d2c482d827db",
+        "response_sha256": "208c07fe567431fd71b0eea5c471b0c8ccd11310dd04a81979847a444b6d017b"
+      },
+      {
+        "shard": 0,
+        "row": 3454,
+        "generation": 1,
+        "outcomes": {
+          "auto": [
+            "unsupported_expression",
+            "expected"
+          ],
+          "rational_function": [
+            "inconclusive",
+            "actual"
+          ]
+        },
+        "key_sha256": "91f05d35335d07aca3130bf09d92d20068614682e326314bac82d2c482d827db",
+        "response_sha256": "eb37936fe2fee4d8c21f6ffba9616a270b03638c275c96baf2765df18d3ee266"
+      },
+      {
+        "shard": 1,
+        "row": 945,
+        "generation": 0,
+        "outcomes": {
+          "auto": [
+            "unsupported_expression",
+            "expected"
+          ],
+          "rational_function": [
+            "equivalent",
+            null
+          ]
+        },
+        "key_sha256": "dacbb1e619908da21a2b66bc4185c34833f4e509f38ca2f38826b6653e6edecf",
+        "response_sha256": "224e8b7c05eecdeb929f8b3e5f2d102acf1bcf5f87268b62f69652c72304e3ce"
+      },
+      {
+        "shard": 1,
+        "row": 945,
+        "generation": 1,
+        "outcomes": {
+          "auto": [
+            "unsupported_expression",
+            "expected"
+          ],
+          "rational_function": [
+            "equivalent",
+            null
+          ]
+        },
+        "key_sha256": "dacbb1e619908da21a2b66bc4185c34833f4e509f38ca2f38826b6653e6edecf",
+        "response_sha256": "7879871af56c63a8e5ccccfbd981d1922db2869c6ed141fad10c5fa112ecd926"
+      },
+      {
+        "shard": 1,
+        "row": 1309,
+        "generation": 0,
+        "outcomes": {
+          "auto": [
+            "unsupported_expression",
+            "expected"
+          ],
+          "rational_function": [
+            "equivalent",
+            null
+          ]
+        },
+        "key_sha256": "967cff8922ee7635b68f4a5fe34fafbc6fe1814a4b1a62a976f4fb503e15f3c4",
+        "response_sha256": "b10075b576c07762aa721464a4eb35781773207dda9650894b1bb4cc1356ee5a"
+      },
+      {
+        "shard": 1,
+        "row": 1309,
+        "generation": 1,
+        "outcomes": {
+          "auto": [
+            "unsupported_expression",
+            "expected"
+          ],
+          "rational_function": [
+            "equivalent",
+            null
+          ]
+        },
+        "key_sha256": "967cff8922ee7635b68f4a5fe34fafbc6fe1814a4b1a62a976f4fb503e15f3c4",
+        "response_sha256": "46a1bdea503eee1099edf1da521b308c3abb1c8a0b1115ff36c56dc1d2ed7a37"
+      },
+      {
+        "shard": 1,
+        "row": 2039,
+        "generation": 0,
+        "outcomes": {
+          "auto": [
+            "unsupported_expression",
+            "expected"
+          ],
+          "rational_function": [
+            "unsupported_expression",
+            "expected"
+          ]
+        },
+        "key_sha256": "d569729f2be784f08c389e7af77689c19ab3994ce4ae5beb5e302c85a9f82bba",
+        "response_sha256": "8919f532077baf49e585899ec1ac23a62f4dc8bce76072de989748d48a5eff15"
+      },
+      {
+        "shard": 1,
+        "row": 2039,
+        "generation": 1,
+        "outcomes": {
+          "auto": [
+            "unsupported_expression",
+            "expected"
+          ],
+          "rational_function": [
+            "unsupported_expression",
+            "expected"
+          ]
+        },
+        "key_sha256": "d569729f2be784f08c389e7af77689c19ab3994ce4ae5beb5e302c85a9f82bba",
+        "response_sha256": "21a98b081fade0b716c3d45c65e033fd1b9fcb5bda4d2e0fd53791fb5b55ea6d"
+      },
+      {
+        "shard": 1,
+        "row": 2213,
+        "generation": 0,
+        "outcomes": {
+          "auto": [
+            "unsupported_expression",
+            "expected"
+          ],
+          "rational_function": [
+            "unsupported_expression",
+            "expected"
+          ]
+        },
+        "key_sha256": "2201e1742b3c56bce8116e64d526e7e8d1a561e9daad223386087c663d8e7768",
+        "response_sha256": "44f0dfe5dc1e7a1aab79538db71b2dfcee72bfa398c8c4e1311122a0bfe6a172"
+      },
+      {
+        "shard": 1,
+        "row": 2213,
+        "generation": 1,
+        "outcomes": {
+          "auto": [
+            "unsupported_expression",
+            "expected"
+          ],
+          "rational_function": [
+            "unsupported_expression",
+            "expected"
+          ]
+        },
+        "key_sha256": "2201e1742b3c56bce8116e64d526e7e8d1a561e9daad223386087c663d8e7768",
+        "response_sha256": "df88b49b4e5d12e2fc0dac1b6ee9e744bed3155b016fb7a316c86fdac2b8b95d"
+      },
+      {
+        "shard": 1,
+        "row": 2391,
+        "generation": 0,
+        "outcomes": {
+          "auto": [
+            "unsupported_expression",
+            "expected"
+          ],
+          "rational_function": [
+            "parse_failure",
+            "actual"
+          ]
+        },
+        "key_sha256": "dc7b9731fd7cf8e56ecbc336562444563740b2efc1c6d11340546764b4600c47",
+        "response_sha256": "7ce86a4410ec79040f699378170aa35eb150396b171264c293c6e6a8ae30c09b"
+      },
+      {
+        "shard": 1,
+        "row": 2391,
+        "generation": 1,
+        "outcomes": {
+          "auto": [
+            "unsupported_expression",
+            "expected"
+          ],
+          "rational_function": [
+            "equivalent",
+            null
+          ]
+        },
+        "key_sha256": "dc7b9731fd7cf8e56ecbc336562444563740b2efc1c6d11340546764b4600c47",
+        "response_sha256": "1d68d5a1497a9bea20b3b947b1b4ec4391d8b59768813770a330e47799b71ada"
+      }
+    ],
+    "counts": {
+      "auto": {
+        "unsupported_expression": 14
+      },
+      "rational_function": {
+        "equivalent": 7,
+        "inconclusive": 2,
+        "unsupported_expression": 4,
+        "parse_failure": 1
+      }
+    }
+  },
+  "python": "3.12.16",
+  "platform": "Windows-11-10.0.26200-SP0",
+  "cpu": "AMD64 Family 25 Model 116 Stepping 1, AuthenticAMD",
+  "dependencies": {
+    "sympy": "1.14.0",
+    "pyarrow": "26.0.1",
+    "psutil": "7.2.2",
+    "latex2sympy2-extended": "1.11.0"
+  }
+}

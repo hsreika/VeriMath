@@ -46,13 +46,16 @@ def run(args, cwd, expected=0, *, env=None):
 
 
 def trial(work, sums, sample, links, version, cases, *, public):
-    readme = (Path(__file__).resolve().parents[1] / "README.md").read_text(encoding="utf-8")
-    install_block, = re.findall(r"^~~~sh\n(python -m pip install [^\n]+\n[^\n]+)\n~~~$", readme, re.M)
-    documented_install, grade = map(shlex.split, install_block.splitlines())
+    root = Path(__file__).resolve().parents[1]
+    readme = (root / "README.md").read_text(encoding="utf-8")
+    tutorial = (root / "docs/first-comparison.md").read_text(encoding="utf-8")
+    install, = re.findall(r"^~~~sh\n(python -m pip install [^\n]+)\n~~~$", readme, re.M)
     if public:
-        assert documented_install == ["python", "-m", "pip", "install", "verimath"]
-    assert grade[:3] == ["python", "-m", "verimath"]
-    expected_output = json.loads(re.search(r"^~~~json\n(.+?)\n~~~$", readme, re.M | re.S)[1])
+        assert shlex.split(install) == ["python", "-m", "pip", "install", "verimath"]
+    command, = re.findall(r"^~~~sh\n(python -m verimath [^\n]+)\n~~~$", tutorial, re.M)
+    grade = shlex.split(command)
+    output_block, = re.findall(r"^~~~json\n(.*?)\n~~~$", tutorial, re.M | re.S)
+    expected_output = json.loads(output_block)
     env = work / "env"
     python = env / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
     _, create = run([sys.executable, "-I", "-m", "venv", env], work)

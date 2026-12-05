@@ -1,0 +1,77 @@
+{
+  "candidate": {
+    "abstentions": {
+      "actual | box is an operand of a larger expression": 119,
+      "actual | boxed value is introduced as a qualified or rejected answer": 1,
+      "actual | multiple boxed answers in the final text": 8,
+      "actual | unexpected text following the final box": 244,
+      "expected | TeX argument requires braces": 7,
+      "expected | a sequence of answers is ambiguous": 4,
+      "expected | adjacent terms require an explicit operator": 2,
+      "expected | ambiguous pair or list; use explicit interval membership": 13,
+      "expected | symbol outside the supported grammar": 6,
+      "expected | unknown variable, function or command": 60
+    },
+    "key_self_comparisons": {
+      "equivalent": 408,
+      "parse_failure": 7,
+      "unsupported_expression": 85
+    },
+    "native_sha256": "5162ebaeae493b147de185e4667dd9a40c950090018179b727a63bc477662573",
+    "rational_controls": {
+      "different": {
+        "not_equivalent": 366
+      },
+      "equal": {
+        "equivalent": 366
+      }
+    },
+    "solution_statuses": {
+      "equivalent": 36,
+      "inconclusive": 128,
+      "parse_failure": 251,
+      "unsupported_expression": 85
+    },
+    "solution_verdicts_sha256": "ba751ea431a87adafccebcb3ca25090fc93b4dbe95e37420c054bba47a37b930",
+    "version": "0.1.1"
+  },
+  "dataset": "HuggingFaceH4/MATH-500",
+  "file_sha256": "35dc41080a3680858b27fa7e0533d2d547825316fc5dafe5d316f4ccc5a06132",
+  "published": {
+    "abstentions": {
+      "actual | box is an operand of a larger expression": 119,
+      "actual | boxed value is introduced as a qualified or rejected answer": 1,
+      "actual | multiple boxed answers in the final text": 8,
+      "actual | unexpected text following the final box": 244,
+      "expected | TeX argument requires braces": 7,
+      "expected | a sequence of answers is ambiguous": 4,
+      "expected | adjacent terms require an explicit operator": 2,
+      "expected | ambiguous pair or list; use explicit interval membership": 13,
+      "expected | symbol outside the supported grammar": 6,
+      "expected | unknown variable, function or command": 60
+    },
+    "key_self_comparisons": {
+      "equivalent": 408,
+      "parse_failure": 7,
+      "unsupported_expression": 85
+    },
+    "native_sha256": "7a6a52d71962c97b4a931e3e1d575e8cc5fd2943404f8a309022b76aff85557b",
+    "rational_controls": {
+      "different": {
+        "not_equivalent": 366
+      },
+      "equal": {
+        "equivalent": 366
+      }
+    },
+    "solution_statuses": {
+      "equivalent": 36,
+      "inconclusive": 128,
+      "parse_failure": 251,
+      "unsupported_expression": 85
+    },
+    "solution_verdicts_sha256": "ba751ea431a87adafccebcb3ca25090fc93b4dbe95e37420c054bba47a37b930",
+    "version": "0.1.1"
+  },
+  "revision": "6e4ed1a2a79af7d8630a6b768ec859cb5af4d3be"
+}

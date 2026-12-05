@@ -3,8 +3,8 @@ use pyo3::prelude::*;
 use pyo3::types::{PyList, PyString, PyTuple};
 use std::time::Duration;
 use verimath::{
-    AnswerType, Config, Extraction, Limits, MAX_BATCH, MAX_BATCH_BYTES, MAX_INPUT_BYTES,
-    MAX_REFERENCES, Prepared, Status, Verdict, Verifier,
+    Config, Extraction, Limits, MAX_BATCH, MAX_BATCH_BYTES, MAX_INPUT_BYTES, MAX_REFERENCES,
+    Prepared, Rubric, Status, Verdict, Verifier,
 };
 
 pyo3::create_exception!(_native, VerificationError, PyException);
@@ -247,9 +247,11 @@ impl PyPreparedAnswers {
 /// Use extraction="final_line" to require a final line beginning "Final answer:".
 /// Use extraction="gsm8k" for numeric GSM8K references and marked model submissions.
 /// Set variable to the problem's single real variable (default 'x').
-/// Set answer_type to count, interval, mixed_number, ratio, tuple or set when the question specifies its answer format.
+/// Set answer_type to complex, count, interval, linear_factorization, matrix, mixed_number, periodic, ratio, rational_function, tuple, tuple_set or set when the question specifies its answer format.
 /// Set abs_tol="0.01" for an inclusive absolute-error bound on real constants.
 /// For a single-choice question, pass choices="ABCD" with its allowed labels.
+/// Use variables="x,y" for polynomials in independent real variables.
+/// Use assignments="width,height" to require one exact scalar per named field.
 #[pyclass(name = "Verifier", module = "verimath", frozen)]
 struct PyVerifier(Verifier);
 
@@ -257,7 +259,7 @@ struct PyVerifier(Verifier);
 impl PyVerifier {
     #[new]
     #[pyo3(signature = (*, completion=None, cache_size=32, workers=None, input_bytes=65536,
-        depth=24, tokens=2048, bits=1024, degree=32, work=100000, timeout_ms=250, variable=None, choices=None, extraction=None, answer_type=None, abs_tol=None, unit=None, require_unit=false))]
+        depth=24, tokens=2048, bits=1024, degree=32, work=100000, timeout_ms=250, variable=None, choices=None, extraction=None, answer_type=None, abs_tol=None, unit=None, require_unit=false, assignments=None, variables=None))]
     #[allow(clippy::too_many_arguments)]
     fn new(
         completion: Option<bool>,
@@ -277,6 +279,8 @@ impl PyVerifier {
         abs_tol: Option<&Bound<'_, PyString>>,
         unit: Option<&Bound<'_, PyString>>,
         require_unit: bool,
+        assignments: Option<&str>,
+        variables: Option<&str>,
     ) -> PyResult<Self> {
         let extraction = match (completion, extraction) {
             (Some(_), Some(_)) => {
@@ -302,6 +306,30 @@ impl PyVerifier {
             cache_size,
             workers: workers.unwrap_or_else(|| Config::default().workers),
         };
+        if let Some(fields) = assignments.or(variables) {
+            if (assignments.is_some() && variables.is_some())
+                || variable.is_some()
+                || choices.is_some()
+                || answer_type.is_some()
+                || abs_tol.is_some()
+                || unit.is_some()
+                || require_unit
+            {
+                return Err(PyValueError::new_err(if variables.is_some() {
+                    "polynomial variables require their own grading domain"
+                } else {
+                    "assignments require their own grading domain"
+                }));
+            }
+            let constructor = if variables.is_some() {
+                Verifier::with_variables
+            } else {
+                Verifier::with_assignments
+            };
+            return constructor(config, fields)
+                .map(Self)
+                .map_err(PyValueError::new_err);
+        }
         if require_unit && unit.is_none() {
             return Err(PyValueError::new_err("require_unit needs a declared unit"));
         }
@@ -348,14 +376,14 @@ impl PyVerifier {
                 Err("choose either choices or a mathematical answer type and variable")
             }
             (Some(labels), None, None) => Verifier::with_choices(config, labels),
-            (None, letter, name) => {
-                let kind = name
-                    .map(str::parse)
-                    .transpose()
-                    .map_err(PyValueError::new_err)?
-                    .unwrap_or(AnswerType::Auto);
-                Verifier::with_answer_type(config, letter.unwrap_or('x'), kind)
-            }
+            (None, variable, answer_type) => Verifier::with_rubric(
+                config,
+                Rubric {
+                    variable,
+                    answer_type,
+                    ..Rubric::default()
+                },
+            ),
         }
         .map(Self)
         .map_err(PyValueError::new_err)

@@ -1,0 +1,31 @@
+{"id":"reorder","expected":"(1,2),(3,4)","actual":"{(3,4),(1,2)}","answer_type":"tuple_set","expected_decision":"equivalent"}
+{"id":"duplicates","expected":"(1,2),(3,4)","actual":"{(3,4),(1,2),(3,4)}","answer_type":"tuple_set","expected_decision":"equivalent"}
+{"id":"swap-coordinate","expected":"(1,2),(3,4)","actual":"(2,1),(3,4)","answer_type":"tuple_set","expected_decision":"not_equivalent"}
+{"id":"missing","expected":"(1,2),(3,4)","actual":"(3,4)","answer_type":"tuple_set","expected_decision":"not_equivalent"}
+{"id":"extra","expected":"(1,2),(3,4)","actual":"(1,2),(3,4),(5,6)","answer_type":"tuple_set","expected_decision":"not_equivalent"}
+{"id":"different-arity","expected":"(1,2)","actual":"(1,2,0)","answer_type":"tuple_set","expected_decision":"not_equivalent"}
+{"id":"empty","expected":"{}","actual":"\\varnothing","answer_type":"tuple_set","expected_decision":"equivalent"}
+{"id":"empty-tuple","expected":"{()}","actual":"∅","answer_type":"tuple_set","expected_decision":"not_equivalent"}
+{"id":"singleton","expected":"{(1,)}","actual":"(1,)","answer_type":"tuple_set","expected_decision":"equivalent"}
+{"id":"exact-entries","expected":"\\left\\{\\left(2\\sqrt{2},.5\\right)\\right\\}","actual":"(\\sqrt{8},1/2)","answer_type":"tuple_set","expected_decision":"equivalent"}
+{"id":"whole-box","expected":"(1,2),(3,4)","actual":"\\boxed{\\{(3,4),(1,2)\\}}","answer_type":"tuple_set","expected_decision":"equivalent"}
+{"id":"member-boxes","expected":"(1,2),(3,4)","actual":"The integer solutions are $\\boxed{(3,4)}$ and $\\boxed{(1,2)}$.","answer_type":"tuple_set","expected_decision":"equivalent","extraction":"completion"}
+{"id":"partial-box","expected":"(1,2),(3,4)","actual":"Final answer: \\boxed{(3,4)}.","answer_type":"tuple_set","expected_decision":"not_equivalent","extraction":"completion"}
+{"id":"early-box","expected":"(1,2),(3,4)","actual":"\\boxed{(9,9)}.\nFinal answer: \\boxed{(1,2)}, \\boxed{(3,4)}.","answer_type":"tuple_set","expected_decision":"review","extraction":"completion"}
+{"id":"qualified","expected":"(1,2),(3,4)","actual":"These are only examples.\nFinal answer: (1,2),(3,4)","answer_type":"tuple_set","expected_decision":"review","extraction":"completion"}
+{"id":"restriction","expected":"(1,2),(3,4)","actual":"For x > 0.\nFinal answer: (1,2),(3,4)","answer_type":"tuple_set","expected_decision":"review","extraction":"final_line"}
+{"id":"bare-competitor","expected":"(1,2),(3,4)","actual":"(9,9).\nFinal answer: (1,2),(3,4)","answer_type":"tuple_set","expected_decision":"review","extraction":"completion"}
+{"id":"prior-declaration","expected":"(1,2),(3,4)","actual":"The solution set is (9,9).\nFinal answer: (1,2),(3,4)","answer_type":"tuple_set","expected_decision":"review","extraction":"completion"}
+{"id":"alternative","expected":"(1,2),(3,4)","actual":"(1,2) or (3,4)","answer_type":"tuple_set","expected_decision":"review"}
+{"id":"operand","expected":"(1,2),(3,4)","actual":"Find the union with \\boxed{(1,2)}, \\boxed{(3,4)}.","answer_type":"tuple_set","expected_decision":"review","extraction":"completion"}
+{"id":"display","expected":"(1,2),(3,4)","actual":"All solutions satisfy the equation. The solutions are:\n\\[\n\\boxed{(1,2)}, \\text{ and } \\boxed{(3,4)}\n\\]","answer_type":"tuple_set","expected_decision":"equivalent","extraction":"completion"}
+{"id":"qualified-display","expected":"(1,2),(3,4)","actual":"All solutions might satisfy the equation. The solutions are:\n\\[\n(1,2),(3,4)\n\\]","answer_type":"tuple_set","expected_decision":"review","extraction":"completion"}
+{"id":"truncated","expected":"(1,2),(3,4)","actual":"(1,2),(3,","answer_type":"tuple_set","expected_decision":"review"}
+{"id":"unparsed-tail","expected":"(1,2),(3,4)","actual":"(1,2),(3,4),","answer_type":"tuple_set","expected_decision":"review"}
+{"id":"symbolic-coordinate","expected":"(1,2),(3,4)","actual":"(1,2),(x,4)","answer_type":"tuple_set","expected_decision":"review"}
+{"id":"undefined-coordinate","expected":"(1,2),(3,4)","actual":"(1,2),(3,1/0)","answer_type":"tuple_set","expected_decision":"review"}
+{"id":"scalar-members","expected":"(1,2),(3,4)","actual":"{1,2,3,4}","answer_type":"tuple_set","expected_decision":"review"}
+{"id":"flattening","expected":"(1,2),(3,4)","actual":"(1,2,3,4)","answer_type":"tuple_set","expected_decision":"not_equivalent"}
+{"id":"spaced-prior-box","expected":"(1,2),(3,4)","actual":"\\boxed {(9,9)}.\nFinal answer: (1,2),(3,4)","answer_type":"tuple_set","expected_decision":"review","extraction":"completion"}
+{"id":"conditional-verification","expected":"(1,2),(3,4)","actual":"All solutions satisfy the equation for x>0. The solutions are:\n\\[\n(1,2),(3,4)\n\\]","answer_type":"tuple_set","expected_decision":"review","extraction":"completion"}
+{"id":"qualified-prior-sentence","expected":"(1,2),(3,4)","actual":"Under an extra assumption.\nAll solutions satisfy the equation. The solutions are:\n\\[\n(1,2),(3,4)\n\\]","answer_type":"tuple_set","expected_decision":"review","extraction":"completion"}

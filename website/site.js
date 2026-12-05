@@ -1,3 +1,26 @@
+const toggle = document.querySelector(".mobile-nav");
+toggle.addEventListener("click", () => {
+  const open = document.querySelector("#primary-nav").classList.toggle("open");
+  toggle.setAttribute("aria-expanded", String(open));
+});
+if (matchMedia("(max-width:760px)").matches) {
+  for (const details of document.querySelectorAll(".browse, .on-page details"))
+    details.open = false;
+}
+for (const pre of document.querySelectorAll("article pre")) {
+  const button = document.createElement("button");
+  button.className = "copy";
+  button.textContent = "Copy code";
+  button.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(pre.textContent);
+      button.textContent = "Copied";
+    } catch {
+      button.textContent = "Select the code to copy";
+    }
+  });
+  pre.before(button);
+}
 const search = document.querySelector("#search");
 const results = document.querySelector("#hits");
 const base = document.body.dataset.base;
@@ -36,7 +59,9 @@ async function findDocs() {
       item.append(link);
       results.append(item);
     }
-    status.textContent = hits.length ? hits.length + " results. Use Tab to follow a link." : "No matching documentation.";
+    status.textContent = hits.length
+      ? hits.length + " results. Use Tab to follow a link."
+      : "No matching documentation.";
     if (!hits.length) results.textContent = status.textContent;
   } catch {
     index = undefined;
@@ -65,6 +90,11 @@ if (demo) {
   try {
     const engine = await import("./engine/verimath.js");
     await engine.default();
+    if (engine.engineVersion) {
+      const metadata = await (await fetch(base + "published.json")).json();
+      if (engine.engineVersion() !== metadata.browser)
+        throw new Error("Engine version mismatch");
+    }
     function grade() {
       const result = engine.verify(
         demo.querySelector("#key").value,

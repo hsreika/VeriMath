@@ -10,6 +10,33 @@ from verimath import VerificationError, Verifier, verify
 from verimath.trl import make_reward
 
 
+def test_missing_dimensional_label_does_not_rebind_its_exponent():
+    # The layout-only span in the source key has lost its area unit.
+    # Removing it would turn a reported area of 34 into 34 squared.
+    damaged = r"34\mathrm{~}^{2}"
+    assert verify(damaged, "34").equivalent is None
+    assert verify("34", damaged).equivalent is None
+    assert verify(damaged, "1156").equivalent is None
+    assert verify("34 ^{2}", "1156").equivalent is True
+
+
+def test_marked_angles_against_rational_turns():
+    grader = Verifier(workers=1, cache_size=0)
+    for turns in map(Fraction, ("-7/3", "-1", "-1/3600", "0", "1/16", "1/3", "1", "19/4")):
+        degrees = 360 * turns
+        radians = 2 * turns
+        key = grader.prepare(rf"\frac{{{degrees.numerator}}}{{{degrees.denominator}}}^\circ")
+        for extra_turn, expected in [(0, True), (2, False)]:
+            q = radians + extra_turn
+            text = rf"\frac{{{q.numerator}\pi}}{{{q.denominator}}} \mathrm{{rad}}"
+            assert key.compare(grader.prepare(text)).equivalent is expected
+        assert key.verify(str(degrees)).equivalent is None
+    small = Verifier(tokens=2)
+    assert small.verify("1°", "1°").equivalent is True
+    assert small.verify("1°", "-1°").status == "resource_limit_exceeded"
+    assert small.verify("1°", "2°").equivalent is False
+
+
 def test_explicit_quantities_and_conversion_precision():
     duration = Verifier(unit="minutes")
     for candidate in (
@@ -299,3 +326,44 @@ def test_require_submitted_unit_across_entry_points():
         0.0,
         None,
     ]
+
+
+def test_auto_physical_conversions_match_rational_si_scales():
+    grade = Verifier(cache_size=0)
+    conversions = [
+        ("meters", "centimeters", Fraction(100)), ("hours", "minutes", Fraction(60)),
+        ("grams", "kilograms", Fraction(1, 1000)),
+        ("square meters", "square centimeters", Fraction(10_000)),
+        ("cubic centimeters", "cubic meters", Fraction(1, 1_000_000)),
+        ("kilometers per hour", "meters per second", Fraction(5, 18)),
+    ]
+    for left, right, scale in conversions:
+        for q in map(Fraction, ["0", "-7/3", "1/32", "125/2"]):
+            expected = grade.prepare(f"{q} {left}")
+            exact = f"{q*scale} {right}"
+            assert expected.verify(exact).equivalent is True
+            assert expected.compare(grade.prepare(exact)).equivalent is True
+            assert expected.verify(f"{q*scale+1} {right}").equivalent is None
+            assert expected.verify(str(q)).equivalent is None
+    tiny = Verifier(tokens=2)
+    assert tiny.verify("1 meter", "1 meter").equivalent is True
+    assert tiny.verify("1 meter", "(1) meter").status == "resource_limit_exceeded"
+    blocked = Verifier(bits=8).verify("1 meter", "999999999 kilometers")
+    assert (blocked.status, blocked.side, blocked.offset) == ("resource_limit_exceeded", "actual", 0)
+
+
+def test_auto_units_do_not_turn_algebra_into_physical_measurements():
+    grade = Verifier()
+    for term in ("6m", "6 m", "6 s", "6 cm", "6 min", "6 µm", "6 m/s", "6 square m"):
+        assert grade.verify(term, term).equivalent is None
+    assert Verifier(variable="m").verify("6m", "3m+3m").equivalent is True
+    assert Verifier(unit="m").verify("6m", "8m").equivalent is False
+
+
+def test_repeated_sector_magnitudes_do_not_fill_two_dimensional_fields():
+    # The arc length and area of a radius-2 sector spanning 2 radians are
+    # both numerically 4. A single scalar key cannot grade these fields.
+    grader = Verifier(completion=True)
+    for length_unit, area_unit in (("cm", "cm²"), ("cm²", "cm")):
+        answer = rf"The arc length is \(\boxed{4}\) {length_unit}, and the area is \(\boxed{4}\) {area_unit}."
+        assert grader.verify("4", answer).equivalent is None

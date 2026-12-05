@@ -1,18 +1,26 @@
 #![doc = include_str!("../docs/rust.md")]
 #![forbid(unsafe_code)]
 mod algebra;
+mod assignments;
 mod budget;
 mod choice;
 #[cfg(feature = "cli")]
 mod cli;
+mod complex;
 mod constant;
 mod diagnostic;
 mod extraction;
+mod logarithm;
+mod multivariate;
 mod parser;
+mod periodic;
+mod rational_function;
 mod relation;
 mod term;
 mod tolerance;
+mod trig;
 mod units;
+mod variable;
 use units::Unit;
 
 use std::collections::{BTreeSet, VecDeque};
@@ -184,6 +192,20 @@ impl Default for Config {
 #[derive(Debug, PartialEq, Eq)]
 enum Value {
     Scalar(Poly),
+    NamedPolynomial(char, Poly),
+    LinearFactorization(Poly, Option<usize>),
+    PowerBase(Poly),
+    Exponential(Box<rational_function::RationalFunction>),
+    Percentage(tolerance::Magnitude),
+    Measurement(Unit, tolerance::Magnitude),
+    Binary(parser::binary::Family, bool),
+    Definition(parser::definition::Output, Poly),
+    Log(Box<logarithm::Logarithm>),
+    Angle(Box<trig::Angle>),
+    Periodic(periodic::Periodic),
+    Complex(Box<complex::Complex>),
+    Multivariate(multivariate::Polynomial),
+    Function(Box<rational_function::RationalFunction>),
     Rational(algebra::Q),
     Quantity {
         magnitude: tolerance::Magnitude,
@@ -194,6 +216,11 @@ enum Value {
     Choice(u8),
     Ratio(Vec<algebra::Q>),
     Tuple(Vec<constant::Constant>),
+    Matrix(parser::matrix::Matrix),
+    TupleSet(BTreeSet<Vec<constant::Constant>>),
+    Assignments(Vec<constant::Constant>),
+    NamedTuple(Vec<(char, constant::Constant)>),
+    SystemSolution(Vec<constant::Constant>, usize),
     Set(BTreeSet<constant::Constant>),
 }
 
@@ -246,7 +273,15 @@ pub struct Rubric<'a> {
 
 #[derive(Clone, PartialEq, Eq)]
 enum Domain {
+    Complex,
+    Matrix,
     Math(char, AnswerType),
+    RationalFunction(char),
+    LinearFactorization(char),
+    Periodic(char),
+    TupleSet,
+    Assignments(Arc<assignments::Fields>),
+    Multivariate(Arc<assignments::Fields>),
     Choices(u32),
     Numeric {
         unit: Option<Unit>,
@@ -259,15 +294,22 @@ enum Domain {
 impl Domain {
     const DEFAULT: Self = Self::Math('x', AnswerType::Auto);
 
-    fn math(letter: char, answer_type: AnswerType) -> Result<Self, &'static str> {
-        if letter.is_ascii_lowercase() {
-            Ok(Self::Math(letter, answer_type))
+    fn validate_variable(letter: char) -> Result<char, &'static str> {
+        if letter.is_ascii_lowercase() || variable::greek(letter).is_some() {
+            Ok(letter)
         } else {
-            Err("variable must be one lowercase ASCII letter")
+            Err(
+                "variable must be a lowercase ASCII letter or a supported Greek letter; pi is reserved",
+            )
         }
     }
 
-    fn with_options(&self, rubric: Rubric<'_>) -> Result<Self, &'static str> {
+    fn with_options(
+        &self,
+        rubric: Rubric<'_>,
+        assignments: Option<&str>,
+        variables: Option<&str>,
+    ) -> Result<Self, &'static str> {
         let Rubric {
             variable,
             choices,
@@ -276,6 +318,30 @@ impl Domain {
             unit,
             require_unit,
         } = rubric;
+        if let Some(fields) = assignments.or(variables) {
+            if (assignments.is_some() && variables.is_some())
+                || variable.is_some()
+                || choices.is_some()
+                || answer_type.is_some()
+                || abs_tol.is_some()
+                || unit.is_some()
+                || require_unit == Some(true)
+            {
+                return Err(if variables.is_some() {
+                    "polynomial variables require their own grading domain"
+                } else {
+                    "assignments require their own grading domain"
+                });
+            }
+            if variables.is_some() {
+                return Ok(Self::Multivariate(Arc::new(multivariate::declarations(
+                    fields,
+                )?)));
+            }
+            return Ok(Self::Assignments(Arc::new(assignments::Fields::parse(
+                fields,
+            )?)));
+        }
         let override_requirement = require_unit.is_some()
             && matches!(self, Self::Numeric { unit: Some(_), .. })
             && variable.is_none()
@@ -320,14 +386,62 @@ impl Domain {
         if variable.is_none() && answer_type.is_none() {
             return Ok(self.clone());
         }
+        if answer_type == Some("complex") {
+            return if variable.is_none() {
+                Ok(Self::Complex)
+            } else {
+                Err("complex values cannot declare a free variable")
+            };
+        }
+        if answer_type == Some("tuple_set") {
+            return if variable.is_none() {
+                Ok(Self::TupleSet)
+            } else {
+                Err("a finite set of constant tuples cannot declare a free variable")
+            };
+        }
+        if answer_type == Some("matrix") {
+            return if variable.is_none() {
+                Ok(Self::Matrix)
+            } else {
+                Err("constant matrices cannot declare a free variable")
+            };
+        }
         let (letter, format) = match self {
             Self::Math(letter, format) => (*letter, *format),
-            Self::Choices(_) | Self::Numeric { .. } => ('x', AnswerType::Auto),
+            Self::RationalFunction(letter)
+            | Self::LinearFactorization(letter)
+            | Self::Periodic(letter) => (*letter, AnswerType::Auto),
+            Self::Complex
+            | Self::Matrix
+            | Self::TupleSet
+            | Self::Choices(_)
+            | Self::Numeric { .. }
+            | Self::Assignments(_)
+            | Self::Multivariate(_) => ('x', AnswerType::Auto),
         };
-        Self::math(
-            variable.unwrap_or(letter),
-            answer_type.map(str::parse).transpose()?.unwrap_or(format),
-        )
+        let letter = Self::validate_variable(variable.unwrap_or(letter))?;
+        if answer_type == Some("periodic")
+            || (answer_type.is_none() && matches!(self, Self::Periodic(_)))
+        {
+            return Ok(Self::Periodic(letter));
+        }
+        if answer_type == Some("linear_factorization")
+            || (answer_type.is_none() && matches!(self, Self::LinearFactorization(_)))
+        {
+            return Ok(Self::LinearFactorization(letter));
+        }
+        if answer_type == Some("rational_function")
+            || (answer_type.is_none() && matches!(self, Self::RationalFunction(_)))
+        {
+            return Ok(Self::RationalFunction(letter));
+        }
+        let format = answer_type
+            .map(str::parse)
+            .transpose()
+            .map_err(|_| "answer_type must be auto, complex, count, interval, linear_factorization, matrix, mixed_number, periodic, ratio, rational_function, tuple, tuple_set or set")?
+            .unwrap_or(format);
+        Ok(Self::Math(letter, format))
     }
 
     fn numeric(
@@ -406,6 +520,225 @@ impl Domain {
 
 fn compare(a: &Value, b: &Value, domain: &Domain, budget: &mut Budget) -> Verdict {
     match (a, b) {
+        (Value::Measurement(u, p), Value::Measurement(v, q)) if u == v && p == q => Verdict::new(
+            Status::Equivalent,
+            "equal explicitly labelled physical quantities",
+        ),
+        (Value::Measurement(_, _), _) | (_, Value::Measurement(_, _)) => Verdict::new(
+            Status::Inconclusive,
+            "declare the requested unit and precision to reject a different measurement",
+        ),
+        (Value::Percentage(p), Value::Percentage(q)) => {
+            if p == q {
+                Verdict::new(Status::Equivalent, "equal explicitly marked percentages")
+            } else {
+                Verdict::new(
+                    Status::NotEquivalent,
+                    "explicitly marked percentages differ",
+                )
+            }
+        }
+        (Value::Percentage(_), _) | (_, Value::Percentage(_)) => Verdict::new(
+            Status::Inconclusive,
+            "state the percent unit on both answers or declare a scale",
+        ),
+        (Value::Quantity { magnitude: p, .. }, Value::Quantity { magnitude: q, .. })
+            if matches!(domain, Domain::Math(_, AnswerType::Auto)) =>
+        {
+            if p == q {
+                Verdict::new(Status::Equivalent, "equal marked angle measures")
+            } else {
+                Verdict::new(Status::NotEquivalent, "marked angle measures differ")
+            }
+        }
+        (Value::Quantity { .. }, _) | (_, Value::Quantity { .. })
+            if matches!(domain, Domain::Math(_, AnswerType::Auto)) =>
+        {
+            Verdict::new(
+                Status::Inconclusive,
+                "state the angle unit on both answers or declare a unit",
+            )
+        }
+        (Value::Periodic(p), Value::Periodic(q)) => {
+            p.compare(q, budget).unwrap_or_else(|e| e.on("comparison"))
+        }
+        (Value::Complex(p), Value::Complex(q)) => {
+            if p.re != q.re {
+                Verdict::new(Status::NotEquivalent, "real components differ")
+            } else if p.im != q.im {
+                Verdict::new(Status::NotEquivalent, "imaginary components differ")
+            } else {
+                Verdict::new(Status::Equivalent, "equal real and imaginary components")
+            }
+        }
+        (Value::Angle(p), Value::Angle(q)) => {
+            if p == q {
+                Verdict::new(
+                    Status::Equivalent,
+                    "same quadrant and exact angular displacement",
+                )
+            } else {
+                Verdict::new(
+                    Status::NotEquivalent,
+                    "angles have different quadrants or angular displacements",
+                )
+            }
+        }
+        (Value::Angle(_), Value::Constant(c)) | (Value::Constant(c), Value::Angle(_))
+            if trig::on_angle_grid(c) =>
+        {
+            Verdict::new(
+                Status::NotEquivalent,
+                "the inverse angle is outside the pi/12 grid",
+            )
+        }
+        (Value::Angle(_), Value::Scalar(p)) | (Value::Scalar(p), Value::Angle(_))
+            if p.0.is_empty() =>
+        {
+            Verdict::new(Status::NotEquivalent, "the inverse angle is nonzero")
+        }
+        (Value::Angle(_), _) | (_, Value::Angle(_)) => Verdict::new(
+            Status::Inconclusive,
+            "no exact comparison is available for these angle forms",
+        ),
+        (Value::Log(p), Value::Log(q)) => p
+            .compare(q, budget)
+            .unwrap_or_else(|fault| fault.on("comparison")),
+        (Value::Log(_), Value::Constant(_)) | (Value::Constant(_), Value::Log(_)) => Verdict::new(
+            Status::Inconclusive,
+            "comparison of logarithms with other exact constants is unsupported",
+        ),
+        (Value::Log(_), Value::Scalar(_)) | (Value::Scalar(_), Value::Log(_)) => Verdict::new(
+            Status::NotEquivalent,
+            "a nonrational logarithmic value differs from a rational polynomial",
+        ),
+        (Value::Binary(f, p), Value::Binary(g, q)) if f == g => {
+            if p == q {
+                Verdict::new(Status::Equivalent, "same explicit binary answer")
+            } else {
+                Verdict::new(Status::NotEquivalent, "opposite explicit binary answers")
+            }
+        }
+        (Value::Binary(..), _) | (_, Value::Binary(..)) => Verdict::new(
+            Status::Inconclusive,
+            "expected two yes/no answers or two truth values",
+        ),
+        (Value::PowerBase(p), Value::PowerBase(q)) if p == q => Verdict::new(
+            Status::Equivalent,
+            "equal polynomial expressions for every value of the same base",
+        ),
+        (Value::PowerBase(_), _) | (_, Value::PowerBase(_)) => Verdict::new(
+            Status::Inconclusive,
+            "the value of the base e is unspecified",
+        ),
+        (Value::Exponential(p), Value::Exponential(q)) => {
+            if p.same_at_e(q) {
+                Verdict::new(Status::Equivalent, "equal exact exponential values")
+            } else {
+                Verdict::new(Status::NotEquivalent, "exact exponential values differ")
+            }
+        }
+        (Value::Exponential(_), Value::Scalar(p)) | (Value::Scalar(p), Value::Exponential(_))
+            if p.0.len() <= 1 =>
+        {
+            Verdict::new(
+                Status::NotEquivalent,
+                "the exponential value is not rational",
+            )
+        }
+        (Value::Exponential(_), _) | (_, Value::Exponential(_)) => Verdict::new(
+            Status::Inconclusive,
+            "comparison requires an exact supported exponential value",
+        ),
+        (Value::LinearFactorization(_, _), Value::LinearFactorization(_, Some(at))) => Fault::new(
+            Status::Inconclusive,
+            "the submission needs primitive integer linear factors",
+        )
+        .at(*at)
+        .on("actual"),
+        (Value::LinearFactorization(p, _), Value::LinearFactorization(q, None)) => {
+            if p == q {
+                Verdict::new(
+                    Status::Equivalent,
+                    "the submitted linear factors expand to the reference polynomial",
+                )
+            } else {
+                Verdict::new(
+                    Status::NotEquivalent,
+                    "the submitted linear factors expand to a different polynomial",
+                )
+            }
+        }
+        (Value::NamedPolynomial(a, p), Value::NamedPolynomial(b, q)) if a == b && p == q => {
+            Verdict::new(
+                Status::Equivalent,
+                if p.0.len() <= 2 {
+                    "identical affine expressions in the same symbol"
+                } else {
+                    "identical polynomial coefficients in the same symbol"
+                },
+            )
+        }
+        (Value::NamedPolynomial(..), _) | (_, Value::NamedPolynomial(..)) => Verdict::new(
+            Status::Inconclusive,
+            "no identical polynomial in the same named parameter",
+        ),
+        (Value::Definition(f, p), Value::Definition(g, q)) if f == g => {
+            if p == q {
+                Verdict::new(
+                    Status::Equivalent,
+                    match f {
+                        parser::definition::Output::CartesianLine => {
+                            "identical Cartesian line coefficients"
+                        }
+                        parser::definition::Output::Function(_) => {
+                            "identical polynomial rules for the same function"
+                        }
+                    },
+                )
+            } else if p.0.get(1..).unwrap_or_default() == q.0.get(1..).unwrap_or_default() {
+                Verdict::new(
+                    Status::NotEquivalent,
+                    match f {
+                        parser::definition::Output::CartesianLine => {
+                            "parallel Cartesian lines with different intercepts"
+                        }
+                        parser::definition::Output::Function(_) => {
+                            "function values differ by a nonzero constant at every input"
+                        }
+                    },
+                )
+            } else {
+                Verdict::new(
+                    Status::Inconclusive,
+                    "different polynomial rules may agree on the question's input domain",
+                )
+            }
+        }
+        (Value::Definition(..), _) | (_, Value::Definition(..)) => Verdict::new(
+            Status::Inconclusive,
+            "expected polynomial rules for the same output",
+        ),
+        (Value::Multivariate(p), Value::Multivariate(q)) => {
+            if p == q {
+                Verdict::new(
+                    Status::Equivalent,
+                    "identical multivariate polynomial coefficients",
+                )
+            } else {
+                Verdict::new(
+                    Status::NotEquivalent,
+                    "multivariate polynomial coefficients differ",
+                )
+            }
+        }
+        (Value::Function(p), Value::Function(q)) => {
+            let Domain::RationalFunction(variable) = domain else {
+                unreachable!()
+            };
+            p.compare(q, *variable, budget)
+                .unwrap_or_else(|fault| fault.on("comparison"))
+        }
         (
             Value::Quantity { magnitude: p, .. },
             Value::Quantity {
@@ -447,7 +780,11 @@ fn compare(a: &Value, b: &Value, domain: &Domain, budget: &mut Budget) -> Verdic
         }
         (Value::Constant(p), Value::Constant(q)) if p == q => Verdict::new(
             Status::Equivalent,
-            if p.has_pi() {
+            if p.has_cube_root() {
+                "identical real radical coefficients"
+            } else if p.has_fourth_root() {
+                "identical fourth-root coefficients"
+            } else if p.has_pi() {
                 "identical coefficients of powers of pi"
             } else {
                 "identical square-root coefficients"
@@ -463,14 +800,7 @@ fn compare(a: &Value, b: &Value, domain: &Domain, budget: &mut Budget) -> Verdic
             if let Domain::Math(variable, _) = domain
                 && p.0.first().filter(|v| !v.is_zero()) != q.0.first().filter(|v| !v.is_zero())
             {
-                // Keep the public witness borrowed, including for configured variables.
-                const AT_ZERO: [&str; 26] = [
-                    "a = 0", "b = 0", "c = 0", "d = 0", "e = 0", "f = 0", "g = 0", "h = 0",
-                    "i = 0", "j = 0", "k = 0", "l = 0", "m = 0", "n = 0", "o = 0", "p = 0",
-                    "q = 0", "r = 0", "s = 0", "t = 0", "u = 0", "v = 0", "w = 0", "x = 0",
-                    "y = 0", "z = 0",
-                ];
-                result.witness = Some(AT_ZERO[(*variable as u8 - b'a') as usize]);
+                result.witness = variable::at_zero(*variable);
             }
             result
         }
@@ -497,11 +827,66 @@ fn compare(a: &Value, b: &Value, domain: &Domain, budget: &mut Budget) -> Verdic
                 Verdict::new(Status::NotEquivalent, "ratio lengths or proportions differ")
             }
         }
+        (_, Value::SystemSolution(_, at)) => Fault::new(
+            Status::Inconclusive,
+            "submit a solved assignment for each field",
+        )
+        .at(*at)
+        .on("actual"),
+        (Value::NamedTuple(p), Value::NamedTuple(q)) if p == q => Verdict::new(
+            Status::Equivalent,
+            "the ordered field names and their exact values agree",
+        ),
+        (Value::NamedTuple(_), _) | (_, Value::NamedTuple(_)) => Verdict::new(
+            Status::Inconclusive,
+            "expected the same explicit binding of names to values",
+        ),
+        (Value::Assignments(p) | Value::SystemSolution(p, _), Value::Assignments(q)) => {
+            if p == q {
+                Verdict::new(Status::Equivalent, "all declared fields have equal values")
+            } else {
+                Verdict::new(
+                    Status::NotEquivalent,
+                    "at least one declared field has a different value",
+                )
+            }
+        }
         (Value::Tuple(p), Value::Tuple(q)) => {
             if p == q {
                 Verdict::new(Status::Equivalent, "same ordered tuple")
             } else {
                 Verdict::new(Status::NotEquivalent, "tuple lengths or entries differ")
+            }
+        }
+        (Value::Matrix(p), Value::Matrix(q)) => {
+            if let Err(fault) = budget.charge(p.size().min(q.size()) as u64) {
+                return fault.on("comparison");
+            }
+            if p == q {
+                Verdict::new(
+                    Status::Equivalent,
+                    "same matrix dimensions and exact entries",
+                )
+            } else if matches!(domain, Domain::Matrix) {
+                Verdict::new(Status::NotEquivalent, "matrix dimensions or entries differ")
+            } else {
+                Verdict::new(
+                    Status::Inconclusive,
+                    "declare matrix entrywise equality to reject a different matrix",
+                )
+            }
+        }
+        (Value::Matrix(_), _) | (_, Value::Matrix(_)) => {
+            Verdict::new(Status::Inconclusive, "expected a matrix on both sides")
+        }
+        (Value::TupleSet(p), Value::TupleSet(q)) => {
+            if p == q {
+                Verdict::new(Status::Equivalent, "same set of ordered tuples")
+            } else {
+                Verdict::new(
+                    Status::NotEquivalent,
+                    "sets contain different ordered tuples",
+                )
             }
         }
         (Value::Set(p), Value::Set(q)) => {
@@ -557,7 +942,24 @@ impl Default for Verifier {
 impl Verifier {
     /// Construct a reusable grader from the declarations supplied by a question.
     pub fn with_rubric(config: Config, rubric: Rubric<'_>) -> Result<Self, &'static str> {
-        Self::build(config, Domain::DEFAULT.with_options(rubric)?)
+        Self::build(config, Domain::DEFAULT.with_options(rubric, None, None)?)
+    }
+
+    /// Require exactly the declared fields, each assigned an exact real scalar.
+    /// Both operands may present the named values in any order.
+    pub fn with_assignments(config: Config, fields: &str) -> Result<Self, &'static str> {
+        Self::build(
+            config,
+            Domain::DEFAULT.with_options(Rubric::default(), Some(fields), None)?,
+        )
+    }
+
+    /// Compare rational-coefficient polynomials in the declared independent real variables.
+    pub fn with_variables(config: Config, names: &str) -> Result<Self, &'static str> {
+        Self::build(
+            config,
+            Domain::Multivariate(Arc::new(multivariate::declarations(names)?)),
+        )
     }
 
     pub fn new(config: Config) -> Result<Self, &'static str> {
@@ -590,7 +992,10 @@ impl Verifier {
         variable: char,
         answer_type: AnswerType,
     ) -> Result<Self, &'static str> {
-        Self::build(config, Domain::math(variable, answer_type)?)
+        Self::build(
+            config,
+            Domain::Math(Domain::validate_variable(variable)?, answer_type),
+        )
     }
 
     /// Accept supported real constants whose absolute difference is at most the
@@ -895,13 +1300,33 @@ impl Prepared {
         let mut b = Budget::new(self.limits(), None);
         let cost = |value: &Value| match value {
             Value::Constant(r) => r.0.len(),
-            Value::Choice(_) | Value::Rational(_) => 1,
+            Value::Choice(_) | Value::Binary(..) | Value::Rational(_) => 1,
             Value::Ratio(parts) => parts.len(),
-            Value::Quantity { magnitude, .. } => magnitude.size(),
-            Value::Scalar(p) => p.0.len(),
+            Value::Quantity { magnitude, .. }
+            | Value::Percentage(magnitude)
+            | Value::Measurement(_, magnitude) => magnitude.size(),
+            Value::Scalar(p)
+            | Value::NamedPolynomial(_, p)
+            | Value::LinearFactorization(p, _)
+            | Value::PowerBase(p)
+            | Value::Definition(_, p) => p.0.len(),
+            Value::Log(p) => p.size(),
+            Value::Angle(a) => a.size(),
+            Value::Periodic(p) => p.size(),
+            Value::Matrix(m) => m.size(),
+            Value::Complex(z) => z.re.0.len() + z.im.0.len(),
+            Value::Multivariate(p) => p.len(),
+            Value::Function(f) | Value::Exponential(f) => f.size(),
             Value::Predicate(s) => s.size(),
-            Value::Tuple(v) => v.iter().map(|r| 1 + r.0.len()).sum(),
+            Value::NamedTuple(v) => v.iter().map(|(_, r)| 1 + r.0.len()).sum(),
+            Value::Tuple(v) | Value::Assignments(v) | Value::SystemSolution(v, _) => {
+                v.iter().map(|r| 1 + r.0.len()).sum()
+            }
             Value::Set(v) => v.iter().map(|r| 1 + r.0.len()).sum(),
+            Value::TupleSet(v) => v
+                .iter()
+                .map(|t| 1 + t.iter().map(|c| 1 + c.0.len()).sum::<usize>())
+                .sum(),
         };
         let result = b
             .charge(1 + cost(&self.reference).min(cost(&actual.reference)) as u64)

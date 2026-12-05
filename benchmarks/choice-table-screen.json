@@ -1,0 +1,50 @@
+{
+  "counts": {
+    "mentions / complete alphabet": 208,
+    "mentions / contradictory": 15,
+    "mentions / different from box": 25,
+    "mentions / incomplete alphabet": 65,
+    "mentions / multiple affirmed": 190,
+    "mentions / no affirmative": 73,
+    "whole sentences / complete alphabet": 105,
+    "whole sentences / different from box": 14,
+    "whole sentences / incomplete alphabet": 57,
+    "whole sentences / multiple affirmed": 142,
+    "whole sentences / no affirmative": 40
+  },
+  "decisions": 218610,
+  "distinct_questions": {
+    "mentions / complete alphabet": 186,
+    "mentions / contradictory": 14,
+    "mentions / different from box": 23,
+    "mentions / incomplete alphabet": 60,
+    "mentions / multiple affirmed": 146,
+    "mentions / no affirmative": 67,
+    "whole sentences / complete alphabet": 97,
+    "whole sentences / different from box": 13,
+    "whole sentences / incomplete alphabet": 53,
+    "whole sentences / multiple affirmed": 115,
+    "whole sentences / no affirmative": 38
+  },
+  "generations": 440433,
+  "locators_sha256": "777db70a60c836718404affb34bced36dbcf75820dcf1294e6fbcce78d725934",
+  "native_sha256": "6dfd5534e9827cbaca2f3d41be4f5b5e189a2f62766868242a97b9a0eb3a896b",
+  "partition": "development",
+  "revision": "e4e141ec9dea9f8326f4d347be56105859b2bd68",
+  "selected_witnesses": {
+    "25b811a915cad2a718dba7656292ecf28908af34947b4dfcddfa70aeab8367d9": {
+      "category": "complete alphabet",
+      "generation": 0,
+      "key": "D",
+      "shard": 0,
+      "submitted": "D"
+    },
+    "c1752da2e18f453603a8ba600d985f70e6dd4d63e788404e0766db641f094628": {
+      "category": "different from box",
+      "generation": 1,
+      "key": "\\text{A}",
+      "shard": 0,
+      "submitted": "A"
+    }
+  }
+}

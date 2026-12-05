@@ -1,0 +1,9 @@
+{"version": 2, "width": 110, "height": 17, "timestamp": 1796401882, "title": "Checking explicit percentages and missing scales"}
+[0.0, "o", "$ python -m verimath explain 12.5% '\\frac{25}{2}\\%'\r\n"]
+[0.063, "o", "[equivalent] equal explicitly marked percentages\r\n\r\n"]
+[1.264, "o", "$ python -m verimath explain 25% 24%\r\n"]
+[1.32, "o", "[not_equivalent] explicitly marked percentages differ\r\n\r\n"]
+[2.527, "o", "$ python -m verimath explain 25% 0.25\r\n"]
+[2.671, "o", "[inconclusive] state the percent unit on both answers or declare a scale\r\n\r\n"]
+[3.871, "o", "$ python -m verimath explain --completion 25% 'The error margin is \\boxed{25\\%}.'\r\n"]
+[3.968, "o", "[inconclusive] expected one complete exact percentage answer\r\n  --> actual:1:28 (byte 27)\r\n1 | The error margin is \\boxed{25\\%}.\r\n  |                            ^\r\n\r\n"]

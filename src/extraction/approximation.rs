@@ -6,6 +6,28 @@ fn allows_approximation(domain: &Domain) -> bool {
     matches!(domain, Domain::Numeric { tolerance: Some(t), .. } if !t.is_zero())
 }
 
+pub(super) fn needs_precision_rubric(prior: &str, domain: &Domain) -> bool {
+    if allows_approximation(domain) {
+        return false;
+    }
+    let line = prior
+        .lines()
+        .rev()
+        .map(str::trim)
+        .find(|line| !line.is_empty())
+        .unwrap_or("");
+    let lower = line.to_ascii_lowercase();
+    lower.contains("to the nearest")
+        || lower.contains("decimal place")
+        || lower.contains("significant figure")
+        || lower.split(|c: char| !c.is_alphabetic()).any(|word| {
+            matches!(
+                word,
+                "rounding" | "rounded" | "approximate" | "approximately"
+            )
+        })
+}
+
 fn after_approximately(text: &str) -> Option<&str> {
     let (word, rest) = text.split_at_checked("approximately".len())?;
     if !word.eq_ignore_ascii_case("approximately")

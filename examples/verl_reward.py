@@ -6,9 +6,13 @@ from verimath.trl import default_ungraded
 
 
 @lru_cache(maxsize=8, typed=True)
-def _verifier(variable, choices, answer_type, unit, require_unit, abs_tol, extraction):
+def _verifier(variable, choices, answer_type, unit, require_unit, abs_tol, extraction, assignments=None, variables=None):
     # Keep the original fixed-policy callback usable with its RC14 wheel.
     options = {"completion": True} if extraction == "completion" else {"extraction": extraction}
+    if variables is not None:
+        options["variables"] = variables
+    if assignments is not None:
+        options["assignments"] = assignments
     if unit is not None or require_unit:
         options.update(unit=unit, require_unit=require_unit)
     if abs_tol is not None:
@@ -19,7 +23,7 @@ def _verifier(variable, choices, answer_type, unit, require_unit, abs_tol, extra
 def compute_score(data_source, solution_str, ground_truth, extra_info=None, *,
                   ungraded_score=None, variable=None, choices=None, answer_type=None,
                   unit=None, require_unit=False, abs_tol=None, extraction="completion",
-                  include_reference_index=False):
+                  include_reference_index=False, assignments=None, variables=None):
     """Use the run's rubric. A numeric fallback applies only to ungraded submissions."""
     if ungraded_score is not None and (
         type(ungraded_score) not in (int, float) or not 0 <= ungraded_score <= 1
@@ -28,7 +32,7 @@ def compute_score(data_source, solution_str, ground_truth, extra_info=None, *,
     if type(include_reference_index) is not bool:
         raise ValueError("include_reference_index must be a boolean")
 
-    grader = _verifier(variable, choices, answer_type, unit, require_unit, abs_tol, extraction)
+    grader = _verifier(variable, choices, answer_type, unit, require_unit, abs_tol, extraction, assignments, variables)
     index = 1
     if isinstance(ground_truth, (list, tuple)):
         try:
@@ -63,7 +67,7 @@ def compute_score_from_rubric(data_source, solution_str, ground_truth, extra_inf
     for key, value in ground_truth.items():
         if key == "expected":
             continue
-        if key not in ("variable", "choices", "answer_type", "unit", "require_unit", "abs_tol", "extraction"):
+        if key not in ("variable", "choices", "assignments", "variables", "answer_type", "unit", "require_unit", "abs_tol", "extraction"):
             raise ValueError(f"unknown ground_truth field: {key}")
         if value is None:  # Parquet struct columns fill absent fields with null.
             continue

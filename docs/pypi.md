@@ -1,5 +1,7 @@
 # VeriMath
 
+![VeriMath](https://raw.githubusercontent.com/hsreika/VeriMath/064c1aa88431ff47ac4a3c8897404c00d346fe49/brand/rendered/micro-64.png)
+
 Grade mathematical answers from Python using exact arithmetic in Rust. A verdict distinguishes a match, a mathematical difference and a submission that needs review.
 
 ```sh

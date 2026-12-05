@@ -1,0 +1,9 @@
+{"version": 2, "width": 110, "height": 20, "timestamp": 1796434617, "title": "Exact unit conversion and physical measurement rubrics"}
+[0.0, "o", "$ python -m verimath explain -- '36 kilometers per hour' '10 meters per second'\r\n"]
+[0.156, "o", "[equivalent] equal explicitly labelled physical quantities\r\n\r\n"]
+[0.75, "o", "$ python -m verimath explain -- '1 meter' '99.99 centimeters'\r\n"]
+[0.891, "o", "[inconclusive] declare the requested unit and precision to reject a different measurement\r\n\r\n"]
+[1.5, "o", "$ python -m verimath explain --unit m -- '1 meter' '99.99 centimeters'\r\n"]
+[1.656, "o", "[not_equivalent] quantities differ in the declared unit\r\n\r\n"]
+[2.25, "o", "$ python -m verimath explain --unit m --abs-tol 0.001 -- '1 meter' '99.99 centimeters'\r\n"]
+[2.406, "o", "[equivalent] within absolute tolerance\r\n\r\n"]

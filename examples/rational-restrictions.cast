@@ -1,0 +1,8 @@
+{"version": 2, "width": 116, "height": 18, "timestamp": 1796367832, "title": "Keeping exclusions in simplified rational functions"}
+[0.0, "o", "$ python -m verimath explain --answer-type rational_function '(x^2-1)/(x-1)' 'x+1, x!=1'\r\n"]
+[0.071, "o", "[equivalent] equal rational functions on identical real domains\r\n\r\n"]
+[1.572, "o", "$ python -m verimath explain --answer-type rational_function '(x^2-1)/(x-1)' x+1\r\n"]
+[1.642, "o", "[not_equivalent] rational-function real domains differ\r\n\r\n"]
+[3.142, "o", "$ python -m verimath explain --answer-type rational_function --completion 1 'For x != 1, the final answer is \\boxed{1}.'\r\n"]
+[3.213, "o", "[inconclusive] put domain restrictions inside the final rational-function answer\r\n  --> actual:1:33 (byte 32)\r\n1 | For x != 1, the final answer is \\boxed{1}.\r\n  |                                 ^\r\n\r\n"]
+[4.714, "o", "$ "]

@@ -23,10 +23,11 @@ Supply one UTF-8 JSON object per line. The file is optional. With no file, or wi
 | `expected` | Required answer key. Supply a string, or an array of 1–64 strings if any one key is acceptable. Each key uses the rubric's reference parser. |
 | `actual` | Required string. Use JSON escapes for line breaks inside a model completion. |
 | `id` | Optional string or integer from −2⁶³ through 2⁶⁴−1. Missing or null IDs are omitted from the output. |
+| `assignments` | In the v0.2.0 candidate, a comma-separated list of required scalar fields such as `"width,height"`. Use `--assignments width,height`. Keys can also supply a [unique rational linear system](../benchmarks/named-systems.md). |
 | `extraction` | Optional string. Selects `strict`, `completion`, `final_line` or `gsm8k` for this row. The command defaults to strict. |
 | `completion` | Optional boolean. Selects completion or strict mode. Supply only one extraction option per row. |
-| `variable` | One lowercase ASCII letter for a real variable. The default math domain uses `x`. |
-| `answer_type` | Selects `auto`, `count`, `interval`, `mixed_number`, `ratio`, `tuple` or `set` for a mathematical question. |
+| `variable` | One lowercase ASCII letter for a real variable. The default math domain uses `x`. The v0.2 development branch also accepts a declared Greek character such as `θ`. |
+| `answer_type` | Selects `auto`, `count`, `interval`, `mixed_number`, `ratio`, `tuple` or `set` for a mathematical question. The v0.2 development branch adds [`complex`](../benchmarks/complex-numbers.md), [`rational_function`](../benchmarks/rational-functions.md) and [`linear_factorization`](../benchmarks/named-polynomials.md). |
 | `abs_tol` | Maximum absolute error as a decimal string. The verifier supports exact submissions containing π and square roots. |
 | `unit` | Unit of the key and bare numbers, such as `min` or `cm`. The verifier accepts `percent` and `ratio`. Use `deg` and `rad` for angles. |
 | `require_unit` | Set to `true` to require a unit on the submitted value. |

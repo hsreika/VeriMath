@@ -19,6 +19,7 @@ def test_reciprocals_use_the_existing_domain_and_bit_limits():
         ("8.15/10000000", r"8.15\times10^{-7}"),
         ("1", "(x-x)^(-0)"), ("1/4", "(x-x+2)^-2"),
         ("3-2*sqrt(2)", "(1+sqrt(2))^-2"), ("1/pi^3", "π^(-3)"),
+        ("sqrt(2)/2", "2^(-1/2)"),
     ]
     grader = Verifier(workers=2)
     assert all(r.equivalent is True for r in grader.verify_batch(cases))
@@ -26,7 +27,8 @@ def test_reciprocals_use_the_existing_domain_and_bit_limits():
         assert verify("1", base + "^-1").status == "inconclusive"
     for base in ("x", "(x^2+1)", "(pi+1)"):
         assert verify("1", base + "^-1").status == "unsupported_expression"
-    for expr in ("2^(-1/2)", "2^{1+2}", "2^(-x)"):
+    assert verify("1", "2^(-1/2)").equivalent is False
+    for expr in ("2^(-1/5)", "2^{1+2}", "2^(-x)"):
         assert verify("1", expr).status == "unsupported_expression"
     for expr in ("2^(-2", "2^{-2)", "2^--2", "2^-3^2"):
         assert verify("1", expr).equivalent is None

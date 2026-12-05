@@ -14,17 +14,125 @@ pub(super) fn payload(text: &str) -> &str {
         .unwrap_or(text)
 }
 
+fn statement(line: &str) -> Option<&str> {
+    let line = line.trim();
+    if !matches!(
+        line.as_bytes().first(),
+        Some(b't' | b'T' | b'h' | b'H' | b's' | b'S')
+    ) {
+        return None;
+    }
+    let (lead, rest) = super::without_connector(line).split_at_checked("the correct ".len())?;
+    if !lead.eq_ignore_ascii_case("the correct ") {
+        return None;
+    }
+    let noun = match rest.as_bytes().first()?.to_ascii_lowercase() {
+        b's' => "statement is",
+        b'p' => "proposition is",
+        b'c' => "conclusion is",
+        _ => return None,
+    };
+    super::after_lead(rest, &[noun])
+}
+
+fn written_label(field: &str) -> Option<u8> {
+    let mut field = payload(field.trim())
+        .trim_end_matches(['.', '!', '?', ';', '。', '．', '！', '？', '；'])
+        .trim_end();
+    for (open, close) in [
+        (r"\[", r"\]"),
+        (r"\(", r"\)"),
+        ("$$", "$$"),
+        ("$", "$"),
+        (r"\boxed{", "}"),
+        (r"\textbf{", "}"),
+        (r"\text{", "}"),
+        (r"\mathrm{", "}"),
+        ("(", ")"),
+    ] {
+        if let Some(inside) = field.strip_prefix(open).and_then(|x| x.strip_suffix(close)) {
+            field = inside.trim();
+        }
+    }
+    match field.as_bytes() {
+        [letter @ b'A'..=b'Z'] => Some(*letter),
+        _ => None,
+    }
+}
+
+// Inspect the final field only when the history contains an explicit
+// labelled assertion. Other calculations keep the usual single history pass.
+pub(super) fn conflicting_statement(line: &str, final_field: &str) -> bool {
+    let Some((_, field)) = super::option_review::selection(line) else {
+        return false;
+    };
+    let sentence = super::sentence_starts(field)
+        .next()
+        .map_or(field, |(before, _)| before);
+    written_label(sentence).is_some_and(|label| Some(label) != written_label(final_field))
+}
+
+pub(super) fn boxed_statement(
+    prior: &str,
+    line: &str,
+    answer: &str,
+    domain: &crate::Domain,
+) -> bool {
+    let crate::Domain::Choices(labels) = domain else {
+        return false;
+    };
+    if statement(line) != Some("")
+        || !matches!(answer.trim().as_bytes(), [b @ b'A'..=b'Z'] if labels & (1 << (b - b'A')) != 0)
+    {
+        return false;
+    }
+    // The available rubric identifies labels, but supplies no option text to
+    // resolve an earlier mention of another proposition or a labelled point.
+    !prior.split(|c: char| !c.is_alphanumeric()).any(|word| {
+        matches!(word.as_bytes(), [b @ b'A'..=b'Z'] if labels & (1 << (b - b'A')) != 0)
+            || [
+                "not",
+                "never",
+                "illustration",
+                "possibly",
+                "maybe",
+                "perhaps",
+                "suppose",
+                "assuming",
+                "quote",
+                "quoted",
+                "example",
+                "hypothetical",
+                "pretend",
+                "guess",
+                "ignore",
+                "discard",
+                "reject",
+            ]
+            .iter()
+            .any(|marker| word.eq_ignore_ascii_case(marker))
+    }) && !super::domain_intro::uses_conditional_language(prior, |_| false)
+        && super::may_introduce_answer(prior, domain)
+        && !qualified_history(prior, domain)
+}
+
 // Require a marked answer or a single-letter field. Prose beginning with
 // "Answer all questions" and headings in a list of options are not records.
 pub(super) fn record(line: &str) -> Option<&str> {
-    let field = if let Some(rest) = word(line, "answer") {
-        rest
-    } else {
-        let head = word(line, "the").unwrap_or(line);
-        let noun = word(head, "correct")?;
-        word(noun, "option")
-            .or_else(|| word(noun, "choice"))
-            .or_else(|| word(noun, "answer"))?
+    let field = match line.as_bytes().first()?.to_ascii_lowercase() {
+        b'a' => word(line, "answer")?,
+        first @ (b'c' | b't') => {
+            let head = if first == b't' {
+                word(line, "the")?
+            } else {
+                line
+            };
+            let noun = word(head, "correct")?;
+            word(noun, "option")
+                .or_else(|| word(noun, "choice"))
+                .or_else(|| word(noun, "answer"))?
+        }
+        _ => return None,
     };
     if let Some(rest) = field.strip_prefix([':', '=']) {
         return Some(rest.trim_start());
@@ -38,6 +146,256 @@ pub(super) fn record(line: &str) -> Option<&str> {
     (matches!(first, '(' | '$' | '\\')
         || (first.is_ascii_uppercase() && chars.next().is_none_or(|c| !c.is_alphanumeric())))
     .then_some(field)
+}
+
+// A calculation and its explicit selection can share the last line. Only a
+// complete result followed by a separate answer clause introduces the box.
+pub(super) fn result_then_selection(prior: &str, line: &str, domain: &crate::Domain) -> bool {
+    let crate::Domain::Choices(labels) = domain else {
+        return false;
+    };
+    let line = line.trim();
+    let sentence = line.rsplit_once('.').filter(|(_, after)| {
+        after.starts_with(char::is_whitespace)
+            && super::plain_declaration(super::without_connector(after.trim()), domain) == Some("")
+    });
+    let Some((result, clause)) = sentence.or_else(|| line.rsplit_once(['.', ','])) else {
+        return false;
+    };
+    let clause = clause.trim().to_ascii_lowercase();
+    let selection = clause
+        .strip_prefix("so ")
+        .or_else(|| clause.strip_prefix("and "))
+        .unwrap_or(&clause);
+    if sentence.is_none()
+        && !matches!(
+            selection,
+            "the answer is"
+                | "the correct answer is"
+                | "the final answer is"
+                | "the correct choice is"
+                | "the correct option is"
+                | "which corresponds to option"
+                | "which corresponds to choice"
+                | "corresponding to option"
+                | "corresponding to choice"
+        )
+    {
+        return false;
+    }
+    let statement = super::without_connector(result.trim());
+    let lower = statement.to_ascii_lowercase();
+    if !calculated_result(statement, &lower)
+        || statement.contains(['?', '!', ';', ':', '"', '“', '”', '\x60'])
+        || lower
+            .split(|c: char| !(c.is_alphanumeric() || matches!(c, '\'' | '’')))
+            .any(|w| {
+                super::disclaims_answer(w)
+                    || matches!(
+                        w,
+                        "if" | "unless"
+                            | "assuming"
+                            | "suppose"
+                            | "hypothetical"
+                            | "possible"
+                            | "quote"
+                            | "quoted"
+                            | "example"
+                            | "illustration"
+                            | "pretend"
+                            | "ignore"
+                            | "only"
+                            | "under"
+                            | "when"
+                            | "answer"
+                            | "option"
+                            | "choice"
+                    )
+            })
+    {
+        return false;
+    }
+    // The caller has already removed a leading thought block. A previous
+    // visible label can be an alternative selection, even in an unheaded line.
+    ![prior, statement].iter().any(|s| {
+        s.split(|c: char| !c.is_alphanumeric())
+            .any(|w| matches!(w.as_bytes(), [b @ b'A'..=b'Z'] if labels & (1 << (b - b'A')) != 0))
+    }) && super::may_introduce_answer(prior, domain)
+        && !qualified_history(prior, domain)
+}
+
+fn calculated_result(statement: &str, lower: &str) -> bool {
+    let quantity = lower.strip_prefix("the ").and_then(|rest| {
+        rest.rsplit_once(" is ")
+            .or_else(|| rest.rsplit_once(" are "))
+    });
+    if quantity
+        .is_some_and(|(subject, value)| quantity_subject(subject) && stated_result(value.trim()))
+    {
+        return true;
+    }
+    if let Some((subject, value)) = quantity {
+        let count = subject.strip_prefix("number of ").is_some_and(|name| {
+            matches!(
+                name,
+                "solutions"
+                    | "real solutions"
+                    | "real roots"
+                    | "distinct real roots"
+                    | "true propositions"
+                    | "correct propositions"
+                    | "true statements"
+                    | "correct statements"
+                    | "correct judgments"
+            )
+        });
+        let named = ["range of values for ", "coordinates of point "]
+            .iter()
+            .any(|lead| subject.strip_prefix(lead).is_some_and(math_field));
+        return (count || named) && math_field(value.trim());
+    }
+    [
+        "we get ",
+        "we obtain ",
+        "we find ",
+        "we find that ",
+        "both methods confirm that ",
+    ]
+    .iter()
+    .any(|lead| lower.strip_prefix(lead).is_some_and(math_field))
+        || (statement.contains(['=', '<', '>', '≤', '≥']) && math_field(statement))
+}
+
+// A single marked mathematical field cannot contain quoted prose, successive
+// math spans, or a command introducing text. This reads the boundary of the
+// calculation; the only object submitted for comparison is the option label.
+fn math_field(text: &str) -> bool {
+    if !stated_result(text) {
+        return false;
+    }
+    let inner = text
+        .strip_prefix(r"\(")
+        .and_then(|s| s.strip_suffix(r"\)"))
+        .or_else(|| text.strip_prefix('$').and_then(|s| s.strip_suffix('$')));
+    let Some(inner) = inner else {
+        return true;
+    };
+    let mut s = inner.trim();
+    if s.len() > 512
+        || s.starts_with(['=', '<', '>', '≤', '≥', '≠', '*', '/', '^', '_'])
+        || s.ends_with([
+            '=', '<', '>', '≤', '≥', '≠', '*', '/', '^', '_', '+', '-', '−', ',',
+        ])
+        || !s.chars().any(|c| c.is_alphanumeric() || c == '∞')
+    {
+        return false;
+    }
+    while !s.is_empty() {
+        let n = s.bytes().take_while(u8::is_ascii_alphabetic).count();
+        if n != 0 {
+            if n != 1 {
+                return false;
+            }
+            s = &s[n..];
+        } else if let Some(command) = s.strip_prefix('\\') {
+            let len = command.bytes().take_while(u8::is_ascii_alphabetic).count();
+            if !matches!(
+                &command[..len],
+                "frac"
+                    | "dfrac"
+                    | "tfrac"
+                    | "sqrt"
+                    | "pi"
+                    | "left"
+                    | "right"
+                    | "cdot"
+                    | "times"
+                    | "le"
+                    | "leq"
+                    | "ge"
+                    | "geq"
+                    | "ne"
+                    | "neq"
+                    | "in"
+                    | "infty"
+                    | "pm"
+                    | "sin"
+                    | "cos"
+                    | "tan"
+            ) {
+                return false;
+            }
+            s = &command[len..];
+        } else {
+            let ch = s.chars().next().expect("nonempty field");
+            if !(ch.is_ascii_digit()
+                || ch.is_whitespace()
+                || "+-−*/=<>≤≥≠()[]{}^_.,|π∞".contains(ch))
+            {
+                return false;
+            }
+            s = &s[ch.len_utf8()..];
+        }
+    }
+    true
+}
+
+fn quantity_subject(subject: &str) -> bool {
+    // The result must name a quantity. A quotation, an instruction or an
+    // arbitrary sentence ending in "is 3" does not supply a calculation.
+    let head = match subject.split_once(" of ") {
+        Some((head, object)) if stated_result(object) => head,
+        Some(_) => return false,
+        None => subject,
+    };
+    let head = head
+        .strip_prefix("maximum ")
+        .or_else(|| head.strip_prefix("minimum "))
+        .or_else(|| head.strip_prefix("total "))
+        .unwrap_or(head);
+    matches!(
+        head,
+        "value"
+            | "values"
+            | "sum"
+            | "product"
+            | "difference"
+            | "quotient"
+            | "ratio"
+            | "number"
+            | "probability"
+            | "length"
+            | "area"
+            | "volume"
+            | "radius"
+            | "perimeter"
+            | "distance"
+            | "angle"
+            | "coefficient"
+            | "slope"
+            | "range"
+            | "mean"
+            | "variance"
+            | "median"
+            | "period"
+            | "result"
+            | "order"
+            | "correct order"
+    )
+}
+
+fn stated_result(value: &str) -> bool {
+    for (open, close) in [(r"\(", r"\)"), ("$", "$")] {
+        if let Some(inner) = value.strip_prefix(open).and_then(|s| s.strip_suffix(close)) {
+            return !inner.trim().is_empty() && !inner.contains(open) && !inner.contains(close);
+        }
+    }
+    let unsigned = value.strip_prefix(['-', '+', '−']).unwrap_or(value);
+    let digits = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
+    unsigned.split_once('.').map_or_else(
+        || digits(unsigned),
+        |(whole, frac)| digits(whole) && digits(frac),
+    )
 }
 
 // A quoted example or an instruction to reject the next line can have a

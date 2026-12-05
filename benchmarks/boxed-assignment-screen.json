@@ -1,0 +1,99 @@
+{
+  "revision": "e4e141ec9dea9f8326f4d347be56105859b2bd68",
+  "partition": "development",
+  "generations": 440433,
+  "native_sha256": "2408096fc92672650e45231de6f6a3d66487e3ead3368096391214819450c5d2",
+  "eligible": 881,
+  "original_status": {
+    "unsupported_expression": 881
+  },
+  "shape": {
+    "fields missing, repeated or outside key": 424,
+    "all boxes named / same values": 217,
+    "fewer than two visible boxes": 167,
+    "unfinished reasoning": 7,
+    "additional unassigned boxes / same values": 63,
+    "additional unassigned boxes / different values": 2,
+    "all boxes named / different values": 1
+  },
+  "field_complete_prompts": 139,
+  "equal_named_question_markers": {
+    "no paired part markers": 211,
+    "paired part markers": 6
+  },
+  "locations_sha256": "c7ea252ed2740c854c684adcfe3e482fec4c2d51cc4a6de2b684b45e142c158a",
+  "witnesses": {
+    "60cd9f47a15ef0524a7473e83d172e7c8a15b83845380495a1098ed87f336026": {
+      "shard": 0,
+      "generation": 1,
+      "text_sha256": "2e8b0af8b2eb7900d9b7dc471805f4f8fdf6141084360c598224ae1b2f2f63a9",
+      "shape": "all boxes named / same values",
+      "key": {
+        "p": "1",
+        "q": "0"
+      },
+      "boxed": {
+        "p": "1",
+        "q": "0"
+      }
+    },
+    "a7c3a3138fdba3675fa176cf584011257fb2d81c14b57b69615eddfea82adfdf": {
+      "shard": 0,
+      "generation": 0,
+      "text_sha256": "013cfb17cb5a5adef899dcd9ac0a2c61c2840c639344bf1d220912395f69fb74",
+      "shape": "all boxes named / same values",
+      "key": {
+        "p": "4",
+        "q": "17"
+      },
+      "boxed": {
+        "p": "4",
+        "q": "17"
+      }
+    },
+    "0039b06d5a629041ec7299207a974f41b9c91304bcae1d603f226243d2b63a2c": {
+      "shard": 0,
+      "generation": 0,
+      "text_sha256": "3fc948a1a3bc5e92e5ccfc0369cc2413edf1baa3370f7ea7a5dbf70a26c25629",
+      "shape": "additional unassigned boxes / same values",
+      "key": {
+        "a": "1",
+        "b": "-1"
+      },
+      "boxed": {
+        "a": "1",
+        "b": "-1"
+      }
+    },
+    "502ff1d8d3e183ac23270d1541d9568d85ea1f5c4537e67665f18a1ac9d72014": {
+      "shard": 2,
+      "generation": 0,
+      "text_sha256": "522c910e26806742fb818288df4718e8d1ebdc4373df3fa475509fb11531f2a0",
+      "shape": "additional unassigned boxes / different values",
+      "key": {
+        "b": "3",
+        "c": "2"
+      },
+      "boxed": {
+        "b": "2",
+        "c": "3"
+      }
+    },
+    "43956d143ecc5c3271130a474762305d0d369e4f4dfaaca08457c48876a42496": {
+      "shard": 10,
+      "generation": 1,
+      "text_sha256": "d660078c4383591983c6e3d353a65ac4a2b73550b4ef4fb9ee95e7dc95205d7b",
+      "shape": "all boxes named / different values",
+      "key": {
+        "x": "-2/9",
+        "y": "4/9",
+        "z": "5/9"
+      },
+      "boxed": {
+        "x": "1/9",
+        "y": "2/9",
+        "z": "1/3"
+      }
+    }
+  }
+}

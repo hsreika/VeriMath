@@ -2,7 +2,7 @@ use crate::{Budget, Fault, Status, algebra::Q, tolerance::Magnitude};
 
 const DAY_MS: u64 = 86_400_000;
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Dimension {
     Time,
     Length,
@@ -12,7 +12,7 @@ pub(crate) enum Dimension {
     Dimensionless,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Unit {
     /// Scale in the smallest supported unit (percent for dimensionless values).
     Scaled(Dimension, u64),
@@ -54,6 +54,24 @@ impl LengthPower {
 }
 
 impl Unit {
+    pub(crate) const PERCENT: Self = Self::Scaled(Dimension::Dimensionless, 1);
+
+    pub(crate) fn physical_base(self) -> Option<Self> {
+        const METER: u64 = 1_000_000; // micrometres
+        const SECOND: u64 = 1_000; // milliseconds
+        Some(match self {
+            Self::Scaled(Dimension::Length, _) => Self::Scaled(Dimension::Length, METER),
+            Self::Scaled(Dimension::Area, _) => Self::Scaled(Dimension::Area, METER * METER),
+            Self::Cubic(_) => Self::Cubic(METER),
+            Self::Scaled(Dimension::Speed, _) => {
+                Self::Scaled(Dimension::Speed, METER * (DAY_MS / SECOND))
+            }
+            Self::Scaled(Dimension::Time, _) => Self::Scaled(Dimension::Time, SECOND),
+            Self::Scaled(Dimension::Mass, _) => Self::Scaled(Dimension::Mass, 1_000_000),
+            _ => return None,
+        })
+    }
+
     pub(crate) fn parse(name: &str) -> Option<Self> {
         if let Some((length, period)) = name.split_once('/').or_else(|| name.split_once(" per ")) {
             let Self::Scaled(Dimension::Length, distance) =
@@ -222,32 +240,93 @@ fn separate_label(s: &str) -> Option<(&str, Unit, &str)> {
     remainder.trim().is_empty().then_some((before, unit, word))
 }
 
+// A symbol such as m is also a free parameter. Only a written unit name
+// or an upright TeX unit field gives physical meaning without a rubric.
+fn explicit_physical_label(input: &str, word: &str, offset: usize) -> bool {
+    let prefix = &input[..offset];
+    let tex = prefix.trim_end_matches(|c: char| c.is_whitespace() || c == '~');
+    if tex.ends_with(r"\text{") || tex.ends_with(r"\mathrm{") {
+        return true;
+    }
+    prefix.ends_with(char::is_whitespace)
+        && word
+            .split([' ', '/'])
+            .filter(|part| !part.is_empty())
+            .all(|part| part.is_ascii() && part.len() >= 3 && part != "min")
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Labels {
+    Disabled,
+    Marked,
+    All,
+}
+
 pub(crate) struct Suffix<'a> {
     input: &'a str,
-    enabled: bool,
+    labels: Labels,
     pub(crate) found: Option<(Unit, usize)>,
 }
 
 impl<'a> Suffix<'a> {
-    pub(crate) fn new(input: &'a str, enabled: bool) -> Self {
+    pub(crate) fn new(input: &'a str, domain: &crate::Domain) -> Self {
+        let labels = match domain {
+            crate::Domain::Numeric { unit: Some(_), .. } => Labels::All,
+            crate::Domain::Math(_, crate::AnswerType::Auto) => Labels::Marked,
+            _ => Labels::Disabled,
+        };
         Self {
             input,
-            enabled,
+            labels,
             found: None,
         }
+    }
+
+    pub(crate) fn attached_degree_mark_len(&self, end: usize) -> Option<usize> {
+        let (Unit::Degrees, at) = self.found? else {
+            return None;
+        };
+        if self.labels != Labels::Marked || at != end {
+            return None;
+        }
+        ["°", r"^\circ", r"^{\circ}"]
+            .into_iter()
+            .find(|mark| self.input[at..].starts_with(mark))
+            .map(str::len)
     }
 
     /// Remove one known suffix while unwrapping a quantity. Keeping the
     /// original slices preserves diagnostics for both the magnitude and unit.
     pub(crate) fn peel(&mut self, text: &'a str) -> Result<&'a str, Fault> {
-        if !self.enabled {
+        if self.labels == Labels::Disabled {
             return Ok(text);
         }
         let s = text.trim_end();
+        if s.is_empty() {
+            return Ok(text);
+        }
+        if self.labels == Labels::Marked && s.as_bytes().last().is_some_and(u8::is_ascii_digit) {
+            // Only written length units and upright TeX unit commands can end in
+            // an ASCII power. Skip unit parsing for numbers and polynomial powers.
+            let [.., b'^', b'2' | b'3'] = s.as_bytes() else {
+                return Ok(text);
+            };
+            let stem = s[..s.len() - 2].trim_end();
+            if !stem.ends_with(|c: char| c.is_ascii_alphabetic() || c == '}') {
+                return Ok(text);
+            }
+        }
         let Some((before, unit, word)) = split_label(s).or_else(|| separate_label(s)) else {
             return Ok(text);
         };
         let offset = word.as_ptr() as usize - self.input.as_ptr() as usize;
+        if self.labels == Labels::Marked
+            && !matches!(unit, Unit::Degrees | Unit::Radians | Unit::PERCENT)
+            && (unit.physical_base().is_none()
+                || !explicit_physical_label(self.input, word, offset))
+        {
+            return Ok(text);
+        }
         if self.found.is_some() {
             return Err(Fault::parse("a quantity must have one unit").at(offset));
         }

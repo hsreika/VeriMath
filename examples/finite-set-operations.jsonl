@@ -1,0 +1,50 @@
+{"id":"union","answer_type":"set","expected":"{1,2,3}","actual":"{1,2} ∪ {2,3}","expected_decision":"equivalent"}
+{"id":"intersection","answer_type":"set","expected":"{2}","actual":"\\{1,2\\}\\cap\\{2,3\\}","expected_decision":"equivalent"}
+{"id":"difference","answer_type":"set","expected":"{1}","actual":"\\{1,2\\}\\setminus\\{2,3\\}","expected_decision":"equivalent"}
+{"id":"reversed-difference","answer_type":"set","expected":"{1}","actual":"{2,3} ∖ {1,2}","expected_decision":"not_equivalent"}
+{"id":"duplicates","answer_type":"set","expected":"{2}","actual":"{2,2} ∩ {2,2,3}","expected_decision":"equivalent"}
+{"id":"rational-members","answer_type":"set","expected":"{1/2,7}","actual":"\\left\\{0.5,5\\right\\} \\smallsetminus \\{5\\} ∪ {7}","expected_decision":"review"}
+{"id":"grouped-rationals","answer_type":"set","expected":"{1/2,7}","actual":"\\left(\\left\\{0.5,5\\right\\}\\smallsetminus\\{5\\}\\right) ∪ {7}","expected_decision":"equivalent"}
+{"id":"same-radicals","answer_type":"set","expected":"{sqrt(8)}","actual":"{2sqrt(2),3} ∩ {sqrt(8),4}","expected_decision":"equivalent"}
+{"id":"different-members","answer_type":"set","expected":"{1,2}","actual":"{1,2} ∪ {3}","expected_decision":"not_equivalent"}
+{"id":"chain","answer_type":"set","expected":"{2}","actual":"{1,2,8} ∩ {2,3,8} ∩ {2}","expected_decision":"equivalent"}
+{"id":"grouped-difference","answer_type":"set","expected":"{1,3}","actual":"{1,2,3} - ({2,3} - {3})","expected_decision":"equivalent"}
+{"id":"grouped-difference-left","answer_type":"set","expected":"{1}","actual":"({1,2,3} - {2}) - {3}","expected_decision":"equivalent"}
+{"id":"universe-explicit","answer_type":"set","expected":"{2,3}","actual":"(\\{0,1,2,3,4\\}\\backslash\\{0,1\\})\\cap\\{2,3\\}","expected_decision":"equivalent"}
+{"id":"zero-set","answer_type":"set","expected":"∅","actual":"{1} ∩ {2}","expected_decision":"equivalent"}
+{"id":"empty-union","answer_type":"set","expected":"{1}","actual":"∅ ∪ {1}","expected_decision":"equivalent"}
+{"id":"keep-zero","answer_type":"set","expected":"{0}","actual":"{} ∪ {0}","expected_decision":"equivalent"}
+{"id":"empty-difference","answer_type":"set","expected":"{}","actual":"{0} ∖ {0}","expected_decision":"equivalent"}
+{"id":"mixed-precedence","answer_type":"set","expected":"{1}","actual":"{1} ∪ {2} ∩ {3}","expected_decision":"review"}
+{"id":"chained-difference","answer_type":"set","expected":"{}","actual":"{1} - {1} - {1}","expected_decision":"review"}
+{"id":"unbounded-complement","answer_type":"set","expected":"{}","actual":"{1}^c","expected_decision":"review"}
+{"id":"undefined-right","answer_type":"set","expected":"{}","actual":"{} ∩ {1/0}","expected_decision":"review"}
+{"id":"missing-operand","answer_type":"set","expected":"{}","actual":"{1} ∩","expected_decision":"review"}
+{"id":"mismatched","answer_type":"set","expected":"{1}","actual":"\\left(\\{1\\}\\cup\\{1\\})","expected_decision":"review"}
+{"id":"unknown-set","answer_type":"set","expected":"{}","actual":"A ∩ {1}","expected_decision":"review"}
+{"id":"interval-as-set","answer_type":"set","expected":"{1}","actual":"{1} ∩ [0,2]","expected_decision":"review"}
+{"id":"tuple-as-set","answer_type":"set","expected":"{2}","actual":"(1,2) ∖ {1}","expected_decision":"review"}
+{"id":"set-of-sets","answer_type":"set","expected":"{2}","actual":"{{2}} ∩ {{2}}","expected_decision":"review"}
+{"id":"boxed-operator","answer_type":"set","expected":"{1}","actual":"{3} ∩ \\(\\boxed{\\{1\\}}\\)","expected_decision":"review","extraction":"completion"}
+{"id":"boxed-object","answer_type":"set","expected":"{1}","actual":"The intersection of the sets A and \\(\\boxed{\\{1\\}}\\).","expected_decision":"review","extraction":"completion"}
+{"id":"boxed-complement","answer_type":"set","expected":"{1}","actual":"The complement of the set \\boxed{\\{1\\}}.","expected_decision":"review","extraction":"completion"}
+{"id":"boxed-qualifier","answer_type":"set","expected":"{1}","actual":"The union is not the set \\boxed{\\{1\\}}.","expected_decision":"review","extraction":"completion"}
+{"id":"boxed-result","answer_type":"set","expected":"{1}","actual":"The intersection of A and B is the set \\(\\boxed{\\{1\\}}\\).","expected_decision":"equivalent","extraction":"completion"}
+{"id":"boxed-expression","answer_type":"set","expected":"{1,2}","actual":"The union is \\boxed{\\{1\\}\\cup\\{2\\}}.","expected_decision":"equivalent","extraction":"completion"}
+{"id":"finite-domain","answer_type":"set","expected":"{1,2}","actual":"\\{x\\in\\{-2,-1,1,2\\}\\mid x^2-3x+2=0\\}","expected_decision":"equivalent"}
+{"id":"open-boundary","answer_type":"set","expected":"{2}","actual":"{x in {-1,2} | -1<x<=2}","expected_decision":"equivalent"}
+{"id":"excluded-endpoint","answer_type":"set","expected":"{-1,2}","actual":"{x in {-1,2} | -1<x<=2}","expected_decision":"not_equivalent"}
+{"id":"root-boundary","answer_type":"set","expected":"{sqrt(2)}","actual":"{x in {0,sqrt(2),sqrt(3)} | x^2=2}","expected_decision":"equivalent"}
+{"id":"absolute","answer_type":"set","expected":"{-1,1}","actual":"{x in {-1,0,1} | |x|=1}","expected_decision":"equivalent"}
+{"id":"compound-domain","answer_type":"set","expected":"{1}","actual":"{x in ({0,1} ∪ {2,3}) | 0<x<2}","expected_decision":"equivalent"}
+{"id":"named-filter","answer_type":"set","expected":"{1}","actual":"\\left\\{\\theta\\in\\{-1,1\\}\\mid\\theta>0\\right\\}","expected_decision":"equivalent","variable":"θ"}
+{"id":"finite-binder-scope","answer_type":"set","expected":"{0}","actual":"{x-x}","expected_decision":"review"}
+{"id":"unbound-input","answer_type":"set","expected":"{1}","actual":"{x in {x-x+1} | x=1}","expected_decision":"review"}
+{"id":"filter-name-mismatch","answer_type":"set","expected":"{1}","actual":"{t in {1,2} | t=1}","expected_decision":"review"}
+{"id":"leaked-name","answer_type":"set","expected":"{1}","actual":"{x in {1} | x=1} ∪ {x-x+1}","expected_decision":"review"}
+{"id":"no-filter","answer_type":"set","expected":"{}","actual":"{x in {} | x}","expected_decision":"review"}
+{"id":"undefined-filter","answer_type":"set","expected":"{}","actual":"{x in {} | 1/0=x}","expected_decision":"review"}
+{"id":"infinite-domain","answer_type":"set","expected":"{1}","actual":"\\{x\\in\\mathbb{Z}\\mid 0<x<2\\}","expected_decision":"review"}
+{"id":"partial-function","answer_type":"set","expected":"{1}","actual":"{x in {0,1} | x/x=1}","expected_decision":"review"}
+{"id":"unordered-boundary","answer_type":"set","expected":"{pi}","actual":"{x in {pi} | x>0}","expected_decision":"review"}
+{"id":"decimal-boxed-operand","answer_type":"set","expected":"{2}","actual":"The difference between {1.5} and the set \\boxed{\\{2\\}}.","expected_decision":"review","extraction":"completion"}

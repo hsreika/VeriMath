@@ -1,5 +1,5 @@
 use serde::Deserialize;
-use verimath::{Config, Extraction, Limits, Status, Verifier, verify};
+use verimath::{AnswerType, Config, Extraction, Limits, Status, Verifier, verify};
 
 #[derive(Deserialize)]
 struct Case {
@@ -7,6 +7,72 @@ struct Case {
     actual: String,
     status: String,
     completion: bool,
+}
+
+#[test]
+fn tuple_set_prepared_and_diagnostics() {
+    let grade = Verifier::with_rubric(
+        Config::default(),
+        verimath::Rubric {
+            answer_type: Some("tuple_set"),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    let key = grade.prepare("{(1,2),(3,4)}").unwrap();
+    assert_eq!(
+        key.compare(&grade.prepare("(3,4),(1,2),(1,2)").unwrap())
+            .equivalent(),
+        Some(true)
+    );
+    assert_eq!(key.verify("(2,1),(3,4)").equivalent(), Some(false));
+    let bad = r"(\sqrt{2},1), (3,λ)";
+    let result = key.verify(bad);
+    assert_eq!(result.equivalent(), None);
+    assert_eq!(result.side, Some("actual"));
+    assert_eq!(result.offset, bad.find('λ'));
+}
+
+#[test]
+fn marked_angles_require_units_on_both_operands() {
+    assert_eq!(verify("90°", r"\frac{\pi}{2} rad").equivalent(), Some(true));
+    assert_eq!(verify("90°", "450 degrees").equivalent(), Some(false));
+    assert_eq!(verify("0°", "0").equivalent(), None);
+    assert_eq!(verify("0", "0 rad").equivalent(), None);
+    assert_eq!(verify("1/2", r"\sin 30^\circ").equivalent(), Some(true));
+    let v = Verifier::new(Config {
+        extraction: Extraction::Completion,
+        ..Config::default()
+    })
+    .unwrap();
+    let text = r"角度: supplementary to \boxed{30}°.";
+    let result = v.verify("30°", text);
+    assert_eq!(result.status, Status::Inconclusive);
+    assert_eq!(result.offset, text.find(r"\boxed"));
+}
+
+#[test]
+fn prose_operand_points_to_the_original_box() {
+    let v = Verifier::new(Config {
+        extraction: Extraction::Completion,
+        ..Config::default()
+    })
+    .unwrap();
+    for text in [
+        r"The square root of the number \boxed{4}.",
+        r"π times the number \(\boxed{4}\).",
+        r"\(\log_{2}\) \(\boxed{4}\)",
+    ] {
+        let verdict = v.verify("4", text);
+        assert_eq!(verdict.status, Status::Inconclusive);
+        assert_eq!(verdict.offset, text.find(r"\boxed"));
+        assert_eq!(verdict.side, Some("actual"));
+    }
+    assert_eq!(
+        v.verify("4", r"The square root of 16 is \boxed{4}.")
+            .equivalent(),
+        Some(true)
+    );
 }
 
 #[test]
@@ -116,7 +182,7 @@ fn labelled_corpus() {
 
 #[test]
 fn configured_variable_is_shared_by_both_operands() {
-    for variable in 'a'..='z' {
+    for variable in ('a'..='z').chain("αθϑφϕμΛΩ".chars()) {
         let v = Verifier::with_variable(Config::default(), variable).unwrap();
         let name = variable.to_string();
         let reference = v.prepare(&format!("|{name}|<=2")).unwrap();
@@ -138,10 +204,97 @@ fn configured_variable_is_shared_by_both_operands() {
         let r = v.verify(&name, &format!("−{name}+{other}"));
         assert_eq!(
             (r.status, r.side, r.offset),
-            (Status::UnsupportedExpression, Some("actual"), Some(5))
+            (
+                Status::UnsupportedExpression,
+                Some("actual"),
+                Some("−".len() + name.len() + 1)
+            )
         );
     }
     assert!(Verifier::with_variable(Config::default(), 'π').is_err());
+}
+
+#[test]
+fn named_fields_are_required_on_both_operands() {
+    let grader = Verifier::with_assignments(Config::default(), "width,θ").unwrap();
+    let key = grader.prepare("width=1/2,θ=30").unwrap();
+    let other = Verifier::with_assignments(Config::default(), "θ,width").unwrap();
+    assert_eq!(
+        key.compare(&other.prepare(r"\theta=30; width=2/4").unwrap())
+            .equivalent(),
+        Some(true)
+    );
+    assert_eq!(key.verify("width=30,θ=1/2").equivalent(), Some(false));
+    let missing = key.verify("width=1/2");
+    assert_eq!(
+        (missing.status, missing.side, missing.offset),
+        (Status::Inconclusive, Some("actual"), Some(9))
+    );
+    assert_eq!(grader.verify("θ=30", "θ=30").side, Some("expected"));
+    assert!(Verifier::with_assignments(Config::default(), "x,x").is_err());
+}
+
+#[test]
+fn boxed_fields_consume_the_entire_named_record() {
+    let grader = Verifier::with_assignments(Config::default(), "x,and").unwrap();
+    let key = grader.prepare("and=1/2,x=3").unwrap();
+    for value in [
+        r"x=3,and=1/2",
+        r"$x=\boxed{3}$ and $and=\boxed{\frac{1}{2}}$",
+    ] {
+        assert_eq!(key.verify(value).equivalent(), Some(true));
+    }
+    for value in [
+        r"x=\boxed{3}*2,and=\boxed{1/2}",
+        r"x=\boxed{3},and=1/2",
+        r"x=\boxed{3},z=\boxed{1/2}",
+        r"x=\boxed{3},and=\boxed{1/2},",
+        r"x=\boxed{3},and=\boxed{1/2} or x=2",
+    ] {
+        assert_eq!(key.verify(value).equivalent(), None, "{value}");
+    }
+}
+
+#[test]
+fn greek_commands_respect_declared_symbol_and_rubric() {
+    for (symbol, command, different) in [
+        ('θ', r"\theta", r"\vartheta"),
+        ('ϑ', r"\vartheta", r"\theta"),
+        ('φ', r"\varphi", r"\phi"),
+        ('ϕ', r"\phi", r"\varphi"),
+        ('ε', r"\varepsilon", r"\epsilon"),
+        ('ϵ', r"\epsilon", r"\varepsilon"),
+        ('Ω', r"\Omega", r"\omega"),
+        ('ο', r"\omicron", "o"),
+        ('μ', r"\mu", "µ"),
+    ] {
+        let v = Verifier::with_variable(Config::default(), symbol).unwrap();
+        assert_eq!(
+            v.verify(
+                &format!("({symbol}+1)^2"),
+                &format!("{command}^2+2{command}+1")
+            )
+            .equivalent(),
+            Some(true)
+        );
+        assert_eq!(
+            v.verify("1", different).status,
+            Status::UnsupportedExpression
+        );
+        assert_eq!(
+            v.verify("0", &format!("{command}x")).status,
+            Status::UnsupportedExpression
+        );
+    }
+    let v = Verifier::with_variable(Config::default(), 'θ').unwrap();
+    assert_eq!(v.verify(r"\theta/\theta", "1").equivalent(), None);
+    assert_eq!(v.verify("θ+1", r"\theta+π/\pi").equivalent(), Some(true));
+    assert_eq!(v.verify("x", "θ").equivalent(), None);
+    let scalar_set = Verifier::with_answer_type(Config::default(), 'θ', AnswerType::Set).unwrap();
+    assert_eq!(
+        scalar_set.verify(r"\{\theta\}", r"\{\theta\}").equivalent(),
+        None
+    );
 }
 
 #[test]
@@ -373,5 +526,187 @@ fn serde_preserves_verdict_and_membership_fields() {
     assert_eq!(
         serde_json::to_value(point.unwrap()).unwrap(),
         serde_json::json!({"variable":"x", "value":"2", "in_expected":false, "in_actual":true})
+    );
+}
+
+#[test]
+fn rational_function_rubric_preserves_excluded_inputs() {
+    let rubric = verimath::Rubric {
+        answer_type: Some("rational_function"),
+        variable: Some('t'),
+        ..Default::default()
+    };
+    let grade = Verifier::with_rubric(Config::default(), rubric).unwrap();
+    let partial_one = grade.prepare("t/t").unwrap();
+    assert_eq!(partial_one.verify("(1/t)^0").equivalent(), Some(true));
+    let result = partial_one.verify("1");
+    assert_eq!(result.status, Status::NotEquivalent);
+    assert_eq!(result.witness, Some("t = 0"));
+    assert_eq!(grade.verify("1", "1/(t-t)").equivalent(), None);
+    assert_eq!(Verifier::default().verify("x/x", "1").equivalent(), None);
+}
+
+#[test]
+fn multivariate_domains_and_limits() {
+    let grade = |vars| Verifier::with_variables(Config::default(), vars).unwrap();
+    let key = grade("x,y").prepare("x+y").unwrap();
+    assert_eq!(
+        key.compare(&grade("y,x").prepare("y+x").unwrap())
+            .equivalent(),
+        Some(true)
+    );
+    assert_eq!(
+        key.compare(&grade("x,z").prepare("x+z").unwrap())
+            .equivalent(),
+        None
+    );
+    assert_eq!(Verifier::default().verify("x+y", "y+x").equivalent(), None);
+    for invalid in ["", "x,x", "x,", "x,pi", "e,x", "a,b,c,d,f,g,h,j,k"] {
+        assert!(Verifier::with_variables(Config::default(), invalid).is_err());
+    }
+    for (limits, expression) in [
+        (
+            Limits {
+                degree: 2,
+                ..Limits::default()
+            },
+            "x*y^2",
+        ),
+        (
+            Limits {
+                bits: 3,
+                ..Limits::default()
+            },
+            "4x+4x",
+        ),
+        (
+            Limits {
+                work: 50,
+                ..Limits::default()
+            },
+            "(x+y+z)^8",
+        ),
+        (
+            Limits {
+                work: 1_000_000,
+                timeout: std::time::Duration::from_secs(5),
+                ..Limits::default()
+            },
+            "(v+w+x+y+z)^11",
+        ),
+    ] {
+        let v = Verifier::with_variables(
+            Config {
+                limits,
+                ..Config::default()
+            },
+            "v,w,x,y,z",
+        )
+        .unwrap();
+        assert_eq!(
+            v.verify("1", expression).status,
+            Status::ResourceLimitExceeded,
+            "{expression}"
+        );
+    }
+}
+
+#[test]
+fn complex_scalars_use_the_declared_domain() {
+    use std::sync::atomic::AtomicBool;
+    let grade = Verifier::with_rubric(
+        Config::default(),
+        verimath::Rubric {
+            answer_type: Some("complex"),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    let key = grade.prepare("2-i").unwrap();
+    assert_eq!(key.verify("sqrt(3-4i)").equivalent(), Some(true));
+    assert_eq!(key.verify("sqrt(3+4i)").equivalent(), Some(false));
+    assert_eq!(key.verify("1/(i^2+1)").equivalent(), None);
+    assert_eq!(
+        grade
+            .verify_cancellable("2-i", "sqrt(3-4i)", &AtomicBool::new(true))
+            .status,
+        Status::Cancelled
+    );
+}
+
+#[test]
+fn logarithms_preserve_domain_and_exactness() {
+    let grade = Verifier::default();
+    let key = grade.prepare("1+ln(6/5)").unwrap();
+    assert_eq!(key.verify("1+ln(6)-ln(5)").equivalent(), Some(true));
+    assert_eq!(
+        key.verify("1+ln(6)-ln(5)+1/10^30").equivalent(),
+        Some(false)
+    );
+    assert_eq!(key.verify("1+ln(0)").equivalent(), None);
+    assert_eq!(
+        grade.verify("0", "ln(4294967297)").status,
+        Status::ResourceLimitExceeded
+    );
+    assert_eq!(grade.verify("log_2(3)", "log_5(7)").equivalent(), None);
+}
+
+#[test]
+fn finite_set_operations_preserve_members_and_scope() {
+    use std::sync::atomic::AtomicBool;
+    let v = Verifier::with_answer_type(Config::default(), 't', AnswerType::Set).unwrap();
+    let key = v.prepare("{t in ({-2,2} ∪ {0,3}) | t^2=4}").unwrap();
+    assert_eq!(key.verify("{-2,2}").equivalent(), Some(true));
+    assert_eq!(key.verify("{-2,0,2}").equivalent(), Some(false));
+    assert_eq!(key.verify("{t-t}").equivalent(), None);
+    assert_eq!(key.verify("{} ∩ {1/0}").equivalent(), None);
+    assert_eq!(
+        v.verify_cancellable("{}", "{} ∪ {}", &AtomicBool::new(true))
+            .status,
+        Status::Cancelled
+    );
+}
+
+#[test]
+fn inverse_angles_preserve_quadrants_and_whole_turns() {
+    use std::sync::atomic::AtomicBool;
+    let v = Verifier::default();
+    let key = v.prepare("arcsin(1/sqrt(10))").unwrap();
+    let same = v.prepare("arctan(1/3)").unwrap();
+    assert_eq!(key.compare(&same).equivalent(), Some(true));
+    assert_eq!(key.verify("2pi+arctan(1/3)").equivalent(), Some(false));
+    assert_eq!(key.verify("pi/10").equivalent(), None);
+    assert_eq!(
+        v.verify_cancellable("0", "atan(1/3)", &AtomicBool::new(true))
+            .status,
+        Status::Cancelled
+    );
+}
+
+#[test]
+fn periodic_solution_sets_compare_complete_periods() {
+    use std::sync::atomic::AtomicBool;
+    let v = Verifier::with_rubric(
+        Config::default(),
+        verimath::Rubric {
+            answer_type: Some("periodic"),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    let family = v.prepare("pi/4+pi*k, k in Z").unwrap();
+    let union = v
+        .prepare("{pi/4+2pi*n|n in Z} ∪ {5pi/4+2pi*m|m in Z}")
+        .unwrap();
+    assert_eq!(family.compare(&union).equivalent(), Some(true));
+    assert_eq!(
+        family.verify("pi/4+2pi*k, k in Z").equivalent(),
+        Some(false)
+    );
+    assert_eq!(family.verify("pi/4+pi*k, k in Z, k>0").equivalent(), None);
+    assert_eq!(
+        v.verify_cancellable("k,k in Z", "m,m in Z", &AtomicBool::new(true))
+            .status,
+        Status::Cancelled
     );
 }

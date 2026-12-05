@@ -1,0 +1,52 @@
+{
+  "pairs": 32,
+  "positive": 16,
+  "rounds": 5,
+  "platform": "Windows-11-10.0.26300-SP0",
+  "python": "3.12.16",
+  "cpu": "AMD64 Family 25 Model 116 Stepping 1, AuthenticAMD",
+  "inputs_sha256": "20bfa94958ed1f5a8afcc73a984f7b44f7dc06e6773043c790d09e3c3c528632",
+  "runs": {
+    "previous": {
+      "outcomes": {
+        "abstained": 32
+      },
+      "version": "0.1.1",
+      "per_pair": {
+        "n": 160,
+        "median_us": 2.1,
+        "p95_us": 2.6
+      },
+      "pairs_per_second": 391198.0,
+      "peak_rss_mib": 27.98
+    },
+    "development": {
+      "outcomes": {
+        "correct": 32
+      },
+      "version": "0.1.1",
+      "per_pair": {
+        "n": 160,
+        "median_us": 4.0,
+        "p95_us": 6.5
+      },
+      "pairs_per_second": 208469.1,
+      "peak_rss_mib": 28.13
+    },
+    "math-verify": {
+      "outcomes": {
+        "false_rejection": 13,
+        "correct": 16,
+        "false_acceptance": 3
+      },
+      "version": "0.9.0",
+      "per_pair": {
+        "n": 160,
+        "median_us": 27.8,
+        "p95_us": 43.3
+      },
+      "pairs_per_second": 30983.7,
+      "peak_rss_mib": 65.47
+    }
+  }
+}

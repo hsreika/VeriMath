@@ -40,13 +40,39 @@ def test_square_classes_and_public_entry_points():
     assert verify("sqrt(2)+sqrt(3)", "sqrt(5)").equivalent is False
 
 
+@settings(max_examples=70, deadline=None, derandomize=True)
+@given(st.integers(-24, 24), st.integers(1, 16), st.integers(0, 64))
+def test_braced_fraction_times_a_root(a, b, n):
+    expected = sp.Rational(a, b) * sp.sqrt(n)
+    actual = rf"\frac{{{a}}}{{{b}}}\sqrt{{{n}}}"
+    grade = Verifier().prepare(actual)
+    assert grade.verify(str(expected)).equivalent is True
+    assert grade.verify(str(expected + sp.Rational(1, 101))).equivalent is False
+
+
+def test_fraction_root_scope_and_diagnostics():
+    assert verify("6", r"-\dfrac{-3}{2} sqrt(16)").equivalent is True
+    assert verify("2/3", r"\tfrac{1+1}{3}\sqrt{1}").equivalent is True
+    for actual in (r"1/\frac{2}{3}\sqrt{2}", "\\frac{2}{3}\n\\sqrt{2}",
+                   r"\frac{x}{2}\sqrt{2}", r"\frac{1}{2}\sqrt{2", r"\frac{1}{2}3"):
+        assert verify("0", actual).equivalent is None
+    assert verify("0", r"\frac{0}{1}\sqrt{-1}").status == "inconclusive"
+    assert verify("0", r"\frac{0}{0}\sqrt{2}").status == "inconclusive"
+    grader = Verifier(work=160, completion=True)
+    actual = "解答\n" + r"\boxed{\frac{1}{2}\sqrt{4294967291}}"
+    verdict = grader.verify("1", actual)
+    assert (verdict.status, verdict.side, verdict.offset) == (
+        "resource_limit_exceeded", "actual", actual.encode().index(b"\\sqrt"))
+    assert grader.verify("3", r"\boxed{\frac{3}{2}\sqrt{4}}").equivalent is True
+
+
 def test_undefined_unsupported_and_ambiguous_inputs():
     for answer in ("sqrt(-1)", "0*sqrt(-1)", "1/(sqrt(8)-2sqrt(2))"):
         assert verify("0", answer).status == "inconclusive"
-    for answer in ("sqrt(x^2)", "sqrt(sqrt(2))", "1/2sqrt(3)", "x*sqrt(3)",
-                   "1/(1+sqrt(2)+sqrt(3))", "x in [0,sqrt(2)]", "sqrt(2)<2"):
+    for answer in ("sqrt(x^2)", "sqrt(1+sqrt(2))", "1/2sqrt(3)", "x*sqrt(3)",
+                   "1/(1+sqrt(2)+sqrt(3))", "x in [0,cbrt(2)]", "cbrt(2)<2"):
         assert verify("0", answer).status == "unsupported_expression"
-    for answer in (r"\sqrt[3]{8}", r"\sqrt12", "sqrt(2", "sqrt2"):
+    for answer in (r"\sqrt[5]{8}", r"\sqrt12", "sqrt(2", "sqrt2"):
         assert verify("0", answer).equivalent is None
     completion = Verifier(completion=True)
     assert completion.verify("sqrt(2)", r"Final: \boxed{\sqrt{8}/2}.").equivalent is True
@@ -64,3 +90,74 @@ def test_radical_resource_limits_and_recovery():
     assert verify("1", "+".join(f"sqrt({p})" for p in primes)).status == "resource_limit_exceeded"
     large = "sqrt(4294967291)*sqrt(4294967279)*sqrt(5)"
     assert verify("1", large).status == "resource_limit_exceeded"
+
+
+@settings(max_examples=32, deadline=None, derandomize=True)
+@given(st.integers(1, 20), st.integers(1, 20), st.integers(1, 20), st.integers(1, 20))
+def test_positive_fourth_roots_by_exact_powering(a, b, c, d):
+    left, right = sp.Rational(a, b), sp.Rational(c, d)
+    product = rf"(\sqrt[4]{{{left}}}*\sqrt[4]{{{right}}})"
+    assert verify(str(left*right), product+"^4").equivalent is True
+    assert verify(str(left*right + sp.Rational(1, 101)), product+"^4").equivalent is False
+    assert verify(rf"\sqrt[4]{{{left/right}}}", rf"\sqrt[4]{{{left}}}/\sqrt[4]{{{right}}}").equivalent is True
+
+
+def test_fourth_root_in_existing_rubrics_and_limits():
+    root2, root3 = r"\sqrt[4]{2}", r"\sqrt[4]{3}"
+    # Cross-multiply a two-term denominator whose squared terms are both irrational.
+    reciprocal = f"1/({root2}+{root3})"
+    assert verify(reciprocal, f"({root3}-{root2})*(sqrt(3)+sqrt(2))").equivalent is True
+    assert verify(f"{root2}+{root3}", r"\sqrt[4]{5}").equivalent is False
+    assert verify(f"pi*{root2}", f"1/(1/(pi*{root2}))").equivalent is True
+    assert verify("0", f"0/({root2}-{root2})").status == "inconclusive"
+    for tol, equal in [("0.01", True), ("0.0001", False)]:
+        assert Verifier(abs_tol=tol).verify("1.19", r"\sqrt[4]{2}").equivalent is equal
+    assert verify("0", r"sin(pi*\sqrt[4]{2})").equivalent is None
+    assert verify("0", r"\sqrt[4]{0*(1/0)}").status == "inconclusive"
+    for text in (r"\sqrt[4]{1+sqrt(2)}", r"\sqrt[4]{x}", r"\sqrt[]{16}", r"\sqrt[2+2]{16}",
+                 r"\sqrt[4]{\sqrt[4]{2}}", r"\sqrt[4] \boxed{2}."):
+        assert Verifier(completion=True).verify("2", text).equivalent is None
+    v = Verifier(work=100, completion=True)
+    text = "解答\n" + r"\boxed{\sqrt[4]{4294967291}}"
+    result = v.verify("1", text)
+    assert (result.status, result.side, result.offset) == (
+        "resource_limit_exceeded", "actual", text.encode().index(b"\\sqrt"))
+    assert v.verify("3/2", r"\sqrt[4]{81/16}").equivalent is True
+
+
+@settings(max_examples=36, deadline=None, derandomize=True)
+@given(st.integers(-32, 32), st.integers(1, 20), st.integers(1, 15), st.integers(1, 15))
+def test_signed_cube_roots_by_exact_cubing(a, b, c, d):
+    x, y = sp.Rational(a, b), sp.Rational(c, d)
+    product = rf"(cbrt({x})*\sqrt[3]{{{y}}})"
+    assert verify(str(x*y), product+"^3").equivalent is True
+    assert verify(str(x*y + sp.Rational(1, 101)), product+"^3").equivalent is False
+    assert verify(rf"\sqrt[3]{{{x/y}}}", f"cbrt({x})/cbrt({y})").equivalent is True
+    # SymPy's real_root supplies the signed oracle for perfect rational cubes.
+    real_root = sp.real_root(x**3, 3)
+    assert verify(str(real_root), f"({x**3})^(1/3)").equivalent is True
+
+
+def test_cubic_reciprocals_and_real_domain():
+    assert verify("1/(cbrt(2)-cbrt(3))", "-cbrt(4)-cbrt(6)-cbrt(9)").equivalent is True
+    assert verify("1/(cbrt(2)*sqrt(2)*sqrt(sqrt(2)))", "cbrt(4)*sqrt(sqrt(2))/4").equivalent is True
+    assert verify("1/(cbrt(2)+sqrt(3))", "(cbrt(4)-cbrt(2)*sqrt(3)+3)/(2+3sqrt(3))").equivalent is True
+    assert verify("-1/2", r"(-8)^{\frac{-1}{3}}").equivalent is True
+    assert verify("-2", "(-8)^(2/6)").equivalent is True
+    assert verify("sqrt(2)", "4^(1/4)").equivalent is True
+    assert verify("3", "(-3)^(2/2)").equivalent is False
+    assert verify("8/3", "8^1/3").equivalent is True
+    for expression in ("0^(-1/3)", "0*cbrt(0/0)", "(-4)^(3/2)", "1/(cbrt(54)-3cbrt(2))",
+                       "1^(0/0)"):
+        assert verify("0", expression).status == "inconclusive", expression
+    for expression in ("x^(1/3)", "sqrt(cbrt(2))", "sin(pi*cbrt(2))", "2^(1/5)", "cbrt(2",
+                       r"8^{\frac{1+1}{3}}", "8^(1/3/2)", "1/(1+cbrt(2)+cbrt(3))"):
+        assert verify("0", expression).equivalent is None, expression
+    assert Verifier(abs_tol="0.001").verify("-1.26", "cbrt(-2)").equivalent is True
+    assert Verifier(abs_tol="0.00001").verify("-1.26", "cbrt(-2)").equivalent is False
+    v = Verifier(work=100, completion=True)
+    text = "解答\n" + r"\boxed{\sqrt[3]{4294967291}}"
+    res = v.verify("1", text)
+    assert (res.status, res.side, res.offset) == (
+        "resource_limit_exceeded", "actual", text.encode().index(b"\\sqrt"))
+    assert v.verify("-2", "cbrt(-8)").equivalent is True

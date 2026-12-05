@@ -1,0 +1,7 @@
+{"version": 2, "width": 120, "height": 22, "timestamp": 1796406093, "title": "Exact ordered matrix products and basis ambiguity"}
+[0.0, "o", "$ python -m verimath explain -- '\\begin{pmatrix}2&1\\\\4&3\\end{pmatrix}' '\\begin{pmatrix}1&2\\\\3&4\\end{pmatrix}*\\begin{pmatrix}0&1\\\\1&0\\end{pmatrix}'\r\n"]
+[0.062, "o", "[equivalent] same matrix dimensions and exact entries\r\n\r\n"]
+[0.718, "o", "$ python -m verimath explain --answer-type matrix -- '\\begin{pmatrix}2&1\\\\4&3\\end{pmatrix}' '\\begin{pmatrix}0&1\\\\1&0\\end{pmatrix}*\\begin{pmatrix}1&2\\\\3&4\\end{pmatrix}'\r\n"]
+[0.765, "o", "[not_equivalent] matrix dimensions or entries differ\r\n\r\n"]
+[1.406, "o", "$ python -m verimath explain -- '\\begin{pmatrix}2&1\\\\4&3\\end{pmatrix}' '\\begin{pmatrix}0&1\\\\1&0\\end{pmatrix}*\\begin{pmatrix}1&2\\\\3&4\\end{pmatrix}'\r\n"]
+[1.468, "o", "[inconclusive] declare matrix entrywise equality to reject a different matrix\r\n\r\n"]

@@ -1,0 +1,68 @@
+{"id":"root-input","expected":"4","actual":"The square root of the number \\boxed{4}.","expected_decision":"review","extraction":"completion"}
+{"id":"bare-root-input","expected":"4","actual":"Take the square root \\(\\boxed{4}\\).","expected_decision":"review","extraction":"completion"}
+{"id":"sine-input","expected":"2","actual":"The sine of the angle \\boxed{2}.","expected_decision":"review","extraction":"completion"}
+{"id":"reciprocal-input","expected":"4","actual":"The reciprocal of \\boxed{4}.","expected_decision":"review","extraction":"completion"}
+{"id":"abs-input","expected":"-7","actual":"The absolute value of the real number \\boxed{-7}.","expected_decision":"review","extraction":"completion"}
+{"id":"product-input","expected":"3","actual":"Multiply 2 by \\(\\boxed{3}\\).","expected_decision":"review","extraction":"completion"}
+{"id":"sum-input","expected":"4","actual":"The sum of 2.5 and the number \\boxed{4}.","expected_decision":"review","extraction":"completion"}
+{"id":"log-input","expected":"2","actual":"The logarithm of the number \\boxed{2}.","expected_decision":"review","extraction":"completion"}
+{"id":"subscript-input","expected":"3","actual":"\\log_{2} \\(\\boxed{3}\\)","expected_decision":"review","extraction":"completion"}
+{"id":"split-log-base","expected":"3","actual":"\\(\\log_{2}\\) \\(\\boxed{3}\\)","expected_decision":"review","extraction":"completion"}
+{"id":"base-in-words","expected":"3","actual":"The logarithm base 2 of \\boxed{3}.","expected_decision":"review","extraction":"completion"}
+{"id":"number-after-command","expected":"4","actual":"\\sqrt \\(\\boxed{4}\\)","expected_decision":"review","extraction":"completion"}
+{"id":"operator-with-newline","expected":"9","actual":"Take the square root of the number\n\\[\\boxed{9}\\]","expected_decision":"review","extraction":"completion"}
+{"id":"boxed-quotient-input","expected":"3","actual":"The quotient of 12 and the number \\boxed{3}.","expected_decision":"review","extraction":"completion"}
+{"id":"sqrt-amount","expected":"4","actual":"The square root of the quantity \\(\\boxed{4}\\).","expected_decision":"review","extraction":"completion"}
+{"id":"set-complement","expected":"{1}","actual":"The complement of the set \\boxed{\\{1\\}}.","expected_decision":"review","extraction":"completion","answer_type":"set"}
+{"id":"set-negation","expected":"{1}","actual":"The union is not the set \\boxed{\\{1\\}}.","expected_decision":"review","extraction":"completion","answer_type":"set"}
+{"id":"finite-set-negation","expected":"{1}","actual":"The union is not the finite set \\boxed{\\{1\\}}.","expected_decision":"review","extraction":"completion","answer_type":"set"}
+{"id":"set-intersection","expected":"{1}","actual":"The intersection of the sets A and \\(\\boxed{\\{1\\}}\\).","expected_decision":"review","extraction":"completion","answer_type":"set"}
+{"id":"decimal-set-difference","expected":"{1}","actual":"The difference between {1.5} and the set \\boxed{\\{1\\}}.","expected_decision":"review","extraction":"completion","answer_type":"set"}
+{"id":"root-result","expected":"4","actual":"The square root of 16 is \\boxed{4}.","expected_decision":"equivalent","extraction":"completion"}
+{"id":"root-equals","expected":"4","actual":"The square root of 16 equals \\(\\boxed{4}\\).","expected_decision":"equivalent","extraction":"completion"}
+{"id":"reciprocal-result","expected":"1/4","actual":"The reciprocal of 4 is \\boxed{1/4}.","expected_decision":"equivalent","extraction":"completion"}
+{"id":"sine-result","expected":"0","actual":"The sine of zero is \\boxed{0}.","expected_decision":"equivalent","extraction":"completion"}
+{"id":"sum-result","expected":"5","actual":"The sum of 2 and 3 equals \\boxed{5}.","expected_decision":"equivalent","extraction":"completion"}
+{"id":"product-result","expected":"6","actual":"The product is \\boxed{6}.","expected_decision":"equivalent","extraction":"completion"}
+{"id":"already-calculated","expected":"4","actual":"I took the square root of 16.\n\\[\\boxed{4}\\]","expected_decision":"equivalent","extraction":"completion"}
+{"id":"unrelated-word","expected":"3","actual":"The catalogue number is \\boxed{3}.","expected_decision":"equivalent","extraction":"completion"}
+{"id":"standalone-fraction","expected":"1/2","actual":"Final answer: \\boxed{2/4}.","expected_decision":"equivalent","extraction":"completion"}
+{"id":"log-result","expected":"3","actual":"The logarithm of 8 to base 2 is \\boxed{3}.","expected_decision":"equivalent","extraction":"completion"}
+{"id":"unrelated-decimal","expected":"2.5","actual":"The difference equals \\boxed{2.5}.","expected_decision":"equivalent","extraction":"completion"}
+{"id":"named-set-result","expected":"{1}","actual":"The intersection of A and B is the set \\boxed{\\{1\\}}.","expected_decision":"equivalent","extraction":"completion","answer_type":"set"}
+{"id":"wrong-set-result","expected":"{2}","actual":"The intersection of A and B is the set \\boxed{\\{1\\}}.","expected_decision":"not_equivalent","extraction":"completion","answer_type":"set"}
+{"id":"wrong-root-result","expected":"5","actual":"The square root of 16 is \\boxed{4}.","expected_decision":"not_equivalent","extraction":"completion"}
+{"id":"wrong-sum","expected":"6","actual":"The sum of 2 and 3 is \\boxed{5}.","expected_decision":"not_equivalent","extraction":"completion"}
+{"id":"sum-increase","expected":"200","actual":"The sum of the squares increases by \\boxed{200}.","expected_decision":"equivalent","extraction":"completion"}
+{"id":"simplifies-to","expected":"0","actual":"The product simplifies to \\(\\boxed{0}\\).","expected_decision":"equivalent","extraction":"completion"}
+{"id":"total-sum-amount","expected":"198","actual":"The arrangement results in a total sum of \\boxed{198}.","expected_decision":"equivalent","extraction":"completion"}
+{"id":"difference-amount","expected":"50","actual":"There are more berries by a difference of \\boxed{50}.","expected_decision":"equivalent","extraction":"completion"}
+{"id":"common-difference","expected":"20","actual":"The four sequences have a common difference of \\boxed{20}.","expected_decision":"equivalent","extraction":"completion"}
+{"id":"reciprocal-label","expected":"120","actual":"The time is the reciprocal: \\(\\boxed{120}\\).","expected_decision":"equivalent","extraction":"completion"}
+{"id":"claimed-maximum","expected":"2","actual":"The maximum is achieved with a ratio of \\boxed{2}.","expected_decision":"equivalent","extraction":"completion"}
+{"id":"qualified-amount","expected":"198","actual":"It did not result in a total sum of \\boxed{198}.","expected_decision":"review","extraction":"completion"}
+{"id":"divisor-described","expected":"3","actual":"Divide 18 by a difference of \\boxed{3}.","expected_decision":"review","extraction":"completion"}
+{"id":"multiply-described","expected":"3","actual":"Multiply 2 with a ratio of \\boxed{3}.","expected_decision":"review","extraction":"completion"}
+{"id":"square-of-blank","expected":"649","actual":"N is the square of \\(\\boxed{649}\\).","expected_decision":"review","extraction":"completion"}
+{"id":"display-period","expected":"3","actual":"\\[\\boxed{3}. \\]","extraction":"completion","expected_decision":"equivalent"}
+{"id":"display-dollars-period","expected":"3","actual":"$$\n\\boxed{3}.\n$$","extraction":"completion","expected_decision":"equivalent"}
+{"id":"inline-period","expected":"3","actual":"Final answer: \\(\\boxed{3}.\\)","extraction":"completion","expected_decision":"equivalent"}
+{"id":"inline-dollar-period","expected":"3","actual":"Final answer: $\\boxed{4}.$","extraction":"completion","expected_decision":"not_equivalent"}
+{"id":"period-after-rational","expected":"3","actual":"\\[\\boxed{\\frac{6}{2}}.\\]","extraction":"completion","expected_decision":"equivalent"}
+{"id":"period-after-wrong-sign","expected":"3","actual":"\\[\\boxed{-3}.\\]","extraction":"completion","expected_decision":"not_equivalent"}
+{"id":"period-extra-digit","expected":"3","actual":"\\[\\boxed{3}.14\\]","extraction":"completion","expected_decision":"review"}
+{"id":"period-ellipsis","expected":"3","actual":"\\[\\boxed{3}...\\]","extraction":"completion","expected_decision":"review"}
+{"id":"period-in-product","expected":"3","actual":"\\[2\\times\\boxed{3}.\\]","extraction":"completion","expected_decision":"review"}
+{"id":"period-in-sum","expected":"3","actual":"\\[1+\\boxed{3}.\\]","extraction":"completion","expected_decision":"review"}
+{"id":"period-with-unmatched-open","expected":"3","actual":"\\(\\boxed{3}.\\]","extraction":"completion","expected_decision":"review"}
+{"id":"period-with-mismatched-dollars","expected":"3","actual":"$$\\boxed{3}.$","extraction":"completion","expected_decision":"review"}
+{"id":"period-without-open","expected":"3","actual":"\\boxed{3}.\\]","extraction":"completion","expected_decision":"review"}
+{"id":"period-with-text","expected":"3","actual":"\\[\\boxed{3}. For example.\\]","extraction":"completion","expected_decision":"review"}
+{"id":"period-then-untyped-unit","expected":"3","actual":"\\[\\boxed{3}.\\] cm","extraction":"completion","expected_decision":"review"}
+{"id":"period-conflict","expected":"3","actual":"Final answer: 4.\n\\[\\boxed{3}.\\]","extraction":"completion","expected_decision":"review"}
+{"id":"period-multiple-boxes","expected":"3","actual":"\\[\\boxed{4}+\\boxed{3}.\\]","extraction":"completion","expected_decision":"review"}
+{"id":"period-with-two-stops","expected":"3","actual":"\\[\\boxed{3}.\\].","extraction":"completion","expected_decision":"review"}
+{"id":"rounding-qualification","expected":"7/27","actual":"Rounding to the nearest hundredth.\nFinal answer: \\[\\boxed{0.26}.\\]","extraction":"completion","expected_decision":"review"}
+{"id":"caller-tolerance","expected":"7/27","actual":"Rounding to the nearest hundredth.\nFinal answer: \\[\\boxed{0.26}.\\]","extraction":"completion","expected_decision":"equivalent","abs_tol":"0.005"}
+{"id":"intermediate-integral","expected":"0","actual":"The value of the integral is\n\\[\\boxed{\\frac{1}{2017}}.\\]","extraction":"completion","expected_decision":"review"}
+{"id":"worked-example-only","expected":"3","actual":"Here is an intermediate value.\n\\[\\boxed{3}.\\]","extraction":"completion","expected_decision":"review"}

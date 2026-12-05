@@ -1,5 +1,7 @@
 # VeriMath for Node.js
 
+![VeriMath](https://raw.githubusercontent.com/hsreika/VeriMath/064c1aa88431ff47ac4a3c8897404c00d346fe49/brand/rendered/micro-64.png)
+
 Grade a mathematical answer from JavaScript or TypeScript. The package includes a WebAssembly build of the Rust engine and works with Node.js 22 or later.
 
 ```sh

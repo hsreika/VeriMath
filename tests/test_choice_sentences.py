@@ -1,8 +1,32 @@
 """A choice declaration following a calculation, and conflicting declarations in prose."""
 import pytest
+from hypothesis import given, settings, strategies as st
 
 from verimath import Verifier
 from verimath.trl import make_reward
+
+
+@settings(max_examples=36, deadline=None)
+@given(key=st.sampled_from("ABCD"), selected=st.sampled_from("ABCD"),
+       n=st.integers(-100, 100), q=st.integers(1, 20))
+def test_boxed_selection_after_a_quantity(key, selected, n, q):
+    grade = Verifier(completion=True, choices="ABCD")
+    name = rf"Thus, the value of \(t\) is \(\frac{{{n}}}{{{q}}}\), which corresponds to option "
+    box = rf"\(\boxed{{{selected}}}\)."
+    reference = grade.prepare(key)
+    assert reference.verify(name + box).equivalent is (key == selected)
+    assert reference.verify(name + box + " if t is positive.").equivalent is None
+    assert reference.verify("Answer: B\n" + name + box).equivalent is None
+    assert Verifier(choices="ABCD").verify(key, name + box).equivalent is None
+
+
+def test_boxed_selection_offsets_and_limits():
+    text = r"The sum is \(2π\), which corresponds to option \(\boxed{Z}\)."
+    result = Verifier(choices="ABCD", completion=True).verify("A", text)
+    assert (result.side, result.offset) == ("actual", text.encode().index(b"Z"))
+    limited = Verifier(choices="ABCD", completion=True, input_bytes=96)
+    too_long, good = limited.verify_batch([("A", " " * 100 + text), ("B", "B")])
+    assert too_long.status == "resource_limit_exceeded" and good.equivalent is True
 
 
 def test_choose_after_a_calculation_on_the_same_line():
@@ -96,3 +120,39 @@ def test_choice_records_cannot_override_a_prior_answer_or_a_directive():
                   "21 minutes approximately", "For example, 2 × 4 is 8."]:
         assert grader.verify("B", prior + "\nThe correct choice is B.").equivalent is True
     assert grader.verify("B", "<think>Answer A</think>\nAnswer B").equivalent is True
+
+
+@settings(max_examples=32, derandomize=True, deadline=None)
+@given(st.sampled_from("ABCD"), st.sampled_from("ABCD"),
+       st.sampled_from(("statement", "conclusion", "proposition")))
+def test_boxed_statement_preserves_selection_and_conflict(key, selected, noun):
+    grade = Verifier(choices="ABCD", completion=True)
+    reference = grade.prepare(key)
+    box = rf"Thus, the correct {noun} is \boxed{{{selected}}}."
+    assert reference.verify("We obtain 4.\n" + box).equivalent is (key == selected)
+    assert reference.verify("For example:\nWe obtain 4.\n" + box).equivalent is None
+    prior = rf"π checked. THE CORRECT {noun.upper()} IS \(\text{{{selected}}}\). The proof follows."
+    final = "Final answer: " + key
+    decision = reference.verify(prior + "\n" + final)
+    assert decision.equivalent is (True if selected == key else None)
+    if selected != key:
+        assert decision.side == "actual" and decision.offset == len((prior + "\n").encode())
+
+
+@settings(max_examples=48, derandomize=True, deadline=None)
+@given(st.permutations("ABCDE"), st.sampled_from("ABCDE"), st.sampled_from("ABCDE"), st.booleans())
+def test_complete_option_review_requires_exactly_one_matching_judgment(order, selected, key, affirmative):
+    grader = Verifier(completion=True, choices="ABCDE")
+    reference = grader.prepare(key)
+    rows = [f"Option {ch} is {'correct' if (ch == selected) == affirmative else 'incorrect'}." for ch in order]
+    adjective = "correct" if affirmative else "incorrect"
+    answer = rf"Thus, the {adjective} calculation is \(\boxed{{{selected}}}\)."
+    text = "\n".join([*rows, answer])
+    assert reference.verify(text).equivalent is (key == selected)
+    for i in range(len(rows)):
+        shortened = rows[:i] + rows[i+1:]
+        assert reference.verify("\n".join([*shortened, answer])).equivalent is None
+        reversed_judgment = f"Option {order[i]} is {'false' if (order[i] == selected) == affirmative else 'true'}."
+        assert reference.verify("\n".join([*shortened, reversed_judgment, answer])).equivalent is None
+    limited = Verifier(completion=True, choices="ABCDE", input_bytes=32).verify(key, text)
+    assert (limited.status, limited.side) == ("resource_limit_exceeded", "actual")

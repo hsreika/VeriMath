@@ -1,7 +1,51 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 · release candidate
 
+The frozen evaluation decides 225,973 of 456,559 OpenR1 responses (49.49%). The candidate retains the three-way API, adds exact domain-specific comparisons and improves extraction of complete conclusions. [Full release evaluation](benchmarks/release-020.md) · [Migration guide](docs/migration-020.md) · [Mathematical coverage](docs/mathematics.md)
+
+- Verify bounded exact matrix arithmetic, explicit rational system keys, named affine and polynomial identities, exponential values and physically marked measurements. [Matrices](benchmarks/matrices.md) · [Named systems](benchmarks/named-systems.md) · [Factorization](benchmarks/named-polynomials.md) · [Exponentials](benchmarks/exponential-values.md) · [Units](benchmarks/measured-quantities.md)
+- Check labelled statements, computed choices, reviewed options, named sets and punctuated displayed conclusions. Ambiguous or competing conclusions continue to require review. [Choice selection](benchmarks/computed-choices.md) · [Option reviews](benchmarks/option-reviews.md) · [Named sets](benchmarks/set-conclusions.md) · [Display punctuation](benchmarks/display-period.md)
+- Introduce the official visual identity, searchable themed documentation, a local verification workspace and a browser/Node engine version accessor.
+
+
+- Compare exact percentages when both operands give their scale and continue to review bare numbers and qualified results. [Development replay and benchmark](benchmarks/marked-percentages.md)
+- Compare affine Cartesian equations with independent checks against tangent and parallel lines derived from OpenR1 questions. [Validation and benchmark](benchmarks/cartesian-lines.md)
+- Compare standalone yes/no answers and truth values within their respective families. [Source-question checks and performance](benchmarks/binary-answers.md)
+- Compare standalone named polynomial rules with exact rational coefficients. [Scope, benchmark and development replay](benchmarks/polynomial-definitions.md)
+- Compare explicitly listed finite sets in automatic grading, preserving review for ambiguous singleton braces and partial answers. [Independent checks and benchmark](benchmarks/listed-sets.md)
+
+- Recognize an explicit boxed option after a reported calculation in multiple-choice completions. [Development replay and benchmark](benchmarks/choice-conclusions.md) · [v0.2.0 release milestone](benchmarks/v0.2.0.md)
+
+- Grade complete finite sets of ordered coordinate solutions with the question-supplied `tuple_set` rule. [Examples, focused measurements and terminal recording](benchmarks/tuple-sets.md)
+
+- Compare explicitly marked degree and radian measures without a question-specific rubric. A missing angle unit or a box used as the operand of a complement or supplement goes to review. [Examples, development replay and timings](benchmarks/marked-angles.md)
+
+- The functions milestone adds 742 OpenR1 decisions and moves one correct fill-in to review. Seven of 24 newly rejected boxes solved their source question. [Coverage, independent audit and reproduction](benchmarks/functions-milestone.md)
+
+- Compare periodic solution sets with an explicitly declared integer index, including unions with different periods. [Semantics, benchmark and recorded examples](benchmarks/periodic.md)
+
+- Grade real principal inverse angles, including exact comparisons outside the special-angle table. [Examples, limits and benchmark](benchmarks/inverse-trig.md)
+
+- Completion grading sends recognized mathematical operands and rejected set answers to review when their values are boxed. [Measured examples and recording](benchmarks/boxed-operands.md)
+
+- Compare unions, intersections and differences of finite sets, and filter a finite domain by an exact real predicate. A set used as a boxed operand or explicitly rejected in the final sentence goes to review. [Examples and evidence](benchmarks/finite-set-operations.md)
+
+- Verify natural logarithms of positive rational values and logarithms with an explicit rational base. Ambiguous bases and unsupported identities go to review. [Scope and focused benchmark](benchmarks/logarithms.md)
+
+- Verify complex scalar answers using exact real and imaginary parts, conjugation, moduli and supported principal roots. [Examples and small development replay](benchmarks/complex-numbers.md)
+- Compare exact multivariable polynomials using the question’s declared variables. Variable denominators and conditional answers go to review. [Examples, focused benchmark and recording](benchmarks/multivariate.md)
+- The full algebra milestone decides 223,539 of 456,559 OpenR1 responses. The independent set comparison confirms all 427 decisions added since the preceding milestone. [Replay, source-question audit and timings](benchmarks/algebra-milestone.md)
+- Accept explicit domain restrictions on rational functions, including `x/(x-3), x!=1`. Domain qualifiers attached to a final box can now trigger review. [Grading examples and focused replay](benchmarks/rational-functions.md#writing-domain-restrictions)
+- Grade rational functions in one real variable under an explicit question rubric. Cancellation preserves every excluded input. [Worked examples, benchmark and recording](benchmarks/rational-functions.md)
+- Compare exact quadratic irrational endpoints in real predicates and intervals, including affine absolute values. [Independent checks and recording](benchmarks/quadratic-boundaries.md)
+- Grade real quadratic equations and inequalities with rational coefficients and rational solution boundaries, including repeated roots and quadratics without real roots. [Examples and measured scope](benchmarks/quadratic-relations.md)
+- Grade signed real cube roots and grouped rational powers with reduced denominators 2, 3 or 4. [Examples and measured scope](benchmarks/radicals.md#signed-cube-roots-and-rational-powers)
+- Grade principal real fourth roots and square roots of a rational multiple of one square root. [Example and focused benchmark](benchmarks/radicals.md#principal-fourth-roots)
+- Grade complete records of named scalar values in any field order. Declare the expected fields in Rust, Python, JavaScript, the CLI or the development playground. Each field may carry its own boxed value in an explicitly named final answer. [Examples and focused benchmark](benchmarks/assignments.md)
+- Declare a single Greek letter as the real variable in a question. Unicode and TeX operands share the declaration and report counterexamples in that variable. [Development examples and checks](benchmarks/greek-variables.md)
+- Grade exact sine, cosine and tangent at 15-degree intervals on the v0.2 development branch. A boxed argument following a plain function name now goes to review. [Examples and measured scope](benchmarks/trig.md)
+- Accept a braced fractional coefficient before a square root on the same line. [Development replay and exact checks](benchmarks/radicals.md#fractional-coefficients-on-square-roots)
 - Grade speeds in a declared length per time unit, including exact conversions between metres per second and kilometres per hour. [Example](docs/python.md#grade-a-speed) · [Reviewed model responses](benchmarks/metric-speeds.md)
 
 ## v0.1.1 · 4 December 2026

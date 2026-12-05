@@ -1,0 +1,34 @@
+{"id":"length","expected":"1 meter","actual":"100 centimeters","expected_decision":"equivalent"}
+{"id":"teX-length","expected":"1 \\mathrm{m}","actual":"100 \\text{cm}","expected_decision":"equivalent"}
+{"id":"mass","expected":"1 kilogram","actual":"1000 grams","expected_decision":"equivalent"}
+{"id":"time","expected":"1 hour","actual":"3600 seconds","expected_decision":"equivalent"}
+{"id":"area","expected":"1 square meter","actual":"10000 \\mathrm{cm}^{2}","expected_decision":"equivalent"}
+{"id":"volume","expected":"1 cubic meter","actual":"1000000 cubic centimeters","expected_decision":"equivalent"}
+{"id":"speed","expected":"36 kilometers per hour","actual":"10 meters per second","expected_decision":"equivalent"}
+{"id":"slash","expected":"36 kilometers/hour","actual":"10 \\mathrm{m/s}","expected_decision":"equivalent"}
+{"id":"exact","expected":"1/3 meters","actual":"\\frac{100}{3} centimeters","expected_decision":"equivalent"}
+{"id":"spans","expected":"1 meter","actual":"\\(100\\) \\(\\mathrm{cm}\\)","expected_decision":"equivalent"}
+{"id":"different","expected":"1 meter","actual":"2 meters","expected_decision":"review"}
+{"id":"wrong-dimension","expected":"1 meter","actual":"1 second","expected_decision":"review"}
+{"id":"zero","expected":"0 meters","actual":"0 seconds","expected_decision":"review"}
+{"id":"bare","expected":"1 meter","actual":"1","expected_decision":"review"}
+{"id":"bare-key","expected":"1","actual":"1 meter","expected_decision":"review"}
+{"id":"grouped-sum","expected":"5 meters","actual":"(2+3) meters","expected_decision":"equivalent"}
+{"id":"ungrouped-sum","expected":"5 meters","actual":"2+3 meters","expected_decision":"review"}
+{"id":"parameter","expected":"1 meter","actual":"1m","expected_decision":"review"}
+{"id":"plain-abbreviation","expected":"1 meter","actual":"100 cm","expected_decision":"review"}
+{"id":"partial-rate","expected":"1 meter per second","actual":"1 meter per s","expected_decision":"review"}
+{"id":"unit-expression","expected":"1 meter","actual":"x meters","expected_decision":"review"}
+{"id":"spelling","expected":"1 meter","actual":"1meters","expected_decision":"review"}
+{"id":"double","expected":"1 meter","actual":"100 centimeters meters","expected_decision":"review"}
+{"id":"no-rounding","expected":"1 meter","actual":"99.99 centimeters","expected_decision":"review"}
+{"id":"labelled-answer","expected":"12 meters","actual":"Final answer: \\(\\boxed{1200}\\) centimeters.","expected_decision":"equivalent","extraction":"completion"}
+{"id":"geometry","expected":"5 centimeters","actual":"The length of the arc is \\(\\boxed{5}\\) centimeters.","expected_decision":"equivalent","extraction":"completion"}
+{"id":"mismatched-intro","expected":"5 centimeters","actual":"The area is \\(\\boxed{5}\\) centimeters.","expected_decision":"review","extraction":"completion"}
+{"id":"condition","expected":"5 meters","actual":"If the gate opens.\nFinal answer: \\(\\boxed{5}\\) meters.","expected_decision":"review","extraction":"completion"}
+{"id":"competing","expected":"5 meters","actual":"Final answer: 7.\nFinal answer: \\(\\boxed{5}\\) meters.","expected_decision":"review","extraction":"completion"}
+{"id":"negated","expected":"5 meters","actual":"Do not submit \\(\\boxed{5}\\) meters.","expected_decision":"review","extraction":"completion"}
+{"id":"different-label","expected":"5 meters","actual":"The length of the example is \\(\\boxed{5}\\) meters.","expected_decision":"review","extraction":"completion"}
+{"id":"parameter-label","expected":"5 meters","actual":"Final answer: \\(\\boxed{5m}\\).","expected_decision":"review","extraction":"completion"}
+{"id":"declared-different","expected":"1 meter","actual":"2 meters","expected_decision":"not_equivalent","unit":"m"}
+{"id":"declared-abbreviation","expected":"1 meter","actual":"100 cm","expected_decision":"equivalent","unit":"m"}
