@@ -30,3 +30,29 @@
 {"id":"named-intersection","expected":"\\{1,2\\}","actual":"Thus, the intersection of $M$ and $N$ is $\\boxed{\\{0,1\\}}$.","expected_decision":"not_equivalent","extraction":"completion"}
 {"id":"qualified-operands","expected":"\\{1,2\\}","actual":"The union of sets \\(A\\) and maybe \\(B\\) is \\(\\boxed{\\{1,2\\}}\\).","expected_decision":"review","extraction":"completion"}
 {"id":"named-competitor","expected":"\\{1,2\\}","actual":"The union of sets \\(A\\) and \\(B\\) is \\(\\{3,4\\}\\).\nThe final answer is \\(\\boxed{\\{1,2\\}}\\).","expected_decision":"review","extraction":"completion"}
+{"id":"infix-union","expected":"\\{1,2\\}","actual":"Thus, the union \\(A \\cup B\\) is \\(\\boxed{\\{2,1\\}}\\).","expected_decision":"equivalent","extraction":"completion"}
+{"id":"infix-intersection","expected":"\\{1,2\\}","actual":"The intersection \\(A \\cap B\\) is \\(\\boxed{\\{2,1\\}}\\).","expected_decision":"equivalent","extraction":"completion"}
+{"id":"infix-unequal","expected":"\\{1,2\\}","actual":"The intersection $A∩B$ is $\\boxed{\\{0,1\\}}$.","expected_decision":"not_equivalent","extraction":"completion"}
+{"id":"infix-difference","expected":"\\{1,2\\}","actual":"The difference $A ∖ B$ is:\n\\[\\boxed{\\{1,2\\}}\\]","expected_decision":"equivalent","extraction":"completion"}
+{"id":"infix-result","expected":"\\{1,2\\}","actual":"The result of \\(B \\setminus A\\) is \\(\\boxed{\\{2,1\\}}\\).","expected_decision":"equivalent","extraction":"completion"}
+{"id":"infix-conflicting-op","expected":"\\{1,2\\}","actual":"The union \\(A \\cap B\\) is \\(\\boxed{\\{2,1\\}}\\).","expected_decision":"review","extraction":"completion"}
+{"id":"infix-command-boundary","expected":"\\{1,2\\}","actual":"The union \\(A\\cupB\\) is \\(\\boxed{\\{2,1\\}}\\).","expected_decision":"review","extraction":"completion"}
+{"id":"infix-three-sets","expected":"\\{1,2\\}","actual":"The intersection \\(A \\cap B \\cap C\\) is \\(\\boxed{\\{2,1\\}}\\).","expected_decision":"review","extraction":"completion"}
+{"id":"infix-incomplete","expected":"\\{1,2\\}","actual":"The union $A ∪$ is \\(\\boxed{\\{2,1\\}}\\).","expected_decision":"review","extraction":"completion"}
+{"id":"infix-operand-only","expected":"\\{1,2\\}","actual":"An operand of \\(A \\cap B\\) is \\(\\boxed{\\{2,1\\}}\\).","expected_decision":"review","extraction":"completion"}
+{"id":"infix-partial","expected":"\\{1,2\\}","actual":"First find one part.\nThe sets are finite.\nThe intersection \\(A \\cap B\\) is \\(\\boxed{\\{2,1\\}}\\).","expected_decision":"review","extraction":"completion"}
+{"id":"infix-hypothesis","expected":"\\{1,2\\}","actual":"Suppose both sets are empty.\nThe sets are finite.\nThe intersection \\(A \\cap B\\) is \\(\\boxed{\\{2,1\\}}\\).","expected_decision":"review","extraction":"completion"}
+{"id":"infix-competing","expected":"\\{1,2\\}","actual":"The union $A∪B$ is $\\{3,4\\}$.\nThe intersection \\(A \\cap B\\) is \\(\\boxed{\\{2,1\\}}\\).","expected_decision":"review","extraction":"completion"}
+{"id":"infix-competing-sentence","expected":"\\{1,2\\}","actual":"A calculation follows. The intersection $A∩B$ is $\\{3,4\\}$.\nFinal answer: \\(\\boxed{\\{2,1\\}}\\).","expected_decision":"review","extraction":"completion"}
+{"id":"infix-competing-equation","expected":"\\{1,2\\}","actual":"\\(A \\cap B = \\{3,4\\}\\).\nThe sets are finite.\nThe intersection \\(A \\cap B\\) is \\(\\boxed{\\{2,1\\}}\\).","expected_decision":"review","extraction":"completion"}
+{"id":"infix-singleton","expected":"\\{1,2\\}","actual":"The intersection \\(A \\cap B\\) is \\(\\boxed{\\{1\\}}\\).","expected_decision":"review","extraction":"completion"}
+{"id":"infix-conditional","expected":"\\{1,2\\}","actual":"Only when $C$ is empty, the intersection $A∩B$ is \\(\\boxed{\\{2,1\\}}\\).","expected_decision":"review","extraction":"completion"}
+{"id":"infix-corroboration","expected":"\\{1,2\\}","actual":"The intersection \\(M \\cap N\\) is \\(\\{2,1,1\\}\\).\nFinal answer: \\(\\boxed{\\{1,2\\}}\\).","expected_decision":"equivalent","extraction":"completion"}
+{"id":"infix-incompatible-symbols","expected":"\\{1,2\\}","actual":"We seek \\(A \\cup B\\).\nThe intersection \\(A \\cap B\\) is \\(\\boxed{\\{1,2\\}}\\).","expected_decision":"review","extraction":"completion"}
+{"id":"infix-incompatible-names","expected":"\\{1,2\\}","actual":"We seek \\(A \\cap C\\).\nThe intersection \\(A \\cap B\\) is \\(\\boxed{\\{1,2\\}}\\).","expected_decision":"review","extraction":"completion"}
+{"id":"infix-reversed-difference","expected":"\\{1,2\\}","actual":"We seek \\(B \\setminus A\\).\nThe difference \\(A \\setminus B\\) is \\(\\boxed{\\{1,2\\}}\\).","expected_decision":"review","extraction":"completion"}
+{"id":"infix-reversed-intersection","expected":"\\{1,2\\}","actual":"We seek \\(B \\cap A\\).\nThe intersection \\(A \\cap B\\) is \\(\\boxed{\\{1,2\\}}\\).","expected_decision":"equivalent","extraction":"completion"}
+{"id":"infix-prose-conflict","expected":"\\{1,2\\}","actual":"We seek the union.\nThe intersection \\(A \\cap B\\) is \\(\\boxed{\\{1,2\\}}\\).","expected_decision":"review","extraction":"completion"}
+{"id":"infix-contraction","expected":"\\{1,2\\}","actual":"Don't submit this result.\nThe sets are finite.\nThe union \\(A \\cup B\\) is \\(\\boxed{\\{1,2\\}}\\).","expected_decision":"review","extraction":"completion"}
+{"id":"infix-prior-unknown","expected":"\\{1,2\\}","actual":"The intersection \\(A \\cap B\\) is the set of possible points.\nFinal answer: \\(\\boxed{\\{1,2\\}}\\).","expected_decision":"review","extraction":"completion"}
+{"id":"infix-prior-fractional-part","expected":"\\{1,2\\}","actual":"The intersection \\(A \\cap B\\) is \\(\\left\\{1\\right\\}\\).\nFinal answer: \\(\\boxed{\\{1,2\\}}\\).","expected_decision":"review","extraction":"completion"}

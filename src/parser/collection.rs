@@ -43,7 +43,24 @@ impl SetOp {
 }
 
 impl Parser<'_, '_, '_> {
-    pub(super) fn listed_set(&mut self) -> Result<Value, Fault> {
+    // Keep optional prose validation off the general scalar parser's stack.
+    #[inline(never)]
+    pub(super) fn automatic_listed_set(
+        &mut self,
+        text: &str,
+        mode: crate::Extraction,
+    ) -> Result<Value, Fault> {
+        let set = self.listed_set()?;
+        if mode != crate::Extraction::Strict
+            && let Some(previous) =
+                crate::extraction::check_listed_set(self.input, text, self.domain)?
+        {
+            self.check_repeated_set(previous, &set)?;
+        }
+        Ok(set)
+    }
+
+    fn listed_set(&mut self) -> Result<Value, Fault> {
         let at = self.offset();
         let mut remaining = MAX_ENTRIES;
         let set = self.set_atom(0, &mut remaining)?;
@@ -54,6 +71,46 @@ impl Parser<'_, '_, '_> {
             );
         }
         Ok(Value::Set(set))
+    }
+
+    fn check_repeated_set(&mut self, previous: &str, set: &Value) -> Result<(), Fault> {
+        let at = previous.as_ptr() as usize - self.input.as_ptr() as usize;
+        let agrees = if previous.eq_ignore_ascii_case("empty") {
+            matches!(set, Value::Set(entries) if entries.is_empty())
+        } else if super::listed_set_text(previous) {
+            let earlier = super::lex(
+                previous,
+                at,
+                None,
+                AnswerType::Set,
+                self.domain,
+                self.budget,
+            )?;
+            if self.tokens.len() + earlier.len() - 2 > self.budget.limits.tokens {
+                return Err(Fault::limit("syntax token limit exceeded by the repeated set").at(at));
+            }
+            let mut prior_parser = Parser {
+                input: self.input,
+                domain: self.domain,
+                tokens: earlier,
+                cursor: 0,
+                variable_in_scope: false,
+                budget: self.budget,
+            };
+            let prior = prior_parser.listed_set()?;
+            prior_parser.budget.charge(previous.len() as u64)?;
+            &prior == set
+        } else {
+            false
+        };
+        if !agrees {
+            return Err(Fault::new(
+                crate::Status::Inconclusive,
+                "earlier set result disagrees or needs review",
+            )
+            .at(at));
+        }
+        Ok(())
     }
 
     pub(super) fn collection(&mut self, answer_type: AnswerType) -> Result<Value, Fault> {

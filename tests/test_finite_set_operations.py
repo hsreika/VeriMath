@@ -70,3 +70,16 @@ def test_limits_free_variables_and_diagnostics():
     assert grade.verify("{1}", expr).offset == len("{1} ∪ {2} ".encode())
     assert Verifier().verify("{1}", "{1} ∩ {1}").equivalent is None
     assert Verifier(answer_type="tuple").verify("(1,2)", "(2,1)").equivalent is False
+
+
+def test_repeated_operation_result_keeps_combined_budget_and_source_offsets():
+    text = "π is positive.\n" + r"The union \(A \cup B\) is \(\{1,2\}\)." + "\n" + r"Final answer: \boxed{\{2,1\}}"
+    key = r"\{2,1\}"
+    limited = Verifier(completion=True, tokens=9).prepare(key).verify(text)
+    assert (limited.status, limited.side, limited.offset) == (
+        "resource_limit_exceeded", "actual", text.encode().index(br"\{1,2\}"))
+    assert Verifier(completion=True, tokens=10).verify(key, text).equivalent is True
+    bad = text.replace(r"\{1,2\}", r"\{0,2\}")
+    result = Verifier(completion=True).verify(key, bad)
+    assert (result.status, result.side, result.offset) == (
+        "inconclusive", "actual", bad.encode().index(br"\{0,2\}"))

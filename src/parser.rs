@@ -1570,6 +1570,21 @@ pub(crate) enum Operand {
     Candidate(Extraction),
 }
 
+fn listed_set_text(s: &str) -> bool {
+    // Ordinary ASCII scalar expressions never contain a leading set marker.
+    if s.as_bytes()
+        .first()
+        .is_some_and(|c| c.is_ascii() && !c.is_ascii_whitespace() && *c != b'\\')
+    {
+        return false;
+    }
+    matches!(s, "∅" | r"\emptyset" | r"\varnothing")
+        || s.strip_prefix(r"\left")
+            .unwrap_or(s)
+            .trim_start()
+            .starts_with(r"\{")
+}
+
 pub(crate) fn parse(
     input: &str,
     operand: Operand,
@@ -1698,12 +1713,7 @@ pub(crate) fn parse(
         }
         return signature.parse(input, budget);
     }
-    let listed_set = matches!(domain, Domain::Math(_, AnswerType::Auto))
-        && (matches!(s, "∅" | r"\emptyset" | r"\varnothing")
-            || s.strip_prefix(r"\left")
-                .unwrap_or(s)
-                .trim_start()
-                .starts_with(r"\{"));
+    let listed_set = matches!(domain, Domain::Math(_, AnswerType::Auto)) && listed_set_text(s);
     let syntax = if listed_set {
         AnswerType::Set
     } else {
@@ -1846,11 +1856,7 @@ pub(crate) fn parse(
         });
     }
     let value = if listed_set {
-        let set = parser.listed_set()?;
-        if mode != Extraction::Strict {
-            crate::extraction::check_listed_set(input, s, domain)?;
-        }
-        set
+        parser.automatic_listed_set(s, mode)?
     } else if matches!(domain, Domain::TupleSet) {
         parser.tuple_set()?
     } else if let Domain::Periodic(target) = domain {

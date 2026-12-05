@@ -14,7 +14,7 @@ from openr1_full import question_id
 from verimath import _native
 
 
-def compare_development(directory, previous_python, review_path, output, audit):
+def compare_development(directory, previous_python, review_path, output, audit, *, audit_withdrawal=None):
     revision, paths, dev = partitions(directory)
     previous = json.loads(subprocess.check_output(
         [previous_python, HERE / "choice_conclusions.py", directory, "--worker"], timeout=600))
@@ -36,10 +36,13 @@ def compare_development(directory, previous_python, review_path, output, audit):
     with review_path.open(encoding="utf-8") as review:
         for line in review:
             e = json.loads(line)
-            if e["before"] in DECISIONS or e["after"] not in DECISIONS:
-                raise ValueError("previous decision changed")
+            check = audit
+            if e["before"] in DECISIONS:
+                if e["after"] in DECISIONS or audit_withdrawal is None:
+                    raise ValueError("previous decision changed")
+                check = audit_withdrawal
             try:
-                audit(e)
+                check(e)
             except (ValueError, TypeError) as error:
                 raise ValueError(f"review {e['shard']}/{e['question_sha256']}/{e['generation']}") from error
             checked[e["after"]] += 1

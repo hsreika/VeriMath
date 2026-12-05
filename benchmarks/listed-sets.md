@@ -6,6 +6,8 @@ A single expression inside braces can denote a fractional part. Automatic gradin
 
 In a completion, the submitted set can stand alone, occupy its own boxed display or follow an explicit complete-answer or set-result declaration. “The union of sets A and B is” reports a result. “One subset is” and “take the complement of” can introduce only part of the answer and trigger review. A competing visible record or qualified declaration can also trigger review. [Extraction contract](../docs/semantics.md)
 
+The development branch also recognizes a named infix operation in the conclusion and checks a separately stated concrete result against the final set. [Syntax, changed verdicts and independent source checks](set-conclusions.md)
+
 ## Development results
 
 The previous build graded 218,313 of 440,433 responses. The new build graded **218,556**. All 243 new verdicts were matches across 176 distinct normalized prompts. No previously definitive verdict changed. Another 754 abstentions changed diagnostic status and still require review. The evaluation used every original development generation and filtered shard 18 by the existing normalized prompt hashes. [Transitions, binary hashes and input revision](listed-sets-development.json)
