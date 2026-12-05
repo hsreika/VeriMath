@@ -1,7 +1,7 @@
 {
-  "documentation": "0.1.1",
-  "registry": "0.1.1",
-  "browser": "0.1.1",
-  "module_sha256": "0d802b2b6b5de70667113196fe061560c40aec22fc42205ca5116d23e143cf4a",
-  "checker_sha256": "d6606725c30b6971739c35eb147300bcc662d6935f99ed2c5fe3a40fc902d677"
+  "documentation": "0.2.0",
+  "registry": "0.2.0",
+  "browser": "0.2.0",
+  "module_sha256": "2ffcb13bd41a68773d29bcc07f4082cd28252def4d3045a0f67022adfa7a8e7d",
+  "checker_sha256": "d8655fe7880d87abdb8b75ccb88984873d3895ceed7d33d00ffa430db09a681b"
 }

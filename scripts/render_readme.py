@@ -76,15 +76,8 @@ def chart(colors, rows):
         value = milliseconds.quantize(Decimal("0.001"), rounding=ROUND_HALF_UP)
         ink = colors.accent if key == "verimath" else colors.ink
         fill = colors.accent if key == "verimath" else colors.secondary
-        label_y = y + 6
-        if key == "verimath":
-            label_y = y - 2
-            bars.append(f'    <text x="16" y="{y + 17}" fill="{ink}" font-size="16">release candidate</text>')
-            label_description = f"{label} release candidate"
-        else:
-            label_description = label
-        descriptions.append(f"{label_description} {value} milliseconds")
-        bars.append(f'''    <text x="16" y="{label_y}" fill="{ink}" font-size="19">{label}</text>
+        descriptions.append(f"{label} {value} milliseconds")
+        bars.append(f'''    <text x="16" y="{y + 6}" fill="{ink}" font-size="19">{label}</text>
     <rect x="{start}" y="{y - 6}" width="{width:.6f}" height="12" fill="{fill}"/>
     <text x="{start + width + 8:.3f}" y="{y + 6}" fill="{ink}" font-size="20" stroke="{colors.paper}" stroke-width="4" paint-order="stroke">{value}</text>''')
     guides = []

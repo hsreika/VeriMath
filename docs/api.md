@@ -1,6 +1,6 @@
 # Stable public API
 
-The v0.2.0 candidate preserves the v0.1.x three-way API. Available rubrics and engine capabilities depend on the installed version. The exact result of a comparison has three meanings across languages.
+VeriMath v0.2.0 preserves the v0.1.x three-way API. Available rubrics and engine capabilities depend on the installed version. The exact result of a comparison has three meanings across languages.
 
 | Meaning | Rust | Python | JavaScript | Single-pair CLI |
 | --- | --- | --- | --- | --- |
@@ -29,6 +29,6 @@ Rust and Python expose configurable input, depth, token, coefficient, polynomial
 
 ### Migration
 
-Both npm releases of `verimath-node` are deprecated. If your project uses that name, replace the dependency and imports with `verimath`. [Node.js quick start](node.md)
+npm lists the former `verimath-node` package as unpublished. If your project uses that name, replace the dependency and imports with `verimath`. [Node.js quick start](node.md)
 
 Math-Verify callers can migrate where their application has the original answer text. [Math-Verify migration](compat.md)

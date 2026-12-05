@@ -77,7 +77,7 @@ console.log(result.counterexample);
 // { variable: "t", value: "2/3", in_expected: false, in_actual: true }
 ~~~
 
-The point is an exact rational string. Here the submission includes the endpoint and the answer key excludes it. The result carries the usual verdict fields. `counterexample` is `null` when the engine has no solution-set point to report, including for equal answers, scalar mismatches and ungraded inputs. In the v0.2.0 candidate, a difference confined to irrational boundary points also has no rational counterexample. [Field checks and timing](../benchmarks/membership-witness.md#javascript-and-the-browser-checker)
+The point is an exact rational string. Here the submission includes the endpoint and the answer key excludes it. The result carries the usual verdict fields. `counterexample` is `null` when the engine has no solution-set point to report, including for equal answers, scalar mismatches and ungraded inputs. In v0.2.0, a difference confined to irrational boundary points also has no rational counterexample. [Field checks and timing](../benchmarks/membership-witness.md#javascript-and-the-browser-checker)
 
 ### Build from source
 

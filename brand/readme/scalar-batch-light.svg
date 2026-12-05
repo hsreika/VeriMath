@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 278" role="img" aria-labelledby="title desc">
   <title id="title">Median time for 128 warm scalar comparisons</title>
-  <desc id="desc">VeriMath v0.2.0 release candidate 0.292 milliseconds, SymPy adapter 25.707 milliseconds, MathHook 83.136 milliseconds, Math-Verify 87.965 milliseconds. Bar lengths use a linear scale from 0 to 100 milliseconds.</desc>
+  <desc id="desc">VeriMath v0.2.0 0.292 milliseconds, SymPy adapter 25.707 milliseconds, MathHook 83.136 milliseconds, Math-Verify 87.965 milliseconds. Bar lengths use a linear scale from 0 to 100 milliseconds.</desc>
   <rect width="540" height="278" fill="#FAF8FC"/>
   <g font-family="system-ui,Segoe UI,sans-serif">
     <text x="16" y="36" fill="#171523" font-family="Georgia,serif" font-size="25">Warm scalar comparisons</text>
@@ -10,8 +10,7 @@
     <path d="M320 80V238" stroke="#C4BCD2" stroke-dasharray="2 4"/>
     <path d="M391 80V238" stroke="#C4BCD2" stroke-dasharray="2 4"/>
     <path d="M462 80V238" stroke="#C4BCD2" stroke-dasharray="2 4"/>
-    <text x="16" y="116" fill="#6740B3" font-size="16">release candidate</text>
-    <text x="16" y="97" fill="#6740B3" font-size="19">VeriMath v0.2.0</text>
+    <text x="16" y="105" fill="#6740B3" font-size="19">VeriMath v0.2.0</text>
     <rect x="178" y="93" width="0.827860" height="12" fill="#6740B3"/>
     <text x="186.828" y="105" fill="#6740B3" font-size="20" stroke="#FAF8FC" stroke-width="4" paint-order="stroke">0.292</text>
     <text x="16" y="145" fill="#171523" font-size="19">SymPy adapter</text>
