@@ -23,7 +23,7 @@ Supply one UTF-8 JSON object per line. The file is optional. With no file, or wi
 | `expected` | Required answer key. Supply a string, or an array of 1–64 strings if any one key is acceptable. Each key uses the rubric's reference parser. |
 | `actual` | Required string. Use JSON escapes for line breaks inside a model completion. |
 | `id` | Optional string or integer from −2⁶³ through 2⁶⁴−1. Missing or null IDs are omitted from the output. |
-| `assignments` | In the v0.2.0 candidate, a comma-separated list of required scalar fields such as `"width,height"`. Use `--assignments width,height`. Keys can also supply a [unique rational linear system](../benchmarks/named-systems.md). |
+| `assignments` | In v0.2.0, a comma-separated list of required scalar fields such as `"width,height"`. Use `--assignments width,height`. Keys can also supply a [unique rational linear system](../benchmarks/named-systems.md). |
 | `extraction` | Optional string. Selects `strict`, `completion`, `final_line` or `gsm8k` for this row. The command defaults to strict. |
 | `completion` | Optional boolean. Selects completion or strict mode. Supply only one extraction option per row. |
 | `variable` | One lowercase ASCII letter for a real variable. The default math domain uses `x`. The v0.2 development branch also accepts a declared Greek character such as `θ`. |

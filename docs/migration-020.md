@@ -1,6 +1,6 @@
 # Migrate from v0.1.1 to v0.2.0
 
-The frozen candidate keeps the canonical package name `verimath` and the three-way result across Python, Rust, JavaScript and the CLI. Existing v0.1.1 installations remain reproducible with their pinned versions. Registry installation commands resolve to the currently published release.
+VeriMath v0.2.0 keeps the canonical package name `verimath` and the three-way result across Python, Rust, JavaScript and the CLI. Existing v0.1.1 installations remain reproducible with their pinned versions. Registry installation commands resolve to the currently published release.
 
 ## Before changing rewards
 

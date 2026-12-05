@@ -328,9 +328,9 @@ True
 
 ## Declaring the problem's variable
 
-For several named scalar values in the v0.2.0 candidate, use `Verifier(assignments="width,height")`. For example, `verify("width=3,height=4", "height=4,width=3")` on that verifier accepts, while an omitted width requires review. [Named assignment examples](../benchmarks/assignments.md)
+For several named scalar values in v0.2.0, use `Verifier(assignments="width,height")`. For example, `verify("width=3,height=4", "height=4,width=3")` on that verifier accepts, while an omitted width requires review. [Named assignment examples](../benchmarks/assignments.md)
 
-In the v0.2.0 candidate, `Verifier(variable="θ").verify("2θ", r"\theta+\theta").equivalent` returns `True`. Use the Unicode letter in the configuration and either notation in the answer. [Development examples](../benchmarks/greek-variables.md)
+In v0.2.0, `Verifier(variable="θ").verify("2θ", r"\theta+\theta").equivalent` returns `True`. Use the Unicode letter in the configuration and either notation in the answer. [Development examples](../benchmarks/greek-variables.md)
 
 Pass a single lowercase letter with `Verifier(variable="t")`. Both inputs and all cached references share that declaration. The command-line equivalent is `verimath --variable t "t <= 1" "t in (0,1]"`. A TRL callback for the same problem uses `make_reward(variable="t")`.
 
@@ -387,7 +387,7 @@ False
 
 Use `python -m verimath --answer-type set "{1,2}" "{2,1}"` for a single pair. Use `"answer_type":"tuple"` in a JSON Lines record for a coordinate question. Each tuple or finite set accepts up to 64 numeric entries. [Full grammar](semantics.md#declaring-the-answer-type) · [Model-answer evaluation](../benchmarks/answer-types.md)
 
-In the v0.2.0 candidate, the same set rubric also accepts unions, intersections, differences and finite filters. For example, `solutions.verify("{2}", "{x in {-1,2} | -1<x<=2}").equivalent` returns `True`. [Set expressions and limits](../benchmarks/finite-set-operations.md)
+In v0.2.0, the same set rubric also accepts unions, intersections, differences and finite filters. For example, `solutions.verify("{2}", "{x in {-1,2} | -1<x<=2}").equivalent` returns `True`. [Set expressions and limits](../benchmarks/finite-set-operations.md)
 
 For whole numbers followed by fractions, see [mixed numbers](#grading-mixed-numbers) and [mixed quantities](#mixed-numbers-with-units-or-a-tolerance).
 
@@ -544,7 +544,7 @@ False
 
 Rationalized results can be reused as rational coefficients in polynomials. A square root that depends on a variable, such as `sqrt(x^2)`, requires a different domain analysis and remains ungraded. [Supported arithmetic and limits](semantics.md#exact-square-root-constants)
 
-In the v0.2.0 candidate, the same verifier grades signed real cube roots and grouped fraction exponents. Check `equivalent` to distinguish a different value from a question that needs review. [Real-root rules](semantics.md#real-cube-roots-and-rational-powers-on-the-v02-development-branch)
+In v0.2.0, the same verifier grades signed real cube roots and grouped fraction exponents. Check `equivalent` to distinguish a different value from a question that needs review. [Real-root rules](semantics.md#real-cube-roots-and-rational-powers-on-the-v02-development-branch)
 
 ~~~python
 from verimath import Verifier

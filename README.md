@@ -60,14 +60,14 @@ For worked solutions, the verifier extracts a final answer and flags conflicting
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="brand/readme/scalar-batch-dark.svg">
-    <img src="brand/readme/scalar-batch-light.svg" alt="Median milliseconds per 128 warm scalar comparisons on one Windows host. VeriMath v0.2.0 release candidate 0.292, SymPy adapter 25.707, MathHook 83.136, Math-Verify 87.965." width="680">
+    <img src="brand/readme/scalar-batch-light.svg" alt="Median milliseconds per 128 warm scalar comparisons on one Windows host. VeriMath v0.2.0 took 0.292 ms, SymPy adapter 25.707, MathHook 83.136, Math-Verify 87.965." width="680">
   </picture>
 </p>
 
-Each engine compared the same 16 fraction and polynomial pairs eight times per batch. Bars show the median of nine runs. All four engines agreed on those pairs. Their broader grading contracts differ. On a separate sample of 516 complete model responses, the v0.2.0 release candidate decided four more responses per pass than v0.1.1, with 4.4% lower throughput. [Method and versions](benchmarks/release-020.md#competitor-comparison) · [Raw batch timings](benchmarks/v020-comparison.json) · [Response timings](benchmarks/v020-workloads.json)
+Each engine compared the same 16 fraction and polynomial pairs eight times per batch. Bars show the median of nine runs. All four engines agreed on those pairs. Their broader grading contracts differ. On a separate sample of 516 complete model responses, v0.2.0 decided four more responses per pass than v0.1.1, with 4.4% lower throughput. [Method and versions](benchmarks/release-020.md#competitor-comparison) · [Raw batch timings](benchmarks/v020-comparison.json) · [Response timings](benchmarks/v020-workloads.json)
 
 ## Research and integrations
 
-The frozen v0.2.0 candidate decided **225,973 of 456,559 OpenR1 generations (49.49%)**, up from **48.74%** in v0.1.1. Coverage counts matches and proven differences. A stored key can still be wrong. Use VeriMath with Hugging Face Datasets, Polars, TRL, veRL, lm-eval or Inspect AI. [OpenR1 evaluation](benchmarks/release-020.md) · [Integration guides](docs/integrations.md)
+VeriMath v0.2.0 decided **225,973 of 456,559 OpenR1 generations (49.49%)**, up from **48.74%** in v0.1.1. Coverage counts matches and proven differences. A stored key can still be wrong. Use VeriMath with Hugging Face Datasets, Polars, TRL, veRL, lm-eval or Inspect AI. [OpenR1 evaluation](benchmarks/release-020.md) · [Integration guides](docs/integrations.md)
 
 [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Changelog](CHANGELOG.md) · [Citation](https://github.com/hsreika/VeriMath/blob/main/CITATION.cff) · [License](LICENSE)

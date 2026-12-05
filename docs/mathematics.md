@@ -1,6 +1,6 @@
 # Supported mathematics
 
-The table describes the frozen v0.2.0 candidate. Use the question’s declared answer type when notation alone cannot determine its meaning. Unsupported inputs, conflicting conclusions and exhausted budgets produce structured review verdicts.
+The table describes VeriMath v0.2.0. Use the question’s declared answer type when notation alone cannot determine its meaning. Unsupported inputs, conflicting conclusions and exhausted budgets produce structured review verdicts.
 
 | Domain | Supported comparison | Boundary and evidence |
 | --- | --- | --- |

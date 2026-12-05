@@ -1,8 +1,8 @@
 # Changelog
 
-## 0.2.0 · release candidate
+## [0.2.0](https://github.com/hsreika/VeriMath/releases/tag/v0.2.0) · 2026-12-05
 
-The frozen evaluation decides 225,973 of 456,559 OpenR1 responses (49.49%). The candidate retains the three-way API, adds exact domain-specific comparisons and improves extraction of complete conclusions. [Full release evaluation](benchmarks/release-020.md) · [Migration guide](docs/migration-020.md) · [Mathematical coverage](docs/mathematics.md)
+The frozen evaluation decides 225,973 of 456,559 OpenR1 responses (49.49%). This release retains the three-way API, adds exact domain-specific comparisons and improves extraction of complete conclusions. [Full release evaluation](benchmarks/release-020.md) · [Migration guide](docs/migration-020.md) · [Mathematical coverage](docs/mathematics.md)
 
 - Verify bounded exact matrix arithmetic, explicit rational system keys, named affine and polynomial identities, exponential values and physically marked measurements. [Matrices](benchmarks/matrices.md) · [Named systems](benchmarks/named-systems.md) · [Factorization](benchmarks/named-polynomials.md) · [Exponentials](benchmarks/exponential-values.md) · [Units](benchmarks/measured-quantities.md)
 - Check labelled statements, computed choices, reviewed options, named sets and punctuated displayed conclusions. Ambiguous or competing conclusions continue to require review. [Choice selection](benchmarks/computed-choices.md) · [Option reviews](benchmarks/option-reviews.md) · [Named sets](benchmarks/set-conclusions.md) · [Display punctuation](benchmarks/display-period.md)
