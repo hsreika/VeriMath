@@ -8,6 +8,7 @@ mod domain_intro;
 mod listed_set;
 mod marked_quantity;
 mod operand;
+mod option_review;
 pub(crate) use listed_set::check_listed_set;
 pub(crate) use marked_quantity::{check_measurement, check_percentage};
 mod tuple_set;
@@ -789,7 +790,8 @@ fn boxed_completion<'a>(
     let result_selection = !choice_heading
         && inline.is_none()
         && (choices::result_then_selection(prior, line, domain)
-            || choices::boxed_statement(prior, line, answer, domain));
+            || choices::boxed_statement(prior, line, answer, domain)
+            || option_review::confirms(prior, line, answer, domain));
     if approximate_history.is_none()
         && !choice_heading
         && markdown_declaration(line.trim()).is_some_and(|payload| !payload.is_empty())

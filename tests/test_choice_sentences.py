@@ -137,3 +137,21 @@ def test_boxed_statement_preserves_selection_and_conflict(key, selected, noun):
     assert decision.equivalent is (True if selected == key else None)
     if selected != key:
         assert decision.side == "actual" and decision.offset == len((prior + "\n").encode())
+
+
+@settings(max_examples=48, derandomize=True, deadline=None)
+@given(st.permutations("ABCDE"), st.sampled_from("ABCDE"), st.sampled_from("ABCDE"))
+def test_complete_option_review_requires_exactly_one_matching_judgment(order, selected, key):
+    grader = Verifier(completion=True, choices="ABCDE")
+    reference = grader.prepare(key)
+    rows = [f"Option {ch} is {'correct' if ch == selected else 'incorrect'}." for ch in order]
+    answer = rf"Thus, the correct calculation is \(\boxed{{{selected}}}\)."
+    text = "\n".join([*rows, answer])
+    assert reference.verify(text).equivalent is (key == selected)
+    for i in range(len(rows)):
+        shortened = rows[:i] + rows[i+1:]
+        assert reference.verify("\n".join([*shortened, answer])).equivalent is None
+        reversed_judgment = f"Option {order[i]} is {'false' if order[i] == selected else 'true'}."
+        assert reference.verify("\n".join([*shortened, reversed_judgment, answer])).equivalent is None
+    limited = Verifier(completion=True, choices="ABCDE", input_bytes=32).verify(key, text)
+    assert (limited.status, limited.side) == ("resource_limit_exceeded", "actual")

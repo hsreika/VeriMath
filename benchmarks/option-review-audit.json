@@ -1,0 +1,13 @@
+{
+  "revision": "e4e141ec9dea9f8326f4d347be56105859b2bd68",
+  "native_sha256": "2408096fc92672650e45231de6f6a3d66487e3ead3368096391214819450c5d2",
+  "partition": "development",
+  "distinct_prompts": 16,
+  "checks": {
+    "changed_generations": 18,
+    "judgments_checked": 72,
+    "polarity_mutations": 72,
+    "omitted_judgments": 72
+  },
+  "changes_sha256": "565fcd7d1d43179b221395a22e66b6f879bc087706b0bc8e1501c8783e1acd36"
+}

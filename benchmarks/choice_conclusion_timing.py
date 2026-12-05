@@ -25,13 +25,17 @@ def examples(framing="mapping"):
                 text = f"The calculation gives {value}.\nThus, the correct {noun} is " + rf"\(\boxed{{{submitted}}}\)."
             if framing == "computed":
                 text = rf"We obtain \(({a})^2+5={value}\). The correct answer is \(\boxed{{{submitted}}}\)."
+            if framing == "review":
+                judgments = [f"Option {letter} is {'correct' if candidate == value else 'incorrect'}."
+                             for letter, candidate in zip("ABCD", values, strict=True)]
+                text = "\n".join([*judgments, rf"Thus, the correct calculation is \(\boxed{{{submitted}}}\)."])
             rows.append((key, text, value == answer))
     return rows
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--framing", choices=["mapping", "statement", "computed"], default="mapping")
+    parser.add_argument("--framing", choices=["mapping", "statement", "computed", "review"], default="mapping")
     parser.add_argument("--worker", choices=["verimath", "math-verify"])
     parser.add_argument("--previous-python", type=Path)
     parser.add_argument("--output", type=Path)

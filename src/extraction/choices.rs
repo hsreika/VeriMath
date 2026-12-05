@@ -63,7 +63,7 @@ fn written_label(field: &str) -> Option<u8> {
 // Inspect the final field only when the history contains an explicit
 // labelled assertion. Other calculations keep the usual single history pass.
 pub(super) fn conflicting_statement(line: &str, final_field: &str) -> bool {
-    let Some(field) = statement(line) else {
+    let Some(field) = super::option_review::selection(line) else {
         return false;
     };
     let sentence = super::sentence_starts(field)

@@ -142,6 +142,8 @@ On the development branch, `{x in {-2,-1,0,1,2} | x^2=4}` and `{-2,2}` produce t
 
 On the development branch, a declared choice may also follow a calculation with an explicit selection clause, such as `The sum is 4, which corresponds to option \\boxed{B}.` The choice alphabet comes from the question. [Extraction limits and examples](../benchmarks/choice-conclusions.md)
 
+A complete option review can also support a final selection. The response must judge every supplied label exactly once and box the one it calls correct. A missing judgment, two affirmative judgments or disagreement with the final box sends the response to review. A choice verdict compares the submitted label to the supplied key. [Examples and source-question checks](../benchmarks/option-reviews.md)
+
 On the development branch, automatic grading also recognizes a finite set written with displayed TeX braces and at least two listed constants. Entries may repeat. For example, `\{1,2\}` equals `\{2,1,2\}`, and `\{\}` equals `∅`. A singleton such as `\{1/2\}` still needs an explicit set rubric because braces around a single value can mean its fractional part. [Completion forms, limits and evidence](../benchmarks/listed-sets.md)
 
 ### Finite sets of ordered solutions
