@@ -1,0 +1,17 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none" role="img" aria-labelledby="vm-micro-title vm-micro-desc" stroke-linecap="round" stroke-linejoin="round">
+  <title id="vm-micro-title">VeriMath — micro icon</title>
+  <desc id="vm-micro-desc">Two crossed ribbons open into rounded parallel tails in a square canvas.</desc>
+  <defs>
+    <linearGradient id="vm-micro-rear" gradientUnits="userSpaceOnUse" x1="63" y1="0" x2="94" y2="0">
+      <stop stop-color="#8956E0" offset="0" />
+      <stop stop-color="#3B94E8" offset="1" />
+    </linearGradient>
+    <linearGradient id="vm-micro-front" gradientUnits="userSpaceOnUse" x1="63" y1="0" x2="93" y2="0">
+      <stop stop-color="#429AEA" offset="0" />
+      <stop stop-color="#8251E2" offset="1" />
+    </linearGradient>
+  </defs>
+  <path stroke-width="16" id="vm-micro-ribbon-rear" d="M 24 32 H 34 C 50.722 32 58.5 80 76 80 H 104" stroke="url(#vm-micro-rear)" />
+  <path stroke-width="16" id="vm-micro-ribbon-front" d="M 24 96 H 34 C 51.111 96 57.333 48 76 48 H 104" stroke="url(#vm-micro-front)" />
+</svg>

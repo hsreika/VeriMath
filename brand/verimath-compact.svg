@@ -1,0 +1,21 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none" role="img" aria-labelledby="vm-compact-title vm-compact-desc" stroke-linecap="round" stroke-linejoin="round">
+  <title id="vm-compact-title">VeriMath — compact icon</title>
+  <desc id="vm-compact-desc">Two crossed ribbons open into rounded parallel tails in a square canvas.</desc>
+  <defs>
+    <linearGradient id="vm-compact-rear" gradientUnits="userSpaceOnUse" x1="22" y1="35" x2="106" y2="77">
+      <stop stop-color="#A77BEF" offset="0" />
+      <stop stop-color="#7549D6" offset="0.43" />
+      <stop stop-color="#596DE1" offset="0.68" />
+      <stop stop-color="#379CE5" offset="1" />
+    </linearGradient>
+    <linearGradient id="vm-compact-front" gradientUnits="userSpaceOnUse" x1="22" y1="93" x2="106" y2="51">
+      <stop stop-color="#4DBFEA" offset="0" />
+      <stop stop-color="#428AE8" offset="0.4" />
+      <stop stop-color="#9C88EC" offset="0.68" />
+      <stop stop-color="#7948DF" offset="1" />
+    </linearGradient>
+  </defs>
+  <path stroke-width="17" id="vm-compact-ribbon-rear" d="M 22 35 H 34 C 51.12 35 59.083 77 77 77 H 106" stroke="url(#vm-compact-rear)" />
+  <path stroke-width="17" id="vm-compact-ribbon-front" d="M 22 93 H 34 C 51.519 93 57.889 51 77 51 H 106" stroke="url(#vm-compact-front)" />
+</svg>
