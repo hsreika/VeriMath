@@ -12,6 +12,8 @@ The release branch builds with final package coordinates so the checked files ca
 python scripts/stage_release.py --branch release/v0.2.0 --version 0.2.0 --sha COMMIT --verify-run VERIFY_RUN --node-run NODE_RUN --out release-assets
 ~~~
 
+On Windows, set the target-specific Cargo rustflags to `-C link-arg=/Brepro` and `SOURCE_DATE_EPOCH` to the release commit time. CI relinks the regular Windows stable-ABI wheel and compares its bytes before staging. This check covers one operating system and toolchain.
+
 The manifest binds each file to its GitHub artifact ID, workflow run, byte length and SHA-256. The sites preview uses these same engine sources. The production build rejects a mismatch between release, registry and browser pins.
 
 ## After approval

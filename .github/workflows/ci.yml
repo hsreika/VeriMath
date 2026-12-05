@@ -32,6 +32,10 @@ jobs:
       - name: Use the source commit time for distribution archives
         shell: bash
         run: echo "SOURCE_DATE_EPOCH=$(git show -s --format=%ct HEAD)" >> "$GITHUB_ENV"
+      - name: Make Windows release links reproducible
+        if: runner.os == 'Windows'
+        shell: bash
+        run: echo "CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS=-C link-arg=/Brepro" >> "$GITHUB_ENV"
       - if: matrix.os == 'ubuntu-latest' && matrix.python == '3.13'
         run: python scripts/check_release.py
       - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc
@@ -73,6 +77,13 @@ jobs:
       - run: python -m pip install "maturin==1.16.0" --group test
       - if: matrix.floor_image == '' || matrix.python == '3.13'
         run: maturin build -i python --release --locked --out dist
+      - name: Rebuild the Windows stable-ABI wheel and compare every byte
+        if: runner.os == 'Windows' && matrix.python == '3.10'
+        shell: bash
+        run: |
+          cargo clean --release -p verimath-python
+          maturin build -i python --release --locked --out "$RUNNER_TEMP/rebuilt-wheel"
+          python -c 'from pathlib import Path; import os; a, = Path("dist").glob("*.whl"); b = Path(os.environ["RUNNER_TEMP"]) / "rebuilt-wheel" / a.name; assert a.read_bytes() == b.read_bytes(), "Windows wheel rebuild differed"'
       - name: Build a manylinux2014 wheel on its native architecture
         if: matrix.floor_image && matrix.python != '3.13'
         run: |

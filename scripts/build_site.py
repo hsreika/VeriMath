@@ -117,7 +117,7 @@ def frame(title, path, body, versions, description):
 </head><body data-base="{base}"><a class="skip" href="#main">Skip to content</a>
 <header class="top">{brand(base)}<button class="mobile-nav" type="button" aria-expanded="false" aria-controls="primary-nav">Menu</button>
 <nav id="primary-nav" aria-label="Primary">{nav}</nav>
-<div class="search"><input type="search" id="search" aria-controls="hits" aria-label="Search documentation" placeholder="Search docs"><span id="search-status" class="sr-only" role="status"></span><ul id="hits" aria-label="Search results" hidden></ul></div>
+<div class="search"><input type="search" id="search" aria-controls="hits" aria-label="Search documentation" placeholder="Search"><span id="search-status" class="sr-only" role="status"></span><ul id="hits" aria-label="Search results" hidden></ul></div>
 <button class="theme" type="button" aria-label="Toggle color theme">Theme</button></header>
 <main id="main" tabindex="-1">{body}</main><footer>{brand(base)}<span class="versions">Docs {versions['documentation']} · Registry {versions['registry']} · Playground {versions['browser']}</span>
 <a href="{base}docs/community.html">Community</a><a href="{base}llms.txt">Machine-readable docs</a></footer>
