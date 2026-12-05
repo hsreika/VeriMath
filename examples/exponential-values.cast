@@ -1,0 +1,7 @@
+{"version": 2, "width": 100, "height": 16, "timestamp": 1796439912, "title": "Exact integer exponentials and an undeclared base"}
+[0.0, "o", "$ python -m verimath explain -- '\\exp(-2)' '1/\\exp(2)'\r\n"]
+[0.108, "o", "[equivalent] equal exact exponential values\r\n\r\n"]
+[0.608, "o", "$ python -m verimath explain -- '\u2147^2' '\\exp(3)'\r\n"]
+[0.714, "o", "[not_equivalent] exact exponential values differ\r\n\r\n"]
+[1.214, "o", "$ python -m verimath explain -- 'e^2' 'exp(2)'\r\n"]
+[1.324, "o", "[inconclusive] the value of the base e is unspecified\r\n\r\n"]

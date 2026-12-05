@@ -193,6 +193,8 @@ impl Default for Config {
 enum Value {
     Scalar(Poly),
     NamedAffine(char, Poly),
+    PowerBase(Poly),
+    Exponential(Box<rational_function::RationalFunction>),
     Percentage(tolerance::Magnitude),
     Measurement(Unit, tolerance::Magnitude),
     Binary(parser::binary::Family, bool),
@@ -609,6 +611,33 @@ fn compare(a: &Value, b: &Value, domain: &Domain, budget: &mut Budget) -> Verdic
         (Value::Binary(..), _) | (_, Value::Binary(..)) => Verdict::new(
             Status::Inconclusive,
             "expected two yes/no answers or two truth values",
+        ),
+        (Value::PowerBase(p), Value::PowerBase(q)) if p == q => Verdict::new(
+            Status::Equivalent,
+            "equal polynomial expressions for every value of the same base",
+        ),
+        (Value::PowerBase(_), _) | (_, Value::PowerBase(_)) => Verdict::new(
+            Status::Inconclusive,
+            "the value of the base e is unspecified",
+        ),
+        (Value::Exponential(p), Value::Exponential(q)) => {
+            if p.same_at_e(q) {
+                Verdict::new(Status::Equivalent, "equal exact exponential values")
+            } else {
+                Verdict::new(Status::NotEquivalent, "exact exponential values differ")
+            }
+        }
+        (Value::Exponential(_), Value::Scalar(p)) | (Value::Scalar(p), Value::Exponential(_))
+            if p.0.len() <= 1 =>
+        {
+            Verdict::new(
+                Status::NotEquivalent,
+                "the exponential value is not rational",
+            )
+        }
+        (Value::Exponential(_), _) | (_, Value::Exponential(_)) => Verdict::new(
+            Status::Inconclusive,
+            "comparison requires an exact supported exponential value",
         ),
         (Value::NamedAffine(a, p), Value::NamedAffine(b, q)) if a == b && p == q => Verdict::new(
             Status::Equivalent,
@@ -1226,14 +1255,17 @@ impl Prepared {
             Value::Quantity { magnitude, .. }
             | Value::Percentage(magnitude)
             | Value::Measurement(_, magnitude) => magnitude.size(),
-            Value::Scalar(p) | Value::NamedAffine(_, p) | Value::Definition(_, p) => p.0.len(),
+            Value::Scalar(p)
+            | Value::NamedAffine(_, p)
+            | Value::PowerBase(p)
+            | Value::Definition(_, p) => p.0.len(),
             Value::Log(p) => p.size(),
             Value::Angle(a) => a.size(),
             Value::Periodic(p) => p.size(),
             Value::Matrix(m) => m.size(),
             Value::Complex(z) => z.re.0.len() + z.im.0.len(),
             Value::Multivariate(p) => p.len(),
-            Value::Function(f) => f.size(),
+            Value::Function(f) | Value::Exponential(f) => f.size(),
             Value::Predicate(s) => s.size(),
             Value::Tuple(v) | Value::Assignments(v) => v.iter().map(|r| 1 + r.0.len()).sum(),
             Value::Set(v) => v.iter().map(|r| 1 + r.0.len()).sum(),

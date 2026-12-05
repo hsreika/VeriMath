@@ -31,5 +31,5 @@ def test_domain_evidence_stays_visible():
                   "For odd indices.", "Do not use the following result.", "Working modulo 5."]:
         answer = proof + "\nWe collected the terms.\n" + r"The simplified expression is \boxed{1+n}."
         assert g.verify("n+1", answer).equivalent is None
-    assert g.verify("e+1", "e+1").equivalent is None
+    assert g.verify("e+1", "exp(1)+1").equivalent is None
     assert g.verify("1/2", "n+1").equivalent is None

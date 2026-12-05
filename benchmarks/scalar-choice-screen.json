@@ -1,0 +1,17 @@
+{
+  "revision": "e4e141ec9dea9f8326f4d347be56105859b2bd68",
+  "partition": "development",
+  "native_sha256": "149ac887433e210008833e01bed707b29924f451801b68f5cff954fbe4005418",
+  "generations": 5484,
+  "distinct_prompts": 3390,
+  "label_comparison": {
+    "same label": 5471,
+    "different label": 13
+  },
+  "literal_option_or_choice_mentions": {
+    "no choice named": 5456,
+    "other or multiple labels named": 11,
+    "only selected label named": 17
+  },
+  "locators_sha256": "e37791114bd019496161f76e35bc23a3cf70b407faf09c9c0d90ce3a5b787136"
+}

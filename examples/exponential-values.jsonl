@@ -1,0 +1,32 @@
+{"id":"exp-one","expected":"exp(1)","actual":"\\exp(1)","expected_decision":"equivalent"}
+{"id":"zero","expected":"1","actual":"\\exp(0)","expected_decision":"equivalent"}
+{"id":"negative","expected":"\\exp(-2)","actual":"1/\\exp{2}","expected_decision":"equivalent"}
+{"id":"sized","expected":"exp(-3)","actual":"\\exp\\left(-3\\right)","expected_decision":"equivalent"}
+{"id":"euler","expected":"ⅇ^3","actual":"\\exp(3)","expected_decision":"equivalent"}
+{"id":"euler-zero","expected":"1","actual":"ⅇ^0","expected_decision":"equivalent"}
+{"id":"euler-coefficient","expected":"2*exp(1)","actual":"2ⅇ","expected_decision":"equivalent"}
+{"id":"distinct","expected":"exp(3)","actual":"ⅇ^2","expected_decision":"not_equivalent"}
+{"id":"rational-neighbor","expected":"exp(1)","actual":"2.71828","expected_decision":"not_equivalent"}
+{"id":"quotient","expected":"exp(1)+1","actual":"(exp(2)-1)/(exp(1)-1)","expected_decision":"equivalent"}
+{"id":"rational-reduction","expected":"1/2","actual":"exp(2)/(2*exp(2))","expected_decision":"equivalent"}
+{"id":"zero-denominator","expected":"1","actual":"exp(1)/(ⅇ-exp(1))","expected_decision":"review"}
+{"id":"indeterminate-power","expected":"1","actual":"(exp(1)-ⅇ)^0","expected_decision":"review"}
+{"id":"fractional-argument","expected":"exp(1)","actual":"exp(1/2)","expected_decision":"review"}
+{"id":"symbolic-argument","expected":"exp(1)","actual":"exp(x)","expected_decision":"review"}
+{"id":"outer-root","expected":"exp(1)","actual":"exp(2)^(1/2)","expected_decision":"review"}
+{"id":"mixed","expected":"exp(1)","actual":"exp(1)+π","expected_decision":"review"}
+{"id":"broken-group","expected":"exp(1)","actual":"\\exp(1","expected_decision":"review"}
+{"id":"free-identity","expected":"e^2","actual":"e*e","expected_decision":"equivalent"}
+{"id":"free-distinct","expected":"e^2","actual":"e^3","expected_decision":"review"}
+{"id":"free-vs-euler","expected":"e^2","actual":"exp(2)","expected_decision":"review"}
+{"id":"free-division","expected":"e+1","actual":"(e^2-1)/(e-1)","expected_decision":"review"}
+{"id":"free-zero-power","expected":"e-e+1","actual":"e^0","expected_decision":"review"}
+{"id":"bare-letter","expected":"exp(1)","actual":"e","expected_decision":"review"}
+{"id":"scientific-token","expected":"e-2","actual":"1e-2","expected_decision":"review"}
+{"id":"declared","expected":"e+1","actual":"e+2","expected_decision":"not_equivalent","variable":"e"}
+{"id":"ambient","expected":"exp(2)","actual":"ⅇ*ⅇ","expected_decision":"equivalent","variable":"t"}
+{"id":"unconditional","expected":"e^2","actual":"Final answer: \\boxed{e*e}.","expected_decision":"equivalent","extraction":"completion"}
+{"id":"competing","expected":"e^2","actual":"Final answer: 3.\nFinal answer: \\boxed{e^2}.","expected_decision":"review","extraction":"completion"}
+{"id":"conditional","expected":"e^2","actual":"If the limit exists, the limit is \\boxed{e^2}.","expected_decision":"review","extraction":"completion"}
+{"id":"intermediate","expected":"e^2","actual":"The second factor is \\boxed{e^2}.","expected_decision":"review","extraction":"completion"}
+{"id":"separate-limit","expected":"e^2","actual":"The limit is 7. Calculate \\(\\lim_{n\\to\\infty} a_n\\).\nThe limit is \\boxed{e^2}.","expected_decision":"review","extraction":"completion"}

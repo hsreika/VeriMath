@@ -2,6 +2,7 @@ mod affine;
 pub(crate) mod binary;
 mod collection;
 pub(crate) mod definition;
+mod exponential;
 mod logarithm;
 pub(crate) mod matrix;
 pub(crate) mod periodic;
@@ -47,6 +48,8 @@ enum Kind<'a> {
     InverseTrig(Function),
     Ln,
     Log,
+    Exp,
+    Euler,
     Subscript,
     Variable(char),
     Indeterminate(usize),
@@ -106,11 +109,23 @@ struct Token<'a> {
 }
 
 fn lex<'a>(
+    s: &'a str,
+    offset: usize,
+    variable: Option<char>,
+    answer_type: AnswerType,
+    domain: &Domain,
+    b: &mut Budget,
+) -> Result<Vec<Token<'a>>, Fault> {
+    lex_expression(s, offset, variable, answer_type, domain, false, b)
+}
+
+fn lex_expression<'a>(
     mut s: &'a str,
     mut offset: usize,
     variable: Option<char>,
     answer_type: AnswerType,
     domain: &Domain,
+    exponential: bool,
     b: &mut Budget,
 ) -> Result<Vec<Token<'a>>, Fault> {
     use Kind::*;
@@ -299,6 +314,7 @@ fn lex<'a>(
                             len = s.len() - tail.len();
                             And
                         }
+                        "exp" | r"\exp" if exponential => Exp,
                         "i" if complex => Imaginary,
                         r"\mathrm" if complex && s[len..].starts_with("{i}") => {
                             len += 3;
@@ -442,6 +458,7 @@ fn lex<'a>(
                             c if Some(c) == variable => Variable(c),
                             'ⅈ' if complex => Imaginary,
                             'π' => Pi,
+                            'ⅇ' if exponential => Euler,
                             '{' => LBrace,
                             '}' => RBrace,
                             '=' => Relation(Op::Eq),
@@ -1148,7 +1165,10 @@ impl<'a> Parser<'a, '_, '_> {
                         && self.follows_on_same_line())
             {
                 Arithmetic::Multiply
-            } else if matches!(self.peek(), Kind::Indeterminate(_) | Kind::Imaginary) {
+            } else if matches!(
+                self.peek(),
+                Kind::Indeterminate(_) | Kind::Imaginary | Kind::Euler
+            ) {
                 // Digits, an explicitly delimited fraction and adjacent named factors
                 // may precede a generator. A slash leaves the grouping ambiguous.
                 if saw_slash || !self.follows_on_same_line() {
@@ -1160,7 +1180,7 @@ impl<'a> Parser<'a, '_, '_> {
                 Arithmetic::Multiply
             } else if matches!(
                 self.peek(),
-                Kind::Trig(_) | Kind::InverseTrig(_) | Kind::Ln | Kind::Log
+                Kind::Trig(_) | Kind::InverseTrig(_) | Kind::Ln | Kind::Log | Kind::Exp
             ) {
                 // A function name starts a new factor, as in x cos(0).
                 if saw_slash || !self.follows_on_same_line() {
@@ -1266,6 +1286,11 @@ impl<'a> Parser<'a, '_, '_> {
         }
         let offset = self.offset();
         let mut base = match self.peek() {
+            Kind::Euler => {
+                self.cursor += 1;
+                self.exponential_base()?
+            }
+            Kind::Exp => self.integer_exponential(depth)?,
             Kind::Ln | Kind::Log => self.logarithm(depth)?,
             Kind::Trig(function) | Kind::InverseTrig(function) => {
                 self.trig_argument(function, depth)?
@@ -1647,6 +1672,21 @@ pub(crate) fn parse(
                 crate::extraction::check_affine_expression(input, s, domain, name)?;
             }
             return affine::parse(input, s, offset, name, budget);
+        }
+        Err(fault)
+            if fault.status == Status::UnsupportedExpression
+                && matches!(domain, Domain::Math(_, AnswerType::Auto))
+                && !listed_set
+                && suffix.found.is_none()
+                && let Some(at) = fault.offset.and_then(|p| p.checked_sub(offset))
+                && let Some(notation) = exponential::notation(s, at)
+                && (notation == exponential::Notation::Exp || variable == Some('x')) =>
+        {
+            let value = exponential::parse(input, s, offset, notation, budget)?;
+            if mode != Extraction::Strict && notation == exponential::Notation::NamedBase {
+                crate::extraction::check_exponential(input, s, domain)?;
+            }
+            return Ok(value);
         }
         Err(fault) => return Err(fault),
     };

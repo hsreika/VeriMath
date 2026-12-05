@@ -138,6 +138,20 @@ pub(crate) struct RationalFunction {
 }
 
 impl RationalFunction {
+    /// Euler's number is transcendental. Every nonzero rational polynomial
+    /// in the denominator or the retained exclusions is nonzero at e.
+    pub(crate) fn into_exponential(self: Box<Self>) -> crate::Value {
+        if self.numerator.0.len() <= 1 && self.denominator.0.len() == 1 {
+            crate::Value::Scalar(self.numerator)
+        } else {
+            crate::Value::Exponential(self)
+        }
+    }
+
+    pub(crate) fn same_at_e(&self, other: &Self) -> bool {
+        self.numerator == other.numerator && self.denominator == other.denominator
+    }
+
     pub fn polynomial(numerator: Poly) -> Self {
         Self {
             numerator,

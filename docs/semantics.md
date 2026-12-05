@@ -94,6 +94,12 @@ Select `extraction="gsm8k"` for GSM8K records. The final nonempty line of a subm
 
 Working before the marker may contain intermediate numbers. An earlier marker line of either spelling makes the record ambiguous. A missing marker or an unfinished code fence abstains. An optional closed leading reasoning block is skipped on submissions. A fraction, unit suffix, expression or trailing explanation in the numeric field fails parsing. Input size and numeric limits apply to the complete original record and parsed numeral respectively. Source offsets refer to the original UTF-8 bytes, including group separators. [GSM8K evaluation](../benchmarks/gsm8k.md)
 
+## Exact exponential values
+
+In v0.2 development, automatic grading accepts integer arguments to `exp` and `\exp`, and the Unicode exponential constant `ⅇ`. For example, `exp(-2)` agrees with `1/ⅇ^2`. Rational expressions in this constant have exact values. Division by an identically zero expression stays in review. The standard degree, coefficient, token and work limits apply.
+
+A plain undeclared `e` can also stand for a question-specific quantity such as eccentricity. With the default variable, `e*e` agrees with `e^2` for every scalar value of that symbol. Comparing either with `exp(2)` stays in review. A declared variable `e` uses its configured algebraic domain. [Supported forms, extraction and source checks](../benchmarks/exponential-values.md)
+
 ## Binary answers
 
 On the development branch, an explicit yes/no answer compares with another yes/no answer. True and false form a separate answer family. Both accept a plain word or a single TeX text span. For example, `Yes` and `\text{yes}` agree. A comparison of `Yes` and `True` stays in review. [Completion framing and mathematical checks](../benchmarks/binary-answers.md)
