@@ -1,5 +1,0 @@
-{"version": 2, "width": 112, "height": 15, "timestamp": 1796376375, "title": "An exact logarithmic solution and a rounded reference"}
-[0.0, "o", "$ python -m verimath explain '\\log_{\\frac{5}{6}}3' '\\frac{\\ln3}{\\ln\\frac{5}{6}}'\r\n"]
-[0.062, "o", "[equivalent] equal exact logarithmic values\r\n\r\n"]
-[1.462, "o", "$ python -m verimath explain -6.03 '\\log_{\\frac{5}{6}}3'\r\n"]
-[1.525, "o", "[not_equivalent] a nonrational logarithmic value differs from a rational polynomial\r\n\r\n"]

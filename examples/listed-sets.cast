@@ -1,9 +1,0 @@
-{"version": 2, "width": 115, "height": 17, "timestamp": 1796399616, "title": "Comparing explicitly listed finite sets"}
-[0, "o", "$ python -m verimath explain '\\{1,2\\}' '\\{2,1,2\\}'\r\n"]
-[0.05, "o", "[equivalent] same finite set\r\n\r\n"]
-[1.55, "o", "$ python -m verimath explain '\\{1,2\\}' '\\{0,2\\}'\r\n"]
-[1.599, "o", "[not_equivalent] finite sets have different members\r\n\r\n"]
-[3.099, "o", "$ python -m verimath explain '\\{1,2\\}' '\\{1\\}'\r\n"]
-[3.151, "o", "[unsupported_expression] singleton braces require an explicit set rubric\r\n  --> actual:1:1 (byte 0)\r\n1 | \\{1\\}\r\n  | ^\r\n\r\n"]
-[4.651, "o", "$ python -m verimath explain --completion '\\{1,2\\}' 'One subset is \\(\\boxed{\\{1,2\\}}\\).'\r\n"]
-[4.705, "o", "[inconclusive] expected an unconditional declaration of the complete set\r\n  --> actual:1:24 (byte 23)\r\n1 | One subset is \\(\\boxed{\\{1,2\\}}\\).\r\n  |                        ^\r\n\r\n"]

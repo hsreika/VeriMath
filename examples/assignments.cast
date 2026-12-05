@@ -1,9 +1,0 @@
-{"version": 2, "width": 100, "height": 20, "timestamp": 1796361907, "title": "Checking all named fields in an answer"}
-[0.016, "o", "$ python -m verimath explain --assignments width,height width=3,height=4 height=4,width=3\r\n"]
-[0.078, "o", "[equivalent] all declared fields have equal values\r\n\r\n"]
-[0.078, "o", "$ python -m verimath explain --assignments width,height width=3,height=4 height=3,width=4\r\n"]
-[0.156, "o", "[not_equivalent] at least one declared field has a different value\r\n\r\n"]
-[0.156, "o", "$ python -m verimath explain --assignments width,height width=3,height=4 height=4\r\n"]
-[0.234, "o", "[inconclusive] one or more required assignment fields are missing\r\n  --> actual:1:9 (byte 8)\r\n1 | height=4\r\n  |         ^\r\n\r\n"]
-[0.234, "o", "$ python -m verimath check-labels examples/assignments.jsonl\r\n"]
-[0.312, "o", "{\"rows\":12,\"counts\":{\"correct_accept\":4,\"correct_reject\":2,\"correct_review\":6}}\r\n\r\n"]

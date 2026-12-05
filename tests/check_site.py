@@ -19,6 +19,11 @@ def check_markdown_downloads(request, origin):
         assert f"]({target})" in fetch(guide), (guide, target)
         return fetch(urljoin(guide, target))
 
+    index = {entry["url"] for entry in json.loads(fetch("search.json"))}
+    assert {"benchmarks/README.html", "benchmarks/evidence/v0.2.0/README.html", "docs/roadmap.html"} <= index
+    assert not {"docs/state.html", "docs/maintainers/release-engineering.html", "benchmarks/factorial-counts.html"} & index
+    history = fetch("benchmarks/factorial-counts.html")
+    assert "Historical research record." in history and 'name="robots" content="noindex"' in history
     assert "/benchmarks/stable.md)" in fetch("llms.txt")
     baseline = json.loads(follow("benchmarks/stable.md", "openr1-v010-baseline.json"))
     assert (baseline["dataset"], baseline["generations"]) == ("open-r1/OpenR1-Math-220k", 456559)

@@ -8,7 +8,7 @@
 <p align="center">
   <a href="https://hsreika.github.io/VeriMath/">Documentation</a> ·
   <a href="https://hsreika.github.io/VeriMath/checker.html">Playground</a> ·
-  <a href="benchmarks/release-020.md">Benchmarks</a>
+  <a href="benchmarks/evidence/v0.2.0/README.md">Benchmarks</a>
 </p>
 
 <p align="center">
@@ -64,10 +64,10 @@ For worked solutions, the verifier extracts a final answer and flags conflicting
   </picture>
 </p>
 
-Each engine compared the same 16 fraction and polynomial pairs eight times per batch. Bars show the median of nine runs. All four engines agreed on those pairs. Their broader grading contracts differ. On a separate sample of 516 complete model responses, v0.2.0 decided four more responses per pass than v0.1.1, with 4.4% lower throughput. [Method and versions](benchmarks/release-020.md#competitor-comparison) · [Raw batch timings](benchmarks/v020-comparison.json) · [Response timings](benchmarks/v020-workloads.json)
+Each engine compared the same 16 fraction and polynomial pairs eight times per batch. Bars show the median of nine runs. All four engines agreed on those pairs. Their broader grading contracts differ. On a separate sample of 516 complete model responses, v0.2.0 decided four more responses per pass than v0.1.1, with 4.4% lower throughput. [Method and versions](benchmarks/evidence/v0.2.0/README.md#competitor-comparison) · [Raw batch timings](benchmarks/evidence/v0.2.0/v020-comparison.json) · [Response timings](benchmarks/evidence/v0.2.0/v020-workloads.json)
 
 ## Research and integrations
 
-VeriMath v0.2.0 decided **225,973 of 456,559 OpenR1 generations (49.49%)**, up from **48.74%** in v0.1.1. Coverage counts matches and proven differences. A stored key can still be wrong. Use VeriMath with Hugging Face Datasets, Polars, TRL, veRL, lm-eval or Inspect AI. [OpenR1 evaluation](benchmarks/release-020.md) · [Integration guides](docs/integrations.md)
+VeriMath v0.2.0 decided **225,973 of 456,559 OpenR1 generations (49.49%)**, up from **48.74%** in v0.1.1. Coverage counts matches and proven differences. A stored key can still be wrong. Use VeriMath with Hugging Face Datasets, Polars, TRL, veRL, lm-eval or Inspect AI. [OpenR1 evaluation](benchmarks/evidence/v0.2.0/README.md) · [Integration guides](docs/integrations.md)
 
 [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Changelog](CHANGELOG.md) · [Citation](https://github.com/hsreika/VeriMath/blob/main/CITATION.cff) · [License](LICENSE)

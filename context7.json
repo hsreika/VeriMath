@@ -6,9 +6,9 @@
     "docs"
   ],
   "excludeFiles": [
-    "state.md",
-    "release.md",
-    "repository-audit.md",
+    "research-history.md",
+    "release-engineering.md",
+    "website.md",
     "adoption.md"
   ]
 }

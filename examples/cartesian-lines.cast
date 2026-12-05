@@ -1,9 +1,0 @@
-{"version": 2, "width": 110, "height": 18, "timestamp": 1796401461, "title": "Verifying affine Cartesian line equations"}
-[0.0, "o", "$ python -m verimath explain 'y=2*(x-1)' y=2x-2\r\n"]
-[0.05, "o", "[equivalent] identical Cartesian line coefficients\r\n\r\n"]
-[1.251, "o", "$ python -m verimath explain y=2x+1 y=2x+2\r\n"]
-[1.3, "o", "[not_equivalent] parallel Cartesian lines with different intercepts\r\n\r\n"]
-[2.5, "o", "$ python -m verimath explain y=2x y=x\r\n"]
-[2.546, "o", "[inconclusive] different polynomial rules may agree on the question's input domain\r\n\r\n"]
-[3.746, "o", "$ python -m verimath explain --completion y=2x 'For x>0.\r\nThe equation of the line is \\boxed{y=2x}.'\r\n"]
-[3.794, "o", "[inconclusive] expected a complete unrestricted Cartesian line equation\r\n  --> actual:2:36 (byte 44)\r\n2 | ... equation of the line is \\boxed{y=2x}.\r\n  |                                    ^\r\n\r\n"]

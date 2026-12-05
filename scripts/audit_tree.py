@@ -35,13 +35,15 @@ def purpose(path):
         return "reproducible research evidence"
     if name == "CHANGELOG.md" or path.as_posix() == "docs/state.md":
         return "historical artifacts"
+    if root == "brand" or name in {"AGENTS.md", "CODE_OF_CONDUCT.md"}:
+        return "documentation"
     if root in {"docs", "examples"} or root == "website" and name != "requirements.txt":
         return "documentation"
     if name in {"README.md", "CONTRIBUTING.md", "SECURITY.md", "CITATION.cff"}:
         return "documentation"
     if root in {".github", "scripts"} or name in {
         ".gitignore", "Cargo.toml", "Cargo.lock", "pyproject.toml", "deny.toml",
-        "LICENSE", "THIRD-PARTY-NOTICES.txt", "build.mjs", "package.json", "requirements.txt",
+        "LICENSE", "THIRD-PARTY-NOTICES.txt", "build.mjs", "package.json", "requirements.txt", "context7.json",
     }:
         return "required build infrastructure"
     raise ValueError(f"Review the purpose of {path} before updating the inventory")

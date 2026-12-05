@@ -4,16 +4,17 @@ from pathlib import PurePosixPath
 import re
 
 GROUPS = {
-    "Getting started": {"Install": "docs/install", "First comparison": "docs/first-comparison", "Upgrade to 0.2": "docs/migration-020"},
+    "Getting started": {"Install": "docs/install", "First comparison": "docs/first-comparison", "Runnable workflows": "examples/README", "Upgrade to 0.2": "docs/migration-020"},
     "Core concepts": {"Verdicts and rubrics": "docs/api", "Mathematical contract": "docs/semantics"},
-    "Supported mathematics": {"Domains and examples": "docs/mathematics", "Rational functions": "benchmarks/rational-functions", "Sets": "benchmarks/finite-set-operations", "Matrices": "benchmarks/matrices"},
+    "Supported mathematics": {"Domains and examples": "docs/mathematics", "Limits and roadmap": "docs/roadmap"},
     "API reference": {"Python": "docs/python", "Rust": "docs/rust", "JavaScript and TypeScript": "docs/node", "Command line": "docs/cli", "Browser": "docs/browser"},
     "Integrations": {"Integration guides": "docs/integrations", "Math-Verify migration": "docs/compat", "OpenR1": "docs/openr1", "Hugging Face Datasets": "docs/huggingface-datasets", "veRL": "docs/verl", "Inspect AI": "docs/inspect", "lm-eval": "docs/lm-eval"},
-    "Research": {"Frozen release evaluation": "benchmarks/release-020", "Stable comparisons": "benchmarks/stable", "Research archive": "benchmarks/README"},
-    "Internals": {"Engine architecture": "docs/architecture", "Repository audit": "docs/repository-audit"},
+    "Research": {"Benchmark suites": "benchmarks/README", "Release evaluation": "benchmarks/evidence/v0.2.0/README", "Historical studies": "docs/research-history"},
+    "Internals": {"Engine architecture": "docs/architecture"},
+    "Maintainers": {"Release engineering": "docs/maintainers/release-engineering", "Website": "docs/maintainers/website"},
     "Community": {"Participate": "docs/community", "Brand reference": "docs/branding", "Changelog": "CHANGELOG"},
 }
-NAV = {"Docs": "docs/install.html", "Playground": "checker.html", "API": "docs/api.html", "Integrations": "docs/integrations.html", "Research": "benchmarks/release-020.html", "Changelog": "CHANGELOG.html"}
+NAV = {"Docs": "docs/install.html", "Playground": "checker.html", "API": "docs/api.html", "Integrations": "docs/integrations.html", "Research": "benchmarks/evidence/v0.2.0/README.html", "Changelog": "CHANGELOG.html"}
 
 
 def brand(base):

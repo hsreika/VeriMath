@@ -1,7 +1,0 @@
-{"version": 2, "width": 112, "height": 20, "timestamp": 1796403695, "title": "Exact named affine identities and a cancelled denominator"}
-[0, "o", "$ python -m verimath explain --completion -- 4n-4 -4+4n\r\n"]
-[0.048, "o", "[equivalent] identical affine expressions in the same symbol\r\n\r\n"]
-[1.548, "o", "$ python -m verimath explain --completion -- 4n-4 -4+4k\r\n"]
-[1.601, "o", "[inconclusive] no identical affine expression in the same named parameter\r\n\r\n"]
-[3.101, "o", "$ python -m verimath explain --completion -- a+2 'We simplify \\(\\frac{a^2-4}{a-2}\\).\r\nThe simplified expression is \\boxed{a+2}.'\r\n"]
-[3.15, "o", "[inconclusive] affine expression follows a competing or qualified result\r\n  --> actual:2:37 (byte 71)\r\n2 | ...simplified expression is \\boxed{a+2}.\r\n  |                                    ^\r\n\r\n"]

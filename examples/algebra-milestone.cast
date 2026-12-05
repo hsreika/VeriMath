@@ -1,8 +1,0 @@
-{"version": 2, "width": 104, "height": 18, "timestamp": 1796368720, "title": "Checking both branches of a quadratic solution set"}
-[0.0, "o", "$ python -m verimath explain 'x^2>=8' 'x>=sqrt(8)'\r\n"]
-[0.068, "o", "[not_equivalent] real solution sets differ\r\n  x = -4 belongs only to the expected solution set\r\n\r\n"]
-[1.469, "o", "$ python -m verimath explain 'x^2>=8' '(-inf,-2*sqrt(2)] ∪ [2*sqrt(2),inf)'\r\n"]
-[1.545, "o", "[equivalent] identical real solution sets\r\n\r\n"]
-[2.945, "o", "$ python -m verimath explain --variable t '-4<=t<=4' '.5 t^2<=8'\r\n"]
-[3.019, "o", "[equivalent] identical real solution sets\r\n\r\n"]
-[4.419, "o", "$ "]

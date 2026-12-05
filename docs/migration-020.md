@@ -4,7 +4,7 @@ VeriMath v0.2.0 keeps the canonical package name `verimath` and the three-way re
 
 ## Before changing rewards
 
-Replay a representative set with both engine versions and the same question metadata. Record full statuses, source diagnostics and source identifiers. Review new matches, new differences and withdrawn decisions separately. Keep review distinct from a mathematical rejection even if the reward policy assigns them the same score. [Comparative replay](../benchmarks/release-020.md)
+Replay a representative set with both engine versions and the same question metadata. Record full statuses, source diagnostics and source identifiers. Review new matches, new differences and withdrawn decisions separately. Keep review distinct from a mathematical rejection even if the reward policy assigns them the same score. [Comparative replay](../benchmarks/evidence/v0.2.0/README.md)
 
 ## Supply the grading contract
 

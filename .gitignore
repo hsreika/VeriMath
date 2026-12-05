@@ -39,3 +39,15 @@ fuzz/corpus/
 .cargo/credentials.toml
 *.key
 *.pem
+
+# Temporary research, screen captures and local validation media.
+/benchmark-output/
+/artifacts/
+/screenshots/
+/recordings/
+*.mp4
+*.webm
+*.mov
+*.gif
+*.cast
+!examples/trl-generated.cast

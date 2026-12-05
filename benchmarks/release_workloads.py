@@ -11,6 +11,8 @@ import subprocess
 import sys
 from time import perf_counter_ns
 
+from measurements import nearest_rank
+
 HERE = Path(__file__).resolve().parent
 
 
@@ -52,7 +54,7 @@ def worker():
                     outcomes[status] += 1
         times.sort()
         output[name] = dict(pairs=len(rows), repetitions=3, median_us=median(times)/1000,
-                            p95_us=times[(95*len(times)-1)//100]/1000, p99_us=times[(99*len(times)-1)//100]/1000,
+                            p95_us=nearest_rank(times, 95)/1000, p99_us=nearest_rank(times, 99)/1000,
                             calls_per_second=1e9*len(times)/sum(times), outcomes=outcomes)
     with open(_native.__file__, "rb") as f:
         binary = file_digest(f, "sha256").hexdigest()

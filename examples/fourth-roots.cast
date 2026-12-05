@@ -1,9 +1,0 @@
-{"version": 2, "width": 110, "height": 22, "timestamp": 1796363293, "title": "Grading exact real fourth roots"}
-[0.0, "o", "$ python -m verimath explain '\\sqrt[4]{12}' 'sqrt(2sqrt(3))'\r\n"]
-[0.062, "o", "[equivalent] identical fourth-root coefficients\r\n\r\n"]
-[0.062, "o", "$ python -m verimath explain '\\sqrt[4]{2}' 1.1892\r\n"]
-[0.14, "o", "[not_equivalent] exact scalar values differ\r\n\r\n"]
-[0.14, "o", "$ python -m verimath explain 0 '0*\\sqrt[4]{-16}'\r\n"]
-[0.203, "o", "[inconclusive] negative square root in the real domain\r\n  --> actual:1:3 (byte 2)\r\n1 | 0*\\sqrt[4]{-16}\r\n  |   ^\r\n\r\n"]
-[0.203, "o", "$ python -m verimath explain --completion 2 'Final: \\sqrt[4] \\boxed{2}.'\r\n"]
-[0.281, "o", "[inconclusive] box is an operand of a larger expression\r\n  --> actual:1:17 (byte 16)\r\n1 | Final: \\sqrt[4] \\boxed{2}.\r\n  |                 ^\r\n\r\n"]

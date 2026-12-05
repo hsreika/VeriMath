@@ -1,8 +1,0 @@
-{"version": 2, "width": 108, "height": 18, "timestamp": 1796373248, "title": "Boxed inputs and final results in VeriMath v0.1.2"}
-[0.0, "o", "$ python -m verimath explain --completion 4 'The square root of the number \\boxed{4}.'\r\n"]
-[0.078, "o", "[inconclusive] box is an operand of a larger expression\r\n  --> actual:1:31 (byte 30)\r\n1 | The square root of the number \\boxed{4}.\r\n  |                               ^\r\n\r\n"]
-[0.719, "o", "$ python -m verimath explain --completion 4 'The square root of 16 is \\boxed{4}.'\r\n"]
-[0.797, "o", "[equivalent] identical polynomial coefficients\r\n\r\n"]
-[1.438, "o", "$ python -m verimath explain --completion 4 'The square root of 25 is \\boxed{5}.'\r\n"]
-[1.5, "o", "[not_equivalent] polynomial coefficients differ\r\n  witness: x = 0\r\n\r\n"]
-[2.156, "o", "$ "]

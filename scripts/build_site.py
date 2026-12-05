@@ -15,6 +15,7 @@ from urllib.request import urlopen
 from zipfile import ZipFile
 from xml.etree import ElementTree as ET
 
+from site_history import SOURCE, snapshot
 from site_layout import NAV, brand, guide_body
 from latex2mathml.converter import convert as mathml
 import tomllib
@@ -26,7 +27,13 @@ ASSETS = ROOT / "website"
 REPO = "https://github.com/hsreika/VeriMath"
 BASE = "https://hsreika.github.io/VeriMath/"
 DOWNLOAD_SUFFIXES = {".cast", ".json", ".jsonl", ".md", ".mjs", ".py", ".rs", ".txt", ".yaml"}
+def source_bytes(name):
+    path = ROOT / name
+    return path.read_bytes() if path.is_file() else snapshot()[name]
+
+
 def render_markdown(text):
+    text = text.replace("\r\n", "\n").replace("\r", "\n")
     text = re.sub(r"^~~~math\n(.*?)\n~~~[ \t]*$", lambda m: mathml(m[1], display="block"), text, flags=re.M | re.S)
     rendered = markdown.markdown(text, extensions=["tables", "fenced_code", "codehilite", "toc", "sane_lists"],
                              extension_configs={"toc": {"slugify": slugify_unicode}, "codehilite": {"guess_lang": False}})
@@ -43,7 +50,7 @@ def repository_target(source, url):
     if any(part.startswith(".") for part in path.split("/")) or path.startswith("/") or "\\" in path or ":" in path:
         raise ValueError(f"{source} links outside a public repository path: {path}")
     target = (ROOT / path).resolve()
-    if not target.is_relative_to(ROOT) or not target.is_file():
+    if not target.is_relative_to(ROOT) or not (target.is_file() or path in snapshot()):
         raise ValueError(f"{source} links to a missing or external repository file: {path}")
     return path
 
@@ -76,16 +83,23 @@ def publish_markdown(out, rendered_guides):
             raise ValueError(f"Unsupported documentation download: {source}. Link to its public archive instead.")
         dest = out / source
         dest.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(path, dest)
+        dest.write_bytes(source_bytes(source))
         published.add(source)
         if path.suffix == ".md":
             rendered = rendered_guides.get(source)
             if rendered is None:
-                rendered = render_markdown(path.read_text(encoding="utf-8"))
+                rendered = render_markdown(source_bytes(source).decode("utf-8"))
             downloads = MarkdownDownloads(source)
             downloads.feed(rendered)
             downloads.close()
             pending.update(downloads.targets - published)
+    # Old public download URLs survive even when the current guides no longer link them.
+    for name, data in snapshot().items():
+        if name not in published and Path(name).suffix in DOWNLOAD_SUFFIXES:
+            dest = out / name
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_bytes(data)
+            published.add(name)
     return len(published) - len(rendered_guides)
 
 
@@ -101,14 +115,14 @@ def artifact(cache, release, filename, digest):
     return data
 
 
-def frame(title, path, body, versions, description):
+def frame(title, path, body, versions, description, *, historical=False):
     base = "../" * path.count("/")
     canonical = BASE if path == "index.html" else BASE + path
     description = html.escape(description, quote=True)
     title = html.escape(title, quote=True) + " · VeriMath"
     nav = "".join(f'<a href="{base}{dest}">{label}</a>' for label, dest in NAV.items())
     nav += f'<a href="{REPO}">GitHub</a>'
-    preview = '<meta name="robots" content="noindex">' if versions.get("preview") else ""
+    preview = '<meta name="robots" content="noindex">' if versions.get("preview") or historical else ""
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 {preview}<link rel="icon" href="{base}brand/verimath-micro.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="{base}brand/rendered/compact-512.png">
 <script src="{base}theme.js"></script><meta name="description" content="{description}">
@@ -190,33 +204,55 @@ def main():
     home = frame("Math answer verification", "index.html", (ASSETS / "home.html").read_text(encoding="utf-8"), versions,
                  "Try exact mathematical answer verification in your browser. Install VeriMath for Python, Rust or JavaScript and reproduce its evaluation benchmarks.")
     (out / "index.html").write_text(home, encoding="utf-8")
-    guides = [p for p in sorted((ROOT / "docs").glob("*.md")) if p.stem not in {"pypi", "crates-io"}]
-    sources = [ROOT / n for n in ("CHANGELOG.md", "CONTRIBUTING.md", "SECURITY.md", "CODE_OF_CONDUCT.md")] + guides + sorted((ROOT / "benchmarks").glob("*.md"))
+    guides = [p for p in sorted((ROOT / "docs").rglob("*.md")) if p.stem not in {"pypi", "crates-io"}]
+    sources = [ROOT / n for n in ("CHANGELOG.md", "CONTRIBUTING.md", "SECURITY.md", "CODE_OF_CONDUCT.md")] + [ROOT / "examples/README.md"] + guides + sorted((ROOT / "benchmarks").rglob("*.md"))
     pages = {p.relative_to(ROOT).as_posix(): p.relative_to(ROOT).with_suffix(".html").as_posix() for p in sources}
+    current = set(pages)
+    old_pages = {name for name in snapshot() if name.endswith(".md") and
+                 name.split("/")[0] in {"benchmarks", "docs"} and
+                 name not in {"docs/pypi.md", "docs/crates-io.md"}}
+    for name in sorted(old_pages - current):
+        pages[name] = str(Path(name).with_suffix(".html").as_posix())
     search, summary = [], ["# VeriMath", "", "Exact math answer verification. Documentation " + versions["documentation"] + ".", ""]
     rendered_guides = {}
     for source, target in pages.items():
-        text = (ROOT / source).read_text(encoding="utf-8")
+        text = source_bytes(source).decode("utf-8")
         title = next(line[2:].strip() for line in text.splitlines() if line.startswith("# "))
         rendered = render_markdown(text)
         rendered_guides[source] = rendered
-        body = guide_body(target, links(source, rendered, pages), pages)
+        historical = source not in current
+        content = links(source, rendered, pages)
+        if historical:
+            content = (f'<p><strong>Historical research record.</strong> '
+                       f'<a href="{SOURCE}{source}">View the original source and reproduction files</a>.</p>' + content)
+        elif source in snapshot():
+            # Preserve old fragment links when a living guide changes its headings.
+            original = render_markdown(snapshot()[source].decode("utf-8"))
+            anchors = set(re.findall(r'<h[1-6] id="([^"]+)"', original))
+            missing = sorted(anchors - set(re.findall(r' id="([^"]+)"', content)))
+            if missing:
+                links_to_history = "".join(f'<li id="{anchor}"><a href="{SOURCE}{source}#{anchor}">'
+                                           f'{html.escape(anchor.replace("-", " "))}</a></li>' for anchor in missing)
+                content += f'<details><summary>Historical sections</summary><ul>{links_to_history}</ul></details>'
+        body = guide_body(target, content, pages)
         page = out / target
-        page.parent.mkdir(exist_ok=True)
+        page.parent.mkdir(parents=True, exist_ok=True)
         paragraph = re.search(r"<p>(.*?)</p>", rendered, re.S)
         intro = html.unescape(re.sub(r"<[^>]*>", "", paragraph[1])) if paragraph else title
-        page.write_text(frame(title, target, body, versions, shorten(intro, width=180, placeholder="…")), encoding="utf-8")
+        page.write_text(frame(title, target, body, versions, shorten(intro, width=180, placeholder="…"), historical=historical), encoding="utf-8")
         plain = " ".join(html.unescape(re.sub(r"<[^>]+>", " ", rendered)).lower().split())
-        search.append(dict(title=title, url=target, text=plain))
-        summary.append(f"- [{title}]({BASE}{target}): [Markdown]({BASE}{source})")
+        if not historical and not source.startswith("docs/maintainers/"):
+            search.append(dict(title=title, url=target, text=plain))
+        if not historical or source == "benchmarks/stable.md":
+            summary.append(f"- [{title}]({BASE}{target}): [Markdown]({BASE}{source})")
     downloads = publish_markdown(out, rendered_guides)
     sitemap = ET.Element("urlset", xmlns="http://www.sitemaps.org/schemas/sitemap/0.9")
-    for path in ("", "checker.html", *sorted(pages.values())):
+    for path in ("", "checker.html", *sorted(pages[name] for name in current)):
         ET.SubElement(ET.SubElement(sitemap, "url"), "loc").text = BASE + path
     ET.ElementTree(sitemap).write(out / "sitemap.xml", encoding="utf-8", xml_declaration=True)
     (out / "llms.txt").write_text("\n".join(summary) + "\n", encoding="utf-8")
     (out / "search.json").write_text(json.dumps(search, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-    print(f"Built {len(pages)} searchable guides and benchmarks, {downloads} linked files and browser engine {release}.")
+    print(f"Built {len(search)} searchable guides and {len(pages) - len(current)} historical pages, {downloads} linked files and browser engine {release}.")
 
 
 if __name__ == "__main__":

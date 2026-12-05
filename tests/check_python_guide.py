@@ -14,15 +14,20 @@ def main():
     parser.add_argument("--public", action="store_true", help="exercise the public-wheel sections")
     args = parser.parse_args()
     text = GUIDE.read_text(encoding="utf-8")
-    if args.public:
-        text = text.partition("\n## Features in the source build\n")[0]
+    installed = version("verimath")
+    release = tuple(map(int, re.match(r"(\d+)\.(\d+)\.(\d+)", installed).groups()))
+    # Version notes apply to just the following example, including when a guide is reordered.
+    examples = r"(?:^Requires VeriMath (\d+\.\d+\.\d+) or later\.\n\n)?^~~~pycon\n(.*?)^~~~$"
 
     blocks = 0
     runner = doctest.DocTestRunner()
-    for match in re.finditer(r"^~~~pycon\n(.*?)^~~~$", text, re.MULTILINE | re.DOTALL):
-        start = text.count("\n", 0, match.start(1))
+    for match in re.finditer(examples, text, re.MULTILINE | re.DOTALL):
+        minimum, example = match.groups()
+        if args.public and minimum and release < tuple(map(int, minimum.split("."))):
+            continue
+        start = text.count("\n", 0, match.start(2))
         test = doctest.DocTestParser().get_doctest(
-            match[1], {}, f"{GUIDE.name}:{start + 1}", str(GUIDE), start)
+            example, {}, f"{GUIDE.name}:{start + 1}", str(GUIDE), start)
         if not test.examples:
             raise ValueError(f"Empty console example at {GUIDE.name}:{start + 1}")
         runner.run(test)
@@ -30,7 +35,7 @@ def main():
     if not blocks:
         raise ValueError(f"No Python console examples found in {GUIDE}")
     failed, attempted = runner.summarize()
-    print(f"VeriMath {version('verimath')}: {blocks} independent examples, "
+    print(f"VeriMath {installed}: {blocks} independent examples, "
           f"{attempted} prompts, {failed} failures")
     return int(bool(failed))
 

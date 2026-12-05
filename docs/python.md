@@ -9,10 +9,10 @@ Choose the rule from the question before reading the submitted answer. For a bar
 | What the question provides or asks for | Python entry point | Worked example |
 | --- | --- | --- |
 | Exact value or algebraic identity | `verify(expected, actual)` | [Compare two answers](#grading-one-answer) |
-| All ordered coordinate solutions in a finite set (v0.2 development) | `Verifier(answer_type="tuple_set")` | [Compare complete solution sets](../benchmarks/tuple-sets.md) |
-| A periodic solution set with an integer index (v0.2 development) | `Verifier(answer_type="periodic")` | [Compare solution families](../benchmarks/periodic.md) |
-| A rational function whose real domain matters (v0.2 development) | `Verifier(answer_type="rational_function")` | [Grade a cancelled denominator](../benchmarks/rational-functions.md) |
-| A single complex number (v0.2 development) | `Verifier(answer_type="complex")` | [Check both components and select the principal root](../benchmarks/complex-numbers.md) |
+| All ordered coordinate solutions in a finite set (v0.2 development) | `Verifier(answer_type="tuple_set")` | [Compare complete solution sets](https://github.com/hsreika/VeriMath/blob/43603f8f095f6f89624083c78cb4a98267036953/benchmarks/tuple-sets.md) |
+| A periodic solution set with an integer index (v0.2 development) | `Verifier(answer_type="periodic")` | [Compare solution families](https://github.com/hsreika/VeriMath/blob/43603f8f095f6f89624083c78cb4a98267036953/benchmarks/periodic.md) |
+| A rational function whose real domain matters (v0.2 development) | `Verifier(answer_type="rational_function")` | [Grade a cancelled denominator](https://github.com/hsreika/VeriMath/blob/43603f8f095f6f89624083c78cb4a98267036953/benchmarks/rational-functions.md) |
+| A single complex number (v0.2 development) | `Verifier(answer_type="complex")` | [Check both components and select the principal root](https://github.com/hsreika/VeriMath/blob/43603f8f095f6f89624083c78cb4a98267036953/benchmarks/complex-numbers.md) |
 | A stated rounding allowance | `Verifier(abs_tol="0.01")` | [Set an absolute error](#grading-with-an-absolute-tolerance) |
 | A percentage or proportion | `Verifier(unit="percent")` or `Verifier(unit="ratio")` | [Interpret bare numbers](#grading-percentages-and-ratios) |
 | A physical unit such as minutes | `Verifier(unit="min", require_unit=True)` if submissions must name the unit | [Convert quantities](#grading-physical-quantities) |
@@ -114,7 +114,7 @@ True
 
 ~~~
 
-Inspection uses the configured extraction policy and handles invalid inputs with the same structured verdicts as `verify`. The second item is `None` for equal sets, ungraded pairs and other answer types. An established set mismatch can also return `None` if the remaining work, time or rational size limit prevents producing a point. `Result.witness` continues to expose the existing inexpensive polynomial assignment when available. [CLI example](cli.md#inspect-one-row) · [Independent membership checks and timings](../benchmarks/membership-witness.md)
+Inspection uses the configured extraction policy and handles invalid inputs with the same structured verdicts as `verify`. The second item is `None` for equal sets, ungraded pairs and other answer types. An established set mismatch can also return `None` if the remaining work, time or rational size limit prevents producing a point. `Result.witness` continues to expose the existing inexpensive polynomial assignment when available. [CLI example](cli.md#inspect-one-row) · [Independent membership checks and timings](https://github.com/hsreika/VeriMath/blob/43603f8f095f6f89624083c78cb4a98267036953/benchmarks/membership-witness.md)
 
 ## Grading percentages and ratios
 
@@ -141,7 +141,7 @@ True
 
 The last example allows 0.05 percentage points of absolute error. In ratio units the same bound is `.0005`. To require the response to name its unit, set `require_unit=True`. A question about percentage *change* also needs a convention for the sign. For example, a box that gives the magnitude of a decrease may omit information needed by a signed-change rubric.
 
-For the CLI, use `verimath --unit ratio "0.2" "20%"`. For JSONL or TRL, set `unit` separately on each question. [OpenR1 measurements and recording](../benchmarks/percentages.md)
+For the CLI, use `verimath --unit ratio "0.2" "20%"`. For JSONL or TRL, set `unit` separately on each question. [OpenR1 measurements and recording](https://github.com/hsreika/VeriMath/blob/43603f8f095f6f89624083c78cb4a98267036953/benchmarks/percentages.md)
 
 ## Grading physical quantities
 
@@ -163,7 +163,7 @@ True
 
 ~~~
 
-When the question allows any unit, keep the unit of the reference in the rubric and set `require_unit=True`. The submitted value then needs its own label. This also works with `completion=True` and `extraction="final_line"`. [Unit vocabulary and grammar](semantics.md#physical-quantities) · [Field evaluation and recording](../benchmarks/units.md)
+When the question allows any unit, keep the unit of the reference in the rubric and set `require_unit=True`. The submitted value then needs its own label. This also works with `completion=True` and `extraction="final_line"`. [Unit vocabulary and grammar](semantics.md#physical-quantities) · [Field evaluation and recording](https://github.com/hsreika/VeriMath/blob/43603f8f095f6f89624083c78cb4a98267036953/benchmarks/units.md)
 
 ## Grading with an absolute tolerance
 
@@ -207,7 +207,7 @@ For a submitted answer explicitly marked as approximate, see the [extraction rul
 
 An error allowance is measured from the mathematical answer. Centering it on an approximate key can change a grade. For example, the cube root of 30 lies between 3.10723 and 3.10724, as cubing the endpoints confirms. The submission `3.108` is within `0.001` of every value in that interval. Applying the same tolerance directly to the published key `755/243` rejects it.
 
-The runnable `BoundedReference` example takes two trusted rational bounds and an absolute tolerance. It returns `True` when every possible reference accepts the submission, `False` when every possible reference rejects it, and `None` when the bounds or the submission leave the grade undecided. Supply bounds no farther apart than twice the tolerance so the endpoints’ acceptance intervals overlap. [Example](../examples/bounded_reference.py) · [Independent evaluation and recording](../benchmarks/mu-math.md)
+The runnable `BoundedReference` example takes two trusted rational bounds and an absolute tolerance. It returns `True` when every possible reference accepts the submission, `False` when every possible reference rejects it, and `None` when the bounds or the submission leave the grade undecided. Supply bounds no farther apart than twice the tolerance so the endpoints’ acceptance intervals overlap. [Example](../examples/bounded_reference.py) · [Independent evaluation and recording](https://github.com/hsreika/VeriMath/blob/43603f8f095f6f89624083c78cb4a98267036953/benchmarks/mu-math.md)
 
 ## Reusing references
 
@@ -265,7 +265,7 @@ with open("predictions.jsonl", encoding="utf-8") as source:
         print(result.status)
 ~~~
 
-The iterator starts reading on the first `next()`. The default batch size is 128 pairs. Use `batch_size=1` for a live producer that must see each verdict before sending another row. Sizes from 1 through 4,096 are valid. The iterator also limits batches by input bytes. At a byte boundary it can read one pair ahead. An oversized single operand receives a diagnostic in its original position. A malformed pair raises `TypeError` with a one-based row number. If the producer raises, preceding valid pairs are yielded before its exception propagates. A competing native batch on a shared verifier can raise `VerificationError`. [Timing and memory measurements](../benchmarks/stream.md)
+The iterator starts reading on the first `next()`. The default batch size is 128 pairs. Use `batch_size=1` for a live producer that must see each verdict before sending another row. Sizes from 1 through 4,096 are valid. The iterator also limits batches by input bytes. At a byte boundary it can read one pair ahead. An oversized single operand receives a diagnostic in its original position. A malformed pair raises `TypeError` with a one-based row number. If the producer raises, preceding valid pairs are yielded before its exception propagates. A competing native batch on a shared verifier can raise `VerificationError`. [Timing and memory measurements](https://github.com/hsreika/VeriMath/blob/43603f8f095f6f89624083c78cb4a98267036953/benchmarks/stream.md)
 
 ## Grading Markdown answers
 
@@ -301,7 +301,7 @@ True
 
 ~~~
 
-[Dataset replay and comparison](../benchmarks/gsm8k.md) · [Complete numeric grammar](semantics.md#gsm8k-numeric-records)
+[Dataset replay and comparison](https://github.com/hsreika/VeriMath/blob/43603f8f095f6f89624083c78cb4a98267036953/benchmarks/gsm8k.md) · [Complete numeric grammar](semantics.md#gsm8k-numeric-records)
 
 ## Grading a final answer line
 
@@ -328,9 +328,9 @@ True
 
 ## Declaring the problem's variable
 
-For several named scalar values in v0.2.0, use `Verifier(assignments="width,height")`. For example, `verify("width=3,height=4", "height=4,width=3")` on that verifier accepts, while an omitted width requires review. [Named assignment examples](../benchmarks/assignments.md)
+For several named scalar values in v0.2.0, use `Verifier(assignments="width,height")`. For example, `verify("width=3,height=4", "height=4,width=3")` on that verifier accepts, while an omitted width requires review. [Named assignment examples](https://github.com/hsreika/VeriMath/blob/43603f8f095f6f89624083c78cb4a98267036953/benchmarks/assignments.md)
 
-In v0.2.0, `Verifier(variable="θ").verify("2θ", r"\theta+\theta").equivalent` returns `True`. Use the Unicode letter in the configuration and either notation in the answer. [Development examples](../benchmarks/greek-variables.md)
+In v0.2.0, `Verifier(variable="θ").verify("2θ", r"\theta+\theta").equivalent` returns `True`. Use the Unicode letter in the configuration and either notation in the answer. [Development examples](https://github.com/hsreika/VeriMath/blob/43603f8f095f6f89624083c78cb4a98267036953/benchmarks/greek-variables.md)
 
 Pass a single lowercase letter with `Verifier(variable="t")`. Both inputs and all cached references share that declaration. The command-line equivalent is `verimath --variable t "t <= 1" "t in (0,1]"`. A TRL callback for the same problem uses `make_reward(variable="t")`.
 
@@ -385,9 +385,9 @@ False
 
 ~~~
 
-Use `python -m verimath --answer-type set "{1,2}" "{2,1}"` for a single pair. Use `"answer_type":"tuple"` in a JSON Lines record for a coordinate question. Each tuple or finite set accepts up to 64 numeric entries. [Full grammar](semantics.md#declaring-the-answer-type) · [Model-answer evaluation](../benchmarks/answer-types.md)
+Use `python -m verimath --answer-type set "{1,2}" "{2,1}"` for a single pair. Use `"answer_type":"tuple"` in a JSON Lines record for a coordinate question. Each tuple or finite set accepts up to 64 numeric entries. [Full grammar](semantics.md#declaring-the-answer-type) · [Model-answer evaluation](https://github.com/hsreika/VeriMath/blob/43603f8f095f6f89624083c78cb4a98267036953/benchmarks/answer-types.md)
 
-In v0.2.0, the same set rubric also accepts unions, intersections, differences and finite filters. For example, `solutions.verify("{2}", "{x in {-1,2} | -1<x<=2}").equivalent` returns `True`. [Set expressions and limits](../benchmarks/finite-set-operations.md)
+In v0.2.0, the same set rubric also accepts unions, intersections, differences and finite filters. For example, `solutions.verify("{2}", "{x in {-1,2} | -1<x<=2}").equivalent` returns `True`. [Set expressions and limits](https://github.com/hsreika/VeriMath/blob/43603f8f095f6f89624083c78cb4a98267036953/benchmarks/finite-set-operations.md)
 
 For whole numbers followed by fractions, see [mixed numbers](#grading-mixed-numbers) and [mixed quantities](#mixed-numbers-with-units-or-a-tolerance).
 
@@ -409,7 +409,7 @@ True
 
 ~~~
 
-A quotient expresses first part divided by second part. Individual zero parts are allowed. An all-zero list has no proportions. Use this rubric when the order is meaningful. For percentages use `unit="percent"` or `unit="ratio"` according to the question's scale. [Mathematical contract](semantics.md#ordered-ratios) · [Field evaluation](../benchmarks/ratios.md)
+A quotient expresses first part divided by second part. Individual zero parts are allowed. An all-zero list has no proportions. Use this rubric when the order is meaningful. For percentages use `unit="percent"` or `unit="ratio"` according to the question's scale. [Mathematical contract](semantics.md#ordered-ratios) · [Field evaluation](https://github.com/hsreika/VeriMath/blob/43603f8f095f6f89624083c78cb4a98267036953/benchmarks/ratios.md)
 
 ## Using TRL
 
@@ -443,7 +443,7 @@ trainer = GRPOTrainer(model=model, processing_class=tokenizer, args=config,
                       train_dataset=questions, reward_funcs=reward)
 ~~~
 
-When the question asks for a number and two options can represent the same answer, set `score_by="value"`. For example, if B is `2/7` and the key is C for `10/35`, either letter earns full credit. A completed `B. 2/5` still goes to review because its number contradicts B. Supply the option values in the order of the letters in `choices`. Use the default `score_by="label"` when the task requires a particular letter or representation. [Four worked examples and the effect on training](../benchmarks/mixed-rewards.md#when-two-choices-have-the-same-value)
+When the question asks for a number and two options can represent the same answer, set `score_by="value"`. For example, if B is `2/7` and the key is C for `10/35`, either letter earns full credit. A completed `B. 2/5` still goes to review because its number contradicts B. Supply the option values in the order of the letters in `choices`. Use the default `score_by="label"` when the task requires a particular letter or representation. [Four worked examples and the effect on training](https://github.com/hsreika/VeriMath/blob/43603f8f095f6f89624083c78cb4a98267036953/benchmarks/mixed-rewards.md#when-two-choices-have-the-same-value)
 
 ~~~python
 reward = make_numeric_choice_reward(tokenizer.eos_token_id, choices="ABCDE", score_by="value")
@@ -456,7 +456,7 @@ python -m pip install trl==1.19.0 transformers==5.25.0 torch==2.15.0 accelerate=
 python examples/trl_generated_step.py
 ~~~
 
-The trainer samples six replies per question and updates the final transformer block on CPU. The example checks all 24 advantages at the loss function, including replies TRL shuffled. [Trainer example](../examples/trl_generated_step.py) · [Benchmark and recording](../benchmarks/mixed-rewards.md#training-on-model-generated-replies)
+The trainer samples six replies per question and updates the final transformer block on CPU. The example checks all 24 advantages at the loss function, including replies TRL shuffled. [Trainer example](../examples/trl_generated_step.py) · [Benchmark and recording](https://github.com/hsreika/VeriMath/blob/43603f8f095f6f89624083c78cb4a98267036953/benchmarks/mixed-rewards.md#training-on-model-generated-replies)
 
 To run the same example on one NVIDIA GPU, install a CUDA build of PyTorch in a fresh environment with the public VeriMath wheel. These commands use the versions tested on Windows x64 with an 8 GB RTX 4060 Laptop GPU.
 
@@ -466,7 +466,7 @@ python -m pip install trl==1.19.0 transformers==5.25.0 accelerate==1.16.0 datase
 python examples/trl_generated_step.py --device cuda --seeds 43 44 45 --output gpu-results.json
 ~~~
 
-The JSON records the generated answers, token IDs, grades, training advantages, elapsed time and peak GPU memory allocated by PyTorch. Pass `--device cpu` to run the same configuration on the CPU. Each trial starts from the original weights. [CPU and GPU results](../benchmarks/mixed-rewards.md#training-on-one-laptop-gpu)
+The JSON records the generated answers, token IDs, grades, training advantages, elapsed time and peak GPU memory allocated by PyTorch. Pass `--device cpu` to run the same configuration on the CPU. Each trial starts from the original weights. [CPU and GPU results](https://github.com/hsreika/VeriMath/blob/43603f8f095f6f89624083c78cb4a98267036953/benchmarks/mixed-rewards.md#training-on-one-laptop-gpu)
 
 ## Training on mixed question types
 
@@ -486,7 +486,7 @@ The first row accepts the converted duration. The second rejects the wrong choic
 
 For one shared rubric, `make_reward(unit="min")` keeps that policy for every row and ignores dataset metadata. Both callbacks accept the same `on_ungraded` function. Invalid settings raise an error. Results and calls to `on_ungraded` follow rollout order even when different rubrics are interleaved.
 
-The mixed callback keeps up to 16 recent rubric configurations and checks each group within the native limits of 4,096 pairs and 8 MiB per batch. The default uses one worker on the calling thread. `make_reward_from_columns(workers=4)` allows up to four native worker threads per cached configuration. [Measured tradeoff](../benchmarks/mixed-rewards.md) · [Offline CPU optimizer example](../examples/trl_cpu_smoke.py)
+The mixed callback keeps up to 16 recent rubric configurations and checks each group within the native limits of 4,096 pairs and 8 MiB per batch. The default uses one worker on the calling thread. `make_reward_from_columns(workers=4)` allows up to four native worker threads per cached configuration. [Measured tradeoff](https://github.com/hsreika/VeriMath/blob/43603f8f095f6f89624083c78cb4a98267036953/benchmarks/mixed-rewards.md) · [Offline CPU optimizer example](../examples/trl_cpu_smoke.py)
 
 ## Grading multiple-choice questions
 
@@ -572,11 +572,11 @@ True
 
 ~~~
 
-Use the ordinary grader for a question that might expect a column vector. In a JSON Lines file, set `"answer_type":"count"` on the counting questions. [Semantics](semantics.md#counting-questions) · [OpenR1 replay](../benchmarks/binomial-counts.md)
+Use the ordinary grader for a question that might expect a column vector. In a JSON Lines file, set `"answer_type":"count"` on the counting questions. [Semantics](semantics.md#counting-questions) · [OpenR1 replay](https://github.com/hsreika/VeriMath/blob/43603f8f095f6f89624083c78cb4a98267036953/benchmarks/binomial-counts.md)
 
 ### Reusing several accepted answers
 
-In RC48, `Verifier.prepare_any` validates a list or tuple of 1–64 keys once. Reuse the returned `PreparedAnswers` for each submission to the same question. For example, a geometry question has two valid surface areas and requires students to state their units.
+`Verifier.prepare_any` validates a list or tuple of 1–64 keys once. Reuse the returned `PreparedAnswers` for each submission to the same question. For example, a geometry question has two valid surface areas and requires students to state their units.
 
 ~~~pycon
 >>> from verimath import Verifier
@@ -590,9 +590,9 @@ False
 'inconclusive'
 ~~~
 
-The index starts at 1 and identifies the key that supplied the result. A match or operational failure stops comparison. Otherwise the first undecided comparison takes precedence over the first mismatch. A candidate parsing error points to index 1. If preparing a key raises `VerificationError`, its `reference_index` identifies the rejected key and `result` contains its diagnostic. Editing the original list leaves the prepared answers available in their original order. [Geometry question and both solutions](../benchmarks/metric-area.md#a-single-key-misses-a-possible-area)
+The index starts at 1 and identifies the key that supplied the result. A match or operational failure stops comparison. Otherwise the first undecided comparison takes precedence over the first mismatch. A candidate parsing error points to index 1. If preparing a key raises `VerificationError`, its `reference_index` identifies the rejected key and `result` contains its diagnostic. Editing the original list leaves the prepared answers available in their original order. [Geometry question and both solutions](https://github.com/hsreika/VeriMath/blob/43603f8f095f6f89624083c78cb4a98267036953/benchmarks/metric-area.md#a-single-key-misses-a-possible-area)
 
-Install the current checkout or its CI wheel for these examples. Each section names its minimum release candidate. [Build and download options](../README.md#installation)
+These examples run with the published v0.2.0 Python package. [Build and download options](../README.md#installation)
 
 ### Rewarding any of several accepted answers
 
@@ -610,7 +610,7 @@ The verifier accepts a list of reference strings for each question in a TRL `gro
 
 `make_reward()` accepts the same ground truths with a fixed rubric. A single string remains a single key. For a Hugging Face Dataset with a list-valued column, put lone keys in one-item lists so every row has the same Arrow type. A list or tuple can hold 1–64 answers. This bounds the number of full comparisons per response.
 
-The grader checks the reference answers before awarding credit. Any match earns 1.0, and a difference from every key earns 0.0. An undecided comparison with no match goes to `on_ungraded`. The default policy also surfaces invalid keys and operational failures. The submission must still contain a single unambiguous final answer. Inspect AI accepts the same mathematical alternatives through its target list. [Training example and measurements](../benchmarks/accepted-answers.md) · [Inspect scorer](inspect.md)
+The grader checks the reference answers before awarding credit. Any match earns 1.0, and a difference from every key earns 0.0. An undecided comparison with no match goes to `on_ungraded`. The default policy also surfaces invalid keys and operational failures. The submission must still contain a single unambiguous final answer. Inspect AI accepts the same mathematical alternatives through its target list. [Training example and measurements](https://github.com/hsreika/VeriMath/blob/43603f8f095f6f89624083c78cb4a98267036953/benchmarks/accepted-answers.md) · [Inspect scorer](inspect.md)
 
 ### Grading mixed numbers
 
@@ -629,7 +629,7 @@ True
 
 ~~~
 
-Use `python -m verimath --answer-type mixed_number "2 1/4" "9/4"` from the CLI. A JSONL record can set `"answer_type":"mixed_number"` for an individual question. [Grammar](semantics.md#mixed-numbers) · [Field evaluation](../benchmarks/mixed-numbers.md)
+Use `python -m verimath --answer-type mixed_number "2 1/4" "9/4"` from the CLI. A JSONL record can set `"answer_type":"mixed_number"` for an individual question. [Grammar](semantics.md#mixed-numbers) · [Field evaluation](https://github.com/hsreika/VeriMath/blob/43603f8f095f6f89624083c78cb4a98267036953/benchmarks/mixed-numbers.md)
 
 ### Mixed numbers with units or a tolerance
 
@@ -650,7 +650,7 @@ False
 
 ~~~
 
-Use `abs_tol="0.01"` if the question permits an absolute error of 0.01 hours. The verifier converts both values to hours before applying the bound. Without a declared unit, the tolerance applies directly to the rational values. A bare reference uses the declared unit even when the candidate must state a unit. [Exact grammar](semantics.md#mixed-numbers) · [Field benchmark](../benchmarks/mixed-quantities.md)
+Use `abs_tol="0.01"` if the question permits an absolute error of 0.01 hours. The verifier converts both values to hours before applying the bound. Without a declared unit, the tolerance applies directly to the rational values. A bare reference uses the declared unit even when the candidate must state a unit. [Exact grammar](semantics.md#mixed-numbers) · [Field benchmark](https://github.com/hsreika/VeriMath/blob/43603f8f095f6f89624083c78cb4a98267036953/benchmarks/mixed-quantities.md)
 
 ### Reading an approximate submission
 
@@ -668,7 +668,7 @@ True
 
 ~~~
 
-The value may be inline, on the next line, or boxed. For an integral or sum, the declaration can name the quantity and state a written accuracy. VeriMath grades the submitted value after `approximately`. The caller supplies the reference independently. [Accepted declarations](semantics.md#approximate-declarations) · [Evaluation and recording](../benchmarks/mu-math.md#recognizing-approximate-submissions)
+The value may be inline, on the next line, or boxed. For an integral or sum, the declaration can name the quantity and state a written accuracy. VeriMath grades the submitted value after `approximately`. The caller supplies the reference independently. [Accepted declarations](semantics.md#approximate-declarations) · [Evaluation and recording](https://github.com/hsreika/VeriMath/blob/43603f8f095f6f89624083c78cb4a98267036953/benchmarks/mu-math.md#recognizing-approximate-submissions)
 
 ### Grading angles
 
@@ -684,7 +684,7 @@ True
 
 ~~~
 
-If the question specifies a unit for bare numbers, declare it and omit `require_unit`. A bare `pi/3` then denotes π/3 in that unit. Angles are measured on the real line, so an extra full turn changes the answer. [Mixed conventions in real responses](../benchmarks/angle-units.md)
+If the question specifies a unit for bare numbers, declare it and omit `require_unit`. A bare `pi/3` then denotes π/3 in that unit. Angles are measured on the real line, so an extra full turn changes the answer. [Mixed conventions in real responses](https://github.com/hsreika/VeriMath/blob/43603f8f095f6f89624083c78cb4a98267036953/benchmarks/angle-units.md)
 
 ### Grading areas
 
@@ -700,11 +700,11 @@ True
 
 ~~~
 
-Use `abs_tol` when the question allows an absolute error. A tolerance of `".01"` with `unit="m²"` permits a difference of exactly 100 cm². [Area grammar](semantics.md#physical-quantities) · [Measured coverage](../benchmarks/metric-area.md)
+Use `abs_tol` when the question allows an absolute error. A tolerance of `".01"` with `unit="m²"` permits a difference of exactly 100 cm². [Area grammar](semantics.md#physical-quantities) · [Measured coverage](https://github.com/hsreika/VeriMath/blob/43603f8f095f6f89624083c78cb4a98267036953/benchmarks/metric-area.md)
 
 ## Unfinished code examples
 
-A final answer inside an unfinished Markdown code example receives an `inconclusive` verdict. The byte offset points to the opening fence. Close the fence before giving the answer to have it graded. [Recorded comparison](../benchmarks/extraction.md#final-markers-inside-unfinished-examples)
+A final answer inside an unfinished Markdown code example receives an `inconclusive` verdict. The byte offset points to the opening fence. Close the fence before giving the answer to have it graded. [Recorded comparison](https://github.com/hsreika/VeriMath/blob/43603f8f095f6f89624083c78cb4a98267036953/benchmarks/extraction.md#final-markers-inside-unfinished-examples)
 
 ~~~pycon
 >>> from verimath import Verifier
@@ -755,7 +755,7 @@ Use `answer_type="count"` when the question asks for a number of arrangements. I
 [None, True]
 ~~~
 
-[Factorial rules](semantics.md#counting-questions) · [Review of eight original counting questions](../benchmarks/factorial-counts.md)
+[Factorial rules](semantics.md#counting-questions) · [Review of eight original counting questions](https://github.com/hsreika/VeriMath/blob/43603f8f095f6f89624083c78cb4a98267036953/benchmarks/factorial-counts.md)
 
 ## Grading volumes
 
@@ -773,13 +773,13 @@ The verifier accepts cubic metric units and converts them to litres exactly. Dec
 True
 ~~~
 
-The tolerance, if supplied, is also in the declared unit. With `unit="L"` and `abs_tol=".001"`, an error of exactly one cubic centimetre lies on the accepted boundary. [Volume definitions](semantics.md#physical-quantities) · [Original responses and recording](../benchmarks/metric-volume.md)
+The tolerance, if supplied, is also in the declared unit. With `unit="L"` and `abs_tol=".001"`, an error of exactly one cubic centimetre lies on the accepted boundary. [Volume definitions](semantics.md#physical-quantities) · [Original responses and recording](https://github.com/hsreika/VeriMath/blob/43603f8f095f6f89624083c78cb4a98267036953/benchmarks/metric-volume.md)
 
-## Features in the source build
-
-### Grade a speed
+## Grading speeds
 
 When a question asks for a speed in kilometres per hour, declare `km/h`. A response in metres per second can earn credit through exact conversion. Set `require_unit=True` when the student must supply the label.
+
+Requires VeriMath 0.2.0 or later.
 
 ~~~pycon
 >>> from verimath import Verifier
@@ -788,4 +788,4 @@ When a question asks for a speed in kilometres per hour, declare `km/h`. A respo
 [True, False, None]
 ~~~
 
-This rubric is available from the source checkout after v0.1.0. [Reviewed travel questions and benchmark](../benchmarks/metric-speeds.md)
+[Reviewed travel questions and benchmark](https://github.com/hsreika/VeriMath/blob/43603f8f095f6f89624083c78cb4a98267036953/benchmarks/metric-speeds.md)

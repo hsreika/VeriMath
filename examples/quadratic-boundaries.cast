@@ -1,9 +1,0 @@
-{"version": 2, "width": 106, "height": 20, "timestamp": 1796365984, "title": "Inspecting exact irrational solution boundaries"}
-[0.0, "o", "$ python -m verimath explain --answer-type interval 'x^2<=2' '[-sqrt(2),sqrt(2)]'\r\n"]
-[0.068, "o", "[equivalent] identical real solution sets\r\n\r\n"]
-[0.068, "o", "$ python -m verimath explain 'x<sqrt(2)' 'x<1.4'\r\n"]
-[0.135, "o", "[not_equivalent] real solution sets differ\r\n  x = 7/5 belongs only to the expected solution set\r\n\r\n"]
-[0.135, "o", "$ python -m verimath explain 'x^2<=2' 'x^2<2'\r\n"]
-[0.202, "o", "[not_equivalent] real solution sets differ\r\n\r\n"]
-[0.202, "o", "$ python -m verimath explain x=1 'x<sqrt(2)+sqrt(3)'\r\n"]
-[0.267, "o", "[unsupported_expression] real boundary requires a rational value or one square-root term\r\n  --> actual:1:2 (byte 1)\r\n1 | x<sqrt(2)+sqrt(3)\r\n  |  ^\r\n\r\n"]

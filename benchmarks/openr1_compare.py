@@ -89,7 +89,7 @@ if __name__ == "__main__":
         parser = argparse.ArgumentParser(description=__doc__)
         parser.add_argument("directory", type=Path)
         parser.add_argument("--baseline-python", type=Path, required=True)
-        parser.add_argument("--baseline-report", type=Path, default=HERE / "openr1-v011-replay.json")
+        parser.add_argument("--baseline-report", type=Path, default=HERE / "evidence/v0.2.0/openr1-v011-replay.json")
         parser.add_argument("--review", type=Path, required=True, help="local development-only changed decisions JSONL")
         parser.add_argument("--output", type=Path, required=True)
         compare(parser.parse_args())

@@ -9,7 +9,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 BRAND = ROOT / "brand"
 OUTPUT = BRAND / "readme"
-DATA = ROOT / "benchmarks/v020-comparison.json"
+DATA = ROOT / "benchmarks/evidence/v0.2.0/v020-comparison.json"
 LABELS = {"verimath": "VeriMath", "sympy": "SymPy adapter", "mathhook": "MathHook", "math-verify": "Math-Verify"}
 
 
