@@ -4,6 +4,7 @@ from collections import Counter
 from hashlib import sha256
 import json
 from pathlib import Path
+import statistics
 import subprocess
 import sys
 
@@ -64,6 +65,24 @@ def time_comparisons(previous_python, examples, controls, rounds=5):
     assert focused["development"]["outcomes"] == {"correct": len(examples)}
     assert all(r["outcomes"] == {"correct": len(controls)} for r in unchanged.values())
     return focused, unchanged
+
+
+def interleaved_scalar_timings(previous_python, controls):
+    # Interleave fresh processes to distinguish small scalar differences from clock variation.
+    processes = {"previous": [], "development": []}
+    for name in ("previous", "development", "development", "previous",
+                 "development", "previous", "previous", "development"):
+        exe = previous_python if name == "previous" else sys.executable
+        worker = HERE / "trig.py"
+        result = json.loads(subprocess.check_output(
+            [exe, worker, "--worker", "verimath", "--rounds", "51"],
+            input=json.dumps(controls).encode(), timeout=120))
+        if result["outcomes"] != {"correct": len(controls)}:
+            raise ValueError("scalar control changed")
+        processes[name].append(result)
+    throughput = {name: statistics.median(r["pairs_per_second"] for r in runs)
+                  for name, runs in processes.items()}
+    return dict(scalar_processes=processes, scalar_median_throughput=throughput)
 
 
 def run_comparison(description, audit, timings):

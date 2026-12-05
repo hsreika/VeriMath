@@ -194,6 +194,7 @@ enum Value {
     Scalar(Poly),
     NamedAffine(char, Poly),
     Percentage(tolerance::Magnitude),
+    Measurement(Unit, tolerance::Magnitude),
     Binary(parser::binary::Family, bool),
     Definition(parser::definition::Output, Poly),
     Log(Box<logarithm::Logarithm>),
@@ -506,6 +507,14 @@ impl Domain {
 
 fn compare(a: &Value, b: &Value, domain: &Domain, budget: &mut Budget) -> Verdict {
     match (a, b) {
+        (Value::Measurement(u, p), Value::Measurement(v, q)) if u == v && p == q => Verdict::new(
+            Status::Equivalent,
+            "equal explicitly labelled physical quantities",
+        ),
+        (Value::Measurement(_, _), _) | (_, Value::Measurement(_, _)) => Verdict::new(
+            Status::Inconclusive,
+            "declare the requested unit and precision to reject a different measurement",
+        ),
         (Value::Percentage(p), Value::Percentage(q)) => {
             if p == q {
                 Verdict::new(Status::Equivalent, "equal explicitly marked percentages")
@@ -1214,7 +1223,9 @@ impl Prepared {
             Value::Constant(r) => r.0.len(),
             Value::Choice(_) | Value::Binary(..) | Value::Rational(_) => 1,
             Value::Ratio(parts) => parts.len(),
-            Value::Quantity { magnitude, .. } | Value::Percentage(magnitude) => magnitude.size(),
+            Value::Quantity { magnitude, .. }
+            | Value::Percentage(magnitude)
+            | Value::Measurement(_, magnitude) => magnitude.size(),
             Value::Scalar(p) | Value::NamedAffine(_, p) | Value::Definition(_, p) => p.0.len(),
             Value::Log(p) => p.size(),
             Value::Angle(a) => a.size(),

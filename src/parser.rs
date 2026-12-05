@@ -1701,11 +1701,21 @@ pub(crate) fn parse(
             parser.budget.charge(0)?;
             return Ok(Value::Percentage(number));
         }
+        let physical = if automatic {
+            source.physical_base()
+        } else {
+            None
+        };
+        if let Some(base) = physical
+            && mode != Extraction::Strict
+        {
+            crate::extraction::check_measurement(input, s, domain, base)?;
+        }
         let target = match domain {
             Domain::Numeric {
                 unit: Some(target), ..
             } => *target,
-            _ => crate::units::Unit::Radians,
+            _ => physical.unwrap_or(crate::units::Unit::Radians),
         };
         let converted = source
             .convert(
@@ -1716,6 +1726,9 @@ pub(crate) fn parse(
             )
             .map_err(|e| e.at(position))?;
         parser.budget.charge(0)?;
+        if let Some(base) = physical {
+            return Ok(Value::Measurement(base, converted));
+        }
         return Ok(Value::Quantity {
             magnitude: converted,
             missing_unit_at: None,

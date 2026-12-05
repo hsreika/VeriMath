@@ -1,15 +1,10 @@
 """Replay matrix-valued OpenR1 answers and check their sources with independent exact arithmetic."""
 import re
-import json
-from pathlib import Path
-import statistics
-import subprocess
-import sys
 
 import sympy as sp
 
 from algebra_milestone_review import arithmetic
-from development_delta import run_comparison, time_comparisons
+from development_delta import interleaved_scalar_timings, run_comparison, time_comparisons
 from radicals import final_box
 from verimath import Verifier
 
@@ -69,22 +64,8 @@ def timings(previous_python):
     controls = [(f"(x+{i})^2", f"x^2+{2*i}x+{i*i+d}", d == 0)
                 for i in range(1, 17) for d in (0, 1)]
     focused, scalar = time_comparisons(previous_python, cases, controls)
-    # Interleave fresh processes to distinguish small scalar differences from clock variation.
-    processes = {"previous": [], "development": []}
-    for name in ("previous", "development", "development", "previous",
-                 "development", "previous", "previous", "development"):
-        exe = previous_python if name == "previous" else sys.executable
-        worker = Path(__file__).with_name("trig.py")
-        result = json.loads(subprocess.check_output(
-            [exe, worker, "--worker", "verimath", "--rounds", "51"],
-            input=json.dumps(controls).encode(), timeout=120))
-        if result["outcomes"] != {"correct": len(controls)}:
-            raise ValueError("scalar control changed")
-        processes[name].append(result)
     return dict(rows=len(cases), equivalent_pairs=len(cases), rounds=5,
-                matrix_expressions=focused, scalar_controls=scalar, scalar_processes=processes,
-                scalar_median_throughput={name: statistics.median(r["pairs_per_second"] for r in runs)
-                                          for name, runs in processes.items()})
+                matrix_expressions=focused, scalar_controls=scalar, **interleaved_scalar_timings(previous_python, controls))
 
 
 if __name__ == "__main__":

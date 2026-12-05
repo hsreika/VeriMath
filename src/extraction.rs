@@ -6,10 +6,10 @@ pub(crate) use cartesian::check_cartesian_line;
 mod choices;
 mod domain_intro;
 mod listed_set;
+mod marked_quantity;
 mod operand;
-mod percentage;
 pub(crate) use listed_set::check_listed_set;
-pub(crate) use percentage::check_percentage;
+pub(crate) use marked_quantity::{check_measurement, check_percentage};
 mod tuple_set;
 
 use crate::units::Suffix;

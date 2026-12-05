@@ -326,3 +326,35 @@ def test_require_submitted_unit_across_entry_points():
         0.0,
         None,
     ]
+
+
+def test_auto_physical_conversions_match_rational_si_scales():
+    grade = Verifier(cache_size=0)
+    conversions = [
+        ("meters", "centimeters", Fraction(100)), ("hours", "minutes", Fraction(60)),
+        ("grams", "kilograms", Fraction(1, 1000)),
+        ("square meters", "square centimeters", Fraction(10_000)),
+        ("cubic centimeters", "cubic meters", Fraction(1, 1_000_000)),
+        ("kilometers per hour", "meters per second", Fraction(5, 18)),
+    ]
+    for left, right, scale in conversions:
+        for q in map(Fraction, ["0", "-7/3", "1/32", "125/2"]):
+            expected = grade.prepare(f"{q} {left}")
+            exact = f"{q*scale} {right}"
+            assert expected.verify(exact).equivalent is True
+            assert expected.compare(grade.prepare(exact)).equivalent is True
+            assert expected.verify(f"{q*scale+1} {right}").equivalent is None
+            assert expected.verify(str(q)).equivalent is None
+    tiny = Verifier(tokens=2)
+    assert tiny.verify("1 meter", "1 meter").equivalent is True
+    assert tiny.verify("1 meter", "(1) meter").status == "resource_limit_exceeded"
+    blocked = Verifier(bits=8).verify("1 meter", "999999999 kilometers")
+    assert (blocked.status, blocked.side, blocked.offset) == ("resource_limit_exceeded", "actual", 0)
+
+
+def test_auto_units_do_not_turn_algebra_into_physical_measurements():
+    grade = Verifier()
+    for term in ("6m", "6 m", "6 s", "6 cm", "6 min", "6 µm", "6 m/s", "6 square m"):
+        assert grade.verify(term, term).equivalent is None
+    assert Verifier(variable="m").verify("6m", "3m+3m").equivalent is True
+    assert Verifier(unit="m").verify("6m", "8m").equivalent is False
