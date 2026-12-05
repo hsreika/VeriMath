@@ -163,9 +163,14 @@ def main():
     if args.candidate_dist:
         release = versions["browser"] = package
         versions["preview"] = True
+        versions.pop("module_sha256")
+
         for name in files:
             shutil.copyfile(args.candidate_dist / "browser" / name, engine / name)
         shutil.copyfile(args.candidate_dist / "verimath-checker.html", out / "checker.html")
+        versions["engine_sha256"] = hashlib.sha256((engine / "verimath_bg.wasm").read_bytes()).hexdigest()
+        versions["glue_sha256"] = hashlib.sha256((engine / "verimath.js").read_bytes()).hexdigest()
+        versions["checker_sha256"] = hashlib.sha256((out / "checker.html").read_bytes()).hexdigest()
     else:
         data = artifact(args.release_cache, release, f"verimath-browser-{release}.zip", versions["module_sha256"])
         with ZipFile(BytesIO(data)) as archive:

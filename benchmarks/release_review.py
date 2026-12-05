@@ -117,7 +117,9 @@ def classify(key, text, candidate, question):
                 final = text.rsplit("</think>", 1)[-1].rsplit(r"\boxed{", 1)[0]
                 order = re.search(r"(?:ordered pair|only pair|pair)\s+\\\(\(([^()]+)\)\\\)(?: that satisfies the (?:conditions|equation))? is\s*:?\s*(?:\\\(|\\\[|\$+)?\s*$", final, re.I)
                 if order and order[1].replace(" ", "") == named[1].replace(" ", ""):
-                    return checked("named coordinates", entries(named[2]) == entries(box))
+                    left, right = entries(named[2]), entries(box)
+                    if left is not None and right is not None:
+                        return checked("named coordinates", left == right)
             if r"\begin{" in key:
                 return checked("matrix entries", matrix(key) == matrix(box))
             if re.match(r"\s*y\s*=", key):

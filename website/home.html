@@ -1,15 +1,87 @@
 <section class="hero">
-<div class="hero-copy"><h1>Mathematics,<br><em>verified.</em></h1>
-<p>Compare mathematical answers with exact arithmetic and explicit domains. Build a verifier into an application, evaluate a model, or audit a dataset.</p>
-<div class="actions"><a class="action" href="docs/install.html">Get started <span aria-hidden="true">→</span></a><a href="checker.html">Open playground</a></div></div>
-<form id="demo"><h2>Check an interval endpoint</h2>
-<label for="key">Answer key</label><input id="key" value="x &lt; 2" required spellcheck="false">
-<label for="answer">Submitted answer</label><input id="answer" value="x &lt;= 2" required spellcheck="false">
-<button type="submit" disabled>Check answer</button><output aria-live="polite">Loading the verifier…</output>
-</form></section>
-<section class="band"><div><h2>Install VeriMath</h2><p>The same Rust core powers all four interfaces.</p></div>
-<div class="installs"><div><a href="docs/python.html">Python &amp; CLI</a><code>python -m pip install verimath</code></div><div><a href="docs/node.html">JavaScript &amp; TypeScript</a><code>npm install verimath</code></div><div><a href="docs/rust.html">Rust library</a><code>cargo add verimath</code></div></div></section>
-<section class="band"><div><h2>What a verdict means</h2><p><a href="docs/semantics.html">Read the mathematical contract →</a></p></div>
-<dl class="verdicts"><dt>Equivalent</dt><dd>The answers coincide under the selected mathematical rules.</dd><dt>Different</dt><dd>An exact comparison establishes a difference. Some comparisons also return a counterexample.</dd><dt>Needs review</dt><dd>An ambiguous conclusion, unsupported expression or resource limit leaves the comparison undecided.</dd></dl></section>
-<section class="band"><div><h2>Explore the engine</h2><p>Choose the contract for your question and inspect the evidence for your workload.</p></div>
-<div class="directory"><a href="docs/mathematics.html">Supported mathematics <span>Domains, exact values and question-specific rubrics</span></a><a href="docs/integrations.html">Research integrations <span>Datasets, reward functions and evaluation harnesses</span></a><a href="benchmarks/release-020.html">Frozen OpenR1 evaluation <span>Coverage, latency, independent review and reproducibility</span></a><a href="docs/community.html">Contribute <span>Report a grading discrepancy or propose an integration</span></a></div></section>
+  <div class="hero-copy">
+    <h1>Mathematics,<br /><em>verified.</em></h1>
+    <p>
+      Compare mathematical answers with exact arithmetic and explicit domains.
+      Build a verifier into an application, evaluate a model, or audit a
+      dataset.
+    </p>
+    <div class="actions">
+      <a class="action" href="docs/install.html"
+        >Get started <span aria-hidden="true">→</span></a
+      ><a href="checker.html">Open playground</a>
+    </div>
+  </div>
+  <form id="demo">
+    <h2>Check an interval endpoint</h2>
+    <label for="key">Answer key</label
+    ><input id="key" value="x &lt; 2" required spellcheck="false" />
+    <label for="answer">Submitted answer</label
+    ><input id="answer" value="x &lt;= 2" required spellcheck="false" />
+    <button type="submit" disabled>Check answer</button
+    ><output aria-live="polite">Loading the verifier…</output>
+  </form>
+</section>
+<section class="band">
+  <div>
+    <h2>Install VeriMath</h2>
+    <p>The same Rust core powers all four interfaces.</p>
+  </div>
+  <div class="installs">
+    <div>
+      <a href="docs/python.html">Python &amp; CLI</a
+      ><code>python -m pip install verimath</code>
+    </div>
+    <div>
+      <a href="docs/node.html">JavaScript &amp; TypeScript</a
+      ><code>npm install verimath</code>
+    </div>
+    <div>
+      <a href="docs/rust.html">Rust library</a><code>cargo add verimath</code>
+    </div>
+  </div>
+</section>
+<section class="band">
+  <div>
+    <h2>What a verdict means</h2>
+    <p><a href="docs/semantics.html">Read the mathematical contract →</a></p>
+  </div>
+  <dl class="verdicts">
+    <dt>Equivalent</dt>
+    <dd>The answers coincide under the selected mathematical rules.</dd>
+    <dt>Different</dt>
+    <dd>
+      An exact comparison establishes a difference. Some comparisons also return
+      a counterexample.
+    </dd>
+    <dt>Needs review</dt>
+    <dd>
+      An ambiguous conclusion, unsupported expression or resource limit leaves
+      the comparison undecided.
+    </dd>
+  </dl>
+</section>
+<section class="band">
+  <div>
+    <h2>Explore the engine</h2>
+    <p>
+      Choose the contract for your question and inspect the evidence for your
+      workload.
+    </p>
+  </div>
+  <div class="directory">
+    <a href="docs/mathematics.html"
+      >Supported mathematics
+      <span>Domains, exact values and question-specific rubrics</span></a
+    ><a href="docs/integrations.html"
+      >Research integrations
+      <span>Datasets, reward functions and evaluation harnesses</span></a
+    ><a href="benchmarks/release-020.html"
+      >Frozen OpenR1 evaluation
+      <span>Coverage, latency, independent review and reproducibility</span></a
+    ><a href="docs/community.html"
+      >Contribute
+      <span>Report a grading discrepancy or propose an integration</span></a
+    >
+  </div>
+</section>

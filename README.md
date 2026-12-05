@@ -15,6 +15,18 @@ python -m pip install verimath
 python -m verimath "1/2" "0.5"
 ~~~
 
+The CLI returns the structured verdict.
+
+~~~json
+{"status":"equivalent","message":"identical polynomial coefficients","side":null,"offset":null,"witness":null}
+~~~
+
+For a one-command trial with uv:
+
+~~~sh
+uvx verimath "1/2" "0.5"
+~~~
+
 ~~~python
 from verimath import verify
 
