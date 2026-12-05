@@ -123,8 +123,11 @@ def frame(title, path, body, versions, description, *, historical=False):
     nav = "".join(f'<a href="{base}{dest}">{label}</a>' for label, dest in NAV.items())
     nav += f'<a href="{REPO}">GitHub</a>'
     preview = '<meta name="robots" content="noindex">' if versions.get("preview") or historical else ""
+    verification = ""
+    if path == "index.html" and not versions.get("preview"):
+        verification = '<meta name="google-site-verification" content="2K7kaIArObJIL0I8i2MGM5nqnCpG-0fCUYqnurlA7WE">'
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-{preview}<link rel="icon" href="{base}brand/verimath-micro.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="{base}brand/rendered/compact-512.png">
+{preview}{verification}<link rel="icon" href="{base}brand/verimath-micro.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="{base}brand/rendered/compact-512.png">
 <script src="{base}theme.js"></script><meta name="description" content="{description}">
 <title>{title}</title><link rel="stylesheet" href="{base}site.css"><link rel="canonical" href="{canonical}">
 <meta property="og:type" content="website"><meta property="og:site_name" content="VeriMath">
