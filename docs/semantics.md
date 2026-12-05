@@ -98,7 +98,7 @@ Working before the marker may contain intermediate numbers. An earlier marker li
 
 In v0.2 development, automatic grading accepts integer arguments to `exp` and `\exp`, and the Unicode exponential constant `ⅇ`. For example, `exp(-2)` agrees with `1/ⅇ^2`. Rational expressions in this constant have exact values. Division by an identically zero expression stays in review. The standard degree, coefficient, token and work limits apply.
 
-A plain undeclared `e` can also stand for a question-specific quantity such as eccentricity. With the default variable, `e*e` agrees with `e^2` for every scalar value of that symbol. Comparing either with `exp(2)` stays in review. A declared variable `e` uses its configured algebraic domain. [Supported forms, extraction and source checks](../benchmarks/exponential-values.md)
+A plain undeclared `e` can also stand for a question-specific quantity such as eccentricity. With the default variable, `e*e` agrees with `e^2` for every scalar value of that symbol. Comparing either with `exp(2)` stays in review. In a visible derivation, a separately stated assignment must repeat the submitted power. A local binding of e or a denominator involving e sends the answer to review. A declared variable `e` uses its configured algebraic domain. [Supported forms, extraction and source checks](../benchmarks/exponential-values.md)
 
 ## Binary answers
 

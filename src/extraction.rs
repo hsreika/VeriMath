@@ -1,3 +1,5 @@
+mod exponential;
+pub(crate) use exponential::check_exponential;
 mod affine;
 pub(crate) use affine::check_affine_expression;
 mod approximation;
@@ -483,89 +485,6 @@ pub(crate) fn check_matrix(input: &str, answer: &str, domain: &Domain) -> Result
         return Ok(());
     }
     Err(ambiguous("expected an unconditional final matrix").at(at))
-}
-
-pub(crate) fn check_exponential(input: &str, answer: &str, domain: &Domain) -> Result<(), Fault> {
-    let prefix = record_prefix(input, answer)?.trim_end();
-    if prefix.is_empty() {
-        return Ok(());
-    }
-    let (prior, line) = prefix.rsplit_once('\n').unwrap_or(("", prefix));
-    let at = pos(input, answer);
-    check_answer_history(prior, domain, at)?;
-    const LIMITS: &[&str] = &["the limit is", "the limit of the sequence is"];
-    const INTEGRALS: &[&str] = &[
-        "the integral is",
-        "the definite integral is",
-        "the value of the integral is",
-        "the value of the definite integral is",
-    ];
-    let title = without_connector(line.trim());
-    let marked = declaration(line, domain) == Some("");
-    let limit = after_lead(title, LIMITS) == Some("");
-    let integral = after_lead(title, INTEGRALS) == Some("");
-    if prior.is_empty() && (marked || limit || integral) {
-        return Ok(());
-    }
-    let limit_work = prior.contains(r"\lim_") || prior.contains(r"\lim _");
-    let integral_work = prior.contains(r"\int_") || prior.contains(r"\int _");
-    let has_subject = (limit_work && (limit || marked)) || (integral_work && (integral || marked));
-    let lower = prior.to_ascii_lowercase();
-    let qualified = lower.split(|c: char| !c.is_alphabetic()).any(|w| {
-        disclaims_answer(w)
-            || matches!(
-                w,
-                "part"
-                    | "parts"
-                    | "case"
-                    | "cases"
-                    | "example"
-                    | "hypothetical"
-                    | "suppose"
-                    | "assume"
-                    | "assuming"
-                    | "approximate"
-                    | "approximately"
-                    | "instead"
-                    | "quoted"
-                    | "ignore"
-                    | "discard"
-                    | "unless"
-                    | "otherwise"
-                    | "eccentricity"
-                    | "respectively"
-            )
-    }) || [
-        "first limit",
-        "second limit",
-        "first integral",
-        "second integral",
-        "\x60\x60\x60",
-        "~~~",
-        "only if",
-        "do not submit",
-    ]
-    .iter()
-    .any(|m| lower.contains(m));
-    let prior_answer = prior.lines().any(|line| {
-        let line = line.trim();
-        let heading = without_connector(line);
-        ["(1)", "(2)", "(a)", "(b)"]
-            .iter()
-            .any(|start| line.starts_with(start))
-            || after_lead(heading, LIMITS).is_some()
-            || after_lead(heading, INTEGRALS).is_some()
-    });
-    if has_subject
-        && !prior_answer
-        && !qualified
-        && may_introduce_record(prior, domain, true)
-        && !domain_intro::uses_conditional_language(prior, |w| w == "e")
-    {
-        Ok(())
-    } else {
-        Err(ambiguous("expected a complete unconditional exponential value").at(at))
-    }
 }
 
 pub(crate) fn check_binary(

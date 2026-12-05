@@ -98,6 +98,12 @@ def audit(entry):
     if voter.verify(key, conflict).equivalent is not None or voter.verify(f"({key})+1", text).equivalent is True:
         raise ValueError("conflict or perturbed reference accepted")
 
+    for extra in (r"We set \(e=3\).", r"We simplified \(\frac{e^2-1}{e-1}\).",
+                  r"We computed a sequence. The limit is 7."):
+        qualified = head + wrapped + "\n" + extra + "\n" + visible
+        if voter.verify(key, qualified).equivalent is not None:
+            raise ValueError("local binding, omitted pole or earlier conclusion accepted")
+
 
 def timings(previous):
     cases = [(rf"\exp({i})", rf"\frac{{\exp({i+1})}}{{\exp(1)}}" + ("" if same else "+1"), same)
