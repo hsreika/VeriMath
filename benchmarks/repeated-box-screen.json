@@ -1,0 +1,46 @@
+{
+  "revision": "e4e141ec9dea9f8326f4d347be56105859b2bd68",
+  "partition": "development",
+  "generations": 440433,
+  "native_sha256": "dbee9fe1776ab49b7e6c533452586e06c2fca755bcce79e4324ce14b23a087ca",
+  "multiple_box_abstentions": 27596,
+  "every_box_matches_key": 882,
+  "by_box_count": {
+    "2": 809,
+    "3": 38,
+    "4": 32,
+    "6": 2,
+    "5": 1
+  },
+  "distinct_questions": 591,
+  "selected_sha256": "62893d39a8b72d9cf73dd8dbc7621006cf4a93fe08c4a45f29deaa8d54df6513",
+  "source_examples": {
+    "f4170f67bb267cfbde1de14741ecc7345d259e48893f34c80b7061f0099707e7": {
+      "shard": 6,
+      "generation": 0,
+      "key": "4",
+      "boxes": [
+        "4",
+        "4"
+      ]
+    },
+    "07797d7c99ab6585913ffa4612fee8d6e736f1580602273f7e8916adb9560338": {
+      "shard": 6,
+      "generation": 0,
+      "key": "13",
+      "boxes": [
+        "13",
+        "13"
+      ]
+    },
+    "8609e07bb10324d43bcfa37f3fd3b3d2e93c2573e0249e1ce13bc8b540fc9482": {
+      "shard": 19,
+      "generation": 0,
+      "key": "A",
+      "boxes": [
+        "A",
+        "A"
+      ]
+    }
+  }
+}

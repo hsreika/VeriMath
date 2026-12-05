@@ -358,3 +358,12 @@ def test_auto_units_do_not_turn_algebra_into_physical_measurements():
         assert grade.verify(term, term).equivalent is None
     assert Verifier(variable="m").verify("6m", "3m+3m").equivalent is True
     assert Verifier(unit="m").verify("6m", "8m").equivalent is False
+
+
+def test_repeated_sector_magnitudes_do_not_fill_two_dimensional_fields():
+    # The arc length and area of a radius-2 sector spanning 2 radians are
+    # both numerically 4. A single scalar key cannot grade these fields.
+    grader = Verifier(completion=True)
+    for length_unit, area_unit in (("cm", "cm²"), ("cm²", "cm")):
+        answer = rf"The arc length is \(\boxed{4}\) {length_unit}, and the area is \(\boxed{4}\) {area_unit}."
+        assert grader.verify("4", answer).equivalent is None
