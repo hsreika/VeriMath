@@ -21,3 +21,9 @@ The wordmark uses ink `#171523` or `#F6F3FB`. The compact artwork includes cyan 
 The [1280 × 640 preview](../website/social-preview.png) uses the official dark wordmark. A repository administrator can upload it under **Settings → General → Social preview → Edit**. GitHub shows the owner’s avatar separately. The preview upload does not require changing the owner’s identity.
 
 To regenerate at the repository root, install Playwright and Pillow in a separate tools environment, install Chromium, and run `python scripts/render_brand.py <output-directory>`. Keep the favicon and icon PNGs under `brand/rendered/` and the social preview in `website/`.
+
+## Repository banner and benchmark graphic
+
+The README pairs the original wordmark with a number line that locates both ½ and 0.5. Its light and dark variants use the portal’s editorial typography. Registry descriptions use the small transparent PNG so their artwork works without theme switching or inline HTML.
+
+Run `python scripts/render_readme.py` from the repository root to regenerate the four standalone SVGs under `brand/readme/`. Use `--check` to verify them. The chart places fixed-size points on a linear millisecond axis using every measured serial common batch in the [frozen comparison](../benchmarks/v020-comparison.json). Fraction and Texform have no timing for that shared batch. Numeric labels are rounded after conversion from microseconds.

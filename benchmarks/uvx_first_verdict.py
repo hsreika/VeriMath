@@ -2,6 +2,7 @@
 import argparse
 import json
 import os
+import re
 from pathlib import Path
 import platform
 import shlex
@@ -39,7 +40,7 @@ def main():
         parser.error("--trials must be positive")
 
     readme = (Path(__file__).resolve().parents[1] / "README.md").read_text(encoding="utf-8")
-    line, = (line for line in readme.splitlines() if line.startswith("uvx "))
+    line, = re.findall(r"`(uvx [^`\n]+)`", readme)
     command = shlex.split(line)
     assert command == ["uvx", "verimath", "1/2", "0.5"]
     command[1] = f"verimath@{VERSION}"  # Pin the measured release independently of onboarding.

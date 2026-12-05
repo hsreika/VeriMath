@@ -1,67 +1,69 @@
-# VeriMath
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="brand/readme/banner-dark.svg">
+    <img src="brand/readme/banner-light.svg" alt="VeriMath — Mathematics, verified. One half and 0.5 share a point on the number line." width="840">
+  </picture>
+</h1>
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="brand/verimath-wordmark-dark.svg"><img src="brand/verimath-wordmark-light.svg" alt="VeriMath" width="265"></picture>
+<p align="center">
+  <a href="https://hsreika.github.io/VeriMath/">Documentation</a> ·
+  <a href="https://hsreika.github.io/VeriMath/checker.html">Playground</a> ·
+  <a href="benchmarks/release-020.md">Benchmarks</a>
+</p>
 
-Verify mathematical answers with exact arithmetic, explicit domains and three outcomes: **equivalent**, **different**, or **needs review**. The Rust engine runs in Python, JavaScript, a native CLI and the browser. Applications can retain the reason, source position and counterexample for each verdict.
+<p align="center">
+  <a href="https://pypi.org/project/verimath/"><img alt="PyPI version" src="https://img.shields.io/pypi/v/verimath?label=PyPI"></a>
+  <a href="https://www.npmjs.com/package/verimath"><img alt="npm version" src="https://img.shields.io/npm/v/verimath?label=npm"></a>
+  <a href="https://crates.io/crates/verimath"><img alt="crates.io version" src="https://img.shields.io/crates/v/verimath?label=crates.io"></a>
+  <a href="LICENSE"><img alt="Apache 2.0 license" src="https://img.shields.io/badge/license-Apache%202.0-blue"></a>
+  <a href="https://github.com/hsreika/VeriMath/actions/workflows/ci.yml"><img alt="Verification CI on main" src="https://github.com/hsreika/VeriMath/actions/workflows/ci.yml/badge.svg?branch=main"></a>
+</p>
 
-[Documentation](https://hsreika.github.io/VeriMath/) · [Live playground](https://hsreika.github.io/VeriMath/checker.html) · [Frozen release benchmarks](benchmarks/release-020.md)
+VeriMath compares a mathematical answer with a reference. Its Rust engine uses exact arithmetic and keeps track of where expressions are defined. Use it to evaluate model responses, assign reinforcement learning rewards or audit a dataset’s answer keys.
 
-[![PyPI version](https://img.shields.io/pypi/v/verimath)](https://pypi.org/project/verimath/) [![Apache 2.0 license](https://img.shields.io/badge/license-Apache%202.0-blue)](LICENSE) [![Verification tests](https://github.com/hsreika/VeriMath/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/hsreika/VeriMath/actions/workflows/ci.yml)
-
-## Get your first verdict
+## Quick start
 
 ~~~sh
 python -m pip install verimath
-python -m verimath "1/2" "0.5"
-~~~
-
-The CLI returns the structured verdict.
-
-~~~json
-{"status":"equivalent","message":"identical polynomial coefficients","side":null,"offset":null,"witness":null}
-~~~
-
-For a one-command trial with uv:
-
-~~~sh
-uvx verimath "1/2" "0.5"
 ~~~
 
 ~~~python
 from verimath import verify
 
-assert verify("1/2", "0.5").equivalent is True
-assert verify("x < 2", "x <= 2").equivalent is False
-assert verify("1", "x/x").equivalent is None
+half = verify("1/2", "0.5")
+edge = verify("x < 2", "x <= 2")
+hole = verify("1", "x/x")
+
+assert half.equivalent is True
+assert edge.equivalent is False
+assert hole.equivalent is None
 ~~~
 
-The second comparison differs at two. The third submission is undefined at zero. [Tutorial](docs/first-comparison.md) · [API reference](docs/api.md)
+The inequalities differ at two. In the last comparison, `x/x` is undefined at zero, so the default verifier returns **needs review**. Applications can keep that outcome separate from a mathematical rejection. [Read a verdict](docs/first-comparison.md)
 
 ## Choose a build
 
-| Environment | Install or run |
+| Use | Install or run |
 | --- | --- |
-| Python and CLI | `python -m pip install verimath` · [Python guide](docs/python.md) · [Grade a JSONL file](docs/cli.md) |
-| JavaScript and TypeScript | `npm install verimath` · [Node.js guide](docs/node.md) |
-| Rust | `cargo add verimath --no-default-features` · [Rust guide](docs/rust.md) |
-| Browser or standalone CLI | [Offline checker](docs/browser.md) · [Native downloads](docs/rust.md#run-the-standalone-cli) |
+| Python library and CLI | [Python installation guide](docs/install.md) |
+| One-off CLI | `uvx verimath "1/2" "0.5"` |
+| JavaScript and TypeScript | `npm install verimath` |
+| Rust library | `cargo add verimath --no-default-features` |
+| Browser | [Try a comparison](https://hsreika.github.io/VeriMath/checker.html) · [Download the offline checker](https://github.com/hsreika/VeriMath/releases/latest/download/verimath-checker.html) |
 
-## Supported mathematics
+For worked solutions, the verifier extracts a final answer and flags conflicting conclusions. A question can declare variables, units or a structured answer type. Prepare a reference once to grade repeated submissions under the same rules. [Supported mathematics](docs/mathematics.md) · [API and resource limits](docs/api.md)
 
-The v0.2.0 candidate adds bounded multivariate polynomial, rational-function, radical, complex, logarithmic, interval, periodic-set and matrix comparisons. Some require a question-supplied rubric. Exact units and variable domains matter. General proof grading and arbitrary symbolic calculus remain outside the contract. Unpinned installations fetch the published version. [Mathematical contract](docs/semantics.md) · [Supported domains](docs/mathematics.md) · [Migration guide](docs/migration-020.md)
+## Benchmarks
 
-## Benchmark evidence
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="brand/readme/scalar-batch-dark.svg">
+  <img src="brand/readme/scalar-batch-light.svg" alt="Median milliseconds per 128 comparisons. VeriMath v0.2.0 candidate 0.292, SymPy adapter 25.707, MathHook 83.136, Math-Verify 87.965." width="680">
+</picture>
 
-| Pinned study | Result | Interpretation |
-| --- | --- | --- |
-| OpenR1, all 456,559 generations | v0.2.0 candidate 225,973 decisions (49.49%); v0.1.1 222,534 (48.74%) | Coverage under the original question rubrics. The candidate abstained on 230,586 responses. |
-| Complete responses, 516-item development sample | Median 11.25 µs, p95 33.75 µs per candidate call | One Windows host, warm serial calls. Dataset I/O excluded. |
-| AQuA, v0.1.1, 97,975 rows | Nine groups contained conflicting keys across 20 rows | Consistency after resolving shuffled option labels to their texts. |
+Each batch repeated 16 fraction and polynomial pairs. The plot shows the median of nine runs. All four engines agreed on those pairs. Their broader grading contracts differ. On a separate sample of 516 complete model responses, v0.2.0 decided four more responses per pass than v0.1.1, with 4.4% lower throughput. [Method and versions](benchmarks/release-020.md#competitor-comparison) · [Raw batch timings](benchmarks/v020-comparison.json) · [Response timings](benchmarks/v020-workloads.json)
 
-A match with a stored key does not establish that the key solves the question. [Replay, independent checks and competitor comparisons](benchmarks/release-020.md) · [AQuA audit](benchmarks/choice-key-review.md) · [Historical studies](benchmarks/stable.md)
+## Research and integrations
 
-## Integrations
+The frozen v0.2.0 candidate decided **225,973 of 456,559 OpenR1 generations (49.49%)**, up from **48.74%** in v0.1.1. Coverage counts matches and proven differences. A stored key can still be wrong. Use VeriMath with Hugging Face Datasets, Polars, TRL, veRL, lm-eval or Inspect AI. [OpenR1 evaluation](benchmarks/release-020.md) · [Integration guides](docs/integrations.md)
 
-Grade datasets with Hugging Face or Polars. Use structured results in TRL, veRL, lm-eval and Inspect AI, and check the Math-Verify adapter’s supported arguments before migrating. [Integration guides](docs/integrations.md)
-
-[Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Changelog](CHANGELOG.md) · [Citation](https://github.com/hsreika/VeriMath/blob/main/CITATION.cff) · [Apache 2.0](LICENSE)
+[Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Changelog](CHANGELOG.md) · [Citation](https://github.com/hsreika/VeriMath/blob/main/CITATION.cff) · [License](LICENSE)
