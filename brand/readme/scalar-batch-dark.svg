@@ -1,33 +1,35 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 248" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 278" role="img" aria-labelledby="title desc">
   <title id="title">Median time for 128 warm scalar comparisons</title>
-  <desc id="desc">VeriMath 0.2.0 0.292 milliseconds, SymPy adapter 25.707 milliseconds, MathHook 83.136 milliseconds, Math-Verify 87.965 milliseconds. Points use a linear scale from 0 to 100 milliseconds.</desc>
-  <rect width="540" height="248" fill="#171523"/>
+  <desc id="desc">VeriMath v0.2.0 release candidate 0.292 milliseconds, SymPy adapter 25.707 milliseconds, MathHook 83.136 milliseconds, Math-Verify 87.965 milliseconds. Bar lengths use a linear scale from 0 to 100 milliseconds.</desc>
+  <rect width="540" height="278" fill="#171523"/>
   <g font-family="system-ui,Segoe UI,sans-serif">
     <text x="16" y="36" fill="#F6F3FB" font-family="Georgia,serif" font-size="25">Warm scalar comparisons</text>
     <text x="523" y="36" text-anchor="end" fill="#D2CADF" font-size="17">median, ms</text>
     <text x="16" y="61" fill="#D2CADF" font-size="17">128 comparisons per batch · one Windows host</text>
-    <text x="16" y="97" fill="#BDA4FF" font-size="19">VeriMath 0.2.0</text>
-    <line x1="170" x2="426" y1="91" y2="91" stroke="#5D546C" stroke-width="1"/>
-    <circle cx="170.7462" cy="91" r="5" fill="#BDA4FF"/>
-    <text x="523" y="97" text-anchor="end" fill="#BDA4FF" font-size="20">0.292</text>
-    <text x="16" y="131" fill="#F6F3FB" font-size="19">SymPy adapter</text>
-    <line x1="170" x2="426" y1="125" y2="125" stroke="#5D546C" stroke-width="1"/>
-    <circle cx="235.8109" cy="125" r="5" fill="#F6F3FB"/>
-    <text x="523" y="131" text-anchor="end" fill="#F6F3FB" font-size="20">25.707</text>
-    <text x="16" y="165" fill="#F6F3FB" font-size="19">MathHook</text>
-    <line x1="170" x2="426" y1="159" y2="159" stroke="#5D546C" stroke-width="1"/>
-    <circle cx="382.8279" cy="159" r="5" fill="#F6F3FB"/>
-    <text x="523" y="165" text-anchor="end" fill="#F6F3FB" font-size="20">83.136</text>
-    <text x="16" y="199" fill="#F6F3FB" font-size="19">Math-Verify</text>
-    <line x1="170" x2="426" y1="193" y2="193" stroke="#5D546C" stroke-width="1"/>
-    <circle cx="395.1891" cy="193" r="5" fill="#F6F3FB"/>
-    <text x="523" y="199" text-anchor="end" fill="#F6F3FB" font-size="20">87.965</text>
+    <path d="M249 80V238" stroke="#5D546C" stroke-dasharray="2 4"/>
+    <path d="M320 80V238" stroke="#5D546C" stroke-dasharray="2 4"/>
+    <path d="M391 80V238" stroke="#5D546C" stroke-dasharray="2 4"/>
+    <path d="M462 80V238" stroke="#5D546C" stroke-dasharray="2 4"/>
+    <text x="16" y="116" fill="#BDA4FF" font-size="16">release candidate</text>
+    <text x="16" y="97" fill="#BDA4FF" font-size="19">VeriMath v0.2.0</text>
+    <rect x="178" y="93" width="0.827860" height="12" fill="#BDA4FF"/>
+    <text x="186.828" y="105" fill="#BDA4FF" font-size="20" stroke="#171523" stroke-width="4" paint-order="stroke">0.292</text>
+    <text x="16" y="145" fill="#F6F3FB" font-size="19">SymPy adapter</text>
+    <rect x="178" y="133" width="73.009016" height="12" fill="#D2CADF"/>
+    <text x="259.009" y="145" fill="#F6F3FB" font-size="20" stroke="#171523" stroke-width="4" paint-order="stroke">25.707</text>
+    <text x="16" y="185" fill="#F6F3FB" font-size="19">MathHook</text>
+    <rect x="178" y="173" width="236.105956" height="12" fill="#D2CADF"/>
+    <text x="422.106" y="185" fill="#F6F3FB" font-size="20" stroke="#171523" stroke-width="4" paint-order="stroke">83.136</text>
+    <text x="16" y="225" fill="#F6F3FB" font-size="19">Math-Verify</text>
+    <rect x="178" y="213" width="249.819180" height="12" fill="#D2CADF"/>
+    <text x="435.819" y="225" fill="#F6F3FB" font-size="20" stroke="#171523" stroke-width="4" paint-order="stroke">87.965</text>
+    <path d="M178 238H462" stroke="#5D546C"/>
     <g fill="#D2CADF" font-size="16">
-      <path d="M170 208v5" stroke="#D2CADF"/><text x="170" y="232" text-anchor="middle">0</text>
-<path d="M234 208v5" stroke="#D2CADF"/><text x="234" y="232" text-anchor="middle">25</text>
-<path d="M298 208v5" stroke="#D2CADF"/><text x="298" y="232" text-anchor="middle">50</text>
-<path d="M362 208v5" stroke="#D2CADF"/><text x="362" y="232" text-anchor="middle">75</text>
-<path d="M426 208v5" stroke="#D2CADF"/><text x="426" y="232" text-anchor="middle">100</text>
+      <path d="M178 238v5" stroke="#D2CADF"/><text x="178" y="262" text-anchor="middle">0</text>
+<path d="M249 238v5" stroke="#D2CADF"/><text x="249" y="262" text-anchor="middle">25</text>
+<path d="M320 238v5" stroke="#D2CADF"/><text x="320" y="262" text-anchor="middle">50</text>
+<path d="M391 238v5" stroke="#D2CADF"/><text x="391" y="262" text-anchor="middle">75</text>
+<path d="M462 238v5" stroke="#D2CADF"/><text x="462" y="262" text-anchor="middle">100</text>
     </g>
   </g>
 </svg>

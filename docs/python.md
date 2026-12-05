@@ -592,7 +592,7 @@ False
 
 The index starts at 1 and identifies the key that supplied the result. A match or operational failure stops comparison. Otherwise the first undecided comparison takes precedence over the first mismatch. A candidate parsing error points to index 1. If preparing a key raises `VerificationError`, its `reference_index` identifies the rejected key and `result` contains its diagnostic. Editing the original list leaves the prepared answers available in their original order. [Geometry question and both solutions](../benchmarks/metric-area.md#a-single-key-misses-a-possible-area)
 
-Install the current checkout or its CI wheel for these examples. Each section names its minimum release candidate. [Build and download options](../README.md#choose-a-build)
+Install the current checkout or its CI wheel for these examples. Each section names its minimum release candidate. [Build and download options](../README.md#installation)
 
 ### Rewarding any of several accepted answers
 
