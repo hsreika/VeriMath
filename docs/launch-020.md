@@ -6,7 +6,7 @@ VeriMath v0.2.0 adds exact, domain-aware comparisons for selected rational funct
 
 ## Candidate staging
 
-The release branch builds with final package coordinates so the checked files can be examined before approval. Keep them in workflow artifact storage. Verify both successful push runs for the exact commit, then use a new local destination:
+The release branch builds with final package coordinates so the checked files can be examined before approval. Keep the candidate in Actions storage and an unpublished GitHub draft. Use the two successful release-branch push runs for the exact SHA and an empty local destination.
 
 ~~~sh
 python scripts/stage_release.py --branch release/v0.2.0 --version 0.2.0 --sha COMMIT --verify-run VERIFY_RUN --node-run NODE_RUN --out release-assets
@@ -14,7 +14,7 @@ python scripts/stage_release.py --branch release/v0.2.0 --version 0.2.0 --sha CO
 
 On Windows, set the target-specific Cargo rustflags to `-C link-arg=/Brepro` and `SOURCE_DATE_EPOCH` to the release commit time. CI relinks the regular Windows stable-ABI wheel and compares its bytes before staging. This check covers one operating system and toolchain.
 
-The manifest binds each file to its GitHub artifact ID, workflow run, byte length and SHA-256. The sites preview uses these same engine sources. The production build rejects a mismatch between release, registry and browser pins.
+The manifest binds each file to its GitHub artifact ID, workflow run, byte length and SHA-256. The site preview uses these same engine sources. The Pages workflow holds deployment while the published version trails the source. Inconsistent published pins fail validation.
 
 ## Review evidence
 
@@ -24,13 +24,45 @@ The checker for generated HTML also validates local documents, assets and sectio
 
 PyPI's public v0.1.1 provenance identifies GitHub repository `hsreika/VeriMath`, workflow `publish-pypi.yml` and environment `pypi`. The npm job requests OIDC under environment `npm`; the registry requires an authenticated package owner to read the active trust configuration. The Cargo publishing token is configured as a repository secret. Its expiry and validity cannot be inferred from its presence.
 
-## After approval
+## Protected release sequence
 
-1. Merge by an agreed strategy, obtain successful main push runs for the approved commit, and compare the resulting checksums and contents with the reviewed artifact set. Recheck any differences before uploading.
-2. Publish from the tested commit with the existing environment-protected registry workflow. Verify clean installs from PyPI, npm and crates.io. Keep the canonical package name `verimath`.
-3. Tag the approved release commit and attach the verified wheels, source distribution, crate, npm tarball, native CLIs, browser bundle, offline checker and checksums. Ship the official social image with the launch materials.
-4. Update `website/published.json` in a separate change after the public downloads exist. Record the two public browser asset hashes, deploy Pages and check live version, search, all three verdicts and the offline download.
-5. Update the repository social preview using the instructions in the [brand reference](branding.md). Confirm the repository homepage and package links point to the published portal.
+### Prepare the draft
+
+Create one draft for `v0.2.0` with its target set to the full tested SHA. A release-branch target is suitable for candidate review. Record the draft's numeric ID. The official repository social preview is already configured. [GitHub immutable releases](https://docs.github.com/en/code-security/concepts/supply-chain-security/immutable-releases)
+
+For a new draft, set `SHA` to the tested commit, `ASSETS` to the directory produced above and `NOTES` to a release-notes file based on the announcement. The following commands assume Bash and an authenticated GitHub CLI. Resume an existing draft by its ID and upload only missing files.
+
+~~~sh
+repo=hsreika/VeriMath
+tag=v0.2.0
+gh release create "$tag" --repo "$repo" --draft --target "$SHA" --title "VeriMath v0.2.0" --notes-file "$NOTES"
+gh release upload "$tag" "$ASSETS"/* --repo "$repo"
+~~~
+
+Check the uploaded draft by ID with `GH_TOKEN` set for read access to the draft and Actions artifacts. This read-only command reconstructs the expected inventory from CI, downloads every asset and verifies its length and SHA-256. The 23 files are twelve wheels, one Python sdist, one crate, one npm tarball, four native CLIs, the browser ZIP, the offline checker, the release manifest and its checksum list. Missing or extra assets, a tag pointing elsewhere, and mismatched bytes fail verification.
+
+~~~sh
+python scripts/check_release_draft.py --release-id "$DRAFT_ID" --branch release/v0.2.0 \
+  --version 0.2.0 --sha "$SHA" --verify-run "$VERIFY_RUN" --node-run "$NODE_RUN"
+~~~
+
+### Merge through the protected pull request
+
+1. Obtain maintainer approval to merge the release PR into `main`. Resolve review conversations. If the base advances, update the PR branch from `main` without force-pushing and wait for the fresh GitHub Actions checks named `verify-required` and `node-required`. Merge through the PR once GitHub reports it is up to date and eligible.
+2. Record the resulting **main commit SHA**. Wait for both successful **push** runs on `main` for that exact SHA. Stage again in a fresh directory using the first command with `--branch main` and the new SHA and run IDs. Compare candidate and main receipts and review differences, including changes caused by commit metadata. Run clean-install and offline smoke tests against the final files. During this interval Pages keeps serving the last published site.
+3. Retarget the same **unpublished** draft to the full main SHA. Confirm by ID that it is still a draft for `v0.2.0` before editing or replacing any asset. Set the final notes. Add missing files and re-upload changed files from the main bundle. With `gh release upload`, use `--clobber` only for reviewed replacements in this draft. An interrupted upload can be resumed while it is a draft.
+4. Rerun the draft checker with `--branch main`, the final main SHA and the two main run IDs. Record the draft ID, tag, main SHA, manifest digest and successful verification in the approval record. Any subsequent change to the draft or its target requires a fresh check.
+
+### Publish the approved bytes
+
+1. Obtain explicit maintainer publication approval for that final draft and digest. Recheck its 23 downloads immediately before publishing the existing draft. Confirm the repository still has release immutability enabled. Publishing locks the tag and its assets. Check that GitHub reports `draft: false` and `immutable: true` on the same release ID. Verify the public tag resolves to the approved main SHA and verify the public checksums. A binary correction after publication requires a new version.
+2. Dispatch `publish-pypi.yml` from `main` for each approved registry using the full release SHA. The v0.2.0 workflow verifies the immutable GitHub release and its successful main CI provenance. It downloads the selected packages from that release and checks their hashes before upload. The crates.io job also compares the packaged crate byte for byte. Verify public package digests and clean installs on PyPI, npm and crates.io. If one registry fails, check which files or versions already exist and retry only the outstanding publication against the same release.
+
+### Promote the website in a second pull request
+
+After all public downloads and installs pass, branch from the current `main`. Update all three version fields in `website/published.json`, `module_sha256` from the public **browser ZIP**, and `checker_sha256` from the public **standalone HTML**. Update the README release-candidate wording and regenerate its benchmark SVGs; include any other tracked launch edits in this or another PR. Compare both downloads with the immutable manifest. All post-publication repository changes, including corrections and pin updates, go through protected PRs.
+
+The mandatory Node workflow builds the site using the public downloads when the pins change and tests the actual checker, navigation and links. Keep the pin PR current with `main`, obtain maintainer approval and merge through the same required checks. Pages deploys from the merged main commit. Verify the live version, search, offline download and all three verdicts. The prior site stays available until the pin PR is merged and deployment succeeds.
 
 ## Ecosystem outreach drafts
 

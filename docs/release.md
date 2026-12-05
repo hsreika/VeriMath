@@ -12,12 +12,14 @@ The first stable release is [v0.1.0 on GitHub](https://github.com/hsreika/VeriMa
 | Adoption | Math-Verify migration accepts original text. TRL and veRL have explicit handling for undecided and operational failures. [Compatibility](compat.md) · [veRL](verl.md) · [Integration proposals](adoption.md) |
 | Distribution | CI builds Windows, macOS and two Linux architectures, installs ABI-specific Python wheels and runs standalone CLI, Node and browser tests. Publication is a separate manual operation. [Verification workflow](https://github.com/hsreika/VeriMath/actions/workflows/ci.yml) · [JavaScript workflow](https://github.com/hsreika/VeriMath/actions/workflows/node.yml) |
 
-### Release sequence
+### Historical v0.1.0 release sequence
+
+For v0.2.0, follow the [protected publication procedure](launch-020.md#protected-release-sequence). It covers immutable drafts, registry provenance and the post-publication website PR.
 
 1. Run `python scripts/check_release.py`, Rust formatting, linting and tests, Python tests and documentation checks. Build and install the Python sdist, wheel, Rust crate and npm tarball in clean consumer environments. Smoke-test the cross-platform CI artifacts from the exact proposed commit.
 2. Stage a GitHub draft for tag `v0.1.0` from that commit. Include the four CLI archives, twelve wheels, Python source distribution, canonical npm tarball, Rust crate, standalone HTML, browser module and checksums. SHA-256 identifies each delivered artifact. Rebuilding on a different compiler, OS or toolchain can change its bytes.
 3. After maintainer approval, dispatch `publish-pypi.yml` on `main` with the full approved SHA and chosen registry. Both test workflows must have succeeded for that SHA. PyPI uses the existing `pypi` trusted publisher. For npm, authorize workflow `publish-pypi.yml` in `hsreika/VeriMath` for the canonical package, environment `npm`. A local owner-authenticated npm publication of the same tested tarball is also possible. crates.io uses the repository's scoped `CARGO_REGISTRY_TOKEN` in environment `crates-io`. Grant permission to publish new versions of the existing `verimath` crate.
-4. Verify the public package bytes and clean installs, then publish the prepared GitHub release. Update the install examples and `website/published.json` to the verified stable releases and SHA-256 values. Check the live playground and a search result again.
+4. Verify the public package bytes and clean installs, then publish the prepared GitHub release. Submit changes to the install examples and `website/published.json` through a pull request using the verified stable releases and SHA-256 values. Check the live playground and a search result again.
 
 To reproduce staging, supply the two successful push-run IDs and the full commit SHA to `python scripts/stage_release.py --version 0.1.0 --sha COMMIT --verify-run VERIFY_ID --node-run NODE_ID --out release-assets`. Use a new destination directory and a GitHub token with read access to workflow artifacts in `GH_TOKEN`. The script checks each artifact against GitHub's size and digest, saves machine-readable provenance and writes `SHA256SUMS.txt`.
 

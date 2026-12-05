@@ -39,6 +39,7 @@ jobs:
       - if: matrix.os == 'ubuntu-latest' && matrix.python == '3.13'
         run: |
           python scripts/check_release.py
+          python tests/check_publication.py
           python scripts/render_readme.py --check
       - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc
         with:

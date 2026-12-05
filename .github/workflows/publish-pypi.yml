@@ -25,6 +25,7 @@ jobs:
     outputs:
       verify-run: ${{ steps.check.outputs.verify_run }}
       node-run: ${{ steps.check.outputs.node_run }}
+      dist-sums: ${{ steps.check.outputs.dist_sums }}
       python-version: ${{ steps.check.outputs.version }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -32,10 +33,11 @@ jobs:
           fetch-depth: 0
       - id: check
         env:
+          REGISTRY: ${{ inputs.registry }}
           APPROVED_COMMIT: ${{ inputs.commit }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          case "$GITHUB_REF_NAME" in main|release/0.1.x) ;; *) exit 1 ;; esac
+          case "$GITHUB_REF" in refs/heads/main|refs/heads/release/0.1.x) ;; *) exit 1 ;; esac
           [[ "$APPROVED_COMMIT" =~ ^[0-9a-f]{40}$ ]]
           git merge-base --is-ancestor "$APPROVED_COMMIT" "$GITHUB_SHA"
           git checkout --detach "$APPROVED_COMMIT"
@@ -46,12 +48,16 @@ jobs:
           elif [ "$GITHUB_SHA" != "$APPROVED_COMMIT" ]; then
             test "$(git rev-parse "refs/tags/v$version^{commit}")" = "$APPROVED_COMMIT"
           fi
-          for workflow in ci.yml node.yml; do
-            run=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$workflow/runs?event=push&branch=$GITHUB_REF_NAME&head_sha=$APPROVED_COMMIT&status=success" --jq '.workflow_runs[0].id // empty')
-            test -n "$run" || { echo "Missing successful $workflow run for $APPROVED_COMMIT"; exit 1; }
-            if [ "$workflow" = ci.yml ]; then echo "verify_run=$run" >> "$GITHUB_OUTPUT"; fi
-            if [ "$workflow" = node.yml ]; then echo "node_run=$run" >> "$GITHUB_OUTPUT"; fi
-          done
+          if [[ "$GITHUB_REF" == refs/heads/main && ! "$version" =~ ^0\.1\. ]]; then
+            python3 scripts/check_registry_release.py --sha "$APPROVED_COMMIT" --version "$version" --registry "$REGISTRY" >> "$GITHUB_OUTPUT"
+          else
+            for workflow in ci.yml node.yml; do
+              run=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$workflow/runs?event=push&branch=$GITHUB_REF_NAME&head_sha=$APPROVED_COMMIT&status=success" --jq '.workflow_runs[0].id // empty')
+              test -n "$run" || { echo "Missing successful $workflow run for $APPROVED_COMMIT"; exit 1; }
+              if [ "$workflow" = ci.yml ]; then echo "verify_run=$run" >> "$GITHUB_OUTPUT"; fi
+              if [ "$workflow" = node.yml ]; then echo "node_run=$run" >> "$GITHUB_OUTPUT"; fi
+            done
+          fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
           python3 scripts/check_release.py
   npm:
@@ -64,7 +70,22 @@ jobs:
       actions: read
       id-token: write
     steps:
+      - &immutable-packages
+        name: Fetch registry packages from the verified immutable release
+        if: needs.checks.outputs.dist-sums != ''
+        env:
+          DIST_SUMS: ${{ needs.checks.outputs.dist-sums }}
+          VERSION: ${{ needs.checks.outputs.python-version }}
+        run: |
+          mkdir -p dist
+          cd dist
+          while read -r digest name; do
+            curl --fail --silent --show-error --location --retry 3 --output "$name" \
+              "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/v$VERSION/$name"
+          done <<< "$DIST_SUMS"
+          sha256sum --strict --check - <<< "$DIST_SUMS"
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        if: needs.checks.outputs.dist-sums == ''
         with:
           run-id: ${{ needs.checks.outputs.node-run }}
           github-token: ${{ github.token }}
@@ -89,7 +110,9 @@ jobs:
       actions: read
       id-token: write
     steps:
+      - *immutable-packages
       - name: Download wheels from the successful verification run
+        if: needs.checks.outputs.dist-sums == ''
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           run-id: ${{ needs.checks.outputs.verify-run }}
@@ -99,6 +122,7 @@ jobs:
           merge-multiple: true
           skip-decompress: true
       - name: Download the tested source distribution
+        if: needs.checks.outputs.dist-sums == ''
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           run-id: ${{ needs.checks.outputs.verify-run }}
@@ -136,12 +160,14 @@ jobs:
         with:
           toolchain: '1.100.1'
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        if: needs.checks.outputs.dist-sums == ''
         with:
           run-id: ${{ needs.checks.outputs.verify-run }}
           github-token: ${{ github.token }}
           name: verimath-${{ needs.checks.outputs.python-version }}.crate
           path: dist
           skip-decompress: true
+      - *immutable-packages
       - name: Compare the crate with the tested artifact
         env:
           VERSION: ${{ needs.checks.outputs.python-version }}
