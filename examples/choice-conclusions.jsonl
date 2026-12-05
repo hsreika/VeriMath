@@ -18,3 +18,21 @@
 {"id":"strict","choices":"ABCD","extraction":"strict","expected":"B","actual":"Thus, the value of \\(x\\) is \\(3/2\\), which corresponds to option \\(\\boxed{B}\\).","expected_decision":"review"}
 {"id":"thought-block","choices":"ABCD","extraction":"completion","expected":"A","actual":"<think>I choose C.</think>\nThus, the value of \\(x\\) is \\(3/2\\), which corresponds to option \\(\\boxed{A}\\).","expected_decision":"equivalent"}
 {"id":"extra-text","choices":"ABCD","extraction":"completion","expected":"B","actual":"Thus, the value of \\(x\\) is \\(3/2\\), which corresponds to option \\(\\boxed{B}\\). Or choose C.","expected_decision":"review"}
+{"id":"counted-propositions","choices":"ABCD","extraction":"completion","expected":"C","actual":"The number of correct propositions is 2. The answer is \\boxed{C}.","expected_decision":"equivalent"}
+{"id":"computed-label-mismatch","choices":"ABCD","extraction":"completion","expected":"C","actual":"The number of correct propositions is 1, corresponding to option \\boxed{B}.","expected_decision":"not_equivalent"}
+{"id":"parameter-range","choices":"ABCD","extraction":"completion","expected":"C","actual":"The range of values for \\(t\\) is \\([1,+\\infty)\\). The correct answer is \\boxed{C}.","expected_decision":"equivalent"}
+{"id":"complete-relation","choices":"ABCD","extraction":"completion","expected":"C","actual":"Thus, \\(f(f(2)) = 0\\). The correct answer is \\boxed{C}.","expected_decision":"equivalent"}
+{"id":"computed-field","choices":"ABCD","extraction":"completion","expected":"C","actual":"We obtain \\(3/2\\). The final answer is \\boxed{B}.","expected_decision":"not_equivalent"}
+{"id":"computed-nonanswer","choices":"ABCD","extraction":"completion","expected":"C","actual":"The number of correct propositions is 2. An example is \\boxed{C}.","expected_decision":"review"}
+{"id":"computed-qualified","choices":"ABCD","extraction":"completion","expected":"C","actual":"If the rank is even, we obtain \\(2\\). The answer is \\boxed{C}.","expected_decision":"review"}
+{"id":"prose-in-math","choices":"ABCD","extraction":"completion","expected":"C","actual":"We obtain \\(\\text{only if the parameter is positive}\\). The answer is \\boxed{C}.","expected_decision":"review"}
+{"id":"computed-negation","choices":"ABCD","extraction":"completion","expected":"C","actual":"The number of correct propositions is not 2. The answer is \\boxed{C}.","expected_decision":"review"}
+{"id":"incomplete-relation","choices":"ABCD","extraction":"completion","expected":"C","actual":"\\(n^2 =\\). The answer is \\boxed{C}.","expected_decision":"review"}
+{"id":"broken-calculation","choices":"ABCD","extraction":"completion","expected":"C","actual":"We obtain \\(+\\). The correct answer is \\boxed{C}.","expected_decision":"review"}
+{"id":"other-visible-option","choices":"ABCD","extraction":"completion","expected":"C","actual":"Option B.\n\\(n=3\\). The answer is \\boxed{C}.","expected_decision":"review"}
+{"id":"competing-computation","choices":"ABCD","extraction":"completion","expected":"C","actual":"Final answer: B.\nThe number of real roots is 2. The answer is \\boxed{C}.","expected_decision":"review"}
+{"id":"multiple-calculation-boxes","choices":"ABCD","extraction":"completion","expected":"C","actual":"We obtain \\(\\boxed{2}\\). The answer is \\boxed{C}.","expected_decision":"review"}
+{"id":"role-of-box","choices":"ABCD","extraction":"completion","expected":"C","actual":"The number of real roots is \\boxed{C}.","expected_decision":"review"}
+{"id":"two-math-spans","choices":"ABCD","extraction":"completion","expected":"C","actual":"We obtain \\(2\\) or \\(3\\). The answer is \\boxed{C}.","expected_decision":"review"}
+{"id":"ignore-calculation","choices":"ABCD","extraction":"completion","expected":"C","actual":"Do not submit the following.\nWe find \\(2\\). The answer is \\boxed{C}.","expected_decision":"review"}
+{"id":"out-of-range","choices":"ABCD","extraction":"completion","expected":"C","actual":"We get \\(2\\). The correct answer is \\boxed{F}.","expected_decision":"review"}

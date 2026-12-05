@@ -23,13 +23,15 @@ def examples(framing="mapping"):
             if framing == "statement":
                 noun = ("statement", "conclusion", "proposition")[a % 3]
                 text = f"The calculation gives {value}.\nThus, the correct {noun} is " + rf"\(\boxed{{{submitted}}}\)."
+            if framing == "computed":
+                text = rf"We obtain \(({a})^2+5={value}\). The correct answer is \(\boxed{{{submitted}}}\)."
             rows.append((key, text, value == answer))
     return rows
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--framing", choices=["mapping", "statement"], default="mapping")
+    parser.add_argument("--framing", choices=["mapping", "statement", "computed"], default="mapping")
     parser.add_argument("--worker", choices=["verimath", "math-verify"])
     parser.add_argument("--previous-python", type=Path)
     parser.add_argument("--output", type=Path)

@@ -154,7 +154,12 @@ pub(super) fn result_then_selection(prior: &str, line: &str, domain: &crate::Dom
     let crate::Domain::Choices(labels) = domain else {
         return false;
     };
-    let Some((result, clause)) = line.trim().rsplit_once(['.', ',']) else {
+    let line = line.trim();
+    let sentence = line.rsplit_once('.').filter(|(_, after)| {
+        after.starts_with(char::is_whitespace)
+            && super::plain_declaration(super::without_connector(after.trim()), domain) == Some("")
+    });
+    let Some((result, clause)) = sentence.or_else(|| line.rsplit_once(['.', ','])) else {
         return false;
     };
     let clause = clause.trim().to_ascii_lowercase();
@@ -162,33 +167,25 @@ pub(super) fn result_then_selection(prior: &str, line: &str, domain: &crate::Dom
         .strip_prefix("so ")
         .or_else(|| clause.strip_prefix("and "))
         .unwrap_or(&clause);
-    if !matches!(
-        selection,
-        "the answer is"
-            | "the correct answer is"
-            | "the final answer is"
-            | "the correct choice is"
-            | "the correct option is"
-            | "which corresponds to option"
-            | "which corresponds to choice"
-            | "corresponding to option"
-            | "corresponding to choice"
-    ) {
+    if sentence.is_none()
+        && !matches!(
+            selection,
+            "the answer is"
+                | "the correct answer is"
+                | "the final answer is"
+                | "the correct choice is"
+                | "the correct option is"
+                | "which corresponds to option"
+                | "which corresponds to choice"
+                | "corresponding to option"
+                | "corresponding to choice"
+        )
+    {
         return false;
     }
     let statement = super::without_connector(result.trim());
     let lower = statement.to_ascii_lowercase();
-    let Some(rest) = lower.strip_prefix("the ") else {
-        return false;
-    };
-    let Some((subject, value)) = rest
-        .rsplit_once(" is ")
-        .or_else(|| rest.rsplit_once(" are "))
-    else {
-        return false;
-    };
-    if !quantity_subject(subject)
-        || !stated_result(value.trim())
+    if !calculated_result(statement, &lower)
         || statement.contains(['?', '!', ';', ':', '"', '“', '”', '\x60'])
         || lower
             .split(|c: char| !(c.is_alphanumeric() || matches!(c, '\'' | '’')))
@@ -225,6 +222,122 @@ pub(super) fn result_then_selection(prior: &str, line: &str, domain: &crate::Dom
             .any(|w| matches!(w.as_bytes(), [b @ b'A'..=b'Z'] if labels & (1 << (b - b'A')) != 0))
     }) && super::may_introduce_answer(prior, domain)
         && !qualified_history(prior, domain)
+}
+
+fn calculated_result(statement: &str, lower: &str) -> bool {
+    let quantity = lower.strip_prefix("the ").and_then(|rest| {
+        rest.rsplit_once(" is ")
+            .or_else(|| rest.rsplit_once(" are "))
+    });
+    if quantity
+        .is_some_and(|(subject, value)| quantity_subject(subject) && stated_result(value.trim()))
+    {
+        return true;
+    }
+    if let Some((subject, value)) = quantity {
+        let count = subject.strip_prefix("number of ").is_some_and(|name| {
+            matches!(
+                name,
+                "solutions"
+                    | "real solutions"
+                    | "real roots"
+                    | "distinct real roots"
+                    | "true propositions"
+                    | "correct propositions"
+                    | "true statements"
+                    | "correct statements"
+                    | "correct judgments"
+            )
+        });
+        let named = ["range of values for ", "coordinates of point "]
+            .iter()
+            .any(|lead| subject.strip_prefix(lead).is_some_and(math_field));
+        return (count || named) && math_field(value.trim());
+    }
+    [
+        "we get ",
+        "we obtain ",
+        "we find ",
+        "we find that ",
+        "both methods confirm that ",
+    ]
+    .iter()
+    .any(|lead| lower.strip_prefix(lead).is_some_and(math_field))
+        || (statement.contains(['=', '<', '>', '≤', '≥']) && math_field(statement))
+}
+
+// A single marked mathematical field cannot contain quoted prose, successive
+// math spans, or a command introducing text. This reads the boundary of the
+// calculation; the only object submitted for comparison is the option label.
+fn math_field(text: &str) -> bool {
+    if !stated_result(text) {
+        return false;
+    }
+    let inner = text
+        .strip_prefix(r"\(")
+        .and_then(|s| s.strip_suffix(r"\)"))
+        .or_else(|| text.strip_prefix('$').and_then(|s| s.strip_suffix('$')));
+    let Some(inner) = inner else {
+        return true;
+    };
+    let mut s = inner.trim();
+    if s.len() > 512
+        || s.starts_with(['=', '<', '>', '≤', '≥', '≠', '*', '/', '^', '_'])
+        || s.ends_with([
+            '=', '<', '>', '≤', '≥', '≠', '*', '/', '^', '_', '+', '-', '−', ',',
+        ])
+        || !s.chars().any(|c| c.is_alphanumeric() || c == '∞')
+    {
+        return false;
+    }
+    while !s.is_empty() {
+        let n = s.bytes().take_while(u8::is_ascii_alphabetic).count();
+        if n != 0 {
+            if n != 1 {
+                return false;
+            }
+            s = &s[n..];
+        } else if let Some(command) = s.strip_prefix('\\') {
+            let len = command.bytes().take_while(u8::is_ascii_alphabetic).count();
+            if !matches!(
+                &command[..len],
+                "frac"
+                    | "dfrac"
+                    | "tfrac"
+                    | "sqrt"
+                    | "pi"
+                    | "left"
+                    | "right"
+                    | "cdot"
+                    | "times"
+                    | "le"
+                    | "leq"
+                    | "ge"
+                    | "geq"
+                    | "ne"
+                    | "neq"
+                    | "in"
+                    | "infty"
+                    | "pm"
+                    | "sin"
+                    | "cos"
+                    | "tan"
+            ) {
+                return false;
+            }
+            s = &command[len..];
+        } else {
+            let ch = s.chars().next().expect("nonempty field");
+            if !(ch.is_ascii_digit()
+                || ch.is_whitespace()
+                || "+-−*/=<>≤≥≠()[]{}^_.,|π∞".contains(ch))
+            {
+                return false;
+            }
+            s = &s[ch.len_utf8()..];
+        }
+    }
+    true
 }
 
 fn quantity_subject(subject: &str) -> bool {

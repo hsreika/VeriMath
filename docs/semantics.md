@@ -72,6 +72,8 @@ Completion mode also recognizes a line beginning with one to six hash marks, a s
 
 A completed line after a heading counts as answer content when the verifier encounters a later box. A lead such as “The probability is” immediately before the box can introduce the same answer. A section containing a table and then a separate boxed expectation abstains. This policy also abstains when a completed answer is repeated in a separate box. [Examples and field results](../benchmarks/answer-headings.md)
 
+With declared choices, a single boxed option can follow a completed mathematical result and its own answer sentence. For example, `We obtain \(n=2\). The answer is \boxed{C}.` submits C. The question determines whether C is correct. [Examples and measured coverage](../benchmarks/computed-choices.md)
+
 Final-line mode reserves a single ASCII case-insensitive `Final answer:` marker at the start of the last nonempty line, after trimming whitespace. It consumes the whole payload as a strict expression, optionally followed by a sentence period. One closed leading reasoning block is skipped. Earlier boxes are allowed. Missing, empty or repeated marker lines abstain. In both candidate modes, stray or nested reasoning tags are inconclusive. These two modes and strict mode read references as complete mathematical answers.
 
 Final-line mode also checks whether a fenced code block is still open at the marker. A fence opens with at least three backticks or tildes after up to three spaces. A closer uses the same character at least as many times, followed only by whitespace. An unfinished fence makes the submission inconclusive and the diagnostic reports the original byte offset of the opener.
@@ -116,7 +118,7 @@ For each finite endpoint, the verifier records how many intervals cover the poin
 
 ## Declaring the answer type
 
-By default, `(0,1)` can mean an open interval or an ordered pair. Set `answer_type` from the question or trusted dataset metadata. It governs both reference and candidate, including prepared references. The supported settings are `auto` (the default), `count`, `interval`, `mixed_number`, `ratio`, `tuple` and `set`. The v0.2 development branch also accepts `complex`, `periodic`, `rational_function` and `tuple_set`. A choice alphabet selects a separate domain.
+By default, `(0,1)` can mean an open interval or an ordered pair. Set `answer_type` from the question or trusted dataset metadata. It governs both reference and candidate, including prepared references. The supported settings are `auto` (the default), `count`, `interval`, `mixed_number`, `ratio`, `tuple` and `set`. The v0.2 development branch also accepts `complex`, `matrix`, `periodic`, `rational_function` and `tuple_set`. A choice alphabet selects a separate domain.
 
 | Type | Accepted answers | Equality |
 | --- | --- | --- |
