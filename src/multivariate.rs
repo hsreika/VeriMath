@@ -48,6 +48,26 @@ impl Polynomial {
         }
     }
 
+    pub(crate) fn into_linear_row(self, dimension: usize) -> Result<Vec<Q>, Fault> {
+        let mut row = vec![Q::zero(); dimension + 1];
+        for (powers, coefficient) in self.0 {
+            if powers == CONSTANT {
+                row[dimension] = -coefficient;
+                continue;
+            }
+            let mut nonzero = powers.iter().enumerate().filter(|(_, power)| **power != 0);
+            match (nonzero.next(), nonzero.next()) {
+                (Some((i, 1)), None) if i < dimension => row[i] = coefficient,
+                _ => {
+                    return Err(Fault::unsupported(
+                        "system equations must be affine in the declared fields",
+                    ));
+                }
+            }
+        }
+        Ok(row)
+    }
+
     pub fn variable(index: usize, b: &mut Budget) -> Result<Self, Fault> {
         if b.limits.degree == 0 {
             return Err(Fault::limit("degree limit exceeded"));

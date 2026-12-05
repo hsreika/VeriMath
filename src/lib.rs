@@ -219,6 +219,8 @@ enum Value {
     Matrix(parser::matrix::Matrix),
     TupleSet(BTreeSet<Vec<constant::Constant>>),
     Assignments(Vec<constant::Constant>),
+    NamedTuple(Vec<(char, constant::Constant)>),
+    SystemSolution(Vec<constant::Constant>, usize),
     Set(BTreeSet<constant::Constant>),
 }
 
@@ -825,7 +827,21 @@ fn compare(a: &Value, b: &Value, domain: &Domain, budget: &mut Budget) -> Verdic
                 Verdict::new(Status::NotEquivalent, "ratio lengths or proportions differ")
             }
         }
-        (Value::Assignments(p), Value::Assignments(q)) => {
+        (_, Value::SystemSolution(_, at)) => Fault::new(
+            Status::Inconclusive,
+            "submit a solved assignment for each field",
+        )
+        .at(*at)
+        .on("actual"),
+        (Value::NamedTuple(p), Value::NamedTuple(q)) if p == q => Verdict::new(
+            Status::Equivalent,
+            "the ordered field names and their exact values agree",
+        ),
+        (Value::NamedTuple(_), _) | (_, Value::NamedTuple(_)) => Verdict::new(
+            Status::Inconclusive,
+            "expected the same explicit binding of names to values",
+        ),
+        (Value::Assignments(p) | Value::SystemSolution(p, _), Value::Assignments(q)) => {
             if p == q {
                 Verdict::new(Status::Equivalent, "all declared fields have equal values")
             } else {
@@ -1302,7 +1318,10 @@ impl Prepared {
             Value::Multivariate(p) => p.len(),
             Value::Function(f) | Value::Exponential(f) => f.size(),
             Value::Predicate(s) => s.size(),
-            Value::Tuple(v) | Value::Assignments(v) => v.iter().map(|r| 1 + r.0.len()).sum(),
+            Value::NamedTuple(v) => v.iter().map(|(_, r)| 1 + r.0.len()).sum(),
+            Value::Tuple(v) | Value::Assignments(v) | Value::SystemSolution(v, _) => {
+                v.iter().map(|r| 1 + r.0.len()).sum()
+            }
             Value::Set(v) => v.iter().map(|r| 1 + r.0.len()).sum(),
             Value::TupleSet(v) => v
                 .iter()

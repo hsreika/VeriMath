@@ -3,8 +3,10 @@ pub(crate) mod binary;
 mod collection;
 pub(crate) mod definition;
 mod factorization;
+mod linear_system;
 mod logarithm;
 pub(crate) mod matrix;
+mod named_tuple;
 pub(crate) mod periodic;
 pub(crate) mod power;
 
@@ -1615,6 +1617,41 @@ pub(crate) fn parse(
         Domain::Numeric { .. } => (None, AnswerType::Auto),
     };
     let offset = s.as_ptr() as usize - input.as_ptr() as usize;
+    if suffix.found.is_none() {
+        if let Domain::Assignments(fields) = domain
+            && linear_system::starts(s, fields)
+        {
+            return linear_system::read(
+                input,
+                s,
+                fields,
+                matches!(operand, Operand::Candidate(_)),
+                budget,
+            );
+        }
+        if matches!(
+            domain,
+            Domain::Math('x', AnswerType::Auto) | Domain::Assignments(_)
+        ) {
+            if let Some(header) = named_tuple::header(s) {
+                return named_tuple::parse(input, s, header, domain, mode, budget);
+            }
+            if mode == Extraction::Completion
+                && (s.starts_with('(') || s.starts_with(r"\left("))
+                && s.contains(',')
+                && let Some(names) = crate::extraction::tuple_heading_names(input, s)
+            {
+                return named_tuple::parse(
+                    input,
+                    s,
+                    named_tuple::Binding::in_heading(names, s),
+                    domain,
+                    mode,
+                    budget,
+                );
+            }
+        }
+    }
     if let Domain::LinearFactorization(name) = domain {
         if let Some((_, at)) = suffix.found {
             return Err(

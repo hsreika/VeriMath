@@ -67,6 +67,13 @@ impl Parser<'_, '_, '_> {
         Ok(result)
     }
 
+    pub(super) fn tuple_values(&mut self) -> Result<Vec<Constant>, Fault> {
+        let mut remaining = MAX_ENTRIES;
+        let tuple = self.tuple(0, &mut remaining)?;
+        self.end()?;
+        Ok(tuple)
+    }
+
     fn tuple(&mut self, depth: usize, remaining: &mut usize) -> Result<Vec<Constant>, Fault> {
         let mut tuple = Vec::new();
         self.collection_entries(AnswerType::Tuple, depth, remaining, |entry, _| {

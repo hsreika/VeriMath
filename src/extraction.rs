@@ -15,7 +15,9 @@ mod operand;
 mod option_review;
 pub(crate) use listed_set::check_listed_set;
 pub(crate) use marked_quantity::{check_measurement, check_percentage};
+mod named_tuple;
 mod tuple_set;
+pub(crate) use named_tuple::{check_named_tuple, tuple_heading_names};
 
 use crate::units::Suffix;
 use crate::{AnswerType, Domain, Extraction, Fault, Status};

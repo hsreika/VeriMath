@@ -191,6 +191,10 @@ For separately boxed values, place each entire scalar directly after its field n
 
 Declare up to 16 distinct, case-sensitive names in a comma-separated string of at most 256 bytes. An ASCII identifier starts with a letter and may continue with letters, digits and underscores, up to 32 bytes. A single supported Greek letter may also be a name. Its Unicode-math command is accepted in an operand. Mathematical keywords and lowercase π are reserved. Use separate questions or another appropriate rubric for units, physical dimensions, multiple solution records, and unordered sets of roots. [Worked examples and limitations](../benchmarks/assignments.md)
 
+A declared assignment can also use `(x,y)=(3,2)`. The field order on each side of its equals sign determines the name-to-value mapping. A reference may be a semicolon-separated rational linear system, such as `x+y=5; x-y=1`, or a TeX `cases` environment. The engine checks all rows and requires exactly one value for every declared unknown. Use at most eight unknowns and sixteen equations for a system. An inconsistent or rank-deficient reference requires review. Submissions must give solved assignments. [Exact solver, timing and replay](../benchmarks/named-systems.md)
+
+In automatic grading, the reference and submission can independently give the same ordered names and exact values. An explicit heading such as “the ordered pair `(x,y)` is” can supply the names for a terminal tuple. A bare pair, different names or a different value needs review in this mode. The host's declared assignment schema permits reordering and decisive comparison of different complete records.
+
 ## Absolute error
 
 `Verifier(abs_tol="0.01")` selects numerical grading with an explicit error bound. The question supplies a reference $r$ and a nonnegative tolerance $t$ in the same units as the submitted value $v$. The result is `equivalent` exactly when $|v-r| \le t$. In this mode that status means the answer met the rubric. For positive tolerances the acceptance relation need not be transitive. Both endpoints count, including when the reference is negative or zero. A zero tolerance requires exact equality.

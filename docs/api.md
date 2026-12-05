@@ -19,6 +19,8 @@ The v0.1.1 maintenance release preserves the v0.1.0 interfaces and corrects extr
 
 On the v0.2 development branch, use `answer_type="linear_factorization"` when the task asks for a complete product of integer linear factors. For example, with `variable="n"`, the expanded key `n^2-1` matches `(n-1)(n+1)`. An expanded submission needs review under this rubric. [Mathematical semantics](semantics.md#declaring-the-answer-type) · [Cross-language examples](../examples/named-polynomials.jsonl)
 
+A development verifier with `assignments="x,y"` can solve the reference `x+y=5; x-y=1` and grade `(y,x)=(2,3)`. Each submitted value binds to its own field name. [Linear system examples and limits](../benchmarks/named-systems.md)
+
 ### Diagnostics and limits
 
 `status` distinguishes `inconclusive`, `parse_failure`, `unsupported_expression`, `resource_limit_exceeded`, `timeout`, `cancelled` and `internal_execution_failure`. Use the status and decision in application logic. Diagnostic prose can improve between releases. When present, an offset is a zero-based UTF-8 byte offset in the original operand. An optional witness can help explain a mathematical difference. Applications should preserve unknown statuses for review when reading newer results.
