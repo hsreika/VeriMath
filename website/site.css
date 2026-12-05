@@ -572,3 +572,8 @@ article a {
     right: -2.5rem;
   }
 }
+
+article :is(pre, table, math):focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}

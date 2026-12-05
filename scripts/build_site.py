@@ -28,8 +28,12 @@ BASE = "https://hsreika.github.io/VeriMath/"
 DOWNLOAD_SUFFIXES = {".cast", ".json", ".jsonl", ".md", ".mjs", ".py", ".rs", ".txt", ".yaml"}
 def render_markdown(text):
     text = re.sub(r"^~~~math\n(.*?)\n~~~[ \t]*$", lambda m: mathml(m[1], display="block"), text, flags=re.M | re.S)
-    return markdown.markdown(text, extensions=["tables", "fenced_code", "codehilite", "toc", "sane_lists"],
+    rendered = markdown.markdown(text, extensions=["tables", "fenced_code", "codehilite", "toc", "sane_lists"],
                              extension_configs={"toc": {"slugify": slugify_unicode}, "codehilite": {"guess_lang": False}})
+    # Native horizontal scrolling must also be reachable from a keyboard.
+    return (rendered.replace("<pre>", '<pre tabindex="0">')
+            .replace("<table>", '<table tabindex="0">')
+            .replace("<math ", '<math tabindex="0" '))
 
 
 def repository_target(source, url):

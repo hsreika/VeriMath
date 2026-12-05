@@ -30,6 +30,10 @@ def check(directory, screenshots):
                                 button.click()
                             elif filename.startswith("docs/"):
                                 expect(page.locator("math mfrac").first).to_be_visible()
+                                for selector in ("article pre", "article math"):
+                                    region = page.locator(selector).first
+                                    region.focus()
+                                    expect(region).to_be_focused()
                                 expect(page.get_by_role("button",name="Copy code").first).to_be_visible()
                                 expect(page.locator(".pager a").first).to_be_visible()
                             else:

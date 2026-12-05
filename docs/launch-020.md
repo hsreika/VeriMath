@@ -16,6 +16,14 @@ On Windows, set the target-specific Cargo rustflags to `-C link-arg=/Brepro` and
 
 The manifest binds each file to its GitHub artifact ID, workflow run, byte length and SHA-256. The sites preview uses these same engine sources. The production build rejects a mismatch between release, registry and browser pins.
 
+## Review evidence
+
+The release review rendered all nine supplied SVGs on light and dark backgrounds. Browser tests covered 1,241 module comparisons per browser across Chromium, Firefox and WebKit, plus the actual offline workspace. The portal was exercised at 390, 1024 and 1440 px and under the GitHub Pages base path. Axe-core 4.10.3 reported no violations in the selected WCAG A/AA rule set on six representative pages in desktop light and mobile dark configurations after keyboard scrolling was fixed. Keyboard-only and browser checks supplement that automated sample.
+
+The checker for generated HTML also validates local documents, assets and section links. Of 211 distinct external targets, two historical npm HTML pages returned HTTP 403 to the automated client. Their exact versions exist in the npm registry API.
+
+PyPI's public v0.1.1 provenance identifies GitHub repository `hsreika/VeriMath`, workflow `publish-pypi.yml` and environment `pypi`. The npm job requests OIDC under environment `npm`; the registry requires an authenticated package owner to read the active trust configuration. The Cargo publishing token is configured as a repository secret. Its expiry and validity cannot be inferred from its presence.
+
 ## After approval
 
 1. Merge by an agreed strategy, obtain successful main push runs for the approved commit, and compare the resulting checksums and contents with the reviewed artifact set. Recheck any differences before uploading.
