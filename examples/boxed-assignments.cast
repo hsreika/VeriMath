@@ -1,7 +1,0 @@
-{"version": 2, "width": 116, "height": 22, "timestamp": 1796362782, "title": "How VeriMath grades separately boxed named values"}
-[0.0, "o", "$ python -m verimath explain --completion --assignments p,q p=1,q=0 'Final: p=\\boxed{1} and q=\\boxed{0}.'\r\n"]
-[0.078, "o", "[equivalent] all declared fields have equal values\r\n\r\n"]
-[0.078, "o", "$ python -m verimath explain --completion --assignments p,q p=1,q=0 'Final: q=\\boxed{1} and p=\\boxed{0}.'\r\n"]
-[0.14, "o", "[not_equivalent] at least one declared field has a different value\r\n\r\n"]
-[0.14, "o", "$ python -m verimath explain --completion --assignments p,q p=1,q=0 'Final: \\boxed{1} and \\boxed{0}.'\r\n"]
-[0.218, "o", "[inconclusive] multiple boxed answers in the final text\r\n  --> actual:1:22 (byte 21)\r\n1 | Final: \\boxed{1} and \\boxed{0}.\r\n  |                      ^\r\n\r\n"]

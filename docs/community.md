@@ -1,6 +1,6 @@
 # VeriMath community
 
-[Contributing](../CONTRIBUTING.md) · [Code of conduct](../CODE_OF_CONDUCT.md) · [Security policy](../SECURITY.md) · [Release history](../CHANGELOG.md) · [Roadmap and limitations](state.md) · [Brand resources](branding.md)
+[Contributing](../CONTRIBUTING.md) · [Code of conduct](../CODE_OF_CONDUCT.md) · [Security policy](../SECURITY.md) · [Release history](../CHANGELOG.md) · [Roadmap and limitations](roadmap.md) · [Brand resources](branding.md)
 
 ## Report a discrepancy
 
@@ -12,4 +12,4 @@ The documentation uses semantic headings, native controls, visible keyboard focu
 
 ## Cite and integrate
 
-Use GitHub’s **Cite this repository** action, record the exact engine version and link the evaluation protocol. Integration proposals and discovery channels are documented in the [adoption guide](adoption.md). [Software citation metadata](https://github.com/hsreika/VeriMath/blob/main/CITATION.cff)
+Use GitHub’s **Cite this repository** action, record the exact engine version and link the evaluation protocol. Integration proposals and discovery channels are documented in the [adoption guide](maintainers/adoption.md). [Software citation metadata](https://github.com/hsreika/VeriMath/blob/main/CITATION.cff)

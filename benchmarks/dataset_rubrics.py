@@ -94,8 +94,7 @@ def main():
         rows = [json.loads(line) for line in args.examples.read_text(encoding="utf8").splitlines()]
         report["examples"] = check(rows, grade_dataset, Path(temp)/"examples", completion=False, timed=False)
         if args.shards:
-            from mixed_rewards import records
-            from openr1_choices import SHARDS
+            from openr1_rubrics import SHARDS, records
 
             report["shard_sha256"] = SHARDS
             report["openr1"] = check(records(args.shards), grade_dataset, Path(temp)/"field", completion=True, timed=True)

@@ -1,7 +1,0 @@
-{"version": 2, "width": 115, "height": 23, "timestamp": 1796433165, "title": "Checking a boxed option after a calculation"}
-[0.0, "o", "$ python -m verimath explain --completion --choices ABCD -- C 'We obtain \\(f(2)=5\\). The correct answer is \\boxed{C}.'\r\n"]
-[0.047, "o", "[equivalent] same option label\r\n\r\n"]
-[0.64, "o", "$ python -m verimath explain --completion --choices ABCD -- B 'We obtain \\(f(2)=5\\). The correct answer is \\boxed{C}.'\r\n"]
-[0.687, "o", "[not_equivalent] different option labels\r\n\r\n"]
-[1.297, "o", "$ python -m verimath explain --completion --choices ABCD -- B 'Final answer: C.\r\nWe obtain \\(f(2)=5\\). The correct answer is \\boxed{B}.'\r\n"]
-[1.343, "o", "[inconclusive] multiple final answer declarations\r\n  --> actual:2:45 (byte 61)\r\n2 | ...f(2)=5\\). The correct answer is \\boxed{B}.\r\n  |                                    ^\r\n\r\n"]

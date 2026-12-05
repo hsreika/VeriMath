@@ -46,11 +46,11 @@ Use `reward.custom_reward_function.name=compute_score_from_rubric` with the call
 
 Every rubric requires an `expected` answer string or a list of accepted answer strings. Optional fields are `variable`, `choices`, `answer_type`, `unit`, `require_unit`, `abs_tol` and `extraction`. An ordinary math problem can use just `{"expected": "1/2"}`. Null struct fields take their defaults. Set `ungraded_score` in the run configuration. Unknown key fields and invalid rubrics raise errors.
 
-In the CPU environment below, run `python examples/verl_policy_step.py`. It loads two questions through veRL's Parquet dataset, grades six fixed replies, computes veRL's group-relative advantages and takes one AdamW step on a small, randomly initialized GPT-2. For the duration question, the three rewards are 1 for `3/4 h`, 0 for `45 kg` and the chosen fallback of 0.25 for a bare `45`. Subtracting their group mean gives the bare answer an advantage of −1/6. A numeric fallback can therefore train against an ungraded answer. [Runnable example](../examples/verl_policy_step.py) · [Field benchmark and recording](../benchmarks/verl-rewards.md#mixed-rubrics)
+In the CPU environment below, run `python examples/verl_policy_step.py`. It loads two questions through veRL's Parquet dataset, grades six fixed replies, computes veRL's group-relative advantages and takes one AdamW step on a small, randomly initialized GPT-2. For the duration question, the three rewards are 1 for `3/4 h`, 0 for `45 kg` and the chosen fallback of 0.25 for a bare `45`. Subtracting their group mean gives the bare answer an advantage of −1/6. A numeric fallback can therefore train against an ungraded answer. [Runnable example](../examples/verl_policy_step.py) · [Field benchmark and recording](https://github.com/hsreika/VeriMath/blob/43603f8f095f6f89624083c78cb4a98267036953/benchmarks/verl-rewards.md#mixed-rubrics)
 
 ## Give credit for any accepted answer
 
-Pass a list of 1–64 strings as the fixed callback’s `ground_truth` or as the rubric’s `expected` field. For example, a box with integer side lengths can have either of two surface areas under the conditions in the question. [Question and derivation](../benchmarks/metric-area.md#a-single-key-misses-a-possible-area)
+Pass a list of 1–64 strings as the fixed callback’s `ground_truth` or as the rubric’s `expected` field. For example, a box with integer side lengths can have either of two surface areas under the conditions in the question. [Question and derivation](https://github.com/hsreika/VeriMath/blob/43603f8f095f6f89624083c78cb4a98267036953/benchmarks/metric-area.md#a-single-key-misses-a-possible-area)
 
 ~~~json
 {"expected": ["22", "94"], "unit": "cm²", "require_unit": true}
@@ -64,7 +64,7 @@ When storing a list-valued `expected` column in Parquet, put single keys in one-
 
 Read `verimath_reference_index` alongside the score. Positions start at 1. A response of `94 cm²` earns 1.0 with index 2. A response of `23 cm²` earns 0.0 with index 1. All keys are validated before credit is awarded. A malformed key raises a grading error even if another key matches. When every comparison is a mismatch the index identifies the first one. If a comparison is undecided and none match, the score follows the configured ungraded policy. The index in that case identifies the first undecided comparison.
 
-The CPU example reads the keys from Parquet and runs the same replies through veRL’s GRPO calculation and one optimizer step. [Measured rewards, training effects and recording](../benchmarks/verl-rewards.md#several-accepted-answers)
+The CPU example reads the keys from Parquet and runs the same replies through veRL’s GRPO calculation and one optimizer step. [Measured rewards, training effects and recording](https://github.com/hsreika/VeriMath/blob/43603f8f095f6f89624083c78cb4a98267036953/benchmarks/verl-rewards.md#several-accepted-answers)
 
 ~~~sh
 python examples/verl_policy_step.py --area-keys single
@@ -82,7 +82,7 @@ python -m pip install verl==0.9.1 transformers==5.9.0 ray==2.60.1
 python examples/verl_cpu_smoke.py
 ~~~
 
-The check uses veRL’s packaged reward configuration and callback loader, a local ByT5 tokenizer and a padded CPU tensor. It checks the terminal-token rewards, the diagnostic attached to each response, and error propagation. [CPU smoke test](../examples/verl_cpu_smoke.py) · [OpenR1 benchmark and recording](../benchmarks/verl-rewards.md)
+The check uses veRL’s packaged reward configuration and callback loader, a local ByT5 tokenizer and a padded CPU tensor. It checks the terminal-token rewards, the diagnostic attached to each response, and error propagation. [CPU smoke test](../examples/verl_cpu_smoke.py) · [OpenR1 benchmark and recording](https://github.com/hsreika/VeriMath/blob/43603f8f095f6f89624083c78cb4a98267036953/benchmarks/verl-rewards.md)
 
 ## Grade with two workers
 
@@ -94,7 +94,7 @@ Run the following check from the checkout with the CPU dependencies above. It st
 python examples/verl_workers.py
 ~~~
 
-The example submits three differently sized responses to two workers. The configured fallback of `0.25` distinguishes an ungraded submission from a definite mismatch in both the reward tensor and the metadata. An invalid key or an exhausted arithmetic budget propagates to the caller. Those workers can grade a subsequent batch. Losing an actor fails the batch with `RayActorError`, so the caller can abandon the rollout or recreate the reward workers before retrying. Under the strict policy, the workers reject a missing unit, then grade a duration and a choice from their respective answer keys. The check covers worker processes on one CPU host. [Runnable check](../examples/verl_workers.py) · [Worker timings and recording](../benchmarks/verl-workers.md)
+The example submits three differently sized responses to two workers. The configured fallback of `0.25` distinguishes an ungraded submission from a definite mismatch in both the reward tensor and the metadata. An invalid key or an exhausted arithmetic budget propagates to the caller. Those workers can grade a subsequent batch. Losing an actor fails the batch with `RayActorError`, so the caller can abandon the rollout or recreate the reward workers before retrying. Under the strict policy, the workers reject a missing unit, then grade a duration and a choice from their respective answer keys. The check covers worker processes on one CPU host. [Runnable check](../examples/verl_workers.py) · [Worker timings and recording](https://github.com/hsreika/VeriMath/blob/43603f8f095f6f89624083c78cb4a98267036953/benchmarks/verl-workers.md)
 
 ## Require a completed model response
 
@@ -110,4 +110,4 @@ reward.custom_reward_function.name=compute_score
 
 The manager checks the last unmasked response token. Padding may share the EOS token ID. Supply single-turn, right-padded responses and a tokenizer with one EOS ID. If your serving backend strips EOS or ends on a stop string, use the ordinary manager or retain the stop information first. The strict policy raises on a truncated response. With an explicit numeric `ungraded_score`, a truncated response has `verimath_status="inconclusive"`, `verimath_decided=False` and `verimath_ended=False`. Invalid references and operational failures still raise.
 
-A numeric fallback enters the stock trainer as a score. The generated-response example instead filters on `verimath_decided` before computing both group means and policy loss. Groups with fewer than two graded responses are skipped. [Measured training effect and reproduction](../benchmarks/verl-rewards.md#grading-token-limited-generations)
+A numeric fallback enters the stock trainer as a score. The generated-response example instead filters on `verimath_decided` before computing both group means and policy loss. Groups with fewer than two graded responses are skipped. [Measured training effect and reproduction](https://github.com/hsreika/VeriMath/blob/43603f8f095f6f89624083c78cb4a98267036953/benchmarks/verl-rewards.md#grading-token-limited-generations)

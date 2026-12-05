@@ -1,9 +1,0 @@
-{"version": 2, "width": 124, "height": 17, "timestamp": 1796378592, "title": "Checking complete sets of ordered solutions"}
-[0.0, "o", "$ python -m verimath explain --answer-type tuple_set '{(1,2),(3,4)}' '(3,4),(1,2)'\r\n"]
-[0.067, "o", "[equivalent] same set of ordered tuples\r\n\r\n"]
-[1.567, "o", "$ python -m verimath explain --answer-type tuple_set '{(1,2),(3,4)}' '(2,1),(3,4)'\r\n"]
-[1.637, "o", "[not_equivalent] sets contain different ordered tuples\r\n\r\n"]
-[3.137, "o", "$ python -m verimath explain --answer-type tuple_set --completion '{(1,2),(3,4)}' 'Final answer: \\boxed{(3,4)}.'\r\n"]
-[3.207, "o", "[not_equivalent] sets contain different ordered tuples\r\n\r\n"]
-[4.707, "o", "$ python -m verimath explain --answer-type tuple_set '{(1,2),(3,4)}' '(1,2) or (3,4)'\r\n"]
-[4.776, "o", "[unsupported_expression] unknown variable, function or command\r\n  --> actual:1:7 (byte 6)\r\n1 | (1,2) or (3,4)\r\n  |       ^\r\n\r\n"]

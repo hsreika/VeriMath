@@ -1,9 +1,0 @@
-{"version": 2, "width": 96, "height": 22, "timestamp": 1796356091, "title": "Exact angles in VeriMath v0.2 development"}
-[0.0, "o", "$ python -m verimath explain '(sqrt(6)-sqrt(2))/4' 'sin(pi/12)'\r\n"]
-[0.078, "o", "[equivalent] identical square-root coefficients\r\n\r\n"]
-[0.078, "o", "$ python -m verimath explain '1/2' '\\cos 120^{\\circ}'\r\n"]
-[0.156, "o", "[not_equivalent] polynomial coefficients differ\r\n  witness: x = 0\r\n\r\n"]
-[0.156, "o", "$ python -m verimath explain '0' '0*tan(90\u00b0)'\r\n"]
-[0.218, "o", "[inconclusive] tangent is undefined at an odd multiple of pi/2\r\n  --> actual:1:3 (byte 2)\r\n1 | 0*tan(90\u00b0)\r\n  |   ^\r\n\r\n"]
-[0.218, "o", "$ python -m verimath explain --completion '0' 'cos \\boxed{0}'\r\n"]
-[0.296, "o", "[inconclusive] box is an operand of a larger expression\r\n  --> actual:1:5 (byte 4)\r\n1 | cos \\boxed{0}\r\n  |     ^\r\n\r\n"]

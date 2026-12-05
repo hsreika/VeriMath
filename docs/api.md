@@ -17,9 +17,9 @@ VeriMath v0.2.0 preserves the v0.1.x three-way API. Available rubrics and engine
 | JavaScript | Synchronous `verify`, `createVerifier`, and v0.1.0's `inspect`. CommonJS and ES modules share a Node 22+ package. Results have a typed `equivalent` field. The browser build also requires initialization. [JavaScript](node.md) · [Browser](browser.md) |
 | CLI | A pair yields one JSON verdict. `batch` streams JSON Lines, `check-labels` compares expectations, and `explain` formats a diagnostic. Read the final batch summary and exit code even when some rows succeeded. [Commands and schemas](cli.md) |
 
-On the v0.2 development branch, use `answer_type="linear_factorization"` when the task asks for a complete product of integer linear factors. For example, with `variable="n"`, the expanded key `n^2-1` matches `(n-1)(n+1)`. An expanded submission needs review under this rubric. [Mathematical semantics](semantics.md#declaring-the-answer-type) · [Cross-language examples](../examples/named-polynomials.jsonl)
+Use `answer_type="linear_factorization"` when the task asks for a complete product of integer linear factors. For example, with `variable="n"`, the expanded key `n^2-1` matches `(n-1)(n+1)`. An expanded submission needs review under this rubric. [Mathematical semantics](semantics.md#declaring-the-answer-type) · [Cross-language examples](../examples/named-polynomials.jsonl)
 
-A development verifier with `assignments="x,y"` can solve the reference `x+y=5; x-y=1` and grade `(y,x)=(2,3)`. Each submitted value binds to its own field name. [Linear system examples and limits](../benchmarks/named-systems.md)
+A development verifier with `assignments="x,y"` can solve the reference `x+y=5; x-y=1` and grade `(y,x)=(2,3)`. Each submitted value binds to its own field name. [Linear system examples and limits](https://github.com/hsreika/VeriMath/blob/43603f8f095f6f89624083c78cb4a98267036953/benchmarks/named-systems.md)
 
 ### Diagnostics and limits
 

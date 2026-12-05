@@ -5,7 +5,7 @@ import functools
 import hashlib
 import json
 import logging
-import math
+from measurements import nearest_rank, new_run
 import os
 import platform
 import shutil
@@ -120,7 +120,7 @@ def corpus():
 def stats(samples):
     values = sorted(samples)
     return {"n": len(values), "median_us": round(statistics.median(values)/1000, 3),
-            "p95_us": round(values[math.ceil(.95*len(values))-1]/1000, 3)}
+            "p95_us": round(nearest_rank(values, 95)/1000, 3)}
 
 
 def checked_batch(fn, truth, repeats):
@@ -329,7 +329,7 @@ def main():
     parser.add_argument("--rounds", type=int, default=5)
     parser.add_argument("--math-verify-src", action="append", type=Path, default=[])
     parser.add_argument("--wheel", type=Path, help="check the installed native module against this VeriMath wheel")
-    parser.add_argument("--output", type=Path, default=ROOT/"benchmarks"/"results.json")
+    parser.add_argument("--output", type=Path, help="report path (default: a new .tools/benchmarks run)")
     opts = parser.parse_args()
     if opts.rounds < 1:
         parser.error("--rounds must be positive")
@@ -340,6 +340,9 @@ def main():
             assert Path(sys.modules["math_verify"].__file__).resolve().is_relative_to(checkout)
         print(json.dumps(data))
         return
+    if opts.output is None:
+        opts.output = new_run("compare") / "report.json"
+        print(f"Report: {opts.output}", flush=True)
     selected = dict.fromkeys(opts.engine or ENGINES)
     if opts.check_contract and "verimath" not in selected:
         parser.error("--check-contract requires the verimath engine")
