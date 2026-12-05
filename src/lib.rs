@@ -192,7 +192,8 @@ impl Default for Config {
 #[derive(Debug, PartialEq, Eq)]
 enum Value {
     Scalar(Poly),
-    NamedAffine(char, Poly),
+    NamedPolynomial(char, Poly),
+    LinearFactorization(Poly, Option<usize>),
     PowerBase(Poly),
     Exponential(Box<rational_function::RationalFunction>),
     Percentage(tolerance::Magnitude),
@@ -274,6 +275,7 @@ enum Domain {
     Matrix,
     Math(char, AnswerType),
     RationalFunction(char),
+    LinearFactorization(char),
     Periodic(char),
     TupleSet,
     Assignments(Arc<assignments::Fields>),
@@ -405,7 +407,9 @@ impl Domain {
         }
         let (letter, format) = match self {
             Self::Math(letter, format) => (*letter, *format),
-            Self::RationalFunction(letter) | Self::Periodic(letter) => (*letter, AnswerType::Auto),
+            Self::RationalFunction(letter)
+            | Self::LinearFactorization(letter)
+            | Self::Periodic(letter) => (*letter, AnswerType::Auto),
             Self::Complex
             | Self::Matrix
             | Self::TupleSet
@@ -420,6 +424,11 @@ impl Domain {
         {
             return Ok(Self::Periodic(letter));
         }
+        if answer_type == Some("linear_factorization")
+            || (answer_type.is_none() && matches!(self, Self::LinearFactorization(_)))
+        {
+            return Ok(Self::LinearFactorization(letter));
+        }
         if answer_type == Some("rational_function")
             || (answer_type.is_none() && matches!(self, Self::RationalFunction(_)))
         {
@@ -428,7 +437,7 @@ impl Domain {
         let format = answer_type
             .map(str::parse)
             .transpose()
-            .map_err(|_| "answer_type must be auto, complex, count, interval, matrix, mixed_number, periodic, ratio, rational_function, tuple, tuple_set or set")?
+            .map_err(|_| "answer_type must be auto, complex, count, interval, linear_factorization, matrix, mixed_number, periodic, ratio, rational_function, tuple, tuple_set or set")?
             .unwrap_or(format);
         Ok(Self::Math(letter, format))
     }
@@ -639,13 +648,38 @@ fn compare(a: &Value, b: &Value, domain: &Domain, budget: &mut Budget) -> Verdic
             Status::Inconclusive,
             "comparison requires an exact supported exponential value",
         ),
-        (Value::NamedAffine(a, p), Value::NamedAffine(b, q)) if a == b && p == q => Verdict::new(
-            Status::Equivalent,
-            "identical affine expressions in the same symbol",
-        ),
-        (Value::NamedAffine(..), _) | (_, Value::NamedAffine(..)) => Verdict::new(
+        (Value::LinearFactorization(_, _), Value::LinearFactorization(_, Some(at))) => Fault::new(
             Status::Inconclusive,
-            "no identical affine expression in the same named parameter",
+            "the submission needs primitive integer linear factors",
+        )
+        .at(*at)
+        .on("actual"),
+        (Value::LinearFactorization(p, _), Value::LinearFactorization(q, None)) => {
+            if p == q {
+                Verdict::new(
+                    Status::Equivalent,
+                    "the submitted linear factors expand to the reference polynomial",
+                )
+            } else {
+                Verdict::new(
+                    Status::NotEquivalent,
+                    "the submitted linear factors expand to a different polynomial",
+                )
+            }
+        }
+        (Value::NamedPolynomial(a, p), Value::NamedPolynomial(b, q)) if a == b && p == q => {
+            Verdict::new(
+                Status::Equivalent,
+                if p.0.len() <= 2 {
+                    "identical affine expressions in the same symbol"
+                } else {
+                    "identical polynomial coefficients in the same symbol"
+                },
+            )
+        }
+        (Value::NamedPolynomial(..), _) | (_, Value::NamedPolynomial(..)) => Verdict::new(
+            Status::Inconclusive,
+            "no identical polynomial in the same named parameter",
         ),
         (Value::Definition(f, p), Value::Definition(g, q)) if f == g => {
             if p == q {
@@ -1256,7 +1290,8 @@ impl Prepared {
             | Value::Percentage(magnitude)
             | Value::Measurement(_, magnitude) => magnitude.size(),
             Value::Scalar(p)
-            | Value::NamedAffine(_, p)
+            | Value::NamedPolynomial(_, p)
+            | Value::LinearFactorization(p, _)
             | Value::PowerBase(p)
             | Value::Definition(_, p) => p.0.len(),
             Value::Log(p) => p.size(),

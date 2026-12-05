@@ -6,7 +6,7 @@ use crate::{AnswerType, Budget, Domain, Fault, Value};
 #[derive(Clone, Copy, PartialEq)]
 pub(super) enum Notation {
     Exp,
-    NamedBase,
+    Named(char),
 }
 
 pub(super) fn notation(text: &str, at: usize) -> Option<Notation> {
@@ -22,11 +22,20 @@ pub(super) fn notation(text: &str, at: usize) -> Option<Notation> {
     {
         return Some(Notation::Exp);
     }
-    (rest
-        .strip_prefix('e')
-        .is_some_and(|tail| !tail.starts_with(|c: char| c.is_ascii_alphanumeric()))
-        && text.contains(['^', '*', '/', '+', '-', '−', '{']))
-    .then_some(Notation::NamedBase)
+    let name = rest.chars().next()?;
+    if !name.is_ascii_lowercase()
+        || matches!(name, 'i' | 'j' | 'x')
+        || rest[1..].starts_with(|c: char| c.is_ascii_alphanumeric() || c == '_')
+    {
+        return None;
+    }
+    let algebra = if name == 'e' {
+        text.contains(['^', '*', '/', '+', '-', '−', '{'])
+    } else {
+        // Single-letter units and labels retain their existing meanings.
+        text.contains(['^', '*', '×', '(']) && crate::units::Unit::parse(&rest[..1]).is_none()
+    };
+    algebra.then_some(Notation::Named(name))
 }
 
 // Outer integer powers are checked before evaluating a subexpression. A
@@ -53,30 +62,31 @@ fn supported_power(tokens: &[Token<'_>], i: usize, notation: Notation) -> bool {
         && (digits.bytes().any(|c| c != b'0') || i > 0 && tokens[i - 1].kind == Kind::Euler)
 }
 
-pub(super) fn parse(
-    input: &str,
-    text: &str,
+pub(super) fn arithmetic_parser<'a, 'b, 'c>(
+    input: &'a str,
+    text: &'a str,
     offset: usize,
     notation: Notation,
-    budget: &mut Budget,
-) -> Result<Value, Fault> {
-    let domain = match notation {
-        Notation::Exp => Domain::RationalFunction('e'),
-        Notation::NamedBase => Domain::Math('e', AnswerType::Auto),
+    domain: &'a Domain,
+    budget: &'b mut Budget<'c>,
+) -> Result<Parser<'a, 'b, 'c>, Fault> {
+    let name = match notation {
+        Notation::Exp => 'e',
+        Notation::Named(name) => name,
     };
     let tokens = lex_expression(
         text,
         offset,
-        Some('e'),
+        Some(name),
         AnswerType::Auto,
-        &domain,
-        true,
+        domain,
+        notation == Notation::Exp,
         budget,
     )?;
     for (i, token) in tokens.iter().enumerate() {
         match token.kind {
             Kind::Exp | Kind::Euler if notation == Notation::Exp => {}
-            Kind::Variable('e') if notation == Notation::NamedBase => {}
+            Kind::Variable(ch) if notation == Notation::Named(ch) => {}
             Kind::Pow if supported_power(&tokens, i, notation) => {}
             Kind::Number(_)
             | Kind::Plus
@@ -93,27 +103,83 @@ pub(super) fn parse(
             | Kind::End => {}
             _ => {
                 return Err(Fault::unsupported(
-                    "expected one exponential notation and rational arithmetic",
+                    "expected one scalar symbol and rational arithmetic",
                 )
                 .at(token.offset));
             }
         }
     }
-    let mut parser = Parser {
+    Ok(Parser {
         input,
-        domain: &domain,
+        domain,
         tokens,
         cursor: 0,
         variable_in_scope: true,
         budget,
+    })
+}
+
+pub(super) fn parse(
+    input: &str,
+    text: &str,
+    offset: usize,
+    notation: Notation,
+    budget: &mut Budget,
+) -> Result<Value, Fault> {
+    let domain = match notation {
+        Notation::Exp => Domain::RationalFunction('e'),
+        Notation::Named(name) => Domain::Math(name, AnswerType::Auto),
     };
+    let mut parser = arithmetic_parser(input, text, offset, notation, &domain, budget)?;
     let term = parser.sum(0)?;
     parser.end()?;
     parser.budget.charge(0)?;
     match notation {
         Notation::Exp => Ok(term.into_function()?.into_exponential()),
-        Notation::NamedBase => Ok(Value::PowerBase(term.polynomial()?)),
+        Notation::Named('e') => Ok(Value::PowerBase(term.polynomial()?)),
+        Notation::Named(name) => {
+            let poly = term.polynomial()?;
+            if poly.0.len() <= 2 {
+                return Err(Fault::unsupported(
+                    "expected a nonlinear polynomial in the named symbol",
+                )
+                .at(offset));
+            }
+            Ok(Value::NamedPolynomial(name, poly))
+        }
     }
+}
+
+pub(crate) fn coefficients(
+    input: &str,
+    text: &str,
+    name: char,
+    budget: &mut Budget,
+) -> Result<Poly, Fault> {
+    coefficients_in(
+        input,
+        text,
+        name,
+        &Domain::Math(name, AnswerType::Auto),
+        budget,
+    )
+}
+
+pub(super) fn coefficients_in(
+    input: &str,
+    text: &str,
+    name: char,
+    domain: &Domain,
+    budget: &mut Budget,
+) -> Result<Poly, Fault> {
+    if text.is_empty() {
+        return Err(Fault::unsupported("expected a polynomial expression"));
+    }
+    let at = text.as_ptr() as usize - input.as_ptr() as usize;
+    let mut p = arithmetic_parser(input, text, at, Notation::Named(name), domain, budget)?;
+    let value = p.sum(0)?.polynomial()?;
+    p.end()?;
+    Ok(value)
 }
 
 impl Parser<'_, '_, '_> {

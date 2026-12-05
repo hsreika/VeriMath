@@ -1,0 +1,9 @@
+{"version": 2, "width": 96, "height": 24, "title": "VeriMath development: polynomial identity and required linear factors"}
+[0.0, "o", "$ python -m verimath explain -- '(n+1)^2' 'n^2+2*n+1'\r\n"]
+[0.137, "o", "[equivalent] identical polynomial coefficients in the same symbol\r\n\r\n"]
+[0.787, "o", "$ python -m verimath explain --answer-type linear_factorization -- 'x^2-1' '(x-1)(x+1)'\r\n"]
+[0.92, "o", "[equivalent] the submitted linear factors expand to the reference polynomial\r\n\r\n"]
+[1.57, "o", "$ python -m verimath explain --answer-type linear_factorization -- 'x^2-1' '(x-1)(x+2)'\r\n"]
+[1.703, "o", "[not_equivalent] the submitted linear factors expand to a different polynomial\r\n\r\n"]
+[2.353, "o", "$ python -m verimath explain --answer-type linear_factorization -- 'x^2-1' 'x^2-1'\r\n"]
+[2.497, "o", "[inconclusive] the submission needs primitive integer linear factors\r\n  --> actual:1:4 (byte 3)\r\n1 | x^2-1\r\n  |    ^\r\n\r\n"]

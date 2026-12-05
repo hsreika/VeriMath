@@ -4,7 +4,7 @@ use super::{
 };
 use crate::{Domain, Fault};
 
-fn affine_record(line: &str) -> Option<&str> {
+pub(super) fn affine_record(line: &str) -> Option<&str> {
     after_lead(
         without_connector(line.trim()),
         &[
@@ -30,6 +30,15 @@ pub(crate) fn check_affine_expression(
     if !(lead.is_empty() || marked) {
         return Err(ambiguous("expected a complete unconditional affine expression").at(at));
     }
+    check_expression_history(prior, domain, name, at)
+}
+
+pub(super) fn check_expression_history(
+    prior: &str,
+    domain: &Domain,
+    name: char,
+    at: usize,
+) -> Result<(), Fault> {
     check_answer_history(prior, domain, at)?;
     let lower = prior.to_ascii_lowercase();
     // Cancellation can hide a hole in the original expression even when

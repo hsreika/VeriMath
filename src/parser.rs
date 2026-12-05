@@ -2,10 +2,11 @@ mod affine;
 pub(crate) mod binary;
 mod collection;
 pub(crate) mod definition;
-mod exponential;
+mod factorization;
 mod logarithm;
 pub(crate) mod matrix;
 pub(crate) mod periodic;
+pub(crate) mod power;
 
 use crate::algebra::{Poly, Q, binomial, checked, decimal, factorial};
 use crate::choice;
@@ -1137,7 +1138,12 @@ impl<'a> Parser<'a, '_, '_> {
             {
                 self.tokens[self.cursor - 1].kind == Kind::RBrace
             }
-            Some(Kind::Variable(_)) if matches!(self.domain, Domain::RationalFunction(_)) => {
+            Some(Kind::Variable(_))
+                if matches!(
+                    self.domain,
+                    Domain::RationalFunction(_) | Domain::LinearFactorization(_)
+                ) =>
+            {
                 primary.next().is_none()
             }
             Some(Kind::Number(_)) => primary.next().is_none(),
@@ -1594,9 +1600,9 @@ pub(crate) fn parse(
     let (variable, answer_type) = match domain {
         Domain::Choices(labels) => return choice::parse(input, s, *labels, budget),
         Domain::Math(variable, answer_type) => (Some(*variable), *answer_type),
-        Domain::RationalFunction(variable) | Domain::Periodic(variable) => {
-            (Some(*variable), AnswerType::Auto)
-        }
+        Domain::RationalFunction(variable)
+        | Domain::LinearFactorization(variable)
+        | Domain::Periodic(variable) => (Some(*variable), AnswerType::Auto),
         Domain::Matrix
         | Domain::Complex
         | Domain::TupleSet
@@ -1609,6 +1615,14 @@ pub(crate) fn parse(
         Domain::Numeric { .. } => (None, AnswerType::Auto),
     };
     let offset = s.as_ptr() as usize - input.as_ptr() as usize;
+    if let Domain::LinearFactorization(name) = domain {
+        if let Some((_, at)) = suffix.found {
+            return Err(
+                Fault::unsupported("a polynomial factorization cannot carry a unit").at(at),
+            );
+        }
+        return factorization::parse(input, s, *name, domain, mode, budget);
+    }
     if matches!(domain, Domain::Matrix)
         || (matches!(domain, Domain::Math(_, AnswerType::Auto)) && matrix::starts(s))
     {
@@ -1679,12 +1693,32 @@ pub(crate) fn parse(
                 && !listed_set
                 && suffix.found.is_none()
                 && let Some(at) = fault.offset.and_then(|p| p.checked_sub(offset))
-                && let Some(notation) = exponential::notation(s, at)
-                && (notation == exponential::Notation::Exp || variable == Some('x')) =>
+                && let Some(notation) = power::notation(s, at)
+                && (notation == power::Notation::Exp || variable == Some('x')) =>
         {
-            let value = exponential::parse(input, s, offset, notation, budget)?;
-            if mode != Extraction::Strict && notation == exponential::Notation::NamedBase {
-                crate::extraction::check_exponential(input, s, domain)?;
+            let value = power::parse(input, s, offset, notation, budget)?;
+            let subject = match (mode, notation) {
+                (Extraction::Strict, _) | (_, power::Notation::Exp) => None,
+                (_, power::Notation::Named('e')) => {
+                    crate::extraction::check_exponential(input, s, domain)?;
+                    None
+                }
+                (_, power::Notation::Named(name)) => {
+                    crate::extraction::check_polynomial_expression(input, s, domain, name, budget)?
+                }
+            };
+            if let (Some((subject, factored)), Value::NamedPolynomial(name, coefficients)) =
+                (subject, &value)
+            {
+                factorization::check_subject(
+                    input,
+                    subject,
+                    s,
+                    *name,
+                    coefficients,
+                    factored,
+                    budget,
+                )?;
             }
             return Ok(value);
         }

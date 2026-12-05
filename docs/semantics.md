@@ -126,7 +126,7 @@ For each finite endpoint, the verifier records how many intervals cover the poin
 
 ## Declaring the answer type
 
-By default, `(0,1)` can mean an open interval or an ordered pair. Set `answer_type` from the question or trusted dataset metadata. It governs both reference and candidate, including prepared references. The supported settings are `auto` (the default), `count`, `interval`, `mixed_number`, `ratio`, `tuple` and `set`. The v0.2 development branch also accepts `complex`, `matrix`, `periodic`, `rational_function` and `tuple_set`. A choice alphabet selects a separate domain.
+By default, `(0,1)` can mean an open interval or an ordered pair. Set `answer_type` from the question or trusted dataset metadata. It governs both reference and candidate, including prepared references. The supported settings are `auto` (the default), `count`, `interval`, `mixed_number`, `ratio`, `tuple` and `set`. The v0.2 development branch also accepts `complex`, `linear_factorization`, `matrix`, `periodic`, `rational_function` and `tuple_set`. A choice alphabet selects a separate domain.
 
 | Type | Accepted answers | Equality |
 | --- | --- | --- |
@@ -135,6 +135,7 @@ By default, `(0,1)` can mean an open interval or an ordered pair. Set `answer_ty
 | `mixed_number` | A whole mixed numeral or an exact rational expression | Equal as reduced fractions, including sign |
 | `ratio` | Up to 64 ordered nonnegative rational parts separated by colons, or a rational quotient | Equal after dividing each vector by its first positive part |
 | `complex` (development) | A single complex value, with `i` for the imaginary unit | Exact equality of real and imaginary components. [Conjugation, branch choices and limits](../benchmarks/complex-numbers.md) |
+| `linear_factorization` (development) | A univariate integer polynomial of degree at least two as the key, and a submitted product of primitive integer linear factors with optional integer content | Compare expansions exactly. Expanded answers and unsplit higher-degree factors go to review. [Examples and boundaries](../benchmarks/named-polynomials.md) |
 | `rational_function` (development) | Rational expressions in one declared real variable with optional explicit exclusions such as `x+1, x!=1` | Identical values and domains, including exclusions before cancellation. [Examples and limits](../benchmarks/rational-functions.md) |
 | `tuple_set` (development) | An optionally braced list of ordered tuples of exact real constants | Equal sets of tuples. Each coordinate keeps its position. [Examples and bounds](#finite-sets-of-ordered-solutions) |
 | `tuple` | Parenthesized comma-separated constants, including `()` and the singleton `(v,)` | Equal length and equal values at every index |

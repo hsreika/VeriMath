@@ -49,5 +49,5 @@ pub(super) fn parse(
     let coefficients = parser.sum(0)?.polynomial()?;
     parser.end()?;
     parser.budget.charge(0)?;
-    Ok(Value::NamedAffine(name, coefficients))
+    Ok(Value::NamedPolynomial(name, coefficients))
 }

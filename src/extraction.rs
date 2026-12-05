@@ -2,6 +2,8 @@ mod exponential;
 pub(crate) use exponential::check_exponential;
 mod affine;
 pub(crate) use affine::check_affine_expression;
+mod polynomial;
+pub(crate) use polynomial::check_polynomial_expression;
 mod approximation;
 mod cartesian;
 pub(crate) use cartesian::check_cartesian_line;
