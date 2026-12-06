@@ -123,11 +123,8 @@ def frame(title, path, body, versions, description, *, historical=False):
     nav = "".join(f'<a href="{base}{dest}">{label}</a>' for label, dest in NAV.items())
     nav += f'<a href="{REPO}">GitHub</a>'
     preview = '<meta name="robots" content="noindex">' if versions.get("preview") or historical else ""
-    verification = ""
-    if path == "index.html" and not versions.get("preview"):
-        verification = '<meta name="google-site-verification" content="2K7kaIArObJIL0I8i2MGM5nqnCpG-0fCUYqnurlA7WE">'
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-{preview}{verification}<link rel="icon" href="{base}brand/verimath-micro.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="{base}brand/rendered/compact-512.png">
+{preview}<link rel="icon" href="{base}brand/verimath-micro.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="{base}brand/rendered/compact-512.png">
 <script src="{base}theme.js"></script><meta name="description" content="{description}">
 <title>{title}</title><link rel="stylesheet" href="{base}site.css"><link rel="canonical" href="{canonical}">
 <meta property="og:type" content="website"><meta property="og:site_name" content="VeriMath">
@@ -181,8 +178,10 @@ def main():
     versions["documentation"] = package
     engine = out / "engine"
     engine.mkdir(exist_ok=True)
+    verification_file = ASSETS / "google6d4ed6f53f249858.html"
     files = ("LICENSE", "THIRD-PARTY-NOTICES.txt", "verimath.js", "verimath_bg.wasm")
     if args.candidate_dist:
+        (out / verification_file.name).unlink(missing_ok=True)
         release = versions["browser"] = package
         versions["preview"] = True
         versions.pop("module_sha256")
@@ -199,6 +198,7 @@ def main():
             for name in files:
                 (engine / name).write_bytes(archive.read(name))
         (out / "checker.html").write_bytes(artifact(args.release_cache, release, "verimath-checker.html", versions["checker_sha256"]))
+        shutil.copyfile(verification_file, out / verification_file.name)
     for name in ("site.css", "site.js", "theme.js", "social-preview.png"):
         shutil.copyfile(ASSETS / name, out / name)
     shutil.copytree(ROOT / "brand", out / "brand", dirs_exist_ok=True)
