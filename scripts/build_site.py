@@ -178,8 +178,10 @@ def main():
     versions["documentation"] = package
     engine = out / "engine"
     engine.mkdir(exist_ok=True)
+    verification_file = ASSETS / "google6d4ed6f53f249858.html"
     files = ("LICENSE", "THIRD-PARTY-NOTICES.txt", "verimath.js", "verimath_bg.wasm")
     if args.candidate_dist:
+        (out / verification_file.name).unlink(missing_ok=True)
         release = versions["browser"] = package
         versions["preview"] = True
         versions.pop("module_sha256")
@@ -196,6 +198,7 @@ def main():
             for name in files:
                 (engine / name).write_bytes(archive.read(name))
         (out / "checker.html").write_bytes(artifact(args.release_cache, release, "verimath-checker.html", versions["checker_sha256"]))
+        shutil.copyfile(verification_file, out / verification_file.name)
     for name in ("site.css", "site.js", "theme.js", "social-preview.png"):
         shutil.copyfile(ASSETS / name, out / name)
     shutil.copytree(ROOT / "brand", out / "brand", dirs_exist_ok=True)
