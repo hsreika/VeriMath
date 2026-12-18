@@ -27,47 +27,51 @@ fn restricted(prior: &str) -> bool {
     // branch can have the same affine formula with a different set of points.
     super::domain_intro::has_domain_relation(prior)
         || super::domain_intro::uses_conditional_language(prior, |w| matches!(w, "x" | "y" | "z"))
-        || prior.split(|c: char| !c.is_alphabetic()).any(|word| {
-            [
-                "segment",
-                "segments",
-                "ray",
-                "rays",
-                "branch",
-                "branches",
-                "arc",
-                "interval",
-                "between",
-                "endpoints",
-                "within",
-                "restrict",
-                "restriction",
-                "quadrant",
-                "bounded",
-                "positive",
-                "negative",
-                "nonpositive",
-                "nonnegative",
-                "only",
-                "case",
-                "cases",
-                "suppose",
-                "quote",
-                "quoted",
-                "pretend",
-                "example",
-                "alternative",
-                "alternatives",
-                "both",
-                "either",
-                "part",
-                "parts",
-                "discard",
-                "ignore",
-            ]
-            .iter()
-            .any(|s| word.eq_ignore_ascii_case(s))
-        })
+        || prior
+            .to_ascii_lowercase()
+            .split(|c: char| !c.is_alphabetic())
+            .any(restriction_word)
+}
+
+fn restriction_word(word: &str) -> bool {
+    matches!(
+        word,
+        "segment"
+            | "segments"
+            | "ray"
+            | "rays"
+            | "branch"
+            | "branches"
+            | "arc"
+            | "interval"
+            | "between"
+            | "endpoints"
+            | "within"
+            | "restrict"
+            | "restriction"
+            | "quadrant"
+            | "bounded"
+            | "positive"
+            | "negative"
+            | "nonpositive"
+            | "nonnegative"
+            | "only"
+            | "case"
+            | "cases"
+            | "suppose"
+            | "quote"
+            | "quoted"
+            | "pretend"
+            | "example"
+            | "alternative"
+            | "alternatives"
+            | "both"
+            | "either"
+            | "part"
+            | "parts"
+            | "discard"
+            | "ignore"
+    )
 }
 
 /// A display before a boxed conclusion must be verified under the same
@@ -160,10 +164,6 @@ pub(crate) fn check_equation<'a>(
             && headings.iter().any(|s| label.eq_ignore_ascii_case(s))
             && input[..at].trim_end().ends_with(r"\boxed{")
             && preceding.ends_with('.')
-            && !restricted(prior)
-            && !prior.contains(['$', '≈', '≠'])
-            && prior.matches(r"\[").count() == prior.matches(r"\]").count()
-            && prior.matches(r"\(").count() == prior.matches(r"\)").count()
             && !prior.lines().any(|row| {
                 let row = row.to_ascii_lowercase();
                 (row.contains('=') && row.contains(['x', 'y', 'z']))
@@ -171,6 +171,10 @@ pub(crate) fn check_equation<'a>(
                     || row.contains("equation of")
                     || row.contains("solution is")
             })
+            && !prior.contains(['$', '≈', '≠'])
+            && prior.matches(r"\[").count() == prior.matches(r"\]").count()
+            && prior.matches(r"\(").count() == prior.matches(r"\)").count()
+            && !restricted(prior)
         {
             super::binding::check_structured_history(prior, domain, at)?;
             return Ok(None);
@@ -215,6 +219,339 @@ pub(crate) fn check_equation<'a>(
         return Err(review());
     }
     Ok(Some(display.trim()))
+}
+
+/// A symbolic template in an explanation of a standard form is not a
+/// numeric equation for the locus. Keep this vocabulary closed. No general
+/// unknown coefficient, free parameter or alternate curve is discarded.
+fn standard_form(math: &str, subject: &str) -> bool {
+    let compact: String = math.split_whitespace().collect();
+    match subject {
+        "circle" => matches!(
+            compact.as_str(),
+            "(x-h)^2+(y-k)^2=r^2" | "(x-a)^2+(y-b)^2=r^2"
+        ),
+        "ellipse" => matches!(
+            compact.as_str(),
+            r"\frac{x^2}{a^2}+\frac{y^2}{b^2}=1"
+                | r"\frac{y^2}{a^2}+\frac{x^2}{b^2}=1"
+                | r"\frac{x^2}{b^2}+\frac{y^2}{a^2}=1"
+        ),
+        "hyperbola" => matches!(
+            compact.as_str(),
+            r"\frac{x^2}{a^2}-\frac{y^2}{b^2}=1" | r"\frac{y^2}{a^2}-\frac{x^2}{b^2}=1"
+        ),
+        "parabola" => matches!(
+            compact.as_str(),
+            "x^2=4py" | "y^2=4px" | "x^2=2py" | "y^2=2px"
+        ),
+        "line" => matches!(compact.as_str(), "y=mx+b" | "Ax+By+C=0"),
+        _ => false,
+    }
+}
+
+/// For an explicitly labelled final box, gather every earlier coordinate
+/// equation for exact comparison. No answer key is consulted here.
+#[cold]
+pub(crate) fn worked_equations<'a>(
+    input: &'a str,
+    answer: &str,
+    equation: &crate::multivariate::Equation,
+    budget: &mut crate::Budget,
+) -> Result<Option<Vec<&'a str>>, Fault> {
+    let at = pos(input, answer);
+    if !input[..at].trim_end().ends_with(r"\boxed{") {
+        return Ok(None);
+    }
+    let prefix = record_prefix(input, answer)?.trim_end();
+    let Some(subject) = equation.coordinate_heading() else {
+        return Ok(None);
+    };
+    let (_, line) = prefix.rsplit_once('\n').unwrap_or(("", prefix));
+    let heading = super::sentence_starts(line)
+        .next_back()
+        .map_or(line, |(_, tail)| tail);
+    let title = without_connector(heading.trim())
+        .trim_end_matches(':')
+        .trim_end()
+        .to_ascii_lowercase();
+    let named = title
+        .strip_prefix("the equation of the ")
+        .or_else(|| title.strip_prefix("the standard equation of the "))
+        .or_else(|| title.strip_prefix("the standard form of the "))
+        .and_then(|s| s.strip_suffix(" is"));
+    if named != Some(subject) && !matches!(title.as_str(), "the final answer is" | "final answer") {
+        return Ok(None);
+    }
+    let prior = prefix[..pos(prefix, heading)].trim_end();
+    budget.charge(prior.len() as u64).map_err(|e| e.at(at))?;
+    Ok(derivation(prior, subject))
+}
+
+// Parameter definitions can contain "where" without restricting the
+// coordinates. Only exempt whole definitions ending at a sentence boundary.
+fn restricted_work(work: &str) -> bool {
+    let conditional = |s: &str| {
+        super::domain_intro::uses_conditional_language(s, |w| matches!(w, "x" | "y" | "z"))
+    };
+    if super::domain_intro::has_domain_relation(work) {
+        return true;
+    }
+    let mut start = 0;
+    for (at, _) in work.match_indices("where ") {
+        if at < start || work[..at].ends_with(char::is_alphabetic) {
+            continue;
+        }
+        let tail = &work[at + "where ".len()..];
+        let Some((definition, _)) =
+            tail[..tail.floor_char_boundary(tail.len().min(128))].split_once('.')
+        else {
+            return true;
+        };
+        let compact: String = definition.split_whitespace().collect();
+        if !matches!(
+            compact.as_str(),
+            r"\((h,k)\)isthecenterand\(r\)istheradius"
+                | r"\(c^2=a^2-b^2\)"
+                | r"\(c^2=a^2+b^2\)"
+                | r"\(a\)isthesemi-majoraxisand\(b\)isthesemi-minoraxis"
+        ) || conditional(&work[start..at])
+        {
+            return true;
+        }
+        start = at + "where ".len() + definition.len() + 1;
+    }
+    conditional(&work[start..])
+}
+
+fn calculation_step(line: &str) -> bool {
+    let start = line.trim_start();
+    let end = start.trim_start_matches(|c: char| c.is_ascii_digit());
+    if end.len() == start.len()
+        || !end.starts_with(['.', ')'])
+        || !end[1..].starts_with(char::is_whitespace)
+    {
+        return true;
+    }
+    // Do not gather numbered answers as if they were intermediate work.
+    let step = end[1..].trim_start();
+    if !step.starts_with("**") {
+        return step.starts_with("substituting ");
+    }
+    let step = step.trim_start_matches('*');
+    [
+        "substitut",
+        "simplif",
+        "expand",
+        "calculat",
+        "determin",
+        "identify ",
+        "use ",
+        "find ",
+        "write ",
+        "verify ",
+    ]
+    .iter()
+    .any(|verb| step.starts_with(verb))
+}
+
+fn qualified_work(prior: &str) -> bool {
+    if prior.contains(['$', '~', '`', '≈', '≡', '≠', '≤', '≥', '?', '<', '>']) {
+        return true;
+    }
+    let lower = prior.to_ascii_lowercase();
+    restricted_work(&lower)
+        || lower
+            .lines()
+            .any(|s| super::binding::part_heading(s) || !calculation_step(s))
+        || ![
+            "substitut",
+            "simplif",
+            "expanding",
+            "rearrang",
+            "multiplying",
+            "eliminating",
+            "calculating",
+            "factoring",
+            "collecting",
+        ]
+        .iter()
+        .any(|action| lower.contains(action))
+        || lower
+            .split(|c: char| !c.is_alphabetic())
+            .filter(|w| !w.is_empty())
+            .any(|w| {
+                restriction_word(w)
+                    || super::disclaims_answer(w)
+                    || super::binding::uncertain_result(w)
+                    || matches!(
+                        w,
+                        "answer"
+                            | "answers"
+                            | "another"
+                            | "instead"
+                            | "alternatively"
+                            | "possible"
+                            | "illustration"
+                            | "hypothetical"
+                            | "approximately"
+                            | "previous"
+                            | "earlier"
+                            | "other"
+                            | "constraint"
+                            | "constraints"
+                            | "excludes"
+                            | "excluded"
+                            | "excluding"
+                            | "integer"
+                            | "integers"
+                            | "odd"
+                            | "even"
+                            | "assumption"
+                            | "skip"
+                            | "disregard"
+                            | "equals"
+                            | "equal"
+                            | "natural"
+                            | "whole"
+                            | "fixed"
+                            | "limit"
+                            | "no"
+                            | "result"
+                            | "results"
+                            | "solution"
+                            | "solutions"
+                            | "boxed"
+                            | "range"
+                            | "conditions"
+                            | "condition"
+                            | "piecewise"
+                            | "semicircle"
+                            | "limited"
+                            | "invalid"
+                            | "mistake"
+                            | "tentative"
+                            | "but"
+                            | "respectively"
+                    )
+            })
+        || [
+            "final:",
+            "i got ",
+            "set to",
+            "must satisfy",
+            "subject to",
+            "must be",
+            "such that",
+            "as long as",
+            "first,",
+            "second,",
+            "valid for",
+            "holds for",
+        ]
+        .iter()
+        .any(|cue| lower.contains(cue))
+}
+
+// An unwrapped coordinate can attach a restriction, an operand or a
+// competing claim to a display. Axis names in prose are not variables.
+fn plain_work(text: &str) -> bool {
+    if text.contains('=') {
+        return false;
+    }
+    let lower = text.to_ascii_lowercase();
+    !(lower.contains(" is ")
+        && lower.split(['.', '\n', ';']).any(|s| {
+            s.split_once("equation is ")
+                .is_some_and(|(_, tail)| !tail.trim().is_empty())
+                || s.split_once(" is ").is_some_and(|(head, tail)| {
+                    head.contains("equation of")
+                        && tail.trim_start().starts_with(|c: char| c.is_ascii_digit())
+                })
+        }))
+        && !lower
+            .split(|c: char| !c.is_ascii_alphabetic() && c != '-')
+            .any(|s| matches!(s, "x" | "y" | "z"))
+}
+
+fn derivation<'a>(prior: &'a str, subject: &str) -> Option<Vec<&'a str>> {
+    let mut displays = Vec::new();
+    let mut rest = prior;
+    while let Some((text, tail)) = rest.split_once('\\') {
+        let (body, close) = match tail.as_bytes().first()? {
+            b'(' => (&tail[1..], r"\)"),
+            b'[' => (&tail[1..], r"\]"),
+            _ => return None,
+        };
+        let (span, next) = body.split_once(close)?;
+        rest = next;
+        if text.contains('=')
+            || span.split('\\').skip(1).any(|cmd| {
+                cmd.starts_with(['(', ')', '[', ']'])
+                    || cmd.starts_with("mathbb")
+                    || cmd.starts_with("mid")
+            })
+        {
+            return None;
+        }
+        if span.trim_start().starts_with('=') || span.trim_end().ends_with('=') {
+            return None;
+        }
+        if !span.contains(['x', 'y', 'z', 'X', 'Y', 'Z']) {
+            continue;
+        }
+        // Both generators must survive in the final residual. No earlier
+        // equation missing either variable can possibly confirm it.
+        if !span.contains('=') || !span.contains('x') || !span.contains('y') {
+            return None;
+        }
+        if standard_form(span, subject) {
+            let before = &prior[..pos(prior, span) - 2];
+            let intro = before[before.ceil_char_boundary(before.len().saturating_sub(180))..]
+                .rsplit(['.', ';'])
+                .next()?
+                .to_ascii_lowercase();
+            if [
+                "standard form",
+                "standard equation",
+                "general equation",
+                "general form",
+                "slope-intercept form",
+            ]
+            .iter()
+            .any(|phrase| intro.contains(phrase))
+            {
+                continue;
+            }
+            return None;
+        }
+        if span.matches('=').count() != 1 {
+            return None;
+        }
+        let operators = ['+', '-', '*', '/', '^', '=', '×', '÷', '·', '−'];
+        if displays.len() == 8
+            || text.trim().is_empty()
+            || text.trim_end().ends_with(operators)
+            || next.trim_start().starts_with(operators)
+        {
+            return None;
+        }
+        displays.push(span.trim());
+    }
+    if displays.is_empty() || qualified_work(prior) || !plain_work(rest) {
+        return None;
+    }
+    // Examine prose only after the cheap structural checks. Every delimiter
+    // in this pass has been paired by the scan above.
+    let mut rest = prior;
+    while let Some((text, tail)) = rest.split_once('\\') {
+        if !plain_work(text) {
+            return None;
+        }
+        let close = if tail.starts_with('(') { r"\)" } else { r"\]" };
+        rest = tail.split_once(close)?.1;
+    }
+    Some(displays)
 }
 
 /// An explicit polynomial output says nothing about a restricted arc or

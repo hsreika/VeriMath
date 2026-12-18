@@ -87,6 +87,83 @@ def test_repeated_graph_shares_budget_and_checks_both_equations():
     assert Verifier(completion=True, tokens=10).verify("y=x^2", display + last).equivalent is True
 
 
+@settings(max_examples=40, derandomize=True, deadline=None)
+@given(st.integers(-6, 6), st.integers(-6, 6), st.integers(1, 20),
+       st.integers(-5, 5).filter(bool))
+def test_worked_circles_require_every_coordinate_equation_to_agree(h, k, r, scale):
+    key = f"(x-({h}))^2+(y-({k}))^2={r*r}"
+    expanded = f"x^2+y^2{-2*h:+}x{-2*k:+}y={r*r-h*h-k*k}"
+    scaled = f"{scale}*(x^2+y^2{-2*h:+}x{-2*k:+}y)={scale*(r*r-h*h-k*k)}"
+    first = rf"Substituting gives \({expanded}\)."
+    second = rf"Multiplying through gives \[{scaled}\]"
+    final = rf"Thus, the standard equation of the circle is \(\boxed{{{key}}}\)."
+    prepared = Verifier(completion=True).prepare(key)
+    for first_eq, second_eq, last_eq, match in [
+        (first, second, final, True),
+        (first.replace(expanded, expanded+"+1"), second, final, None),
+        (first, second.replace(scaled, scaled+"+1"), final, None),
+        (first, second, final.replace(key, key+"+1"), None),
+    ]:
+        assert prepared.verify("\n".join((first_eq, second_eq, last_eq))).equivalent is match
+
+
+def test_worked_conic_separates_a_parameter_definition_from_a_constraint():
+    grade = Verifier(completion=True)
+    template = r"The standard form is \((x-h)^2+(y-k)^2=r^2\), where \((h, k)\) is the center and \(r\) is the radius."
+    work = r"Substituting gives \[(x-1)^2+(y+2)^2=3^2\]"
+    key = "x^2+y^2-2x+4y=4"
+    last = rf"Therefore, the equation of the circle is \boxed{{{key}}}."
+    response = "\n".join((template, work, last))
+    assert grade.verify(key, response).equivalent is True
+    assert grade.verify(key+"+1", response).equivalent is None
+    assert grade.verify(key, response.replace(work, "")).equivalent is None
+    assert grade.verify(key, response.replace("r^2", "r^2+1")).equivalent is None
+    assert grade.verify(key, response.replace("the radius.", "the radius for x>0.")).equivalent is None
+    assert grade.verify(key, response.replace("circle", "hyperbola")).equivalent is None
+    assert grade.verify(key, response.replace("is the center", "is the center if x is real")).equivalent is None
+    assert Verifier().verify(key, response).equivalent is None
+
+
+def test_worked_equation_scope_boundaries_and_malformed_history():
+    grade = Verifier(completion=True)
+    for subject, key, expanded in [
+        ("line", "x+y=1", "2x+2y=2"),
+        ("ellipse", "x^2/4+y^2=1", "x^2+4y^2=4"),
+        ("hyperbola", "y^2/4-x^2=1", "4x^2-y^2=-4"),
+        ("parabola", "y^2=4x", "2y^2-8x=0"),
+    ]:
+        work = rf"Expanding gives \({expanded}\)."
+        final = rf"Thus, the equation of the {subject} is \boxed{{{key}}}."
+        text = work+"\n"+final
+        assert grade.verify(key, text).equivalent is True
+        assert grade.verify(key, work+" "+final).equivalent is True
+        for prior in [
+            "For x>0.", "If the slope is positive.", "For integers x and y.",
+            "Part II.", "1. 5\n2. Find the curve.", "Assume this.", "A counterexample.",
+            "Ignore this.", "I withdraw this.", "Disregard this equation.",
+            "Thus, **Answer**: 3.", "The result was 4.", "Only the upper branch.",
+            "The arc is bounded.", "Where x is fixed.", "As long as x is zero.",
+            r"In \(\mathbb{Z}^2\).", r"Given \(x+y=2\).", "x+y=2.", r"\[x+y=2",
+            r"Given \(x+y\) equals 2.", r"Separate \(x+y\) \(=2\).",
+            r"Using \(\frac{1}{x}=y\).", r"One more \(\boxed{3}\).",
+        ]:
+            assert grade.verify(key, prior+"\n"+text).equivalent is None, prior
+        for malformed in [work.replace(r"\)", r"\]"), work.replace("gives ", "gives 2 * "),
+                          work.replace(r"\(", r"\(\["), work.replace("=", "==")]:
+            assert grade.verify(key, malformed+"\n"+final).equivalent is None
+
+
+def test_worked_equation_shares_tokens_and_preserves_utf8_positions():
+    text = "<think>π</think>\n" + r"Expanding gives \(x+y=1\)." + "\n" + r"Simplifying gives \[y+x=1\]" + "\n" + r"The final answer is \boxed{x+y=1}."
+    key = "x+y=1"
+    assert Verifier(completion=True, tokens=15).verify(key, text).equivalent is True
+    fault = Verifier(completion=True, tokens=14).verify(key, text)
+    assert (fault.status, fault.side, fault.offset) == (
+        "resource_limit_exceeded", "actual", text.encode().index(b"y+x"))
+    many = (r"Expanding gives \(x+y=1\)." + "\n") * 9
+    assert Verifier(completion=True).verify(key, many+r"The final answer is \boxed{x+y=1}.").equivalent is None
+
+
 def test_declared_plane_equations_can_confirm_one_display():
     grade = Verifier(variables="y,x", completion=True)
     equation = r"\frac{x^2}{4}+y^2=1"

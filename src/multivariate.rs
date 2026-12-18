@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use num_traits::{One, Zero};
+use num_traits::{One, Signed, Zero};
 
 use crate::algebra::{Q, checked};
 use crate::assignments::Fields;
@@ -48,6 +48,30 @@ pub(crate) struct Equation {
 }
 
 impl Equation {
+    /// A necessary coefficient pattern for a heading in a worked x,y
+    /// derivation. This does not classify the locus or assert existence.
+    pub fn coordinate_heading(&self) -> Option<&'static str> {
+        if self.affine {
+            return Some("line");
+        }
+        let mut squares = [None; 2];
+        for (powers, coefficient) in &self.residual.0 {
+            match (powers[0], powers[1]) {
+                (0, 0) | (1, 0) | (0, 1) => {}
+                (2, 0) => squares[0] = Some(coefficient),
+                (0, 2) => squares[1] = Some(coefficient),
+                _ => return None,
+            }
+        }
+        match squares {
+            [Some(a), Some(b)] if a == b => Some("circle"),
+            [Some(a), Some(b)] if a.is_positive() == b.is_positive() => Some("ellipse"),
+            [Some(_), Some(_)] => Some("hyperbola"),
+            [Some(_), None] | [None, Some(_)] => Some("parabola"),
+            _ => None,
+        }
+    }
+
     /// Automatic coordinate equations must retain every inferred symbol.
     pub fn uses_coordinates(&self, count: usize) -> bool {
         (0..count).all(|i| self.residual.0.keys().any(|powers| powers[i] != 0))

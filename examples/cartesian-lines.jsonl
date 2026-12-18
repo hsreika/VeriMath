@@ -1,6 +1,10 @@
 {"id":"expanded","expected":"y=2*(x-3)","actual":"y=2x-6","expected_decision":"equivalent"}
 {"id":"spatial-proportional","expected":"x+y-z=4","actual":"The equation of the plane is \\boxed{2x+2y-2z=8}.","extraction":"completion","expected_decision":"equivalent"}
 {"id":"spatial-isolated-coordinate","expected":"y=x+z","actual":"z=y-x","expected_decision":"equivalent"}
+{"id":"derived-circle","expected":"x^2+y^2-2x+4y=4","actual":"The standard form is \\((x-h)^2+(y-k)^2=r^2\\), where \\((h,k)\\) is the center and \\(r\\) is the radius.\nSubstituting gives \\[(x-1)^2+(y+2)^2=3^2\\]\nThe equation of the circle is \\boxed{(x-1)^2+(y+2)^2=9}.","extraction":"completion","expected_decision":"equivalent"}
+{"id":"derived-ellipse-rescaled","expected":"x^2+4y^2=4","actual":"Expanding gives \\(2x^2+8y^2=8\\).\nThe equation of the ellipse is \\boxed{x^2/4+y^2=1}.","extraction":"completion","expected_decision":"equivalent"}
+{"id":"derived-ellipse-conflict","expected":"x^2+4y^2=4","actual":"Expanding gives \\(2x^2+8y^2=9\\).\nSimplifying gives \\[x^2+4y^2=4\\]\nThe equation of the ellipse is \\boxed{x^2/4+y^2=1}.","extraction":"completion","expected_decision":"review"}
+{"id":"derived-hyperbola-branch","expected":"x^2-y^2=1","actual":"For x>0, expanding gives \\(2x^2-2y^2=2\\).\nThe equation of the hyperbola is \\boxed{x^2-y^2=1}.","extraction":"completion","expected_decision":"review"}
 {"id":"spatial-undeclared-mismatch","expected":"x+y-z=4","actual":"x+y-z=5","expected_decision":"review"}
 {"id":"spatial-cancelled-coordinate","expected":"x+y=4","actual":"x+y+z-z=4","expected_decision":"review"}
 {"id":"order","expected":"y=1-3x","actual":"y=-3x+1","expected_decision":"equivalent"}

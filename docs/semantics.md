@@ -161,6 +161,10 @@ In completion mode an immediately preceding display can confirm the same equatio
 
 The 0.4 development branch extends automatic comparison to affine planes whose residuals retain all three coordinates `x`, `y` and `z`. For example, `x+y-z=4` agrees with both `2x+2y-2z=8` and `z=x+y-4`. A changed plane stays in review unless the real variables are declared with `variables="x,y,z"`. The automatic rule excludes nonlinear surfaces and coordinates that disappear through cancellation. A separate labelled equation can follow arithmetic for coefficients or a radius. An earlier conflicting equation or a restriction can prevent a decision.
 
+In automatic completion mode on the 0.4 development branch, a worked line or axis-aligned conic can end in a separately labelled box. For example, `Expanding gives \(2x^2+8y^2=8\).` followed by `The equation of the ellipse is \boxed{x^2/4+y^2=1}.` confirms `x^2+4y^2=4`.
+
+This rule requires a calculation step and one to eight earlier coordinate equations inside `\(…\)` or `\[…\]`. VeriMath checks every concrete equation against the final box up to nonzero rational scale. They share one token and work budget. A recognized symbolic template such as `(x-h)^2+(y-k)^2=r^2` introduced as the standard form can explain the parameters, but cannot confirm the answer on its own. A different earlier equation, even one intended as a given, can require review. So can a restricted branch, an alternative or a competing answer. The check establishes agreement of the equations. It does not validate the derivation or establish that a curve exists.
+
 ## Interval answers
 
 **Development.** Two comma-separated open pairs containing infinity can agree on both exact endpoints, as in `(-∞,1/2)` and `(-inf,0.5)`. Automatic comparison makes only this positive claim. Different endpoints, a predicate on just one side or a finite pair still require an explicit interpretation. Use `answer_type="interval"` to compare real solution sets. In completions, intermediate ranges, separate cases and qualified conclusions may leave the answer ungraded.

@@ -105,6 +105,19 @@ def test_formatted_claim_after_a_connector_still_conflicts():
             assert result.equivalent is None, start
 
 
+def test_earliest_math_declaration_survives_long_derivations():
+    grade = Verifier(completion=True)
+    work = ("π。We expand w and W. 1:2.\n" * 40)
+    final = r"Final answer: \boxed{3}"
+    assert grade.verify("3", work + final).equivalent is True
+    for heading in ["FiNaL:", "**AnSWER**:", "### Answer:", "Thus, **ANSWER:**"]:
+        for sep in [" ", "\n", "\r\n\n"]:
+            response = work + heading + sep + "4.\n" + work + final
+            result = grade.verify("3", response)
+            assert result.equivalent is None
+            assert result.message == "multiple final answer declarations"
+
+
 def test_math_history_keeps_mixed_case_and_multibyte_conflicts():
     grade = Verifier(completion=True)
     prefix = "计算结果。πwλ: 2 + 2 = 4.\n" * 20

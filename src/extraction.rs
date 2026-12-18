@@ -8,7 +8,7 @@ mod polynomial;
 pub(crate) use polynomial::check_polynomial_expression;
 mod approximation;
 mod cartesian;
-pub(crate) use cartesian::{check_cartesian_line, check_equation, check_graph};
+pub(crate) use cartesian::{check_cartesian_line, check_equation, check_graph, worked_equations};
 mod choices;
 mod domain_intro;
 mod listed_set;
@@ -260,24 +260,31 @@ fn markdown_declaration(line: &str) -> Option<&str> {
 }
 
 // Every plain or Markdown math declaration contains "answer" or "final:".
-// Search for the less frequent letters before walking all the lines and
-// sentence boundaries in long calculations. A hit must still pass the grammar.
-fn possible_math_declaration(text: &str) -> bool {
-    text.match_indices('w')
-        .chain(text.match_indices('W'))
-        .any(|(i, _)| {
-            text.get(i.saturating_sub(3)..i + 3)
-                .is_some_and(|s| s.eq_ignore_ascii_case("answer"))
-        })
-        || text.match_indices(':').any(|(i, _)| {
-            text.get(i.saturating_sub(5)..i)
-                .is_some_and(|s| s.eq_ignore_ascii_case("final"))
-        })
+// Keep the entire first possible line and everything that follows it.
+// A heading can introduce an answer on the next line, so a later marker
+// cannot be considered in isolation.
+fn math_declaration_history(text: &str) -> Option<&str> {
+    let mut end = text.len();
+    for (marker, prefix, word) in [('w', 3, "answer"), ('W', 3, "answer"), (':', 5, "final:")] {
+        if let Some((i, _)) = text[..end].match_indices(marker).find(|&(i, _)| {
+            let start = i.saturating_sub(prefix);
+            text.get(start..start + word.len())
+                .is_some_and(|s| s.eq_ignore_ascii_case(word))
+        }) {
+            end = i;
+        }
+    }
+    (end < text.len()).then(|| &text[text[..end].rfind('\n').map_or(0, |i| i + 1)..])
 }
 
 fn already_answered(context: &str, domain: &Domain, selected: Option<&str>) -> bool {
     let possible = match domain {
-        Domain::Math(..) => possible_math_declaration(context),
+        Domain::Math(..) | Domain::Multivariate(_) => {
+            let conflict = math_declaration_history(context)
+                .is_some_and(|history| scan_declarations(history, domain, selected));
+            debug_assert_eq!(conflict, scan_declarations(context, domain, selected));
+            return conflict;
+        }
         Domain::Choices(_) => {
             // Every choice record, statement and personal selection requires
             // one of these words. "incorrect" contains "correct". A hit

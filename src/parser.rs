@@ -925,7 +925,12 @@ impl<'a> Parser<'a, '_, '_> {
         ))
     }
 
-    fn check_repeated_equation(&mut self, earlier: &str, equation: &Value) -> Result<(), Fault> {
+    fn check_repeated_equation(
+        &mut self,
+        earlier: &str,
+        equation: &Value,
+        used: &mut usize,
+    ) -> Result<(), Fault> {
         let at = earlier.as_ptr() as usize - self.input.as_ptr() as usize;
         let tokens = lex(
             earlier,
@@ -935,7 +940,8 @@ impl<'a> Parser<'a, '_, '_> {
             self.domain,
             self.budget,
         )?;
-        if tokens.len() + self.tokens.len() - 2 > self.budget.limits.tokens {
+        *used += tokens.len() - 1;
+        if *used > self.budget.limits.tokens {
             return Err(
                 Fault::limit("syntax token limit exceeded by the repeated equation").at(at),
             );
@@ -2246,11 +2252,23 @@ pub(crate) fn parse(
                 Fault::unsupported("expected an equation involving both x and y").at(offset),
             );
         }
-        if matches!(value, Value::MultivariateEquation(..))
+        if let Value::MultivariateEquation(equation, _) = &value
             && mode != Extraction::Strict
-            && let Some(display) = crate::extraction::check_equation(input, s, domain)?
         {
-            parser.check_repeated_equation(display, &value)?;
+            let mut used = parser.tokens.len() - 1;
+            match crate::extraction::check_equation(input, s, domain) {
+                Ok(Some(display)) => parser.check_repeated_equation(display, &value, &mut used)?,
+                Ok(None) => {}
+                Err(fault) if coordinates && !spatial && mode == Extraction::Completion => {
+                    let displays =
+                        crate::extraction::worked_equations(input, s, equation, parser.budget)?
+                            .ok_or(fault)?;
+                    for display in displays {
+                        parser.check_repeated_equation(display, &value, &mut used)?;
+                    }
+                }
+                Err(fault) => return Err(fault),
+            }
         }
         if spatial && let Value::MultivariateEquation(_, third) = &mut value {
             *third = s.find('z').map(|i| offset + i);
