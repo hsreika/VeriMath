@@ -207,6 +207,9 @@ enum Value {
     Periodic(periodic::Periodic),
     Complex(Box<complex::Complex>),
     Multivariate(multivariate::Polynomial),
+    // Zero denotes the explicit variable schema in the verifier. Automatic
+    // operands carry their own set of letters in alphabetic generator order.
+    Symbolic(u32, Box<multivariate::Fraction>),
     // An inferred third coordinate carries its byte position for comparisons
     // with a planar graph. It is not part of the normalized equation.
     MultivariateEquation(multivariate::Equation, Option<usize>),
@@ -786,6 +789,13 @@ fn compare(a: &Value, b: &Value, domain: &Domain, budget: &mut Budget) -> Verdic
         (Value::MultivariateEquation(..), _) | (_, Value::MultivariateEquation(..)) => {
             Verdict::new(Status::Inconclusive, "expected two polynomial equations")
         }
+        (Value::Symbolic(names, p), Value::Symbolic(other, q)) if names == other => p
+            .compare(q, *names == 0, budget)
+            .unwrap_or_else(|fault| fault.on("comparison")),
+        (Value::Symbolic(..), _) | (_, Value::Symbolic(..)) => Verdict::new(
+            Status::Inconclusive,
+            "expected symbolic expressions in the same parameters with matching domains",
+        ),
         (Value::Multivariate(p), Value::Multivariate(q)) => {
             if p == q {
                 Verdict::new(
@@ -1023,10 +1033,12 @@ fn compare(a: &Value, b: &Value, domain: &Domain, budget: &mut Budget) -> Verdic
     }
 }
 
+type CachedParse = Result<Arc<Value>, Arc<Verdict>>;
+
 struct Engine {
     config: Config,
     domain: Domain,
-    references: Mutex<VecDeque<(String, Arc<Value>)>>,
+    references: Mutex<VecDeque<(String, CachedParse)>>,
     pool: OnceLock<Result<ThreadPool, rayon::ThreadPoolBuildError>>,
     batch_slot: Mutex<()>,
 }
@@ -1227,27 +1239,42 @@ impl Verifier {
             cache()
                 .iter()
                 .find(|(key, _)| key == expected)
-                .map(|(_, v)| Arc::clone(v))
+                .map(|(_, v)| v.clone())
         };
         let reference = match cached {
             Some(v) => v,
             None => {
-                let value = Arc::new(
-                    parser::parse(
-                        expected,
-                        parser::Operand::Reference(config.extraction),
-                        &self.0.domain,
-                        &mut b,
-                    )
-                    .map_err(|e| e.on("expected"))?,
-                );
+                let value = parser::parse(
+                    expected,
+                    parser::Operand::Reference(config.extraction),
+                    &self.0.domain,
+                    &mut b,
+                )
+                .map(Arc::new)
+                .map_err(|e| e.on("expected"));
+                // Repeated generations share a reference. Only retain
+                // deterministic syntax diagnostics. In particular never
+                // cache cancellations, deadlines or resource failures.
+                let value = match value {
+                    Ok(v) => Ok(v),
+                    Err(e)
+                        if config.cache_size != 0
+                            && matches!(
+                                e.status,
+                                Status::ParseFailure | Status::UnsupportedExpression
+                            ) =>
+                    {
+                        Err(Arc::new(e))
+                    }
+                    Err(e) => return Err(e),
+                };
                 if config.cache_size != 0 {
                     let mut entries = cache();
                     if !entries.iter().any(|(k, _)| k == expected) {
                         if entries.len() == config.cache_size {
                             entries.pop_front();
                         }
-                        entries.push_back((expected.to_owned(), Arc::clone(&value)));
+                        entries.push_back((expected.to_owned(), value.clone()));
                     }
                 }
                 value
@@ -1256,7 +1283,7 @@ impl Verifier {
         b.charge(0).map_err(|e| e.on("expected"))?;
         Ok(Prepared {
             verifier: self.clone(),
-            reference,
+            reference: reference.map_err(|e| (*e).clone())?,
         })
     }
 
@@ -1439,6 +1466,7 @@ impl Prepared {
             Value::Matrix(m) => m.size(),
             Value::Complex(z) => z.re.0.len() + z.im.0.len(),
             Value::Multivariate(p) => p.len(),
+            Value::Symbolic(_, p) => p.size(),
             Value::MultivariateEquation(e, _) => e.residual.len(),
             Value::Function(f) | Value::Exponential(f) => f.size(),
             Value::Predicate(s, _) | Value::OpenRange(s) | Value::ParameterRange(_, s) => s.size(),
@@ -1593,6 +1621,33 @@ mod tests {
                 .status,
             Status::Cancelled
         );
+    }
+
+    #[test]
+    fn cached_diagnostics_respect_cancellation_and_capacity() {
+        let v = Verifier::new(Config {
+            cache_size: 1,
+            ..Config::default()
+        })
+        .unwrap();
+        let unsupported = v.verify("x/x", "1");
+        assert_eq!(unsupported.status, Status::UnsupportedExpression);
+        assert_eq!(v.verify("x/x", "2"), unsupported);
+        assert_eq!(
+            v.verify_cancellable("x/x", "1", &AtomicBool::new(true))
+                .status,
+            Status::Cancelled
+        );
+        assert_eq!(v.verify("x/x", "1"), unsupported);
+        let too_large = "9".repeat(4096);
+        assert_eq!(
+            v.verify(&too_large, "1").status,
+            Status::ResourceLimitExceeded
+        );
+        let entries = v.0.references.lock().unwrap();
+        assert_eq!(entries.len(), 1);
+        assert_eq!(entries[0].0, "x/x");
+        assert!(entries[0].1.is_err());
     }
 
     #[test]

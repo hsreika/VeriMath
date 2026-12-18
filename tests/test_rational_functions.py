@@ -155,3 +155,92 @@ def test_final_line_does_not_strip_domain_conditions():
     assert grade.verify("1", "For x != 0,\nFinal answer: 1").equivalent is None
     assert grade.verify("x/x", "Final answer: 1, x!=0").equivalent is True
     assert grade.verify("1", "We factored for clarity.\nFinal answer: 1").equivalent is True
+
+
+def test_declared_fraction_arithmetic_preserves_domain_through_operations():
+    v = Verifier(variables="x,y")
+    for left, right in [
+        ("1/x+1/y", "(x+y)/(x*y)"),
+        ("(x/y)^2", "x^2/y^2"),
+        ("(x/y)/(x/y)", "x*y/(x*y)"),
+        ("(x/y)^0", "y/y"),
+        ("0*(1/(x-y))", "0/(y-x)"),
+        ("(x+y)/(x-y)", "(-2y-2x)/(2y-2x)"),
+    ]:
+        assert v.prepare(left).compare(v.prepare(right)).equivalent is True
+        assert v.verify(right, f"({left})+1").equivalent is False
+    for left, right in [
+        ("x", "1/(1/x)"), ("x/y", "(x*x)/(x*y)"),
+        ("y/y", "x/x"), ("x/y=1", "x=y"), ("1", "(x/y)^0"),
+        ("0", "0/(x-x)"), ("1", "(x/y)/(x/y)"),
+        ("x/(y+1)", "x/y+1"),
+    ]:
+        assert v.verify(left, right).equivalent is None
+
+
+def test_calculus_preserves_holes_and_rejects_improper_integrals():
+    v = Verifier(answer_type="rational_function")
+    d = v.prepare("diff((x^2-1)/(x-1),x)")
+    assert d.verify("1, x!=1").equivalent is True
+    assert d.verify("1").equivalent is False
+    assert v.verify("diff(1/x,x)", "-1/x^2").equivalent is True
+    assert v.verify("diff(1/x,x)", "1/x^2").equivalent is False
+    assert v.verify("integrate(x^2,x,-1,2)", "3").equivalent is True
+    for body in ("1/x", "x/x", "0*(1/x)", "(1/x)^0", "(x^2-1)/(x-1)"):
+        assert v.verify("0", f"integrate({body},x,-1,1)").equivalent is None
+
+
+def test_symbolic_derivatives_and_definite_integrals_against_sympy():
+    v = Verifier(variables="y,x", workers=1)
+    x, y = sp.symbols("x y")
+    rng = random.Random(843)
+
+    def show(expr):
+        return str(expr).replace("**", "^")
+
+    for _ in range(24):
+        a, b, c = (rng.randint(-5, 5) for _ in range(3))
+        f = (x + a*y)**3 + b*x*y + c
+        denom = x + y + c
+        axis = rng.choice([x, y])
+        lower, upper = sp.Rational(a, 3), sp.Rational(b, 2)
+        for key, exact in [
+            (f"diff({show(f)},{axis})", sp.diff(f, axis)),
+            (f"integrate({show(f)},{axis},{lower},{upper})",
+             sp.integrate(f, (axis, lower, upper))),
+            (f"diff(({show(f)})/({show(denom)}),{axis})",
+             sp.together(sp.diff(f/denom, axis))),
+        ]:
+            answer = show(exact)
+            assert v.verify(key, answer).equivalent is True, (key, answer)
+            assert v.verify(key, f"({answer})+1").equivalent is False
+
+
+def test_calculus_scope_budget_and_prepared_keys():
+    v = Verifier()
+    assert v.verify("diff(diff(x^4,x),x)", "12x^2").equivalent is True
+    assert v.verify("integrate(x^2,x,2,-1)", "-3").equivalent is True
+    assert v.verify("integrate(2x+3,x,1/3,1/3)", "0").equivalent is True
+    assert Verifier(variable="θ").verify(r"diff(\theta^3,θ)", "3θ^2").equivalent is True
+    named = Verifier(variables="width,height")
+    key = named.prepare("diff(width*height^2,height)")
+    assert key.verify("2*width*height").equivalent is True
+    assert key.verify("height^2").equivalent is False
+    assert key.verify("diff(width*height^2,depth)").equivalent is None
+    for bad in ["diff(1/x,x)", "diff(sin(x),x)", "diff(x,y)", "diff(x,x,1)",
+                "integrate(x,x)", "integrate(x,x,0,x)", "integrate(1/x,x,-1,1)",
+                "integrate(x,x,1,2,3)", "diff(x,x) + C"]:
+        assert v.verify("0", bad).equivalent is None
+    for limits, expr in [
+        ({"bits": 8}, "integrate(x^2,x,0,16)"),
+        ({"tokens": 5}, "diff(x,x)"),
+        ({"work": 30}, "integrate(x^2,x,0,2)"),
+        ({"degree": 3}, "diff(x^4,x)"),
+        ({"depth": 2}, "diff(diff(diff(x,x),x),x)"),
+    ]:
+        assert Verifier(**limits).verify("0", expr).status == "resource_limit_exceeded"
+    assert Verifier(variables="x,y", degree=2).verify("1/x", "diff(1/(x+y)^2,x)").status == "resource_limit_exceeded"
+    comp = Verifier(completion=True)
+    assert comp.verify("2x", r"Final answer: \boxed{diff(x^2,x)}").equivalent is True
+    assert comp.verify("2x", "If x>0.\nFinal answer: diff(x^2,x)").equivalent is None
+    assert comp.verify("2x", "Answer: x.\nFinal answer: diff(x^2,x)").equivalent is None

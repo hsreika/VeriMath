@@ -167,7 +167,7 @@ pub(super) fn indexed_power(
 
 // Outer integer powers are checked before evaluating a subexpression. A
 // plain e can be zero. Reserve the zeroth power here for the explicit constant.
-fn supported_power(tokens: &[Token<'_>], i: usize, notation: Notation) -> bool {
+pub(super) fn supported_power(tokens: &[Token<'_>], i: usize, notation: Notation) -> bool {
     let mut tail = &tokens[i + 1..];
     let grouped = matches!(
         tail.first().map(|t| t.kind),

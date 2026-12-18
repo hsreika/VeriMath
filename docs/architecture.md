@@ -18,7 +18,7 @@ The interval parser builds the same real solution-set representation from explic
 | Polynomial degree | 32 | 128, at most 129 stored coefficients |
 | Work per operand | 100,000 | Input bytes, tokens, normalized terms and arithmetic steps consume units |
 | Time per operand | 250 ms | Cooperative elapsed time |
-| Reference cache | 32 | Up to 64 successful strict parses, FIFO, 0 disables |
+| Reference cache | 32 | Up to 64 strict parse results, FIFO, 0 disables. The development branch also caches deterministic syntax and unsupported-expression diagnostics within this capacity. Resource failures, timeouts and cancellations are never cached. |
 | Batch workers | Up to 4 | 1–16 per verifier, initialized on first parallel batch |
 | Batch size | 4,096 pairs | Also 8 MiB of input per call |
 

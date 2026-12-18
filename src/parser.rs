@@ -1,5 +1,6 @@
 pub(crate) mod affine;
 pub(crate) mod binary;
+mod calculus;
 mod collection;
 pub(crate) mod definition;
 mod factorization;
@@ -11,6 +12,7 @@ mod parameter_range;
 pub(crate) mod periodic;
 mod point;
 pub(crate) mod power;
+mod symbolic;
 
 use crate::algebra::{Poly, Q, binomial, checked, decimal, factorial};
 use crate::choice;
@@ -59,6 +61,8 @@ enum Kind<'a> {
     Subscript,
     Variable(char),
     Indeterminate(usize),
+    Differentiate,
+    Integrate,
     Imaginary,
     MatrixOpen(u8),
     MatrixClose(u8),
@@ -365,6 +369,20 @@ fn lex_expression<'a>(
                         {
                             Indeterminate(index)
                         }
+                        "diff" | "integrate"
+                            if matches!(
+                                domain,
+                                Domain::Math(_, AnswerType::Auto)
+                                    | Domain::Multivariate(_)
+                                    | Domain::RationalFunction(_)
+                            ) =>
+                        {
+                            if len == 4 {
+                                Differentiate
+                            } else {
+                                Integrate
+                            }
+                        }
                         _ if len == 1 && variable == Some(bytes[0] as char) => {
                             Variable(bytes[0] as char)
                         }
@@ -636,6 +654,10 @@ impl<'a> Parser<'a, '_, '_> {
                 .tokens
                 .iter()
                 .any(|t| matches!(t.kind, Kind::Comma | Kind::Semicolon))
+            && !self
+                .tokens
+                .iter()
+                .any(|t| matches!(t.kind, Kind::Differentiate | Kind::Integrate))
         {
             let last = self.tokens[self.tokens.len() - 2].kind;
             let half_open = matches!(
@@ -913,7 +935,12 @@ impl<'a> Parser<'a, '_, '_> {
 
     fn multivariate(&mut self) -> Result<Value, Fault> {
         let start = self.offset();
-        let p = self.sum(0)?.into_multivariate().map_err(|e| e.at(start))?;
+        let term = self.sum(0)?;
+        if let Term::Fraction(f) = term {
+            self.end()?;
+            return Ok(Value::Symbolic(0, f));
+        }
+        let p = term.into_multivariate().map_err(|e| e.at(start))?;
         if !self.take(Kind::Relation(Op::Eq)) {
             self.end()?;
             return Ok(Value::Multivariate(p));
@@ -1370,6 +1397,24 @@ impl<'a> Parser<'a, '_, '_> {
         }
     }
 
+    // Polynomial equations do not admit rational operands. Preserve the
+    // original operator location instead of reporting a trailing "=" after
+    // a fraction has already been promoted to a symbolic value.
+    fn check_divisor(&self, rhs: &Term, at: usize) -> Result<(), Fault> {
+        if matches!(rhs, Term::Multivariate(p) if p.nonconstant())
+            && self
+                .tokens
+                .iter()
+                .any(|t| matches!(t.kind, Kind::Relation(_)))
+        {
+            return Err(Fault::unsupported(
+                "polynomial division requires a nonzero constant denominator",
+            )
+            .at(at));
+        }
+        Ok(())
+    }
+
     fn product(&mut self, depth: usize) -> Result<Term, Fault> {
         let mut start = self.cursor;
         let mut saw_slash = false;
@@ -1474,6 +1519,9 @@ impl<'a> Parser<'a, '_, '_> {
             let previous = start;
             start = self.cursor;
             let rhs = self.signed(depth)?;
+            if matches!(op, Arithmetic::Divide) {
+                self.check_divisor(&rhs, offset)?;
+            }
             if grouped {
                 // A declared variable establishes polynomial notation even if it
                 // cancels. Leave numeric spellings such as 0.1(6) undecided.
@@ -1515,6 +1563,9 @@ impl<'a> Parser<'a, '_, '_> {
         }
         let offset = self.offset();
         let mut base = match self.peek() {
+            Kind::Differentiate | Kind::Integrate => {
+                self.calculus(depth).map_err(|e| e.at(offset))?
+            }
             Kind::Euler => {
                 self.cursor += 1;
                 self.exponential_base()?
@@ -1586,6 +1637,7 @@ impl<'a> Parser<'a, '_, '_> {
                 self.cursor += 1;
                 let a = self.group(depth)?;
                 let b = self.group(depth)?;
+                self.check_divisor(&b, offset)?;
                 a.calculate(Arithmetic::Divide, b, self.budget)
                     .map_err(|e| e.at(offset))?
             }
@@ -1881,6 +1933,28 @@ pub(crate) fn parse(
         Domain::Numeric { .. } => (None, AnswerType::Auto),
     };
     let offset = s.as_ptr() as usize - input.as_ptr() as usize;
+    // A short, unsigned decimal integer has a single unambiguous token.
+    // Extraction, unit detection and assignment detection have already run.
+    // Charge the same lexer token and operand as sum(0), then use the same
+    // checked coefficient constructor and completion label as the full path.
+    if matches!(domain, Domain::Math('x', AnswerType::Auto))
+        && suffix.found.is_none()
+        && mode != Extraction::Gsm8k
+        && (1..=19).contains(&s.len())
+        && s.as_bytes()[0].is_ascii_digit()
+        && s.bytes().all(|ch| ch.is_ascii_digit())
+        && budget.limits.tokens != 0
+    {
+        budget.charge(2)?;
+        let q = decimal(s, budget).map_err(|fault| fault.at(offset))?;
+        if let Operand::Candidate(Extraction::Completion, label) = operand
+            && budget.limits.tokens >= 2
+        {
+            *label = crate::extraction::scalar_label(input, s, domain);
+        }
+        budget.charge(0)?;
+        return Ok(Value::Scalar(Poly::constant(q)));
+    }
     if mode == Extraction::Completion
         && matches!(answer_type, AnswerType::Tuple | AnswerType::Interval)
     {
@@ -2125,6 +2199,16 @@ pub(crate) fn parse(
                 && suffix.found.is_none()
                 && !listed_set
                 && mode != Extraction::Gsm8k
+                && let Some(names) = symbolic::names(s) =>
+        {
+            return symbolic::parse(input, s, names, mode, domain, budget);
+        }
+        Err(fault)
+            if fault.status == Status::UnsupportedExpression
+                && matches!(domain, Domain::Math('x', AnswerType::Auto))
+                && suffix.found.is_none()
+                && !listed_set
+                && mode != Extraction::Gsm8k
                 && let Some(at) = fault.offset.and_then(|p| p.checked_sub(offset))
                 && let Some(name) = parameter_range::subject(s, at) =>
         {
@@ -2219,6 +2303,15 @@ pub(crate) fn parse(
         variable_in_scope: syntax != AnswerType::Set,
         budget,
     };
+    if mode == Extraction::Completion
+        && s.contains(',')
+        && parser
+            .tokens
+            .iter()
+            .any(|t| matches!(t.kind, Kind::Differentiate | Kind::Integrate))
+    {
+        crate::extraction::standalone_constraint(input, s, domain)?;
+    }
     if written_parts {
         let parts = parser.ratio_parts()?;
         if mode == Extraction::Completion {
@@ -2309,6 +2402,9 @@ pub(crate) fn parse(
         } else {
             parser.multivariate()?
         };
+        if !coordinates && mode == Extraction::Completion && matches!(value, Value::Symbolic(..)) {
+            crate::extraction::standalone_constraint(input, s, domain)?;
+        }
         if spatial
             && !matches!(&value, Value::MultivariateEquation(e, _) if e.affine && e.uses_coordinates(3))
         {

@@ -149,6 +149,29 @@ Automatic grading in v0.2.0 compares explicit single-argument polynomial rules f
 
 Each reference preparation and each candidate evaluation has an independent work counter and cooperative deadline. Input scans, token/node processing and coefficient operations consume work. Size caps bound the work between checks, including individual rational operations. A reduced coefficient may reach the configured bit cap. A single arithmetic step can temporarily require products or a sum of products of two bounded operands. The input, degree, coefficient count and nesting have implementation ceilings even when user-configured limits are higher. Callers requiring a hard wall-clock limit must supervise a process. Time and cancellation are operational outcomes.
 
+## Symbolic fractions and calculus on the v0.4 development branch
+
+These examples require a build from `development/v0.4`. The published v0.3.0 packages and playground use the earlier grammar.
+
+### Rational expressions in several variables
+
+Declare up to eight independent real variables with `variables`. For example, with `variables="x,y"`, the expressions `1/x+1/y` and `(x+y)/(x*y)` agree wherever both x and y are nonzero. Replacing the plus with a minus changes the function on that domain. The verifier compares exact rational coefficients after cross multiplication.
+
+Every division retains a nonzero condition on the divisor’s numerator, in addition to restrictions inherited from both operands. Multiplication by zero, reciprocation, differentiation and raising a fraction to the zeroth power preserve those conditions. The verifier can confirm equal excluded sets for proportional polynomials, monomials with the same variables and a polynomial paired with its square. These tests are sufficient but incomplete. Comparing `x*y/x` with `y` requires review because the first expression excludes x = 0. Use the single-variable `rational_function` rubric for its more complete real-root analysis.
+
+Automatic mode can confirm a narrower class of identities such as `(a+b)^2` and `a^2+2*a*b+b^2`. Each expression must independently identify the same lowercase parameters. A fraction, explicit multiplication, grouped product or power supplies evidence of algebraic notation. A bare sum, joined name or possible unit can require a declaration. Automatic inference cannot prove a mismatch on an unspecified domain. Use an explicit multiplication sign between names. In completion mode use a standalone expression or an unambiguous final heading. Competing conclusions, parameter bindings and possible domain restrictions can prevent extraction. When a preceding display supplies a result, the verifier checks it independently of the key. The derivation itself is outside the grading contract.
+
+### Exact calculus operators
+
+| Expression | Result | Scope |
+| --- | --- | --- |
+| `diff((x+1)^3,x)` | `3x^2+6x+3` | Ordinary polynomial derivative |
+| `diff(x/(x+y),x)` | `y/(x+y)^2` | Declare `variables="x,y"` to hold y constant |
+| `diff((x^2-1)/(x-1),x)` | `1, x!=1` | Use `answer_type="rational_function"` to preserve the hole |
+| `integrate(x*y,x,-1,2)` | `3*y/2` | Declare `variables="x,y"` for a polynomial result in y |
+
+The second argument selects a declared variable. The default is the single real variable x. Nest calls for higher derivatives or repeated integrals. Definite integration evaluates polynomial terms at exact rational bounds in the supplied order. Variable bounds, integrands with excluded points, indefinite integrals and general transcendental differentiation require review. The parser accepts the operator spellings above. It does not infer calculus operations from a question or from arbitrary TeX. The same token, depth, degree, coefficient and work limits apply to intermediate expressions and comparisons.
+
 ## Polynomial equations
 
 With `variables="x,y"`, an equation asks for its zero set over the declared real coordinates. Move both sides to the left and divide by the first nonzero rational coefficient in a fixed monomial order. For example, `(x-1)^2+y^2=4` and `2x^2+2y^2-4x=6` have the same normalized polynomial. This proves equality for equations of any supported degree. A zero polynomial holds everywhere. A nonzero constant has no solutions.

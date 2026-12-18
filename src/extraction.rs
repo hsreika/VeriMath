@@ -280,31 +280,43 @@ fn math_declaration_history(text: &str) -> Option<&str> {
 }
 
 fn already_answered(context: &str, domain: &Domain, selected: Option<&str>) -> bool {
-    let possible = match domain {
-        Domain::Math(..) | Domain::Multivariate(_) => {
-            let conflict = math_declaration_history(context)
-                .is_some_and(|history| scan_declarations(history, domain, selected));
-            debug_assert_eq!(conflict, scan_declarations(context, domain, selected));
-            return conflict;
-        }
+    let history = match domain {
+        Domain::Math(..) | Domain::Multivariate(_) => math_declaration_history(context),
         Domain::Choices(_) => {
-            // Every choice record, statement and personal selection requires
-            // one of these words. "incorrect" contains "correct". A hit
-            // still requires the full grammar below.
-            let lower = context.to_ascii_lowercase();
-            [
-                "answer", "final:", "correct", "false", "choose", "select", "pick",
-            ]
-            .iter()
-            .any(|needle| lower.contains(needle))
+            // All additional choice markers contain c or f. As for math,
+            // scan from the first possible line, including a pending label.
+            let mut start =
+                math_declaration_history(context).map_or(context.len(), |s| pos(context, s));
+            let bytes = context.as_bytes();
+            for (letter, words) in [
+                (
+                    b'c',
+                    &[("correct", 0), ("choose", 0), ("select", 4), ("pick", 2)][..],
+                ),
+                (b'f', &[("false", 0)][..]),
+            ] {
+                if let Some(i) =
+                    memchr::memchr2_iter(letter, letter.to_ascii_uppercase(), &bytes[..start]).find(
+                        |&i| {
+                            words.iter().any(|&(word, offset)| {
+                                i >= offset
+                                    && bytes
+                                        .get(i - offset..i - offset + word.len())
+                                        .is_some_and(|s| s.eq_ignore_ascii_case(word.as_bytes()))
+                            })
+                        },
+                    )
+                {
+                    start = context[..i].rfind('\n').map_or(0, |n| n + 1);
+                }
+            }
+            (start < context.len()).then_some(&context[start..])
         }
-        _ => true,
+        _ => Some(context),
     };
-    if !possible {
-        debug_assert!(!scan_declarations(context, domain, selected));
-        return false;
-    }
-    scan_declarations(context, domain, selected)
+    let conflict = history.is_some_and(|h| scan_declarations(h, domain, selected));
+    debug_assert_eq!(conflict, scan_declarations(context, domain, selected));
+    conflict
 }
 
 // A declaration with an answer, including one split across two lines, must
@@ -552,6 +564,156 @@ fn record_prefix<'a>(input: &'a str, answer: &str) -> Result<&'a str, Fault> {
         .into_iter()
         .find_map(|opener| heading.trim_end().strip_suffix(opener))
         .unwrap_or(heading))
+}
+
+// An earlier division may carry a restriction that vanished from the
+// conclusion. Permit positive integer divisors and a repetition of the
+// exact outer denominator only. Bound nested-brace scans independently.
+fn safe_divisors(prior: &str, answer: &str) -> bool {
+    if prior.contains(['/', '÷', '⁄', '∕'])
+        || prior.contains(r"\div")
+        || prior.contains(r"\over")
+        || prior.contains("^{-")
+    {
+        return false;
+    }
+    let denominator = |text| {
+        let (_, tail) = split_closing_brace(text)?;
+        split_closing_brace(tail.strip_prefix('{')?)
+    };
+    let outer = [r"\frac{", r"\tfrac{", r"\dfrac{"]
+        .iter()
+        .find_map(|lead| answer.strip_prefix(lead))
+        .and_then(denominator)
+        .filter(|(_, tail)| tail.is_empty())
+        .map(|(d, _)| d.trim());
+    for (count, (at, _)) in prior
+        .match_indices("frac")
+        .filter(|(at, _)| {
+            prior[..*at].ends_with('\\')
+                || prior[..*at].ends_with(r"\d")
+                || prior[..*at].ends_with(r"\t")
+        })
+        .enumerate()
+    {
+        if count >= 16 {
+            return false;
+        }
+        let Some((d, _)) = prior[at + 4..]
+            .trim_start()
+            .strip_prefix('{')
+            .and_then(denominator)
+        else {
+            return false;
+        };
+        let d = d.trim();
+        if Some(d) != outer
+            && (!d.bytes().all(|c| c.is_ascii_digit()) || !d.bytes().any(|c| c != b'0'))
+        {
+            return false;
+        }
+    }
+    true
+}
+
+/// A symbolic conclusion must be self-contained. Earlier substitutions,
+/// branches and competing answers cannot silently constrain its parameters.
+pub(crate) fn check_symbolic<'a>(
+    input: &'a str,
+    answer: &str,
+    domain: &Domain,
+    letters: &[char],
+) -> Result<Option<&'a str>, Fault> {
+    let lead = record_prefix(input, answer)?.trim_end();
+    if lead.is_empty() {
+        return Ok(None);
+    }
+    let at = pos(input, answer);
+    let (prior, line) = lead.rsplit_once('\n').unwrap_or(("", lead));
+    let review = || ambiguous("expected one unconditional symbolic expression").at(at);
+    if declaration(line, domain) != Some("") && affine::affine_record(line) != Some("") {
+        return Err(review());
+    }
+    if prior.is_empty() {
+        return Ok(None);
+    }
+    check_answer_history(prior, domain, at)?;
+    let is_name = |s: &str| s.len() == 1 && letters.contains(&(s.as_bytes()[0] as char));
+    let standalone_display = prior
+        .trim()
+        .strip_prefix(r"\[")
+        .and_then(|s| s.strip_suffix(r"\]"))
+        .is_some_and(|s| !s.contains(r"\]") && !s.contains(r"\[") && !s.contains('='));
+    if domain_intro::has_domain_relation(prior)
+        || domain_intro::uses_conditional_language(prior, is_name)
+        || !(standalone_display || may_introduce_record(prior, domain, true))
+        || !safe_divisors(prior, answer)
+        || prior.contains(['\x60', '~', ';', '?'])
+        || prior.contains(r"\boxed")
+        || prior.lines().any(|s| affine::affine_record(s).is_some())
+        || prior
+            .to_ascii_lowercase()
+            .split(|c: char| !(c.is_alphabetic() || matches!(c, '\'' | '’')))
+            .any(|w| {
+                disclaims_answer(w)
+                    || matches!(
+                        w,
+                        "for"
+                            | "case"
+                            | "cases"
+                            | "part"
+                            | "parts"
+                            | "branch"
+                            | "assume"
+                            | "suppose"
+                            | "ignore"
+                            | "instead"
+                            | "only"
+                            | "discard"
+                            | "let"
+                            | "set"
+                            | "approximate"
+                            | "approximately"
+                            | "undefined"
+                            | "restrict"
+                            | "odd"
+                            | "even"
+                            | "modulo"
+                            | "mod"
+                            | "cancel"
+                            | "cancelling"
+                            | "canceling"
+                            | "divide"
+                            | "dividing"
+                    )
+            })
+    {
+        return Err(review());
+    }
+    for (i, _) in prior.char_indices().filter(|(_, c)| letters.contains(c)) {
+        if prior[..i].ends_with(char::is_alphabetic) {
+            continue;
+        }
+        let tail = prior[i + 1..].trim_start_matches([' ', '\t', '$', '\\', ')', ']', '}']);
+        if tail.starts_with('=')
+            || ["is ", "be ", "equals ", "denotes "]
+                .iter()
+                .any(|lead| tail.starts_with(lead))
+        {
+            return Err(review());
+        }
+    }
+    // A terminal display can compete with the boxed expression. Require
+    // its result to agree in the same ring, including denominator guards.
+    let tail = prior.trim_end().trim_end_matches('.').trim_end();
+    for (open, close) in [(r"\[", r"\]"), ("$$", "$$")] {
+        if let Some(body) = tail.strip_suffix(close) {
+            let (_, math) = body.rsplit_once(open).ok_or_else(review)?;
+            let result = math.rsplit_once('=').map_or(math, |(_, rhs)| rhs);
+            return Ok(Some(result.trim()));
+        }
+    }
+    Ok(None)
 }
 
 /// A function rule can be one branch, an example or an intermediate definition.
@@ -955,7 +1117,7 @@ fn boxed_completion<'a>(
 ) -> Result<&'a str, Fault> {
     // Check the closing brace even when earlier boxes are present.
     let (answer, tail) = unbox(input, &s[i..])?;
-    let (i, answer, tail) = if s[..i].contains(r"\boxed{") {
+    let (i, answer, tail) = if memchr::memmem::find(&s.as_bytes()[..i], br"\boxed{").is_some() {
         let Some((record, first)) = restated_box(s, i, domain, answer, tail) else {
             if matches!(domain, Domain::Math('x', AnswerType::Auto))
                 && let Some(items) = listed_set::boxed_list(s, i, domain)

@@ -20,6 +20,7 @@ pub(crate) enum Term {
     Angle(Box<crate::trig::Angle>),
     Complex(Box<Complex>),
     Multivariate(crate::multivariate::Polynomial),
+    Fraction(Box<crate::multivariate::Fraction>),
     Function(Box<RationalFunction>),
     Magnitude(Poly),
     Constant(Constant),
@@ -36,7 +37,7 @@ impl Term {
                 "this operation requires a rational polynomial",
             )),
             Self::Complex(_) => Err(Fault::unsupported("this operation requires a real operand")),
-            Self::Multivariate(_) => Err(Fault::unsupported(
+            Self::Multivariate(_) | Self::Fraction(_) => Err(Fault::unsupported(
                 "this operation requires a rational constant",
             )),
             Self::Function(_) => Err(Fault::unsupported(
@@ -55,6 +56,15 @@ impl Term {
             other => other
                 .constant()
                 .map(crate::multivariate::Polynomial::constant),
+        }
+    }
+
+    pub(crate) fn into_fraction(self) -> Result<crate::multivariate::Fraction, Fault> {
+        match self {
+            Self::Fraction(f) => Ok(*f),
+            other => other
+                .into_multivariate()
+                .map(crate::multivariate::Fraction::polynomial),
         }
     }
 
@@ -169,12 +179,18 @@ impl Term {
             (a @ Self::Complex(_), z) | (a, z @ Self::Complex(_)) => Ok(Self::from_complex(
                 a.into_complex()?.calculate(op, z.into_complex()?, b)?,
             )),
+            (a @ Self::Fraction(_), z) | (a, z @ Self::Fraction(_)) => Ok(Self::Fraction(
+                Box::new(a.into_fraction()?.calculate(op, z.into_fraction()?, b)?),
+            )),
             (a @ Self::Multivariate(_), z) | (a, z @ Self::Multivariate(_)) => {
-                Ok(Self::Multivariate(a.into_multivariate()?.calculate(
-                    op,
-                    z.into_multivariate()?,
-                    b,
-                )?))
+                let (left, right) = (a.into_multivariate()?, z.into_multivariate()?);
+                if matches!(op, Divide) && right.nonconstant() {
+                    use crate::multivariate::Fraction;
+                    return Ok(Self::Fraction(Box::new(
+                        Fraction::polynomial(left).calculate(op, Fraction::polynomial(right), b)?,
+                    )));
+                }
+                Ok(Self::Multivariate(left.calculate(op, right, b)?))
             }
             (a @ Self::Function(_), z) | (a, z @ Self::Function(_)) => Ok(Self::Function(
                 Box::new(a.into_function()?.calculate(op, *z.into_function()?, b)?),
@@ -196,6 +212,7 @@ impl Term {
             Self::Log(p) => Ok(Self::Log(Box::new(p.neg()))),
             Self::Complex(z) => Ok(Self::from_complex(z.neg())),
             Self::Multivariate(p) => Ok(Self::Multivariate(p.neg())),
+            Self::Fraction(f) => Ok(Self::Fraction(Box::new(f.neg()))),
             Self::Constant(r) => Ok(Self::Constant(r.neg())),
             Self::Function(f) => Ok(Self::Function(Box::new(f.neg()))),
             other => Ok(Self::Polynomial(other.polynomial()?.neg())),
@@ -221,6 +238,7 @@ impl Term {
             )),
             Self::Complex(z) => Ok(Self::from_complex(z.pow(n, b)?)),
             Self::Multivariate(p) => Ok(Self::Multivariate(p.pow(n, b)?)),
+            Self::Fraction(f) => Ok(Self::Fraction(Box::new(f.pow(n, b)?))),
             Self::Constant(r) => Ok(Self::from_constant(r.pow(n, b)?)),
             Self::Function(f) => Ok(Self::Function(Box::new(f.pow(n, b)?))),
             other => Ok(Self::Polynomial(other.polynomial()?.pow(n, b)?)),

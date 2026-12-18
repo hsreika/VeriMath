@@ -141,7 +141,33 @@ pub(crate) fn decimal(s: &str, budget: &mut Budget) -> Result<Q, Fault> {
     }
 }
 
+/// Exact integrals of 1, t, ..., t^(n-1) between two rational endpoints.
+/// Each input degree has already passed the polynomial bound.
+pub(crate) fn moments(n: usize, lower: Q, upper: Q, b: &mut Budget) -> Result<Vec<Q>, Fault> {
+    let (mut lo, mut hi) = (Q::one(), Q::one());
+    let mut out = Vec::with_capacity(n);
+    for i in 1..=n {
+        lo = product(&lo, &lower, b)?;
+        hi = product(&hi, &upper, b)?;
+        out.push(quotient(
+            &checked(&hi - &lo, b)?,
+            &Q::from_integer(i.into()),
+            b,
+        )?);
+    }
+    Ok(out)
+}
+
 impl Poly {
+    pub(crate) fn integral(self, lower: Q, upper: Q, b: &mut Budget) -> Result<Self, Fault> {
+        let factors = moments(self.0.len(), lower, upper, b)?;
+        let mut sum = Q::zero();
+        for (coefficient, factor) in self.0.iter().zip(factors) {
+            sum = checked(sum + product(coefficient, &factor, b)?, b)?;
+        }
+        Ok(Self::constant(sum))
+    }
+
     fn normalize(mut coefficients: Vec<Q>) -> Self {
         while coefficients.last().is_some_and(Zero::is_zero) {
             coefficients.pop();

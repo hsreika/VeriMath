@@ -73,6 +73,9 @@ impl Unit {
     }
 
     pub(crate) fn parse(name: &str) -> Option<Self> {
+        if name.len() <= 1 {
+            return Self::simple(name);
+        }
         if let Some((length, period)) = name.split_once('/').or_else(|| name.split_once(" per ")) {
             let Self::Scaled(Dimension::Length, distance) =
                 Self::simple(length.trim_end_matches([' ', '\t']))?
@@ -302,7 +305,7 @@ impl<'a> Suffix<'a> {
             return Ok(text);
         }
         let s = text.trim_end();
-        if s.is_empty() {
+        if matches!(s, "" | r"\]" | r"\)" | "$" | "$$") {
             return Ok(text);
         }
         if self.labels == Labels::Marked && s.as_bytes().last().is_some_and(u8::is_ascii_digit) {

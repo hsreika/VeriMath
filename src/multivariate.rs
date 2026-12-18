@@ -1,3 +1,6 @@
+mod fraction;
+pub(crate) use fraction::Fraction;
+
 use std::collections::BTreeMap;
 
 use num_traits::{One, Signed, Zero};
@@ -146,6 +149,59 @@ impl Equation {
 }
 
 impl Polynomial {
+    pub(crate) fn univariate(&self, b: &mut Budget) -> Result<crate::algebra::Poly, Fault> {
+        let mut coefficients = Vec::new();
+        for (powers, q) in &self.0 {
+            if powers[1..].iter().any(|&n| n != 0) {
+                return Err(Fault::unsupported("expected one polynomial parameter"));
+            }
+            let i = usize::from(powers[0]);
+            b.charge((i + 1 - coefficients.len()) as u64)?;
+            coefficients.resize(i + 1, Q::zero());
+            coefficients[i] = q.clone();
+        }
+        Ok(crate::algebra::Poly(coefficients))
+    }
+
+    pub(crate) fn derivative(&self, axis: usize, b: &mut Budget) -> Result<Self, Fault> {
+        let mut out = Self(BTreeMap::new());
+        b.charge(self.len() as u64)?;
+        for (key, q) in &self.0 {
+            let mut powers = *key;
+            let n = powers[axis];
+            if n != 0 {
+                powers[axis] -= 1;
+                out.accumulate(powers, product(q, &Q::from_integer(n.into()), b)?, b)?;
+            }
+        }
+        Ok(out)
+    }
+
+    pub(crate) fn integral(
+        self,
+        axis: usize,
+        lower: Q,
+        upper: Q,
+        b: &mut Budget,
+    ) -> Result<Self, Fault> {
+        let n = self
+            .0
+            .keys()
+            .map(|p| usize::from(p[axis]))
+            .max()
+            .map_or(0, |d| d + 1);
+        let factors = crate::algebra::moments(n, lower, upper, b)?;
+        let mut out = Self(BTreeMap::new());
+        for (mut powers, q) in self.0 {
+            let degree = std::mem::take(&mut powers[axis]);
+            let term = product(&q, &factors[usize::from(degree)], b)?;
+            if !term.is_zero() {
+                out.accumulate(powers, term, b)?;
+            }
+        }
+        Ok(out)
+    }
+
     pub fn equation(self, rhs: Self, b: &mut Budget) -> Result<Equation, Fault> {
         let mut residual = self.calculate(Arithmetic::Subtract, rhs, b)?;
         let mut affine = true;

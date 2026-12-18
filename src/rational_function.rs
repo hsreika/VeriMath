@@ -17,7 +17,7 @@ impl Poly {
         }
     }
 
-    fn derivative(&self, b: &mut Budget) -> Result<Self, Fault> {
+    pub(crate) fn derivative(&self, b: &mut Budget) -> Result<Self, Fault> {
         let terms = self
             .0
             .iter()
@@ -162,6 +162,41 @@ impl RationalFunction {
 
     pub fn size(&self) -> usize {
         self.numerator.0.len() + self.denominator.0.len() + self.excluded.0.len()
+    }
+
+    pub(crate) fn into_full_polynomial(self) -> Result<Poly, Fault> {
+        if self.excluded.0.len() == 1 && self.denominator.0.len() == 1 {
+            Ok(self.numerator)
+        } else {
+            Err(Fault::unsupported(
+                "integrals require a polynomial without exclusions",
+            ))
+        }
+    }
+
+    pub(crate) fn derivative(self, b: &mut Budget) -> Result<Self, Fault> {
+        let Self {
+            numerator: p,
+            denominator: q,
+            excluded,
+        } = self;
+        let dp = p.derivative(b)?;
+        if q.0.len() == 1 {
+            return Ok(Self {
+                numerator: dp,
+                denominator: q,
+                excluded,
+            });
+        }
+        let top = dp.mul(&q, b)?.add(&p.mul(&q.derivative(b)?, b)?, true, b)?;
+        // Reuse ordinary fraction reduction. Even a constant derivative
+        // inherits every hole of the differentiated expression.
+        Self {
+            numerator: top,
+            denominator: one(),
+            excluded,
+        }
+        .calculate(Arithmetic::Divide, Self::polynomial(q.mul(&q, b)?), b)
     }
 
     pub fn neg(mut self) -> Self {

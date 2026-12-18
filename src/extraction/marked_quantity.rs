@@ -146,47 +146,53 @@ fn check_labelled_result(
     let heading = line.trim().is_empty()
         || declaration(line, domain) == Some("")
         || result_heading(line) == Some("");
+    // Check competing declarations first for diagnostic precedence, but
+    // avoid a full qualification scan for an already invalid heading.
+    if !heading {
+        return Err(ambiguous(message).at(at));
+    }
     let approximate = prior.contains(['≈', '≃', '≅'])
         || prior.contains(r"\approx")
         || prior.contains(r"\simeq")
-        || prior.split(|c: char| !c.is_alphabetic()).any(|word| {
-            [
-                "approximate",
-                "approximately",
-                "about",
-                "roughly",
-                "nearly",
-                "around",
-                "estimate",
-                "estimated",
-                "approximation",
-                "rounded",
-                "rounding",
-                "round",
-                "error",
-                "tolerance",
-                "margin",
-                "assume",
-                "suppose",
-                "pretend",
-                "ignore",
-                "discard",
-                "conditional",
-                "interpretation",
-                "interpretations",
-                "likely",
-                "possible",
-                "alternatively",
-                "instead",
-                "if",
-                "unless",
-                "otherwise",
-            ]
-            .iter()
-            .any(|s| word.eq_ignore_ascii_case(s))
-        });
-    if !heading
-        || approximate
+        || prior
+            .to_ascii_lowercase()
+            .split(|c: char| !c.is_alphabetic())
+            .any(|word| {
+                matches!(
+                    word,
+                    "approximate"
+                        | "approximately"
+                        | "about"
+                        | "roughly"
+                        | "nearly"
+                        | "around"
+                        | "estimate"
+                        | "estimated"
+                        | "approximation"
+                        | "rounded"
+                        | "rounding"
+                        | "round"
+                        | "error"
+                        | "tolerance"
+                        | "margin"
+                        | "assume"
+                        | "suppose"
+                        | "pretend"
+                        | "ignore"
+                        | "discard"
+                        | "conditional"
+                        | "interpretation"
+                        | "interpretations"
+                        | "likely"
+                        | "possible"
+                        | "alternatively"
+                        | "instead"
+                        | "if"
+                        | "unless"
+                        | "otherwise"
+                )
+            });
+    if approximate
         || prior.contains(r"\boxed")
         || prior
             .lines()

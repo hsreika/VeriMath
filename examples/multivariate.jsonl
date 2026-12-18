@@ -24,3 +24,10 @@
 {"id":"qualified-box","variables":"x,y","expected":"x","actual":"When x=y, \\boxed{x}","expected_decision":"review","extraction":"completion"}
 {"id":"boxed-factor","variables":"width,height","expected":"height","actual":"width \\boxed{height}","expected_decision":"review","extraction":"completion"}
 {"id":"boxed-answer","variables":"width,height","expected":"width+height","actual":"Work\nFinal answer: \\boxed{height+width}","expected_decision":"equivalent","extraction":"completion"}
+{"id":"common-denominator","variables":"x,y","expected":"1/x+1/y","actual":"(x+y)/(x*y)","expected_decision":"equivalent"}
+{"id":"rational-disagreement","variables":"x,y","expected":"1/x+1/y","actual":"(x-y)/(x*y)","expected_decision":"not_equivalent"}
+{"id":"missing-pole","variables":"x,y","expected":"1/y","actual":"x/(x*y)","expected_decision":"review"}
+{"id":"partial-quotient","variables":"x,y","expected":"diff(x/(x+y),x)","actual":"y/(x+y)^2","expected_decision":"equivalent"}
+{"id":"wrong-axis","variables":"x,y","expected":"diff(x*y^2,x)","actual":"2*x*y","expected_decision":"not_equivalent"}
+{"id":"polynomial-integral","variables":"x,y","expected":"integrate(x*y,x,-1,2)","actual":"3*y/2","expected_decision":"equivalent"}
+{"id":"integral-with-hole","variables":"x,y","expected":"3*y","actual":"integrate(x*y/x,x,-1,2)","expected_decision":"review"}

@@ -381,7 +381,8 @@ impl Conjunction {
             (Term::Complex(_), _) | (_, Term::Complex(_)) => Err(Fault::unsupported(
                 "complex values do not define real predicates",
             )),
-            (Term::Multivariate(_), _) | (_, Term::Multivariate(_)) => Err(Fault::unsupported(
+            (Term::Multivariate(_) | Term::Fraction(_), _)
+            | (_, Term::Multivariate(_) | Term::Fraction(_)) => Err(Fault::unsupported(
                 "a multivariate polynomial answer must be an expression",
             )),
             (Term::Function(_), _) | (_, Term::Function(_)) => Err(Fault::unsupported(
