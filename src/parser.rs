@@ -1730,15 +1730,13 @@ pub(crate) fn parse(
         Operand::Reference(_) => Extraction::Strict,
         Operand::Candidate(mode, _) => mode,
     };
-    let written = if matches!(domain, Domain::Math('x', AnswerType::Auto))
-        && mode != Extraction::Gsm8k
-        && input.contains('=')
-    {
-        crate::extraction::written_fields(input, mode, domain)
-            .map(|fields| Domain::Assignments(std::sync::Arc::new(fields)))
-    } else {
-        None
-    };
+    let written =
+        if matches!(domain, Domain::Math('x', AnswerType::Auto)) && mode != Extraction::Gsm8k {
+            crate::extraction::written_fields(input, mode, domain)
+                .map(|fields| Domain::Assignments(std::sync::Arc::new(fields)))
+        } else {
+            None
+        };
     let domain = written.as_ref().unwrap_or(domain);
     let mut suffix = crate::units::Suffix::new(input, domain);
     let external_index = if matches!(domain, Domain::Periodic(_)) && mode == Extraction::Completion

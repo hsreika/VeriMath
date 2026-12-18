@@ -137,12 +137,18 @@ fn without_connector(line: &str) -> &str {
 
 // A decimal point or punctuation inside a word does not start an answer sentence.
 fn sentence_starts(line: &str) -> impl DoubleEndedIterator<Item = (&str, &str)> {
-    line.match_indices(['.', '!', '?', ';', '。', '．', '！', '？', '；'])
-        .filter_map(|(i, mark)| {
-            let (before, after) = line.split_at(i + mark.len());
-            let tail = after.trim_start();
-            (mark.len() > 1 || after.len() != tail.len()).then_some((before, tail))
-        })
+    // Only two UTF-8 leading bytes can start a non-ASCII terminator here.
+    // Skip the rest of each calculation without decoding every character.
+    line.bytes().enumerate().filter_map(|(i, byte)| {
+        let width = match byte {
+            b'.' | b'!' | b'?' | b';' => 1,
+            0xe3 | 0xef if line[i..].starts_with(['。', '．', '！', '？', '；']) => 3,
+            _ => return None,
+        };
+        let (before, after) = line.split_at(i + width);
+        let tail = after.trim_start();
+        (width > 1 || after.len() != tail.len()).then_some((before, tail))
+    })
 }
 
 fn inline_choice<'a>(text: &'a str, line: &'a str, domain: &Domain) -> Option<(&'a str, &'a str)> {
@@ -727,15 +733,38 @@ fn ends_in_factorial(line: &str) -> bool {
 fn without_reasoning(input: &str) -> Result<&str, Fault> {
     let mut s = input.trim_end();
     if let Some(thinking) = s.trim_start().strip_prefix("<think>") {
-        let (body, final_text) = thinking.split_once("</think>").ok_or_else(|| {
-            ambiguous("reasoning block has no final answer").at(pos(input, s.trim_start()))
-        })?;
-        if let Some(i) = body.find("<think>") {
-            return Err(ambiguous("nested reasoning block").at(pos(input, body) + i));
+        // Scan only tag starts. Keep the missing-close diagnostic ahead of
+        // nested blocks, even if a nested opener occurs first.
+        let mut nested = None;
+        let final_text = thinking
+            .match_indices('<')
+            .find_map(|(i, _)| {
+                let tag = &thinking[i..];
+                if nested.is_none() && tag.starts_with("<think>") {
+                    nested = Some(i);
+                }
+                tag.strip_prefix("</think>")
+            })
+            .ok_or_else(|| {
+                ambiguous("reasoning block has no final answer").at(pos(input, s.trim_start()))
+            })?;
+        if let Some(i) = nested {
+            return Err(ambiguous("nested reasoning block").at(pos(input, thinking) + i));
         }
         s = final_text.trim_end();
     }
-    if let Some(i) = s.find("<think>").or_else(|| s.find("</think>")) {
+    let mut close = None;
+    for (i, _) in s.match_indices('<') {
+        if s[i..].starts_with("<think>") {
+            return Err(
+                ambiguous("unexpected reasoning marker in final text").at(pos(input, s) + i)
+            );
+        }
+        if close.is_none() && s[i..].starts_with("</think>") {
+            close = Some(i);
+        }
+    }
+    if let Some(i) = close {
         return Err(ambiguous("unexpected reasoning marker in final text").at(pos(input, s) + i));
     }
     Ok(s)

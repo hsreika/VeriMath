@@ -14,6 +14,9 @@ def test_offsets_with_original_delimiters_and_reasoning():
         ("Expected:\n" + r"\boxed{3} extra", "extra"),
         ("  <think>still reasoning", "<think>"),
         ("<think>one <think>two</think> 3", "<think>two"),
+        ("  <think>α < β <think>unfinished", "<think>α"),
+        ("題目 </think> later <think> 3", "<think>"),
+        ("<think>x < 2</think> 3 </think> stray", "</think> stray"),
         ("Answer:\n" + r"$\boxed{3", r"\boxed"),
         ("題目\nFinal answer: 1/(2-2)", "/"),
         ("  " + r"\frac{3}{0}", r"\frac"),
@@ -24,6 +27,12 @@ def test_offsets_with_original_delimiters_and_reasoning():
         result = v.verify("3", actual)
         assert result.side == "actual" and result.equivalent is None
         assert result.offset == actual.encode().index(mark.encode()), actual
+    for stop in [". ", "! ", "?\t", ";\u2003", "。", "．", "！", "？", "；"]:
+        text = f"あ １.５{stop}Answer: 2\nFinal answer: 3"
+        assert v.verify("3", text).equivalent is None
+    text = "<think>α < β < γ</think>\n計算 3.14\nFinal answer: 3"
+    assert v.verify("3", text).equivalent is True
+    assert v.verify("4", text).equivalent is False
     for grader, key in [(Verifier(), r"$\boxed{3}"), (Verifier(choices="AB"), r"\text{A")]:
         result = grader.verify(key, "3")
         assert result.side == "expected" and result.offset == 0
