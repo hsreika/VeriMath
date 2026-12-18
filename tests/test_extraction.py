@@ -92,6 +92,19 @@ def test_cli_and_mixed_jsonl_extraction(tmp_path):
     assert json.loads(p.stderr)["invalid_records"] == 2 and p.returncode == 2
 
 
+def test_formatted_claim_after_a_connector_still_conflicts():
+    for options, key, other in [({}, "3", "2"), ({"choices": "AB"}, "B", "A"),
+                                ({}, "1, 2, 3", "2, 1, 3"), ({}, "a_n=n", "a_n=n+1")]:
+        v = Verifier(completion=True, **options)
+        final = rf"Final answer: \boxed{{{key}}}"
+        assert v.verify(key, final).equivalent is True
+        for start in ["Thus, **Answer**:", "HENCE, **Final answer:**",
+                      "So, ### Correct answer:", "Therefore, **ANSWER:**",
+                      "We computed 2. ### Final answer:", "π。Thus, **Answer:**"]:
+            result = v.verify(key, f"{start} {other}.\n{final}")
+            assert result.equivalent is None, start
+
+
 def test_math_history_keeps_mixed_case_and_multibyte_conflicts():
     grade = Verifier(completion=True)
     prefix = "计算结果。πwλ: 2 + 2 = 4.\n" * 20

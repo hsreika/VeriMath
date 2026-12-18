@@ -307,6 +307,17 @@ fn scan_declarations(context: &str, domain: &Domain, selected: Option<&str>) -> 
     for line in context.lines().filter(|line| !line.trim().is_empty()) {
         let whole = completion_declaration(line, domain)
             .map(|(value, _)| value)
+            .or_else(|| {
+                // A connector can introduce a formatted claim just as it
+                // can introduce a plain one. Count it in the history only.
+                let start = line.trim();
+                let tail = without_connector(start);
+                if tail.len() < start.len() && tail.starts_with(['*', '#']) {
+                    markdown_declaration(tail)
+                } else {
+                    None
+                }
+            })
             .or_else(|| assignment_declaration(line, domain))
             .or_else(|| conflicts(line).then_some(line));
         if awaiting_value && whole.is_none() {
@@ -315,7 +326,7 @@ fn scan_declarations(context: &str, domain: &Domain, selected: Option<&str>) -> 
         let declared = whole.or_else(|| {
             sentence_starts(line.trim_end()).find_map(|(_, tail)| {
                 let tail = without_connector(tail);
-                if tail.starts_with("**") {
+                if tail.starts_with("**") || tail.starts_with('#') {
                     markdown_declaration(tail)
                 } else {
                     plain_declaration(tail, domain)
