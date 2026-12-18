@@ -1,3 +1,9 @@
+{"id":"translated-circle","variables":"x,y","expected":"(x-1)^2+y^2=4","actual":"2x^2+2y^2-4x=6","expected_decision":"equivalent"}
+{"id":"scaled-plane","variables":"x,y,z","expected":"x+y=3z","actual":"6z-2y=2x","expected_decision":"equivalent"}
+{"id":"distinct-planes","variables":"x,y,z","expected":"x+y=3z","actual":"6z-2y=2x+1","expected_decision":"not_equivalent"}
+{"id":"multiple-zero","variables":"x,y","expected":"x=y","actual":"(x-y)^2=0","expected_decision":"review"}
+{"id":"lost-domain","variables":"x,y","expected":"x=y","actual":"x/y=1","expected_decision":"review"}
+{"id":"conditional-equation","variables":"x,y","expected":"x=y","actual":"For x>0, \\boxed{y=x}","extraction":"completion","expected_decision":"review"}
 {"id":"cross-term","variables":"x,y","expected":"(x+y)^2","actual":"x^2+2x y+y^2","expected_decision":"equivalent"}
 {"id":"missing-cross-term","variables":"x,y","expected":"(x+y)^2","actual":"x^2+y^2","expected_decision":"not_equivalent"}
 {"id":"factor-order","variables":"x,y","expected":"(x-5y)(x+5y)","actual":"x^2-25y^2","expected_decision":"equivalent"}

@@ -445,6 +445,13 @@ pub(crate) fn check_definition(input: &str, answer: &str, domain: &Domain) -> Re
         return Ok(());
     }
     let label = heading.trim_end_matches(':').trim_end();
+    if matches!(domain, Domain::Multivariate(_)) {
+        return if label.eq_ignore_ascii_case("the equation is") {
+            Ok(())
+        } else {
+            Err(ambiguous("expected a standalone unconditional equation").at(pos(input, answer)))
+        };
+    }
     if [
         "the function is",
         "the polynomial is",
@@ -456,6 +463,85 @@ pub(crate) fn check_definition(input: &str, answer: &str, domain: &Domain) -> Re
         return Ok(());
     }
     Err(ambiguous("expected a standalone unconditional function definition").at(pos(input, answer)))
+}
+
+/// An intermediate interval (e.g. one case of a union) is not a complete answer.
+pub(crate) fn check_open_range(input: &str, answer: &str, domain: &Domain) -> Result<(), Fault> {
+    let prefix = record_prefix(input, answer)?.trim();
+    if prefix.is_empty() {
+        return Ok(());
+    }
+    let (prior, line) = prefix.rsplit_once('\n').unwrap_or(("", prefix));
+    let at = pos(input, answer);
+    check_answer_history(prior, domain, at)?;
+    let label = without_connector(line.trim())
+        .trim_end_matches(':')
+        .trim_end();
+    let named = after_lead(
+        label,
+        &[
+            "the range of values for the real number",
+            "the range of the real number",
+            "the range of values for",
+            "the range of",
+        ],
+    )
+    .and_then(|s| {
+        s.strip_suffix(" is")?
+            .strip_prefix(r"\(")?
+            .strip_suffix(r"\)")
+    })
+    .is_some_and(|s| matches!(s.trim().as_bytes(), [b'a'..=b'z']));
+    let heading = named
+        || declaration(line, domain) == Some("")
+        || [
+            "the solution set is",
+            "the solution set of the inequality is",
+            "the solution to the inequality is",
+            "the range is",
+            "the interval is",
+            "the domain is",
+            "the domain of the function is",
+        ]
+        .iter()
+        .any(|s| label.eq_ignore_ascii_case(s));
+    let history = prior.to_ascii_lowercase();
+    if heading
+        && may_introduce_record(prior, domain, true)
+        && !domain_intro::uses_conditional_language(prior, |_| false)
+        && !history.contains(['∞', '∪'])
+        // Allow a restatement of the task, but no previous interval claim.
+        && !history.lines().any(|line| {
+            (line.contains("range") || line.contains("interval") || line.contains("solution"))
+                && !(["to determine ", "to find ", "we need to find "].iter()
+                    .any(|intro| line.trim_start().starts_with(intro))
+                    && !line.contains(" is ") && !line.contains(" are "))
+        })
+        && !history.split(|c: char| !c.is_alphabetic()).any(|word| {
+            disclaims_answer(word)
+                || matches!(
+                    word,
+                    "inf"
+                        | "infty"
+                        | "infinity"
+                        | "cup"
+                        | "union"
+                        | "box"
+                        | "boxed"
+                        | "case"
+                        | "cases"
+                        | "part"
+                        | "parts"
+                        | "partial"
+                        | "ignore"
+                        | "discard"
+                        | "answer"
+                )
+        })
+    {
+        return Ok(());
+    }
+    Err(ambiguous("expected a standalone unbounded answer").at(at))
 }
 
 pub(crate) fn check_matrix(input: &str, answer: &str, domain: &Domain) -> Result<(), Fault> {

@@ -6,6 +6,28 @@ from verimath import Verifier
 from verimath.trl import make_reward
 
 
+@pytest.mark.parametrize("result", [
+    r"the simplified expression is \(x+1\)", r"the solution set is \((2,5)\)",
+    r"the range of the real number \(a\) is \([0,1)\)", "the number of correct conclusions is 2",
+    r"the order from largest to smallest is \(c>b>a\)", r"the value of \(\alpha\) is \(3\)",
+])
+def test_calculation_identifies_only_the_submitted_label(result):
+    text = rf"Thus, {result}, which corresponds to option \(\boxed{{B}}\)."
+    v = Verifier(completion=True, choices="ABC")
+    assert [v.verify(label, text).equivalent for label in "ABC"] == [False, True, False]
+    for prefix in ["The answer is A.\n", "For example:\n", "Assuming x > 0, "]:
+        assert v.verify("B", prefix + text).equivalent is None
+
+
+@pytest.mark.parametrize("field", ["3+", "3=", "3/", r"3\times", "3+(2", "{3]", "3+()", "3+{4-}",
+                                    r"\text{probably}", "$3$", "(" * 33 + "2" + ")" * 33])
+def test_unfinished_result_cannot_introduce_a_choice(field):
+    v = Verifier(completion=True, choices="ABC")
+    for subject in ["sum", "simplified expression"]:
+        text = rf"The {subject} is \({field}\). The answer is \boxed{{B}}."
+        assert v.verify("B", text).equivalent is None
+
+
 @settings(max_examples=36, deadline=None)
 @given(key=st.sampled_from("ABCD"), selected=st.sampled_from("ABCD"),
        n=st.integers(-100, 100), q=st.integers(1, 20))

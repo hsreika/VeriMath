@@ -7,6 +7,33 @@ import sympy as sp
 from verimath import Verifier, verify
 
 
+@settings(derandomize=True, deadline=None, max_examples=100)
+@given(st.integers(-100, 100), st.integers(1, 20), st.booleans())
+def test_auto_open_infinite_pair_requires_exact_endpoint_agreement(n, d, lower):
+    def pair(boundary):
+        return f"({boundary},+inf)" if lower else f"(-∞,{boundary})"
+    key = pair(Fraction(n, d))
+    same = pair(rf"\frac{{{n*3}}}{{{d*3}}}")
+    other = pair(Fraction(n+1, d))
+    assert verify(key, same).equivalent is True
+    assert verify(key, other).equivalent is None
+    assert Verifier(answer_type="interval").verify(key, other).equivalent is False
+
+
+def test_auto_unbounded_does_not_infer_a_predicate_or_choose_one_case():
+    key = r"\left(-\infty,\sqrt{2}/2\right)"
+    answer = "(-∞,sqrt(8)/4)"
+    v = Verifier(completion=True)
+    assert v.verify(key, "Work.\nThus, the solution set is " + rf"\(\boxed{{{answer}}}\).").equivalent is True
+    for prefix in ["Only if x>0.\n", "Case two.\n", "The answer is (1,2).\n",
+                   "Earlier (-∞,0).\n", "Discard this.\n", "Assuming x>0.\n"]:
+        assert v.verify(key, prefix + "Final answer: " + answer).equivalent is None
+    for other in ["x<sqrt(2)/2", "(-inf,sqrt(2)/2]", "(0,1)", "(inf,2)", "(-inf,x-x)", "(-inf,0,1)"]:
+        assert verify(key, other).equivalent is None
+    assert verify("(1,2)", "(1,2)").equivalent is None
+    assert Verifier(tokens=3).verify(key, answer).status == "resource_limit_exceeded"
+
+
 @st.composite
 def intervals(draw):
     values = st.fractions(min_value=-5, max_value=5, max_denominator=5)

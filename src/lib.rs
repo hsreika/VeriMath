@@ -205,6 +205,7 @@ enum Value {
     Periodic(periodic::Periodic),
     Complex(Box<complex::Complex>),
     Multivariate(multivariate::Polynomial),
+    MultivariateEquation(multivariate::Equation),
     Function(Box<rational_function::RationalFunction>),
     Rational(algebra::Q),
     Quantity {
@@ -213,6 +214,8 @@ enum Value {
     },
     Constant(constant::Constant),
     Predicate(Solution),
+    // A single open pair containing infinity has no declared solution-set domain.
+    OpenRange(Solution),
     Choice(u8),
     Ratio(Vec<algebra::Q>),
     Tuple(Vec<constant::Constant>),
@@ -719,6 +722,29 @@ fn compare(a: &Value, b: &Value, domain: &Domain, budget: &mut Budget) -> Verdic
             Status::Inconclusive,
             "expected polynomial rules for the same output",
         ),
+        (Value::MultivariateEquation(p), Value::MultivariateEquation(q)) => {
+            if p == q {
+                Verdict::new(
+                    Status::Equivalent,
+                    "identical normalized polynomial equations",
+                )
+            } else if p.affine && q.affine {
+                // Two proper affine hyperplanes coincide iff their rows are
+                // proportional. Zero and nonzero constants normalize separately.
+                Verdict::new(
+                    Status::NotEquivalent,
+                    "affine equations have different solution sets",
+                )
+            } else {
+                Verdict::new(
+                    Status::Inconclusive,
+                    "nonproportional polynomials may have the same zeros",
+                )
+            }
+        }
+        (Value::MultivariateEquation(_), _) | (_, Value::MultivariateEquation(_)) => {
+            Verdict::new(Status::Inconclusive, "expected two polynomial equations")
+        }
         (Value::Multivariate(p), Value::Multivariate(q)) => {
             if p == q {
                 Verdict::new(
@@ -804,6 +830,14 @@ fn compare(a: &Value, b: &Value, domain: &Domain, budget: &mut Budget) -> Verdic
             }
             result
         }
+        (Value::OpenRange(p), Value::OpenRange(q)) if p == q => Verdict::new(
+            Status::Equivalent,
+            "identical open endpoints including infinity",
+        ),
+        (Value::OpenRange(_), _) | (_, Value::OpenRange(_)) => Verdict::new(
+            Status::Inconclusive,
+            "declare interval semantics to compare different unbounded forms",
+        ),
         (Value::Predicate(p), Value::Predicate(q)) if p != q => {
             Verdict::new(Status::NotEquivalent, "real solution sets differ")
         }
@@ -1316,8 +1350,9 @@ impl Prepared {
             Value::Matrix(m) => m.size(),
             Value::Complex(z) => z.re.0.len() + z.im.0.len(),
             Value::Multivariate(p) => p.len(),
+            Value::MultivariateEquation(e) => e.residual.len(),
             Value::Function(f) | Value::Exponential(f) => f.size(),
-            Value::Predicate(s) => s.size(),
+            Value::Predicate(s) | Value::OpenRange(s) => s.size(),
             Value::NamedTuple(v) => v.iter().map(|(_, r)| 1 + r.0.len()).sum(),
             Value::Tuple(v) | Value::Assignments(v) | Value::SystemSolution(v, _) => {
                 v.iter().map(|r| 1 + r.0.len()).sum()

@@ -229,11 +229,6 @@ fn calculated_result(statement: &str, lower: &str) -> bool {
         rest.rsplit_once(" is ")
             .or_else(|| rest.rsplit_once(" are "))
     });
-    if quantity
-        .is_some_and(|(subject, value)| quantity_subject(subject) && stated_result(value.trim()))
-    {
-        return true;
-    }
     if let Some((subject, value)) = quantity {
         let count = subject.strip_prefix("number of ").is_some_and(|name| {
             matches!(
@@ -247,12 +242,29 @@ fn calculated_result(statement: &str, lower: &str) -> bool {
                     | "true statements"
                     | "correct statements"
                     | "correct judgments"
+                    | "correct conclusions"
             )
         });
-        let named = ["range of values for ", "coordinates of point "]
-            .iter()
-            .any(|lead| subject.strip_prefix(lead).is_some_and(math_field));
-        return (count || named) && math_field(value.trim());
+        let named = [
+            "range of values for ",
+            "coordinates of point ",
+            "range of the real number ",
+        ]
+        .iter()
+        .any(|lead| subject.strip_prefix(lead).is_some_and(math_field));
+        let result = matches!(
+            subject,
+            "simplified expression"
+                | "solution set"
+                | "range of the function"
+                | "value of the expression"
+                | "order from smallest to largest"
+                | "order from largest to smallest"
+        );
+        if quantity_subject(subject) {
+            return stated_result(value.trim());
+        }
+        return (count || named || result) && math_field(value.trim());
     }
     [
         "we get ",
@@ -281,15 +293,6 @@ fn math_field(text: &str) -> bool {
         return true;
     };
     let mut s = inner.trim();
-    if s.len() > 512
-        || s.starts_with(['=', '<', '>', '≤', '≥', '≠', '*', '/', '^', '_'])
-        || s.ends_with([
-            '=', '<', '>', '≤', '≥', '≠', '*', '/', '^', '_', '+', '-', '−', ',',
-        ])
-        || !s.chars().any(|c| c.is_alphanumeric() || c == '∞')
-    {
-        return false;
-    }
     while !s.is_empty() {
         let n = s.bytes().take_while(u8::is_ascii_alphabetic).count();
         if n != 0 {
@@ -326,6 +329,9 @@ fn math_field(text: &str) -> bool {
                 return false;
             }
             s = &command[len..];
+            if s.trim().is_empty() && !matches!(&command[..len], "pi" | "infty") {
+                return false;
+            }
         } else {
             let ch = s.chars().next().expect("nonempty field");
             if !(ch.is_ascii_digit()
@@ -387,7 +393,15 @@ fn quantity_subject(subject: &str) -> bool {
 fn stated_result(value: &str) -> bool {
     for (open, close) in [(r"\(", r"\)"), ("$", "$")] {
         if let Some(inner) = value.strip_prefix(open).and_then(|s| s.strip_suffix(close)) {
-            return !inner.trim().is_empty() && !inner.contains(open) && !inner.contains(close);
+            let s = inner.trim();
+            return s.len() <= 512
+                && !s.contains(open)
+                && !s.contains(close)
+                && !s.contains('$')
+                && !s.contains(r"\text")
+                && !s.starts_with(['=', '<', '>', '≤', '≥', '≠', '*', '/', '^', '_'])
+                && s.chars().any(|c| c.is_alphanumeric() || c == '∞')
+                && complete_boundaries(s);
         }
     }
     let unsigned = value.strip_prefix(['-', '+', '−']).unwrap_or(value);
@@ -396,6 +410,67 @@ fn stated_result(value: &str) -> bool {
         || digits(unsigned),
         |(whole, frac)| digits(whole) && digits(frac),
     )
+}
+
+// Check the field boundary, not the truth of the calculation. Half-open
+// intervals can pair a square bracket with a parenthesis across a comma.
+fn complete_boundaries(text: &str) -> bool {
+    let mut stack = [(' ', false); 32];
+    let mut depth = 0;
+    for (i, c) in text.char_indices() {
+        match c {
+            '(' | '[' | '{' => {
+                if depth == stack.len() {
+                    return false;
+                }
+                stack[depth] = (c, false);
+                depth += 1;
+            }
+            ',' if depth != 0 => stack[depth - 1].1 = true,
+            ')' | ']' | '}' => {
+                if depth == 0 || unfinished(&text[..i]) {
+                    return false;
+                }
+                depth -= 1;
+                if !matches!(
+                    (stack[depth], c),
+                    (('(', _), ')')
+                        | (('[', _), ']')
+                        | (('{', _), '}')
+                        | (('(' | '[', true), ')' | ']')
+                ) {
+                    return false;
+                }
+            }
+            _ => {}
+        }
+    }
+    depth == 0 && !unfinished(text)
+}
+
+fn unfinished(text: &str) -> bool {
+    let s = text.trim_end();
+    s.ends_with([
+        '=', '<', '>', '≤', '≥', '≠', '*', '/', '^', '_', '+', '-', '−', ',', '(', '[', '{',
+    ]) || s.rsplit_once('\\').is_some_and(|(_, cmd)| {
+        matches!(
+            cmd,
+            "times"
+                | "cdot"
+                | "frac"
+                | "dfrac"
+                | "tfrac"
+                | "sqrt"
+                | "pm"
+                | "le"
+                | "leq"
+                | "ge"
+                | "geq"
+                | "ne"
+                | "neq"
+                | "in"
+        )
+    })
 }
 
 // A quoted example or an instruction to reject the next line can have a

@@ -14,7 +14,7 @@ use crate::algebra::{Poly, Q, binomial, checked, decimal, factorial};
 use crate::choice;
 use crate::constant::Constant;
 use crate::extraction::extract;
-use crate::relation::{Conjunction, IntervalUnion, Op, Point};
+use crate::relation::{Conjunction, IntervalUnion, Op, Point, Solution};
 use crate::term::{Arithmetic, Term};
 use crate::tolerance::Magnitude;
 use crate::trig::Function;
@@ -588,7 +588,7 @@ impl<'a> Parser<'a, '_, '_> {
         }
         if matches!(self.peek(), Kind::Variable(_)) && self.tokens[1].kind == Kind::In {
             self.cursor += 2;
-            return self.interval_union();
+            return self.interval_union().map(Value::Predicate);
         }
         let first = self.tokens[usize::from(self.peek() == Kind::LeftSize)].kind;
         if matches!(first, Kind::LParen | Kind::LBracket)
@@ -606,7 +606,20 @@ impl<'a> Parser<'a, '_, '_> {
                 || half_open
                 || self.tokens.iter().any(|t| t.kind == Kind::Union)
             {
-                return self.interval_union();
+                return self.interval_union().map(Value::Predicate);
+            }
+            // In auto mode compare only matching ordered endpoints. Do not
+            // coerce these into predicates or assume a domain for differences.
+            if matches!(self.domain, Domain::Math(_, AnswerType::Auto))
+                && first == Kind::LParen
+                && last == Kind::RParen
+                && self.tokens.iter().any(|t| t.kind == Kind::Infinity)
+                && !self
+                    .tokens
+                    .iter()
+                    .any(|t| matches!(t.kind, Kind::Variable(_) | Kind::Semicolon))
+            {
+                return self.interval_union().map(Value::OpenRange);
             }
             return Err(Fault::unsupported(
                 "ambiguous pair or list; use explicit interval membership",
@@ -916,7 +929,7 @@ impl<'a> Parser<'a, '_, '_> {
         Ok(Value::Assignments(complete))
     }
 
-    fn interval_union(&mut self) -> Result<Value, Fault> {
+    fn interval_union(&mut self) -> Result<Solution, Fault> {
         let mut union = IntervalUnion::default();
         loop {
             let sized = self.take(Kind::LeftSize);
@@ -945,7 +958,7 @@ impl<'a> Parser<'a, '_, '_> {
             }
         }
         self.end()?;
-        Ok(Value::Predicate(union.finish(self.budget)?))
+        union.finish(self.budget)
     }
 
     fn endpoint(&mut self, lower: bool) -> Result<Option<Point>, Fault> {
@@ -1870,8 +1883,18 @@ pub(crate) fn parse(
             .sum(0)?
             .into_multivariate()
             .map_err(|e| e.at(offset))?;
-        parser.end()?;
-        Value::Multivariate(p)
+        if parser.take(Kind::Relation(Op::Eq)) {
+            let at = parser.offset();
+            let rhs = parser.sum(0)?.into_multivariate().map_err(|e| e.at(at))?;
+            parser.end()?;
+            if mode != Extraction::Strict {
+                crate::extraction::check_definition(input, s, domain)?;
+            }
+            Value::MultivariateEquation(p.equation(rhs, parser.budget).map_err(|e| e.at(offset))?)
+        } else {
+            parser.end()?;
+            Value::Multivariate(p)
+        }
     } else if let Domain::Assignments(fields) = domain {
         parser.assignments(fields)?
     } else if answer_type == AnswerType::MixedNumber {
@@ -1887,6 +1910,9 @@ pub(crate) fn parse(
     } else {
         parser.answer(answer_type)?
     };
+    if matches!(value, Value::OpenRange(_)) && mode != Extraction::Strict {
+        crate::extraction::check_open_range(input, s, domain)?;
+    }
     parser.budget.charge(0)?;
     if let Domain::Numeric { unit, .. } = domain {
         let magnitude = match value {

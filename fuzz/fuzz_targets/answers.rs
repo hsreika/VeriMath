@@ -203,6 +203,21 @@ fuzz_target!(|data: &[u8]| {
             assert_eq!(permuted.equivalent(), Some(true));
         }
     }
+    // A nonzero scaling preserves an affine equation. Shifting the constant
+    // changes the set because the coefficient of y never vanishes.
+    if let [b'Q', a, b, k, ..] = data {
+        static PLANE: OnceLock<Verifier> = OnceLock::new();
+        let v = PLANE.get_or_init(|| Verifier::with_variables(Config::default(), "x,y").unwrap());
+        let (a, b, k) = (u32::from(*a), u32::from(*b), u32::from(*k) + 1);
+        let key = format!("{a}*x+y={b}");
+        for delta in [0, 1] {
+            let text = format!("{}={}*x+{k}*y", b * k + delta, a * k);
+            let verdict = v.verify(&key, &text);
+            if verdict.status != Status::Timeout {
+                assert_eq!(verdict.equivalent(), Some(delta == 0));
+            }
+        }
+    }
     // An integer square root brackets sqrt(n) within one unit of its floor.
     if let [b'B', hi, lo, ..] = data {
         static TOLERANCE: OnceLock<Verifier> = OnceLock::new();

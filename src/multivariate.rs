@@ -39,7 +39,28 @@ pub(crate) fn declarations(names: &str) -> Result<Fields, &'static str> {
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) struct Polynomial(BTreeMap<Powers, Q>);
 
+/// Residual of an equation over all declared real variables. Nonzero
+/// rational rescaling preserves the zero set, including the empty set.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct Equation {
+    pub residual: Polynomial,
+    pub affine: bool,
+}
+
 impl Polynomial {
+    pub fn equation(self, rhs: Self, b: &mut Budget) -> Result<Equation, Fault> {
+        let mut residual = self.calculate(Arithmetic::Subtract, rhs, b)?;
+        let mut affine = true;
+        if let Some((_, pivot)) = residual.0.first_key_value() {
+            let pivot = pivot.clone();
+            for (powers, q) in &mut residual.0 {
+                affine &= powers.iter().copied().map(u16::from).sum::<u16>() <= 1;
+                *q = checked(&*q / &pivot, b)?;
+            }
+        }
+        Ok(Equation { residual, affine })
+    }
+
     pub fn constant(q: Q) -> Self {
         if q.is_zero() {
             Self(BTreeMap::new())

@@ -116,7 +116,15 @@ Automatic grading in v0.2.0 compares explicit single-argument polynomial rules f
 
 Each reference preparation and each candidate evaluation has an independent work counter and cooperative deadline. Input scans, token/node processing and coefficient operations consume work. Size caps bound the work between checks, including individual rational operations. A reduced coefficient may reach the configured bit cap. A single arithmetic step can temporarily require products or a sum of products of two bounded operands. The input, degree, coefficient count and nesting have implementation ceilings even when user-configured limits are higher. Callers requiring a hard wall-clock limit must supervise a process. Time and cancellation are operational outcomes.
 
+## Polynomial equations with declared variables (development)
+
+With `variables="x,y"`, an equation asks for its zero set over the declared real coordinates. Move both sides to the left and divide by the first nonzero rational coefficient in a fixed monomial order. For example, `(x-1)^2+y^2=4` and `2x^2+2y^2-4x=6` have the same normalized polynomial. This proves equality for equations of any supported degree. A zero polynomial holds everywhere. A nonzero constant has no solutions.
+
+Different normalized affine equations have different solution sets. In higher degrees, different polynomials can vanish at the same points. Comparing `x=y` with `(x-y)^2=0` therefore requires review. Variable denominators, restrictions, chained equations and comparisons between a polynomial and an equation also need review. Use a separate assignments rubric for a system. In completion mode, submit one standalone equation, optionally under an answer heading or “The equation is”.
+
 ## Interval answers
+
+**Development.** Two comma-separated open pairs containing infinity can agree on both exact endpoints, as in `(-∞,1/2)` and `(-inf,0.5)`. Automatic comparison makes only this positive claim. Different endpoints, a predicate on just one side or a finite pair still require an explicit interpretation. Use `answer_type="interval"` to compare real solution sets. In completions, intermediate ranges, separate cases and qualified conclusions may leave the answer ungraded.
 
 An explicit membership statement, such as \(x \in (0,1]\), denotes the real numbers satisfying it. Use `x in`, `x ∈` or `x \in` with an interval or a union of intervals. The union operators are `∪` and `\cup`. A union and a half-open interval are also recognizable without a membership statement. A bare `(a,b)` or `[a,b]` could be an ordered pair or a list. In auto mode, such an answer needs explicit interval meaning in the same input. A caller can also declare that the question asks for an interval.
 
@@ -264,6 +272,8 @@ Use `arcsin`, `arccos` and `arctan` for principal angles in radians. The first t
 The ungrouped TeX forms `\sin\pi`, `\sin\frac{\pi}{6}` and `\sin 30^\circ` have a bounded argument. Group the argument before applying an exponent or adjoining another factor, as in `sin(pi/6)^2` and `sin(pi/6)*2`. The extractor withholds credit when only the argument is boxed. [Evidence and reproducible comparison](https://github.com/hsreika/VeriMath/blob/43603f8f095f6f89624083c78cb4a98267036953/benchmarks/trig.md)
 
 ## Single-choice answers
+
+**Development.** A completed result such as “The simplified expression is `\(x+2\)`, which corresponds to option `\(\boxed{B}\)`” submits B. A dangling operator or unmatched bracket in that calculation can leave the selection ungraded. The verifier checks the submitted label against the key. It does not prove the preceding calculation or infer a choice from a scalar value.
 
 In v0.2.0, a single-choice question can end with an explicit boxed label after “the correct statement is”, “the correct conclusion is” or “the correct proposition is”. An earlier visible label or qualified introduction can make this wording ambiguous. A different earlier labelled assertion also sends a later final selection to review. [Examples and nine independently checked source questions](https://github.com/hsreika/VeriMath/blob/43603f8f095f6f89624083c78cb4a98267036953/benchmarks/statement-choices.md)
 

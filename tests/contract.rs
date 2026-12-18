@@ -547,6 +547,43 @@ fn rational_function_rubric_preserves_excluded_inputs() {
 }
 
 #[test]
+fn multivariate_equations_preserve_zero_sets_and_budgets() {
+    let v = Verifier::with_variables(Config::default(), "x,y").unwrap();
+    let circle = v.prepare("(x-1)^2+y^2=4").unwrap();
+    let reversed = Verifier::with_variables(Config::default(), "y,x").unwrap();
+    let other = reversed.prepare("6=2x^2+2y^2-4x").unwrap();
+    assert_eq!(circle.compare(&other).equivalent(), Some(true));
+    for (a, b, result) in [
+        ("0=0", "0=1", Some(false)),
+        ("x=x+1", "y=y-2", Some(true)),
+        ("x+y=1", "y=2-x", Some(false)),
+        ("x=y", "x-y", None),
+        ("x=y", "x=y=1", None),
+        ("x=y", "x^2=y^2", None),
+        ("x=y", "(x-y)^2=0", None),
+        ("x=y", "x/y=1", None),
+    ] {
+        assert_eq!(v.verify(a, b).equivalent(), result);
+    }
+    let limited = Verifier::with_variables(
+        Config {
+            limits: Limits {
+                bits: 12,
+                ..Limits::default()
+            },
+            ..Config::default()
+        },
+        "x,y",
+    )
+    .unwrap();
+    // Each input fits in 12 bits, but normalization needs 127 * 129.
+    assert_eq!(
+        limited.verify("x=y", "127x+1/129=0").status,
+        Status::ResourceLimitExceeded
+    );
+}
+
+#[test]
 fn multivariate_domains_and_limits() {
     let grade = |vars| Verifier::with_variables(Config::default(), vars).unwrap();
     let key = grade("x,y").prepare("x+y").unwrap();
