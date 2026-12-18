@@ -11,7 +11,12 @@ from datasets.fingerprint import Hasher
 from filelock import FileLock
 
 from verimath import VerificationError, Verifier, verify_iter
-from verimath._rubrics import RULE_TYPES, rule_columns, validate_values
+
+if __package__:
+    from ._rubrics import RULE_TYPES, rule_columns, validate_values
+else:
+    # The compatibility suites load this adapter next to older installed wheels.
+    from _rubrics import RULE_TYPES, rule_columns, validate_values
 
 
 _VERDICT = {
