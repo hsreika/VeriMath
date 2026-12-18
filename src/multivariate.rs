@@ -48,9 +48,9 @@ pub(crate) struct Equation {
 }
 
 impl Equation {
-    /// In the two-generator ring, require both symbols to survive cancellation.
-    pub fn uses_both_coordinates(&self) -> bool {
-        (0..2).all(|i| self.residual.0.keys().any(|powers| powers[i] != 0))
+    /// Automatic coordinate equations must retain every inferred symbol.
+    pub fn uses_coordinates(&self, count: usize) -> bool {
+        (0..count).all(|i| self.residual.0.keys().any(|powers| powers[i] != 0))
     }
 }
 

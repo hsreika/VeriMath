@@ -1,4 +1,8 @@
 {"id":"permutation","expected":"\\{1,2\\}","actual":"\\left\\{2,1\\right\\}","expected_decision":"equivalent"}
+{"id":"boxed-list-ordered","expected":"3,5,3","actual":"\\[\\boxed{3},\\boxed{5},\\boxed{3}\\]","extraction":"completion","expected_decision":"equivalent"}
+{"id":"boxed-list-missing","expected":"3,5,3","actual":"\\boxed{3},\\boxed{5}","extraction":"completion","expected_decision":"review"}
+{"id":"boxed-list-conflict","expected":"1, 2","actual":"Answer: 1, 3\nFinal answer: \\boxed{1}, \\boxed{2}","extraction":"completion","expected_decision":"review"}
+{"id":"boxed-list-order","expected":"1, 2","actual":"\\boxed{2}, \\boxed{1}","extraction":"completion","expected_decision":"review"}
 {"id":"duplicates","expected":"\\{1,2\\}","actual":"\\{2,1,2\\}","expected_decision":"equivalent"}
 {"id":"different","expected":"\\{1,2\\}","actual":"\\{0,1\\}","expected_decision":"not_equivalent"}
 {"id":"extra","expected":"\\{1,2\\}","actual":"\\{1,2,4\\}","expected_decision":"not_equivalent"}

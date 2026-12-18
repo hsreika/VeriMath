@@ -3,6 +3,38 @@ from hypothesis import given, settings, strategies as st
 from verimath import Verifier
 
 
+@settings(max_examples=44, derandomize=True, deadline=None)
+@given(st.lists(st.integers(-7, 7).filter(bool), min_size=4, max_size=4), st.integers(-12, 12))
+def test_automatic_plane_requires_proportional_residuals(coefficients, d):
+    a, b, c, scale = coefficients
+    key = f"{a}x{b:+}y{c:+}z={d}"
+    other = f"{scale*d}={scale*c}z{scale*b:+}y{scale*a:+}x"
+    grade = Verifier().prepare(key)
+    assert grade.verify(other).equivalent is True
+    assert grade.verify(other + "+1").equivalent is None
+    assert grade.verify(other.replace("z", "y")).equivalent is None
+    assert Verifier(variables="x,y,z").verify(key, other + "+1").equivalent is False
+
+
+def test_plane_completion_scope_and_shared_budget():
+    v = Verifier(completion=True)
+    key = "x+y-z=4"
+    final = r"Thus, the equation of the plane is \(\boxed{2x+2y-2z=8}\)."
+    assert v.verify(key, final).equivalent is True
+    assert v.verify(key, "Substituting:\n\\[x+y=z+4\\]\n" + final).equivalent is True
+    for head in ["For z>0.", "An alternative.", "Answer: x+y-z=3.", "x+y=z+2.",
+                 "Only one part.", "If the point is real.", r"\[x+y=z+3\]"]:
+        assert v.verify(key, head + "\n" + final).equivalent is None
+    for expression in ["x+y+z-z=4", "x+y+z^2=4", "x+y+z=4=0", "x+y+z/w=4"]:
+        assert v.verify(expression, expression).equivalent is None
+    limited = Verifier(completion=True, tokens=10)
+    res = limited.verify(key, "\\[x+y=z+4\\]\n" + r"The equation of the plane is \boxed{x+y-z=4}.")
+    assert (res.side, res.status) == ("actual", "resource_limit_exceeded")
+    circle = r"The equation of the circle is \boxed{x^2+y^2=4}."
+    assert v.verify("x^2+y^2=4", "The radius is 2.\n" + circle).equivalent is True
+    assert v.verify("x^2+y^2=4", "x^2+y^2=1.\n" + circle).equivalent is None
+
+
 @settings(max_examples=42, derandomize=True, deadline=None)
 @given(st.integers(-8, 8).filter(bool), st.integers(-9, 9), st.integers(-12, 12))
 def test_polynomial_graph_coefficients_and_vertical_translation(a, h, k):

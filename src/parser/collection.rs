@@ -6,6 +6,134 @@ use crate::{Budget, Fault, Value};
 
 const MAX_ENTRIES: usize = 64;
 
+/// Leave possible decimal commas and grouped digits alone. In particular
+/// a compact pair such as 1,2 cannot supply the list interpretation.
+pub(super) fn integer_key(text: &str) -> bool {
+    let Some((first, rest)) = text.split_once(',') else {
+        return false;
+    };
+    if !rest.contains(',') && !rest.starts_with([' ', '\t', '-']) && !first.ends_with([' ', '\t']) {
+        return false;
+    }
+    if text.contains(['\n', '\r']) || !text.split(',').all(|s| integer(s.trim())) {
+        return false;
+    }
+    !rest
+        .split(',')
+        .all(|s| s.trim().len() == 3 && !s.trim().starts_with('-'))
+}
+
+fn integer(text: &str) -> bool {
+    let digits = text.strip_prefix('-').unwrap_or(text);
+    !digits.is_empty()
+        && (digits.len() == 1 || !digits.starts_with('0'))
+        && digits.bytes().all(|b| b.is_ascii_digit())
+}
+
+pub(super) fn ordered_integers(
+    input: &str,
+    text: &str,
+    boxed: bool,
+    budget: &mut Budget,
+) -> Result<Value, Fault> {
+    let pos = |s: &str| s.as_ptr() as usize - input.as_ptr() as usize;
+    let review = |at| {
+        Fault::new(
+            crate::Status::Inconclusive,
+            "expected one complete list of boxed integers",
+        )
+        .at(at)
+    };
+    let outer = !boxed && input[..pos(text)].trim_end().ends_with(r"\boxed{");
+    if (boxed || outer) && budget.limits.depth == 0 {
+        return Err(Fault::limit("box depth exceeded").at(pos(text)));
+    }
+    let mut values = Vec::new();
+    let mut tokens = if outer { 3 } else { 0 };
+    let mut remaining = text;
+    let mut inline = None;
+    let mut joined = false;
+    loop {
+        let at = pos(remaining);
+        if values.len() == MAX_ENTRIES {
+            return Err(Fault::limit("integer list exceeds 64 parts").at(at));
+        }
+        let (term, tail) = if boxed {
+            remaining
+                .strip_prefix(r"\boxed{")
+                .and_then(|s| s.split_once('}'))
+                .ok_or_else(|| review(at))?
+        } else {
+            remaining.split_once(',').unwrap_or((remaining, ""))
+        };
+        let term = term.trim();
+        if !integer(term) {
+            return Err(review(pos(term)));
+        }
+        let negative = term.starts_with('-');
+        tokens += if boxed { 4 } else { 1 } + usize::from(negative);
+        if tokens > budget.limits.tokens {
+            return Err(Fault::limit("syntax token limit exceeded by integer list").at(at));
+        }
+        let q =
+            super::decimal(term.trim_start_matches('-'), budget).map_err(|e| e.at(pos(term)))?;
+        values.push(if negative { -q } else { q });
+        if tail.is_empty() {
+            break;
+        }
+        if joined {
+            return Err(review(pos(tail)));
+        }
+        tokens += 1;
+        if !boxed {
+            remaining = tail;
+            continue;
+        }
+        let next = tail.find(r"\boxed{").ok_or_else(|| review(pos(tail)))?;
+        let mut gap = tail[..next].trim();
+        remaining = &tail[next..];
+        let separate = gap.starts_with(r"\)");
+        if *inline.get_or_insert(separate) != separate {
+            return Err(review(pos(tail)));
+        }
+        if separate {
+            gap = gap[2..]
+                .strip_suffix(r"\(")
+                .ok_or_else(|| review(pos(tail)))?
+                .trim();
+            tokens += 2;
+        }
+        let comma = gap.starts_with(',');
+        gap = gap.strip_prefix(',').unwrap_or(gap).trim();
+        if let Some(rest) = gap.strip_prefix(r"\quad") {
+            if rest.starts_with(char::is_alphabetic) {
+                return Err(review(pos(tail)));
+            }
+            gap = rest.trim_start();
+            tokens += 1;
+        }
+        if gap == "and" {
+            joined = true;
+        } else if let Some((word, rest)) =
+            gap.strip_prefix(r"\text{").and_then(|s| s.split_once('}'))
+        {
+            if word.trim() != "and" || !matches!(rest.trim(), "" | r"\quad") {
+                return Err(review(pos(tail)));
+            }
+            joined = true;
+            tokens += 3 + usize::from(!rest.trim().is_empty());
+        } else if !comma || !gap.is_empty() {
+            return Err(review(pos(tail)));
+        }
+        tokens += usize::from(joined && comma);
+    }
+    if values.len() < 2 {
+        return Err(review(pos(text)));
+    }
+    budget.charge(tokens as u64)?;
+    Ok(Value::OrderedIntegers(values))
+}
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum SetOp {
     Union,

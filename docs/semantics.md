@@ -121,6 +121,12 @@ Automatic grading accepts integer arguments to `exp` and `\exp`, and the Unicode
 
 A plain undeclared `e` can also stand for a question-specific quantity such as eccentricity. With the default variable, `e*e` agrees with `e^2` for every scalar value of that symbol. Comparing either with `exp(2)` stays in review. In a visible derivation, a separately stated assignment must repeat the submitted power. A local binding of e or a denominator involving e sends the answer to review. A declared variable `e` uses its configured algebraic domain. [Supported forms, extraction and source checks](https://github.com/hsreika/VeriMath/blob/43603f8f095f6f89624083c78cb4a98267036953/benchmarks/exponential-values.md)
 
+### Indexed sequences on the 0.4 development branch
+
+Use a literal index `n` and a sequence name from `a`, `b`, `c`, `u`, `v`, `S` or `T` with the default automatic domain. `S_n=n(n+1)/2` agrees with `S_{n}=(n^2+n)/2`. The parser treats adjacency between the index and a parenthesized factor as multiplication in a sequence rule. A nonzero constant difference between two polynomial rules for the same sequence proves disagreement at every index. Other polynomial differences require review.
+
+The shifted powers above also support a positive integer multiplier before the base in a named sequence. For example, `a_n=6*3^{n-1}` agrees with `a_{n}=2*3^n`. Different geometric rules stay in review. In completion mode, the submission must supply the name, either in the formula or in a heading such as `The formula for \(S_n\) is \boxed{(n^2+n)/2}.` A different output name, a shifted left-hand index, a recurrence or a case restriction does not establish the same rule. These comparisons do not prove that a rule solves a recurrence.
+
 ## Binary answers
 
 In v0.2.0, an explicit yes/no answer compares with another yes/no answer. True and false form a separate answer family. Both accept a plain word or a single TeX text span. For example, `Yes` and `\text{yes}` agree. A comparison of `Yes` and `True` stays in review. [Completion framing and mathematical checks](https://github.com/hsreika/VeriMath/blob/43603f8f095f6f89624083c78cb4a98267036953/benchmarks/binary-answers.md)
@@ -150,6 +156,8 @@ Different normalized affine equations have different solution sets. In higher de
 Automatic grading can confirm an identity when both residuals involve both `x` and `y` and differ only by a nonzero rational scale. For instance, `x+y=1` agrees with `2-2x=2y`. Without a declared domain, `x+y=2` stays in review against either equation. The separate `y=…` line rule above still applies to explicit output formulas. Use `variables="x,y"` to compare implicit and explicit forms together.
 
 In completion mode an immediately preceding display can confirm the same equation. For example, `\[2x+2y=2\]` followed on the next line by `The equation of the line is \boxed{x+y=1}.` gives one result. Both expressions must parse under the same grammar, share the token and work budgets and have identical normalized residuals. A contradictory display, multiple boxes or a restricted branch needs review. This checks the equation alone. The geometric description and the reasoning leading up to it are outside the comparison.
+
+The 0.4 development branch extends automatic comparison to affine planes whose residuals retain all three coordinates `x`, `y` and `z`. For example, `x+y-z=4` agrees with `2x+2y-2z=8`. A changed plane stays in review unless the real variables are declared with `variables="x,y,z"`. The automatic rule excludes nonlinear surfaces and coordinates that disappear through cancellation. A separate labelled equation can follow arithmetic for coefficients or a radius. An earlier conflicting equation or a restriction can prevent a decision.
 
 ## Interval answers
 
@@ -222,7 +230,15 @@ Two nonzero vectors denote the same proportions precisely when they have the sam
 
 **Literal ratio confirmations.** In automatic completion mode, a key such as `2:3` can match `The ratio of the lengths is \(\boxed{2 : 3}\).` Each part must be a positive integer without leading zeros. The verifier checks the exact ordered terms and requires a ratio heading. A bare `2:3`, a clock time and a score do not supply that context. Both `4:6` and `3:2` go to review under this rule. Set `answer_type="ratio"` to compare proportions or prove a difference.
 
+## Multipart integer submissions
+
+On the 0.4 development branch, completion mode can compare a plain comma-separated integer key with one boxed list or a single list of individually boxed integers. The verifier compares every position and retains repeated entries. For example, `3,5,3` agrees with `\boxed{3}, \boxed{5}, \boxed{3}`. A missing value, a different order or an alternative introduced with “or” needs review. Explicit tuple or set rubrics remain the way to specify whether order matters and to prove mismatches.
+
+The grammar allows 2 to 64 signed decimal integers without leading zeros. Write `1, 2` with a space to distinguish the two entries from a possible decimal comma. Compact pairs like `1,2` and possible thousands groups like `1,234,567` stay in review. A final “and” can join boxes. Arbitrary numbered sections, unrelated boxes, attached units and competing answers do not form a list. Strict mode does not infer this format.
+
 ## Named scalar assignments
+
+The 0.4 development branch also reads a single final display of boxed assignments, such as `\[\boxed{x=1},\quad \boxed{y=2}\]`. The opening and closing delimiters can occupy separate lines. Keep the assignments together on one line. Each field retains its own name and exact value.
 
 Use `assignments="width,height"` when the question requires both named quantities. The caller supplies the complete list of names independently of the stored answer. A key or submission can list the fields in any order. Write `width=3/2, height=sqrt(2)` or use semicolons. The existing exact scalar grammar applies to each value. A different value in a complete record gives `not_equivalent`. A missing, duplicated or undeclared field, an undefined value, or a reference to another field sends the answer to review. A faulty reference carries `side="expected"`.
 

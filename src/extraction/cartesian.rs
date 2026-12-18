@@ -26,7 +26,7 @@ fn restricted(prior: &str) -> bool {
     // A line through a point extends in both directions. A segment, ray or
     // branch can have the same affine formula with a different set of points.
     super::domain_intro::has_domain_relation(prior)
-        || super::domain_intro::uses_conditional_language(prior, |w| matches!(w, "x" | "y"))
+        || super::domain_intro::uses_conditional_language(prior, |w| matches!(w, "x" | "y" | "z"))
         || prior.split(|c: char| !c.is_alphabetic()).any(|word| {
             [
                 "segment",
@@ -106,29 +106,39 @@ pub(crate) fn check_equation<'a>(
     }
     let plane = matches!(domain, Domain::Multivariate(fields) if fields.len() == 2
         && fields.contains_word("x") && fields.contains_word("y"));
-    let headings = [
-        "the equation of the line is",
-        "the equation of the circle is",
-        "the equation of the parabola is",
-        "the equation of the ellipse is",
-        "the equation of the hyperbola is",
-        "the standard equation of the circle is",
-        "the standard equation of the parabola is",
-        "the standard equation of the ellipse is",
-        "the standard equation of the hyperbola is",
-        "the equation of the line in implicit form is",
-        "the equation of the line in standard form is",
-        "the equation of the line in general form is",
-        "the equation of the tangent line is",
-        "the equation of the normal line is",
-        "the equation of the straight line is",
-        "the equation of the directrix is",
-        "the tangent line is",
-        "the standard equation is",
-        "the equation is",
-    ];
+    let spatial = matches!(domain, Domain::Multivariate(fields) if fields.len() == 3
+        && ["x", "y", "z"].iter().all(|name| fields.contains_word(name)));
+    let headings: &[&str] = if spatial {
+        &[
+            "the equation of the plane is",
+            "the plane equation is",
+            "the equation is",
+        ]
+    } else {
+        &[
+            "the equation of the line is",
+            "the equation of the circle is",
+            "the equation of the parabola is",
+            "the equation of the ellipse is",
+            "the equation of the hyperbola is",
+            "the standard equation of the circle is",
+            "the standard equation of the parabola is",
+            "the standard equation of the ellipse is",
+            "the standard equation of the hyperbola is",
+            "the equation of the line in implicit form is",
+            "the equation of the line in standard form is",
+            "the equation of the line in general form is",
+            "the equation of the tangent line is",
+            "the equation of the normal line is",
+            "the equation of the straight line is",
+            "the equation of the directrix is",
+            "the tangent line is",
+            "the standard equation is",
+            "the equation is",
+        ]
+    };
     let review = || ambiguous("expected a standalone unconditional equation").at(at);
-    if !plane
+    if !(plane || spatial)
         || !(unlabelled
             || headings.iter().any(|s| label.eq_ignore_ascii_case(s))
             || declaration(line, domain) == Some(""))
@@ -144,6 +154,27 @@ pub(crate) fn check_equation<'a>(
         .into_iter()
         .find_map(|(open, close)| preceding.strip_suffix(close)?.rsplit_once(open))
     else {
+        // Arithmetic for coefficients or a radius can precede a separately
+        // labelled equation. Never discard a conflicting coordinate equation.
+        if !unlabelled
+            && headings.iter().any(|s| label.eq_ignore_ascii_case(s))
+            && input[..at].trim_end().ends_with(r"\boxed{")
+            && preceding.ends_with('.')
+            && !restricted(prior)
+            && !prior.contains(['$', '≈', '≠'])
+            && prior.matches(r"\[").count() == prior.matches(r"\]").count()
+            && prior.matches(r"\(").count() == prior.matches(r"\)").count()
+            && !prior.lines().any(|row| {
+                let row = row.to_ascii_lowercase();
+                (row.contains('=') && row.contains(['x', 'y', 'z']))
+                    || row.contains("equation is")
+                    || row.contains("equation of")
+                    || row.contains("solution is")
+            })
+        {
+            super::binding::check_structured_history(prior, domain, at)?;
+            return Ok(None);
+        }
         return Err(review());
     };
     let work = work.trim_end().to_ascii_lowercase();
@@ -160,6 +191,7 @@ pub(crate) fn check_equation<'a>(
                         word,
                         "" | "x"
                             | "y"
+                            | "z"
                             | "frac"
                             | "dfrac"
                             | "tfrac"

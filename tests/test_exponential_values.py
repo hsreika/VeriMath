@@ -5,6 +5,42 @@ from hypothesis import given, settings, strategies as st
 from verimath import Verifier
 
 
+@settings(max_examples=40, derandomize=True, deadline=None)
+@given(st.integers(-9, 9), st.integers(2, 7), st.integers(1, 8))
+def test_named_sequences_preserve_the_rule_and_the_index(shift, base, scale):
+    v = Verifier()
+    rule = v.prepare(f"a_n=(n{shift:+})^2")
+    expanded = f"n^2{2*shift:+}n+{shift**2}"
+    assert rule.verify("a_{n}=" + expanded).equivalent is True
+    assert rule.verify("a_n=" + expanded + "+1").equivalent is False
+    assert rule.verify("b_n=" + expanded).equivalent is None
+    assert rule.verify("a_n=" + expanded + "+n").equivalent is None
+    geo = v.prepare(f"u_n={scale*base}*{base}^(n-1)")
+    assert geo.verify(rf"u_{{n}}={scale}\cdot {base}^n").equivalent is True
+    assert geo.verify(rf"v_n={scale}\cdot {base}^n").equivalent is None
+    assert geo.verify(f"u_n={scale}*{base}^(n+1)").equivalent is None
+
+
+def test_sequence_submission_never_inherits_the_key_subject():
+    v = Verifier(completion=True)
+    key = "S_n=n(n+1)/2"
+    final = r"The formula for \(S_n\) is \(\boxed{\frac{n^2+n}{2}}\)."
+    assert v.verify(key, final).equivalent is True
+    assert v.verify(key, final.replace("S_n", "a_n")).equivalent is None
+    assert v.verify(key, r"\boxed{\frac{n^2+n}{2}}").equivalent is None
+    assert v.verify(key, r"The formula for \(a_n\) is \boxed{S_n=n(n+1)/2}.").equivalent is None
+    for lead in ["S_n=n.", "If n is even.", "n=4.", "n is fixed.", "Part II.",
+                 "I retract this.", "The solution is 5.", "1. First.", "For n>0."]:
+        assert v.verify(key, lead + "\n" + final).equivalent is None, lead
+    for bad in ["a_{n+1}=n+1", "a_n=a_{n-1}+1", "a_n=1/n", "a_n=n^0",
+                "a_n=2^n, n>0", "a_n=(-2)^n", "a_n=n^2/n", "i_n=n", "a_n=n\n(n+1)"]:
+        assert v.verify(bad, bad).equivalent is None, bad
+    for limits, value in [(dict(tokens=4), "a_n=n"), (dict(depth=0), "a_{n}=n"),
+                          (dict(degree=1), "a_n=n^2"), (dict(bits=8), "a_n=2^(n+12)"),
+                          (dict(tokens=6), "a_n=2^n"), (dict(work=2), "a_n=n")]:
+        assert Verifier(**limits).verify(value, value).status == "resource_limit_exceeded"
+
+
 @settings(max_examples=56, derandomize=True, deadline=None)
 @given(st.integers(-9, 9), st.integers(-9, 9), st.integers(1, 31))
 def test_integer_exponential_law_and_rational_perturbation(m, n, denominator):

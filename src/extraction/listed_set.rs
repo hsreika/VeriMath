@@ -4,6 +4,132 @@ use super::{
 };
 use crate::{Domain, Fault};
 
+/// Preserve the entire list. The parser must consume every box and separator
+/// before any comparison with a reference. Separate conclusions cannot be joined.
+pub(super) fn boxed_list<'a>(s: &'a str, last: usize, domain: &Domain) -> Option<&'a str> {
+    let first = s[..last].find(r"\boxed{")?;
+    let (value, gap) = super::unbox(s, &s[first..last]).ok()?;
+    if !value
+        .trim()
+        .trim_start_matches('-')
+        .bytes()
+        .all(|b| b.is_ascii_digit())
+        || !gap.starts_with([',', '\\', 'a'])
+    {
+        return None;
+    }
+    let before = s[..first].trim_end();
+    let (heading, close) = [(r"\[", r"\]"), ("$$", "$$"), (r"\(", r"\)")]
+        .into_iter()
+        .find_map(|(open, close)| Some((before.strip_suffix(open)?, close)))
+        .unwrap_or((before, ""));
+    let tail = s[first..].trim_end();
+    let items = tail
+        .strip_suffix('.')
+        .unwrap_or(tail)
+        .trim_end()
+        .strip_suffix(close)?
+        .trim_end();
+    if !items.ends_with('}') || (close != r"\)" && items.contains(r"\)")) {
+        return None;
+    }
+    check_list_intro(heading, !close.is_empty(), domain, first).ok()?;
+    Some(items)
+}
+
+pub(crate) fn check_integer_list(input: &str, answer: &str, domain: &Domain) -> Result<(), Fault> {
+    let at = pos(input, answer);
+    if !input[..at].trim_end().ends_with(r"\boxed{") {
+        return Err(ambiguous("expected a boxed integer list").at(at));
+    }
+    check_list_intro(record_prefix(input, answer)?, true, domain, at)
+}
+
+fn check_list_intro(heading: &str, display: bool, domain: &Domain, at: usize) -> Result<(), Fault> {
+    let lead = heading.trim_end();
+    let (prior, line) = lead.rsplit_once('\n').unwrap_or(("", lead));
+    let label = without_connector(line.trim())
+        .trim_end_matches(':')
+        .trim_end();
+    let declared = declaration(line, domain) == Some("");
+    let history = if lead.is_empty()
+        || declared
+        || [
+            "the answers are",
+            "the list is",
+            "the solutions are",
+            "the integer solutions are",
+            "the real solutions are",
+            "the numbers are",
+            "the integers are",
+            "the values are",
+            "the final answers are",
+            "the correct propositions are",
+        ]
+        .iter()
+        .any(|s| label.eq_ignore_ascii_case(s))
+    {
+        prior
+    } else if display && heading[lead.len()..].contains('\n') && lead.ends_with('.') {
+        lead
+    } else {
+        return Err(ambiguous("expected a complete integer list").at(at));
+    };
+    // A separate derivation can contain numbered calculation steps.
+    // Only an explicit final declaration closes such a derivation. Retain
+    // all checks on the actual introduction and on earlier answer claims.
+    if declared
+        && let Some((work, introduction)) = history.trim_end().rsplit_once("\n\n")
+        && work.contains('=')
+        && !work.contains(['~', '`', '≈'])
+        && !work.lines().any(super::binding::part_heading)
+        && !super::domain_intro::uses_conditional_language(work, |_| false)
+    {
+        let lower = work.to_ascii_lowercase();
+        if !lower.split(|c: char| !c.is_alphabetic()).any(|word| {
+            disclaims_answer(word)
+                || super::binding::uncertain_result(word)
+                || matches!(
+                    word,
+                    "answer"
+                        | "answers"
+                        | "part"
+                        | "parts"
+                        | "example"
+                        | "case"
+                        | "cases"
+                        | "alternative"
+                        | "alternatively"
+                        | "suppose"
+                        | "quote"
+                        | "quoted"
+                        | "hypothetical"
+                        | "discard"
+                        | "ignore"
+                        | "instead"
+                        | "assume"
+                        | "earlier"
+                )
+        }) && ![
+            "result is",
+            "solution is",
+            "values are",
+            "solutions are",
+            "numbers are",
+            "final:",
+            "result:",
+            "i got ",
+        ]
+        .iter()
+        .any(|cue| lower.contains(cue))
+        {
+            check_answer_history(history, domain, at)?;
+            return super::binding::check_structured_history(introduction, domain, at);
+        }
+    }
+    super::binding::check_structured_history(history, domain, at)
+}
+
 fn set_label(s: &str) -> bool {
     let s = s.trim();
     let s = s

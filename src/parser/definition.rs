@@ -4,8 +4,25 @@ use crate::{AnswerType, Budget, Domain, Fault, Poly};
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) enum Output {
     Function(char),
+    Sequence(char),
     CartesianLine,
     PolynomialGraph,
+}
+
+// Only a literal n is bound. In particular an equation for a_{n+1}
+// is not a definition of a_n, and S_n and a_n are distinct outputs.
+pub(crate) fn sequence_name(text: &str) -> Option<(char, usize)> {
+    let name = text.chars().next()?;
+    if !matches!(name, 'a' | 'b' | 'c' | 'u' | 'v' | 'S' | 'T') {
+        return None;
+    }
+    let index = text[1..].trim_start().strip_prefix('_')?.trim();
+    let tokens = match index {
+        "n" => 4,
+        "{n}" => 6,
+        _ => return None,
+    };
+    Some((name, tokens))
 }
 
 pub(super) struct Signature<'a> {
@@ -16,6 +33,15 @@ pub(super) struct Signature<'a> {
 }
 
 impl<'a> Signature<'a> {
+    pub(super) fn sequence(name: char, prefix_tokens: usize, body: &'a str) -> Self {
+        Self {
+            output: Output::Sequence(name),
+            parameter: 'n',
+            body,
+            prefix_tokens,
+        }
+    }
+
     pub(super) fn read(s: &'a str, ambient: char) -> Option<Self> {
         if ambient == 'x'
             && let Some(y) = s.strip_prefix('y')
@@ -76,7 +102,7 @@ impl<'a> Signature<'a> {
         }
         budget.charge(self.prefix_tokens as u64)?;
         let domain = Domain::Math(self.parameter, AnswerType::Auto);
-        let tokens = lex(
+        let mut tokens = lex(
             self.body,
             offset,
             Some(self.parameter),
@@ -84,6 +110,34 @@ impl<'a> Signature<'a> {
             &domain,
             budget,
         )?;
+        // In a sequence formula n is an integer index, never a function.
+        // Make n(n+1) explicit before the usual polynomial checks. The
+        // polynomial grammar still forbids division by a variable.
+        if matches!(self.output, Output::Sequence(_)) && self.body.contains('(') {
+            let mut expanded = Vec::with_capacity(tokens.len());
+            for token in tokens {
+                if matches!(token.kind, Kind::LParen | Kind::LeftSize)
+                    && let Some(super::Token {
+                        kind: Kind::Variable('n'),
+                        offset: n,
+                    }) = expanded.last()
+                {
+                    if input[*n..token.offset].contains(['\r', '\n']) {
+                        return Err(Fault::unsupported(
+                            "separate lines require an explicit operator",
+                        )
+                        .at(token.offset));
+                    }
+                    budget.charge(1)?;
+                    expanded.push(super::Token {
+                        kind: Kind::Mul,
+                        offset: token.offset,
+                    });
+                }
+                expanded.push(token);
+            }
+            tokens = expanded;
+        }
         let used = tokens.len() - 1 + self.prefix_tokens;
         if used > budget.limits.tokens {
             return Err(Fault::limit("syntax token limit exceeded by polynomial rule").at(offset));

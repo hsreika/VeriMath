@@ -195,6 +195,15 @@ fn lex_expression<'a>(
                 token
             }
             b'&' if matches!(domain, Domain::Matrix) => (MatrixColumn, 1),
+            b'\\'
+                if fields.is_some()
+                    && tokens.last().is_some_and(|t| t.kind == RBrace)
+                    && let Some(rest) = s.strip_prefix(r"\text{")
+                    && let Some((word, after)) = rest.split_once('}')
+                    && word.trim() == "and" =>
+            {
+                (And, s.len() - after.len())
+            }
             b'\\' if inline_members && s.starts_with(r"\(") => (InlineOpen, 2),
             b'\\' if inline_members && s.starts_with(r"\)") => (InlineClose, 2),
             b'$' if inline_members => {
@@ -202,7 +211,9 @@ fn lex_expression<'a>(
                 (if dollar_open { DollarOpen } else { DollarClose }, 1)
             }
             b'\\'
-                if (periodic || tuple_set)
+                if (periodic
+                    || tuple_set
+                    || fields.is_some() && tokens.last().is_some_and(|t| t.kind == RBrace))
                     && let Some(space) =
                         [r"\quad", r"\qquad", r"\,", r"\;"].into_iter().find(|sp| {
                             s.strip_prefix(sp).is_some_and(|tail| {
@@ -1754,6 +1765,26 @@ pub(crate) fn parse(
         crate::extraction::gsm8k(input, matches!(operand, Operand::Reference(_)))?
     } else {
         let s = extract(input, mode, domain, &mut suffix)?;
+        if matches!(domain, Domain::Math('x', AnswerType::Auto)) {
+            if mode == Extraction::Completion && suffix.found.is_none() && s.starts_with(r"\boxed{")
+            {
+                return collection::ordered_integers(input, s, true, budget);
+            }
+            if matches!(
+                operand,
+                Operand::Reference(Extraction::Completion)
+                    | Operand::Candidate(Extraction::Completion, _)
+            ) && matches!(s.as_bytes().first(), Some(b'-' | b'0'..=b'9'))
+                && suffix.found.is_none()
+                && collection::integer_key(s)
+                && (mode == Extraction::Completion || s == input.trim())
+            {
+                if mode == Extraction::Completion {
+                    crate::extraction::check_integer_list(input, s, domain)?;
+                }
+                return collection::ordered_integers(input, s, false, budget);
+            }
+        }
         let s = suffix.peel(s)?;
         (s, std::borrow::Cow::Borrowed(s))
     };
@@ -1874,6 +1905,43 @@ pub(crate) fn parse(
         return Ok(literal);
     }
     if let Domain::Math(ambient, AnswerType::Auto) = domain
+        && *ambient == 'x'
+        && suffix.found.is_none()
+        && s.contains('n')
+        && let Some(((name, count), body)) = s
+            .split_once('=')
+            .and_then(|(lhs, rhs)| {
+                definition::sequence_name(lhs.trim()).map(|label| (label, rhs.trim()))
+            })
+            .or_else(|| {
+                if mode != Extraction::Completion || s.contains('=') {
+                    return None;
+                }
+                crate::extraction::sequence_heading(input, s).map(|label| (label, s))
+            })
+    {
+        let at = body.as_ptr() as usize - input.as_ptr() as usize;
+        if count == 6 && budget.limits.depth == 0 {
+            return Err(Fault::limit("syntax depth exceeded by sequence index").at(at));
+        }
+        if mode != Extraction::Strict {
+            crate::extraction::check_sequence(input, s, name, domain)?;
+        }
+        if let Some((_, exponent)) = body.split_once('^')
+            && exponent
+                .trim_start()
+                .strip_prefix(['{', '('])
+                .unwrap_or(exponent.trim_start())
+                .trim_start()
+                .starts_with('n')
+        {
+            return power::indexed_power(input, body, at, Some((name, count)), budget);
+        }
+        let (output, polynomial, _) =
+            definition::Signature::sequence(name, count, body).parse(input, budget)?;
+        return Ok(Value::Definition(output, polynomial));
+    }
+    if let Domain::Math(ambient, AnswerType::Auto) = domain
         && suffix.found.is_none()
         && let Some(signature) = definition::Signature::read(s, *ambient)
     {
@@ -1882,6 +1950,9 @@ pub(crate) fn parse(
             match output {
                 definition::Output::Function(_) => {
                     crate::extraction::check_definition(input, s, domain)?
+                }
+                definition::Output::Sequence(_) => {
+                    unreachable!("sequence rules are parsed separately")
                 }
                 definition::Output::CartesianLine => {
                     crate::extraction::check_cartesian_line(input, s, domain)?
@@ -1917,20 +1988,27 @@ pub(crate) fn parse(
         return Ok(Value::Definition(output, polynomial));
     }
     // Equality up to nonzero rational scale is independent of any restriction
-    // on the x,y plane. An automatic comparison can only confirm this identity.
+    // on the coordinates. An automatic comparison can only confirm this identity.
     // Keep the existing y=... output grammar above and the original comparison
-    // domain in the verifier. Only the local parser uses the two generators.
-    let plane = matches!(domain, Domain::Math('x', AnswerType::Auto))
+    // domain in the verifier. Only the local parser uses the generators.
+    let coordinates = matches!(domain, Domain::Math('x', AnswerType::Auto))
         && suffix.found.is_none()
         && s.contains('=')
         && s.contains('y')
         && s.contains('x');
-    let (domain, variable) = if plane {
+    let spatial = coordinates && s.contains('z');
+    let (domain, variable) = if coordinates {
         static XY: std::sync::OnceLock<Domain> = std::sync::OnceLock::new();
+        static XYZ: std::sync::OnceLock<Domain> = std::sync::OnceLock::new();
+        let (cache, names) = if spatial {
+            (&XYZ, "x,y,z")
+        } else {
+            (&XY, "x,y")
+        };
         (
-            XY.get_or_init(|| {
+            cache.get_or_init(|| {
                 Domain::Multivariate(std::sync::Arc::new(
-                    crate::multivariate::declarations("x,y").expect("valid coordinate names"),
+                    crate::multivariate::declarations(names).expect("valid coordinate names"),
                 ))
             }),
             None,
@@ -2001,7 +2079,7 @@ pub(crate) fn parse(
                 if mode != Extraction::Strict {
                     crate::extraction::check_indexed_power(input, s, domain)?;
                 }
-                return power::indexed_power(input, s, offset, budget);
+                return power::indexed_power(input, s, offset, None, budget);
             }
             let value = power::parse(input, s, offset, notation, budget)?;
             let subject = match (mode, notation) {
@@ -2146,7 +2224,17 @@ pub(crate) fn parse(
         Value::Complex(Box::new(z))
     } else if matches!(domain, Domain::Multivariate(_)) {
         let value = parser.multivariate()?;
-        if plane && !matches!(&value, Value::MultivariateEquation(e) if e.uses_both_coordinates()) {
+        if spatial
+            && !matches!(&value, Value::MultivariateEquation(e) if e.affine && e.uses_coordinates(3))
+        {
+            return Err(
+                Fault::unsupported("expected an affine plane involving x, y and z").at(offset),
+            );
+        }
+        if coordinates
+            && !spatial
+            && !matches!(&value, Value::MultivariateEquation(e) if e.uses_coordinates(2))
+        {
             return Err(
                 Fault::unsupported("expected an equation involving both x and y").at(offset),
             );

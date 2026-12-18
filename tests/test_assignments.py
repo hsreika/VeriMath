@@ -94,6 +94,14 @@ def test_automatic_records_require_all_names_and_values_in_order():
     assert ref.verify(r"\boxed{p=1/1},\boxed{q=2}").equivalent is True
     assert ref.verify("(p,q)=(1,2)").equivalent is True
     assert ref.verify("p=1,q=2").equivalent is True
+    display = "\\[\n" + r"\boxed{p=2/2} \quad \text{and} \quad \boxed{q=2}" + "\n\\]"
+    assert ref.verify(display).equivalent is True
+    assert ref.verify("The solution to the system is:\n" + display).equivalent is True
+    for bad in [display.replace("p=", "q="), display.replace("and", "or"),
+                display.replace("q=2", "q=3"), display.replace("q=2", "2"),
+                "Answer: p=2,q=3\n" + display, "If x is positive.\n" + display,
+                display + " or another solution", display.replace(r"\]", "")]:
+        assert ref.verify(bad).equivalent is None, bad
     for response in ("q=2,p=1", "p=1,q=3", "p=1,r=2", "p=1,p=2", "p=1", "p=1,q=2,r=3",
                      r"\boxed{1},\boxed{2}", "p=1,q=2 if x>0", "p=1,q=2.\n" + final,
                      "Do not submit this.\n" + final, "One alternative is " + final):

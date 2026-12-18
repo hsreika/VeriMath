@@ -166,6 +166,46 @@ pub(super) fn check_result_history(prior: &str, domain: &Domain, at: usize) -> R
     }
     check_history(prior, domain, at, History::ClosedValue)
 }
+/// A list or symbolic rule must be one unconditional final submission.
+pub(super) fn check_structured_history(
+    prior: &str,
+    domain: &Domain,
+    at: usize,
+) -> Result<(), Fault> {
+    if super::domain_intro::uses_conditional_language(prior, |_| false)
+        || super::domain_intro::has_domain_relation(prior)
+        || prior.lines().any(|row| {
+            let line =
+                row.trim_start_matches(|c: char| c.is_whitespace() || matches!(c, '*' | '#' | '-'));
+            let tail = line.trim_start_matches(|c: char| c.is_ascii_digit());
+            if tail.len() != line.len()
+                && tail
+                    .strip_prefix(['.', ')'])
+                    .is_some_and(|s| s.starts_with(char::is_whitespace))
+            {
+                return true;
+            }
+            let lower = line.to_ascii_lowercase();
+            lower.starts_with("earlier:")
+                || lower.starts_with("final:")
+                || [
+                    "solution is",
+                    "proposed solution",
+                    "values are",
+                    "numbers are",
+                    "solutions are",
+                    "result is",
+                    "instead",
+                ]
+                .iter()
+                .any(|s| lower.contains(s))
+        })
+    {
+        return Err(ambiguous("competing or qualified structured answer").at(at));
+    }
+    check_result_history(prior, domain, at)
+}
+
 pub(super) fn part_heading(line: &str) -> bool {
     let line =
         line.trim_start_matches(|c: char| c.is_whitespace() || matches!(c, '*' | '#' | '-' | '>'));
@@ -193,7 +233,9 @@ pub(crate) fn scalar_label(input: &str, answer: &str, domain: &Domain) -> Option
         .trim_end()
         .trim_end_matches(':')
         .trim_end();
-    if !head.ends_with(" is") {
+    // Every supported scalar subject has its own inline delimiters.
+    // Avoid rescanning the reasoning block for phrases like "the answer is".
+    if !head.strip_suffix(" is")?.trim_end().ends_with([')', '$']) {
         return None;
     }
     let lead = record_prefix(input, answer).ok()?.trim();

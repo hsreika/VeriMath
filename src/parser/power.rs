@@ -59,10 +59,17 @@ pub(super) fn indexed_power(
     input: &str,
     text: &str,
     offset: usize,
+    sequence: Option<(char, usize)>,
     budget: &mut Budget,
 ) -> Result<Value, Fault> {
     let domain = Domain::Math('n', AnswerType::Auto);
     let tokens = super::lex(text, offset, Some('n'), AnswerType::Auto, &domain, budget)?;
+    if let Some((_, count)) = sequence {
+        budget.charge(count as u64)?;
+        if tokens.len() - 1 + count > budget.limits.tokens {
+            return Err(Fault::limit("syntax token limit exceeded by sequence").at(offset));
+        }
+    }
     let mut p = Parser {
         input,
         domain: &domain,
@@ -82,7 +89,15 @@ pub(super) fn indexed_power(
         p.cursor += 1;
         decimal(s, p.budget).map_err(|e| e.at(at))
     };
-    let base = integer(&mut p)?;
+    let first = integer(&mut p)?;
+    let (factor, base) = if sequence.is_some() && p.take(Kind::Mul) {
+        if first.is_zero() {
+            return Err(Fault::unsupported("expected a nonzero scale").at(offset));
+        }
+        (Some(first), integer(&mut p)?)
+    } else {
+        (None, first)
+    };
     if base <= Q::one() {
         return Err(Fault::unsupported("expected an integer base greater than one").at(offset));
     }
@@ -110,6 +125,15 @@ pub(super) fn indexed_power(
         }
         p.require(close, "expected the end of the index")?;
     }
+    if let Some(factor) = factor {
+        scale = scale
+            .calculate(
+                Arithmetic::Multiply,
+                Term::Polynomial(Poly::constant(factor)),
+                p.budget,
+            )
+            .map_err(|e| e.at(offset))?;
+    }
     if matches!(p.peek(), Kind::Mul | Kind::Div) {
         let at = p.offset();
         let op = if p.take(Kind::Mul) {
@@ -135,11 +159,10 @@ pub(super) fn indexed_power(
     };
     p.end()?;
     p.budget.charge(0)?;
-    Ok(Value::IndexedPower(Box::new((
-        base,
-        scale.constant()?,
-        addend,
-    ))))
+    Ok(Value::IndexedPower(
+        sequence.map(|(name, _)| name),
+        Box::new((base, scale.constant()?, addend)),
+    ))
 }
 
 // Outer integer powers are checked before evaluating a subexpression. A

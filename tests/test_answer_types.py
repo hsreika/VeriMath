@@ -11,6 +11,56 @@ from verimath import Verifier, verify
 from verimath.trl import make_reward
 
 
+@settings(max_examples=35, derandomize=True, deadline=None)
+@given(st.lists(st.integers(-99, 99), min_size=2, max_size=9))
+def test_multipart_integers_retain_order_length_and_repetitions(terms):
+    key = ", ".join(map(str, terms))
+    prepared = Verifier(completion=True).prepare(key)
+    boxes = [rf"\boxed{{{n}}}" for n in terms]
+    assert prepared.verify(r"\[" + ", ".join(boxes) + r"\]").equivalent is True
+    assert prepared.verify(r"Final answer: \boxed{" + key + "}").equivalent is True
+    assert prepared.verify(", ".join(boxes + [boxes[-1]])).equivalent is None
+    assert prepared.verify(", ".join(boxes[:-1])).equivalent is None
+    if terms != terms[::-1]:
+        assert prepared.verify(", ".join(reversed(boxes))).equivalent is None
+    assert prepared.verify(", ".join([*boxes[:-1], r"\boxed{100}"])).equivalent is None
+
+
+def test_integer_lists_require_one_complete_unambiguous_submission():
+    v = Verifier(completion=True)
+    pair = r"The answers are \(\boxed{1}\) and \(\boxed{2}\)."
+    assert v.verify("1, 2", pair).equivalent is True
+    work = "1. Compute 1+1=2.\n\nBoth methods agree.\n"
+    assert v.verify("1, 2", work + r"Final answer: \boxed{1, 2}").equivalent is True
+    for lead in ["If x=2.", "Answer: 2, 3.", "Part I.", "The values are 1,3.", "I retract this."]:
+        assert v.verify("1, 2", lead + "\n" + work + r"Final answer: \boxed{1, 2}").equivalent is None
+    assert v.verify("1,2", pair).equivalent is None
+    assert v.verify("1, 2", "1, 2").equivalent is None
+    assert v.verify("1, 2", r"\boxed{1,2}").equivalent is None
+    assert v.verify("1,234,567", r"\boxed{1},\boxed{234},\boxed{567}").equivalent is None
+    assert v.verify("1, 2", pair.replace("and", "or")).equivalent is None
+    assert v.verify("1, 2", pair.replace(r"\)", "$", 1)).equivalent is None
+    assert v.verify("1, 2", pair.replace("and", r"\quadand")).equivalent is None
+    assert v.verify("1, 2", pair + " if x>0").equivalent is None
+    assert v.verify("2", pair).equivalent is None
+    for history in ["If x is real.", "(a) First.", "1. First.", "Earlier: 3, 4.",
+                    "Answer: 2.", "Do not use this.", "The solutions are 3 and 4.",
+                    "x>0.", "I am unsure.", "I got 4.", "The numbers are 3, 4."]:
+        assert v.verify("1, 2", history + "\n" + pair).equivalent is None, history
+    full = r"\[\boxed{1},\quad\boxed{2},\text{ and }\boxed{3}\]"
+    assert v.verify("1,2,3", full).equivalent is True
+    for bad in [full[:-2], full.replace("and", "or"), full.replace("and", "and}"),
+                full.replace(",", "+", 1), full.replace("{2}", "{2} * 6"),
+                full + " cm", full.replace("{1}", "{01}"), full.replace("1", "1/0"),
+                r"\boxed{1} and \boxed{2}, \boxed{3}", r"\boxed{1,2,3} cm"]:
+        assert v.verify("1,2,3", bad).equivalent is None, bad
+    assert Verifier().verify("1, 2", "1, 2").equivalent is None
+    assert v.verify("1, 2", r"\boxed{2}, \boxed{1}").equivalent is None
+    for limits in [dict(depth=0), dict(tokens=6), dict(bits=4)]:
+        res = Verifier(completion=True, **limits).verify("1, 2", r"\boxed{1}, \boxed{20}")
+        assert (res.status, res.side) == ("resource_limit_exceeded", "actual")
+
+
 def test_same_notation_different_answers():
     assert verify("(0,1)", "(0,1)").equivalent is None
     interval = Verifier(answer_type="interval", variable="t")

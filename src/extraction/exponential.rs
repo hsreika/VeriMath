@@ -92,6 +92,113 @@ fn repeats_unbound_result(prior: &str, answer: &str) -> bool {
     })
 }
 
+fn sequence_label(line: &str) -> Option<(char, usize)> {
+    let title = without_connector(line.trim())
+        .trim_end_matches(':')
+        .trim_end();
+    let target = after_lead(
+        title.strip_suffix(" is")?,
+        &[
+            "the general term of the sequence",
+            "the general term formula for",
+            "the general term",
+            "the formula for",
+            "the general formula for",
+            "the sequence",
+            "the sum",
+        ],
+    )?;
+    crate::parser::definition::sequence_name(super::approximation::inline_math(target)?)
+}
+
+pub(crate) fn sequence_heading(input: &str, answer: &str) -> Option<(char, usize)> {
+    let at = pos(input, answer);
+    if !input[input.ceil_char_boundary(at.saturating_sub(160))..at].contains('_') {
+        return None;
+    }
+    sequence_label(
+        record_prefix(input, answer)
+            .ok()?
+            .trim_end()
+            .lines()
+            .next_back()?,
+    )
+}
+
+pub(crate) fn check_sequence(
+    input: &str,
+    answer: &str,
+    name: char,
+    domain: &Domain,
+) -> Result<(), Fault> {
+    let prefix = record_prefix(input, answer)?;
+    let lead = prefix.trim_end();
+    if lead.is_empty() {
+        return Ok(());
+    }
+    let at = pos(input, answer);
+    let (prior, line) = lead.rsplit_once('\n').unwrap_or(("", lead));
+    let label = without_connector(line.trim())
+        .trim_end_matches(':')
+        .trim_end();
+    let named = sequence_label(line);
+    let direct = declaration(line, domain) == Some("")
+        || [
+            "the general term is",
+            "the general term of the sequence is",
+            "the general term formula is",
+            "the general formula for the sequence is",
+            "the sequence is",
+        ]
+        .iter()
+        .any(|title| label.eq_ignore_ascii_case(title));
+    let history = if let Some((subject, _)) = named {
+        if subject != name {
+            return Err(ambiguous("conflicting sequence labels").at(at));
+        }
+        prior
+    } else if direct {
+        prior
+    } else if prefix[lead.len()..].contains('\n') && lead.ends_with('.') {
+        lead
+    } else {
+        return Err(ambiguous("expected an unconditional sequence rule").at(at));
+    };
+    // A branch or a recurrence is not the complete formula. Do not
+    // silently override an earlier indexed assignment, even in a display.
+    if domain_intro::uses_conditional_language(history, |w| w == "n")
+        || history
+            .lines()
+            .any(|row| row.contains("n is ") || row.contains("n must be "))
+        || history.contains('_') && history.contains('=')
+        || history.match_indices('n').any(|(i, _)| {
+            !history[..i].ends_with(char::is_alphabetic) && {
+                let suffix = history[i + 1..].trim_start();
+                suffix.starts_with('=')
+                    || suffix.starts_with("is ")
+                    || suffix.starts_with("equals ")
+            }
+        })
+        || history.split(|c: char| !c.is_alphabetic()).any(|word| {
+            [
+                "odd",
+                "even",
+                "piecewise",
+                "except",
+                "initial",
+                "alternative",
+                "example",
+                "only",
+            ]
+            .iter()
+            .any(|w| word.eq_ignore_ascii_case(w))
+        })
+    {
+        return Err(ambiguous("restricted or competing sequence rule").at(at));
+    }
+    super::binding::check_structured_history(history, domain, at)
+}
+
 pub(crate) fn check_indexed_power(input: &str, answer: &str, domain: &Domain) -> Result<(), Fault> {
     let lead = record_prefix(input, answer)?.trim_end();
     if lead.is_empty() {

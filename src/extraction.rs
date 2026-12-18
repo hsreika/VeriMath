@@ -1,5 +1,7 @@
 mod exponential;
-pub(crate) use exponential::{check_exponential, check_indexed_power};
+pub(crate) use exponential::{
+    check_exponential, check_indexed_power, check_sequence, sequence_heading,
+};
 mod affine;
 pub(crate) use affine::check_affine_expression;
 mod polynomial;
@@ -14,7 +16,7 @@ mod marked_quantity;
 mod operand;
 mod option_review;
 mod shape;
-pub(crate) use listed_set::check_listed_set;
+pub(crate) use listed_set::{check_integer_list, check_listed_set};
 pub(crate) use marked_quantity::{check_measurement, check_percentage};
 pub(crate) use shape::{
     check_ratio_heading, check_shape, parameter_heading, standalone_constraint,
@@ -106,6 +108,11 @@ pub(crate) fn written_fields(
     mode: Extraction,
     domain: &Domain,
 ) -> Option<crate::assignments::Fields> {
+    if mode == Extraction::Completion
+        && let Some((_, record)) = assignment_display(input)
+    {
+        return crate::assignments::Fields::written(record);
+    }
     let line = input.trim_end().rsplit('\n').next()?;
     if !line.contains('=') {
         return None;
@@ -118,6 +125,16 @@ pub(crate) fn written_fields(
             .unwrap_or(line)
     };
     crate::assignments::Fields::written(text)
+}
+
+fn assignment_display(text: &str) -> Option<(&str, &str)> {
+    let (prefix, body) = text.trim_end().strip_suffix(r"\]")?.rsplit_once(r"\[")?;
+    let record = body.trim();
+    (record.starts_with(r"\boxed{")
+        && record.contains('=')
+        && record.matches(r"\boxed{").nth(1).is_some()
+        && !record.contains(['\r', '\n']))
+    .then_some((prefix, record))
 }
 
 fn without_connector(line: &str) -> &str {
@@ -259,7 +276,22 @@ fn possible_math_declaration(text: &str) -> bool {
 }
 
 fn already_answered(context: &str, domain: &Domain, selected: Option<&str>) -> bool {
-    if matches!(domain, Domain::Math(..)) && !possible_math_declaration(context) {
+    let possible = match domain {
+        Domain::Math(..) => possible_math_declaration(context),
+        Domain::Choices(_) => {
+            // Every choice record, statement and personal selection requires
+            // one of these words. "incorrect" contains "correct". A hit
+            // still requires the full grammar below.
+            let lower = context.to_ascii_lowercase();
+            [
+                "answer", "final:", "correct", "false", "choose", "select", "pick",
+            ]
+            .iter()
+            .any(|needle| lower.contains(needle))
+        }
+        _ => true,
+    };
+    if !possible {
         debug_assert!(!scan_declarations(context, domain, selected));
         return false;
     }
@@ -400,11 +432,14 @@ fn qualified_intro(context: &str, domain: &Domain) -> bool {
     if lead.ends_with('?') {
         return true;
     }
-    let sentence = lead
-        .trim_end_matches(['.', ';'])
-        .rsplit(['.', '!', '?', ';'])
-        .next()
-        .unwrap_or("");
+    let stem = lead.trim_end_matches(['.', ';']);
+    // All four terminators are single-byte UTF-8 characters.
+    let start = stem
+        .as_bytes()
+        .iter()
+        .rposition(|b| matches!(b, b'.' | b'!' | b'?' | b';'))
+        .map_or(0, |i| i + 1);
+    let sentence = &stem[start..];
     let mut words = sentence
         .rsplit(|c: char| !(c.is_alphanumeric() || matches!(c, '\'' | '’')))
         .filter(|word| !word.is_empty());
@@ -902,13 +937,18 @@ fn boxed_completion<'a>(
     // Check the closing brace even when earlier boxes are present.
     let (answer, tail) = unbox(input, &s[i..])?;
     let (i, answer, tail) = if s[..i].contains(r"\boxed{") {
-        let (record, first) = restated_box(s, i, domain, answer, tail).ok_or_else(|| {
-            Fault::new(
+        let Some((record, first)) = restated_box(s, i, domain, answer, tail) else {
+            if matches!(domain, Domain::Math('x', AnswerType::Auto))
+                && let Some(items) = listed_set::boxed_list(s, i, domain)
+            {
+                return Ok(items);
+            }
+            return Err(Fault::new(
                 Status::Inconclusive,
                 "multiple boxed answers in the final text",
             )
-            .at(pos(input, s) + i)
-        })?;
+            .at(pos(input, s) + i));
+        };
         let (value, end) = unbox(input, &record[first..])?;
         (first, value, end)
     } else {
@@ -1039,7 +1079,8 @@ fn boxed_completion<'a>(
         && declaration(line, domain).is_some_and(|value| choices::payload(value).is_empty());
     let inline = inline_choice(context, line, domain)
         .and_then(|(value, history)| value.is_empty().then_some(history));
-    let result_selection = !choice_heading
+    let result_selection = matches!(domain, Domain::Choices(_))
+        && !choice_heading
         && inline.is_none()
         && (choices::result_then_selection(prior, line, domain)
             || choices::boxed_statement(prior, line, answer, domain)
@@ -1113,7 +1154,7 @@ fn boxed_completion<'a>(
 
 // A truncated fenced example can end in what looks like a real answer.
 fn check_code_fences(input: &str, s: &str) -> Result<(), Fault> {
-    if !s.contains("```") && !s.contains("~~~") {
+    if !s.contains('`') && !s.contains('~') {
         return Ok(());
     }
     let mut open = None;
@@ -1293,6 +1334,33 @@ pub(crate) fn extract<'a>(
         return Ok(value);
     }
     check_code_fences(input, s)?;
+    if let Domain::Assignments(fields) = domain
+        && let Some((prefix, record)) = assignment_display(s)
+        && fields.starts_boxed_field(record)
+    {
+        let heading = prefix.trim_end();
+        let (prior, line) = heading.rsplit_once('\n').unwrap_or(("", heading));
+        let label = without_connector(line.trim())
+            .trim_end_matches(':')
+            .trim_end();
+        let at = pos(input, record);
+        if !heading.is_empty()
+            && declaration(line, domain) != Some("")
+            && field_heading(line) != Some("")
+            && ![
+                "the solution is",
+                "the solution to the system is",
+                "the solution of the system is",
+            ]
+            .iter()
+            .any(|s| label.eq_ignore_ascii_case(s))
+        {
+            return Err(ambiguous("expected a complete assignment display").at(at));
+        }
+        binding::check_structured_history(prior, domain, at)?;
+        check_field_history(prior, domain, at)?;
+        return Ok(record);
+    }
     if let Domain::Assignments(fields) = domain
         && last.contains(r"\boxed{")
     {

@@ -196,7 +196,7 @@ enum Value {
     LinearFactorization(Poly, Option<usize>),
     PowerBase(Poly),
     // (base, scale, offset) for scale * base^n + offset.
-    IndexedPower(Box<(algebra::Q, algebra::Q, algebra::Q)>),
+    IndexedPower(Option<char>, Box<(algebra::Q, algebra::Q, algebra::Q)>),
     Exponential(Box<rational_function::RationalFunction>),
     Percentage(tolerance::Magnitude),
     Measurement(Unit, tolerance::Magnitude),
@@ -226,6 +226,7 @@ enum Value {
     // Unscaled colon-separated terms. Only a completion explicitly naming
     // a ratio can confirm them. A bare key alone could be a clock reading.
     WrittenParts(Vec<algebra::Q>),
+    OrderedIntegers(Vec<algebra::Q>),
     Tuple(Vec<constant::Constant>),
     NamedPoint(char, Vec<constant::Constant>),
     Matrix(parser::matrix::Matrix),
@@ -681,10 +682,10 @@ fn compare(a: &Value, b: &Value, domain: &Domain, budget: &mut Budget) -> Verdic
                 )
             }
         }
-        (Value::IndexedPower(p), Value::IndexedPower(q)) if p == q => {
+        (Value::IndexedPower(a, p), Value::IndexedPower(b, q)) if a == b && p == q => {
             Verdict::new(Status::Equivalent, "identical exponential expressions in n")
         }
-        (Value::IndexedPower(_), _) | (_, Value::IndexedPower(_)) => Verdict::new(
+        (Value::IndexedPower(..), _) | (_, Value::IndexedPower(..)) => Verdict::new(
             Status::Inconclusive,
             "no identical exponential expression in n",
         ),
@@ -716,6 +717,9 @@ fn compare(a: &Value, b: &Value, domain: &Domain, budget: &mut Budget) -> Verdic
                         parser::definition::Output::Function(_) => {
                             "identical polynomial rules for the same function"
                         }
+                        parser::definition::Output::Sequence(_) => {
+                            "identical polynomial rules for the same sequence"
+                        }
                     },
                 )
             } else if p.0.get(1..).unwrap_or_default() == q.0.get(1..).unwrap_or_default() {
@@ -730,6 +734,9 @@ fn compare(a: &Value, b: &Value, domain: &Domain, budget: &mut Budget) -> Verdic
                         }
                         parser::definition::Output::Function(_) => {
                             "function values differ by a nonzero constant at every input"
+                        }
+                        parser::definition::Output::Sequence(_) => {
+                            "sequence terms differ by a nonzero constant at every index"
                         }
                     },
                 )
@@ -897,6 +904,10 @@ fn compare(a: &Value, b: &Value, domain: &Domain, budget: &mut Budget) -> Verdic
                 Verdict::new(Status::NotEquivalent, "ratio lengths or proportions differ")
             }
         }
+        (Value::OrderedIntegers(_), _) | (_, Value::OrderedIntegers(_)) => Verdict::new(
+            Status::Inconclusive,
+            "expected a complete boxed integer list in the same order",
+        ),
         (Value::WrittenParts(_), _) | (_, Value::WrittenParts(_)) => Verdict::new(
             Status::Inconclusive,
             "colon-separated terms require a ratio heading or a declared ratio type",
@@ -1398,8 +1409,10 @@ impl Prepared {
         let cost = |value: &Value| match value {
             Value::Constant(r) => r.0.len(),
             Value::Choice(_) | Value::Binary(..) | Value::Rational(_) => 1,
-            Value::IndexedPower(_) => 3,
-            Value::Ratio(parts) | Value::WrittenParts(parts) => parts.len(),
+            Value::IndexedPower(..) => 3,
+            Value::Ratio(parts) | Value::WrittenParts(parts) | Value::OrderedIntegers(parts) => {
+                parts.len()
+            }
             Value::Quantity { magnitude, .. }
             | Value::Percentage(magnitude)
             | Value::Measurement(_, magnitude) => magnitude.size(),
@@ -1482,6 +1495,16 @@ impl Prepared {
         label: Option<char>,
         budget: &mut Budget<'_>,
     ) -> Result<Verdict, Fault> {
+        if let (Value::OrderedIntegers(expected), Value::OrderedIntegers(actual)) =
+            (self.reference.as_ref(), value)
+            && expected == actual
+        {
+            budget.charge(actual.len() as u64)?;
+            return Ok(Verdict::new(
+                Status::Equivalent,
+                "every boxed integer agrees in order",
+            ));
+        }
         if let (Value::WrittenParts(expected), Value::WrittenParts(actual)) =
             (self.reference.as_ref(), value)
         {

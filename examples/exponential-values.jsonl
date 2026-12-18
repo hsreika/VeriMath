@@ -1,5 +1,10 @@
 {"id":"exp-one","expected":"exp(1)","actual":"\\exp(1)","expected_decision":"equivalent"}
 {"id":"indexed-shift","expected":"2^{n-1}","actual":"2^n/2","expected_decision":"equivalent"}
+{"id":"indexed-term-scale","expected":"a_n=6*3^{n-1}","actual":"a_{n}=2\\cdot 3^n","expected_decision":"equivalent"}
+{"id":"indexed-output","expected":"a_n=2^n","actual":"S_n=2^n","expected_decision":"review"}
+{"id":"indexed-polynomial","expected":"S_n=n(n+1)/2","actual":"The formula for \\(S_n\\) is \\boxed{(n^2+n)/2}.","extraction":"completion","expected_decision":"equivalent"}
+{"id":"indexed-constant-shift","expected":"a_n=n^2","actual":"a_{n}=n^2+1","expected_decision":"not_equivalent"}
+{"id":"indexed-recurrence","expected":"a_n=n","actual":"a_n=a_{n-1}+1","expected_decision":"review"}
 {"id":"indexed-scope","expected":"2^{n-1}","actual":"2^n-1","expected_decision":"review"}
 {"id":"indexed-count","expected":"3^n*3+1","actual":"The number of arrangements is \\boxed{3^(n+1)+1}.","extraction":"completion","expected_decision":"equivalent"}
 {"id":"indexed-local","expected":"3^n","actual":"n=4.\nFinal answer: \\boxed{3^n}.","extraction":"completion","expected_decision":"review"}
