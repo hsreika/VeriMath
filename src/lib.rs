@@ -195,6 +195,8 @@ enum Value {
     NamedPolynomial(char, Poly),
     LinearFactorization(Poly, Option<usize>),
     PowerBase(Poly),
+    // (base, scale, offset) for scale * base^n + offset.
+    IndexedPower(Box<(algebra::Q, algebra::Q, algebra::Q)>),
     Exponential(Box<rational_function::RationalFunction>),
     Percentage(tolerance::Magnitude),
     Measurement(Unit, tolerance::Magnitude),
@@ -679,6 +681,13 @@ fn compare(a: &Value, b: &Value, domain: &Domain, budget: &mut Budget) -> Verdic
                 )
             }
         }
+        (Value::IndexedPower(p), Value::IndexedPower(q)) if p == q => {
+            Verdict::new(Status::Equivalent, "identical exponential expressions in n")
+        }
+        (Value::IndexedPower(_), _) | (_, Value::IndexedPower(_)) => Verdict::new(
+            Status::Inconclusive,
+            "no identical exponential expression in n",
+        ),
         (Value::NamedPolynomial(a, p), Value::NamedPolynomial(b, q)) if a == b && p == q => {
             Verdict::new(
                 Status::Equivalent,
@@ -1389,6 +1398,7 @@ impl Prepared {
         let cost = |value: &Value| match value {
             Value::Constant(r) => r.0.len(),
             Value::Choice(_) | Value::Binary(..) | Value::Rational(_) => 1,
+            Value::IndexedPower(_) => 3,
             Value::Ratio(parts) | Value::WrittenParts(parts) => parts.len(),
             Value::Quantity { magnitude, .. }
             | Value::Percentage(magnitude)

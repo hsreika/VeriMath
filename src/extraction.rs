@@ -1,5 +1,5 @@
 mod exponential;
-pub(crate) use exponential::check_exponential;
+pub(crate) use exponential::{check_exponential, check_indexed_power};
 mod affine;
 pub(crate) use affine::check_affine_expression;
 mod polynomial;

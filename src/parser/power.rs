@@ -1,7 +1,8 @@
 use super::{Kind, Parser, Token, lex_expression};
-use crate::algebra::Poly;
-use crate::term::Term;
+use crate::algebra::{Poly, Q, decimal};
+use crate::term::{Arithmetic, Term};
 use crate::{AnswerType, Budget, Domain, Fault, Value};
+use num_traits::{One, Zero};
 
 #[derive(Clone, Copy, PartialEq)]
 pub(super) enum Notation {
@@ -36,6 +37,109 @@ pub(super) fn notation(text: &str, at: usize) -> Option<Notation> {
         text.contains(['^', '*', '×', '(']) && crate::units::Unit::parse(&rest[..1]).is_none()
     };
     algebra.then_some(Notation::Named(name))
+}
+
+pub(super) fn indexed(text: &str) -> bool {
+    let Some((base, exponent)) = text.split_once('^') else {
+        return false;
+    };
+    let exponent = exponent.trim_start();
+    !text.contains(['\r', '\n'])
+        && base.trim().bytes().all(|b| b.is_ascii_digit())
+        && exponent
+            .strip_prefix(['{', '('])
+            .unwrap_or(exponent)
+            .trim_start()
+            .starts_with('n')
+}
+
+// b^(n+k) = b^k * b^n for a positive integer b. Only evaluate the
+// constant shift. An ungrouped sign belongs to the outer sum, as in 2^n-1.
+pub(super) fn indexed_power(
+    input: &str,
+    text: &str,
+    offset: usize,
+    budget: &mut Budget,
+) -> Result<Value, Fault> {
+    let domain = Domain::Math('n', AnswerType::Auto);
+    let tokens = super::lex(text, offset, Some('n'), AnswerType::Auto, &domain, budget)?;
+    let mut p = Parser {
+        input,
+        domain: &domain,
+        tokens,
+        cursor: 0,
+        variable_in_scope: true,
+        budget,
+    };
+    let integer = |p: &mut Parser<'_, '_, '_>| {
+        let at = p.offset();
+        let Kind::Number(s) = p.peek() else {
+            return Err(Fault::unsupported("expected an integer literal").at(at));
+        };
+        if !s.bytes().all(|b| b.is_ascii_digit()) {
+            return Err(Fault::unsupported("expected an integer literal").at(at));
+        }
+        p.cursor += 1;
+        decimal(s, p.budget).map_err(|e| e.at(at))
+    };
+    let base = integer(&mut p)?;
+    if base <= Q::one() {
+        return Err(Fault::unsupported("expected an integer base greater than one").at(offset));
+    }
+    p.require(Kind::Pow, "expected a power")?;
+    let close = if p.take(Kind::LBrace) {
+        Some(Kind::RBrace)
+    } else if p.take(Kind::LParen) {
+        Some(Kind::RParen)
+    } else {
+        None
+    };
+    if close.is_some() && p.budget.limits.depth < 1 {
+        return Err(Fault::limit("syntax depth exceeded").at(p.offset()));
+    }
+    p.require(Kind::Variable('n'), "expected the index n")?;
+    let mut scale = Term::Polynomial(Poly::constant(Q::one()));
+    if let Some(close) = close {
+        if matches!(p.peek(), Kind::Plus | Kind::Minus) {
+            let negative = p.negative_sign();
+            let at = p.offset();
+            let shift = p.unsigned_exponent()?;
+            scale = Term::Polynomial(Poly::constant(base.clone()))
+                .pow(shift, negative, p.budget)
+                .map_err(|e| e.at(at))?;
+        }
+        p.require(close, "expected the end of the index")?;
+    }
+    if matches!(p.peek(), Kind::Mul | Kind::Div) {
+        let at = p.offset();
+        let op = if p.take(Kind::Mul) {
+            Arithmetic::Multiply
+        } else {
+            p.cursor += 1;
+            Arithmetic::Divide
+        };
+        let factor = integer(&mut p)?;
+        if factor.is_zero() {
+            return Err(Fault::unsupported("expected a nonzero scale").at(at));
+        }
+        scale = scale
+            .calculate(op, Term::Polynomial(Poly::constant(factor)), p.budget)
+            .map_err(|e| e.at(at))?;
+    }
+    let addend = if matches!(p.peek(), Kind::Plus | Kind::Minus) {
+        let negative = p.negative_sign();
+        let value = integer(&mut p)?;
+        if negative { -value } else { value }
+    } else {
+        Q::zero()
+    };
+    p.end()?;
+    p.budget.charge(0)?;
+    Ok(Value::IndexedPower(Box::new((
+        base,
+        scale.constant()?,
+        addend,
+    ))))
 }
 
 // Outer integer powers are checked before evaluating a subexpression. A

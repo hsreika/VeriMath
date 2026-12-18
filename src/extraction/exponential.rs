@@ -92,6 +92,56 @@ fn repeats_unbound_result(prior: &str, answer: &str) -> bool {
     })
 }
 
+pub(crate) fn check_indexed_power(input: &str, answer: &str, domain: &Domain) -> Result<(), Fault> {
+    let lead = record_prefix(input, answer)?.trim_end();
+    if lead.is_empty() {
+        return Ok(());
+    }
+    let at = pos(input, answer);
+    let (prior, line) = lead.rsplit_once('\n').unwrap_or(("", lead));
+    let title = without_connector(line.trim()).to_ascii_lowercase();
+    let count = title
+        .strip_suffix(" is")
+        .and_then(|s| {
+            s.strip_prefix("the number of ")
+                .or_else(|| s.strip_prefix("the total number of "))
+        })
+        .is_some_and(|s| {
+            !s.is_empty()
+                && s.len() <= 120
+                && s.bytes().all(|b| b.is_ascii_lowercase() || b == b' ')
+                && !s.split_ascii_whitespace().any(|w| {
+                    super::disclaims_answer(w)
+                        || super::option_review::qualified(w)
+                        || super::binding::uncertain_result(w)
+                        || matches!(
+                            w,
+                            "is" | "are" | "only" | "part" | "under" | "for" | "provided"
+                        )
+                })
+        });
+    if !(count
+        || declaration(line, domain) == Some("")
+        || super::affine::affine_record(line) == Some(""))
+    {
+        return Err(ambiguous("expected an explicit unconditional expression in n").at(at));
+    }
+    // Do not promote a local assignment of n or a case of a sequence to an identity.
+    if prior.match_indices('n').any(|(i, _)| {
+        let suffix = prior[i + 1..].trim_start();
+        !prior[..i].ends_with(char::is_alphabetic)
+            && (suffix.starts_with('=')
+                || suffix.starts_with("is ")
+                || suffix.starts_with("equals "))
+    }) || prior
+        .lines()
+        .any(|row| super::affine::affine_record(row).is_some())
+    {
+        return Err(ambiguous("competing result or restricted index").at(at));
+    }
+    super::binding::check_result_history(prior, domain, at)
+}
+
 pub(crate) fn check_exponential(input: &str, answer: &str, domain: &Domain) -> Result<(), Fault> {
     let prefix = record_prefix(input, answer)?.trim_end();
     if prefix.is_empty() {

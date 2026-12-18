@@ -1997,6 +1997,12 @@ pub(crate) fn parse(
                 && let Some(notation) = power::notation(s, at)
                 && (notation == power::Notation::Exp || variable == Some('x')) =>
         {
+            if notation == power::Notation::Named('n') && power::indexed(s) {
+                if mode != Extraction::Strict {
+                    crate::extraction::check_indexed_power(input, s, domain)?;
+                }
+                return power::indexed_power(input, s, offset, budget);
+            }
             let value = power::parse(input, s, offset, notation, budget)?;
             let subject = match (mode, notation) {
                 (Extraction::Strict, _) | (_, power::Notation::Exp) => None,

@@ -15,6 +15,10 @@ from verimath.trl import make_reward
     r"The possible values of \(t\) are \(1\) or \(4\). The answer is",
     r"The condition is sufficient but not necessary. The correct answer is",
     "Both methods confirm that the answer is",
+    "**Conclusion**: The correct answer is",
+    "**Conclusion:** The correct choice is",
+    "After checking all options, the correct answer is",
+    "The solution is unique, leading to the conclusion that the correct answer is",
     r"Since \(x=2\) satisfies the equation, the correct answer is",
 ])
 def test_explicit_selection_after_a_prose_conclusion(intro):
@@ -35,6 +39,9 @@ def test_explicit_selection_after_a_prose_conclusion(intro):
 
 @pytest.mark.parametrize("lead", [
     "The value of a is", "Both results agree. Perhaps the answer is",
+    "**Conclusion:** The incorrect answer is",
+    "After checking some options, the correct answer is",
+    "If the result is unique, leading to the conclusion that the correct answer is",
     "If both results agree, the answer is", "The quoted result follows. The answer is",
     "We selected B. The correct answer is", "Their results disagree. The answer is not",
     r"The terms are \(1+\). The answer is", "The following is wrong. The answer is",

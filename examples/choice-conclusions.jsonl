@@ -7,6 +7,9 @@
 {"id":"negative","choices":"ABCD","extraction":"completion","expected":"A","actual":"The slope is -2, so the correct option is \\boxed{D}.","expected_decision":"not_equivalent"}
 {"id":"math-form","choices":"ABCD","extraction":"completion","expected":"D","actual":"Therefore, the range of \\(x\\) is \\([3,4)\\), corresponding to choice \\boxed{\\text{D}}.","expected_decision":"equivalent"}
 {"id":"numeric-subject-only","choices":"ABCD","extraction":"completion","expected":"A","actual":"Thus, the value of \\(x\\) is \\(\\boxed{A}\\).","expected_decision":"review"}
+{"id":"conclusion-heading","choices":"ABCD","extraction":"completion","expected":"B","actual":"**Conclusion:** The correct answer is \\boxed{B}.","expected_decision":"equivalent"}
+{"id":"checked-options","choices":"ABCD","extraction":"completion","expected":"B","actual":"After checking all options, the correct choice is \\boxed{C}.","expected_decision":"not_equivalent"}
+{"id":"conflicting-conclusion","choices":"ABCD","extraction":"completion","expected":"B","actual":"I choose C.\n**Conclusion**: The correct answer is \\boxed{B}.","expected_decision":"review"}
 {"id":"wrong-label","choices":"ABCD","extraction":"completion","expected":"B","actual":"Thus, the value of \\(x\\) is \\(3/2\\), which corresponds to option \\(\\boxed{Z}\\).","expected_decision":"review"}
 {"id":"counterfactual","choices":"ABCD","extraction":"completion","expected":"B","actual":"Suppose this were the answer:\nThus, the value of \\(x\\) is \\(3/2\\), which corresponds to option \\(\\boxed{B}\\).","expected_decision":"review"}
 {"id":"qualified-result","choices":"ABCD","extraction":"completion","expected":"B","actual":"If the value of \\(x\\) is \\(3/2\\), which corresponds to option \\(\\boxed{B}\\).","expected_decision":"review"}

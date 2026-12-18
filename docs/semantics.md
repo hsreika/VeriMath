@@ -87,6 +87,8 @@ With declared choices, a single boxed option can follow a completed mathematical
 
 **Explicit choice conclusions.** With `choices="ABCD"` and completion mode, `Both methods agree. Therefore, the correct answer is \(\boxed{C}\).` selects C. The verifier compares that selection with the key. It does not check whether the reasoning implies C or the key solves the original problem. This rule requires a separate explicit answer clause. Earlier option labels, competing selections and recognized conditional or hypothetical introductions block it. A sentence such as `The value of x is \(\boxed{C}\).` alone does not establish a choice.
 
+The 0.4 development branch also recognizes explicit selections such as `**Conclusion:** The correct answer is \boxed{B}.` and `After checking all options, the correct answer is \boxed{C}.` The heading alone cannot settle conflicting choices. For a numerical key and a submission written as a letter, see [exact option mapping in the OpenR1 importer](openr1.md#match-a-numeric-key-to-an-option).
+
 The guard against a competing choice is conservative. An uppercase letter in the preceding line may be a point name, a coefficient or the article “A”. In those cases the verifier can request review even if the final choice is clear to a reader. For structured results, pass the selected label directly with the declared choice alphabet.
 
 A final answer may put one sentence period between the closing box brace and its matching math delimiter. Completion mode accepts this spelling when the math span is the entire visible submission or has an explicit, unconditional answer heading. An extra digit, another sentence stop or a conflicting declaration sends the answer to review. [Source checks and rounding counterexamples](https://github.com/hsreika/VeriMath/blob/43603f8f095f6f89624083c78cb4a98267036953/benchmarks/display-period.md)
@@ -110,6 +112,10 @@ Select `extraction="gsm8k"` for GSM8K records. The final nonempty line of a subm
 Working before the marker may contain intermediate numbers. An earlier marker line of either spelling makes the record ambiguous. A missing marker or an unfinished code fence abstains. An optional closed leading reasoning block is skipped on submissions. A fraction, unit suffix, expression or trailing explanation in the numeric field fails parsing. Input size and numeric limits apply to the complete original record and parsed numeral respectively. Source offsets refer to the original UTF-8 bytes, including group separators. [GSM8K evaluation](https://github.com/hsreika/VeriMath/blob/43603f8f095f6f89624083c78cb4a98267036953/benchmarks/gsm8k.md)
 
 ## Exact exponential values
+
+On the 0.4 development branch, automatic grading with the default variable recognizes powers of an integer base greater than one with index `n`. A grouped index can include an integer shift. One explicit multiplication or division by a positive integer and one signed integer offset may follow the power. For example, `2^{n-1}+3` agrees with `2^n/2+3`. The shift is evaluated exactly within the parser and arithmetic limits.
+
+Only matching bases, rational scale factors and offsets establish equality. In `2^n-1` the subtraction is outside the power, so a comparison with `2^{n-1}` goes to review. A mismatch alone cannot rule out equality for a particular index. In completion mode use a standalone expression or a clear unconditional answer heading. A local assignment such as `n=4` or a competing result can leave the submission undecided.
 
 Automatic grading accepts integer arguments to `exp` and `\exp`, and the Unicode exponential constant `ⅇ`. For example, `exp(-2)` agrees with `1/ⅇ^2`. Rational expressions in this constant have exact values. Division by an identically zero expression stays in review. The standard degree, coefficient, token and work limits apply.
 

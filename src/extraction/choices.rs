@@ -245,6 +245,16 @@ pub(super) fn conclusion(prior: &str, line: &str, answer: &str, domain: &crate::
         return false;
     }
     let lower = line.trim().to_ascii_lowercase();
+    // A framed answer explicitly selects a label. If earlier lines discuss
+    // the options, require the complete option review in option_review::confirms.
+    if (lower.starts_with("after ") || lower.starts_with("**conclusion"))
+        && super::option_review::selection(&lower) == Some((true, ""))
+    {
+        return unambiguous_history(prior, *labels)
+            && !qualified_history(prior, domain)
+            && clear_introduction(prior, *labels)
+            && super::may_introduce_answer(prior, domain);
+    }
     let Some(claim) = conclusion_claim(&lower) else {
         return false;
     };
@@ -357,6 +367,8 @@ fn conclusion_claim(lower: &str) -> Option<&str> {
                 | "corresponding to choice"
                 | "leading to the answer"
                 | "leading to the correct answer"
+                | "leading to the conclusion that the correct answer is"
+                | "leading to the conclusion that the answer is"
                 | "confirming the answer is"
                 | "confirming the correct answer is"
                 | "making the correct answer"
