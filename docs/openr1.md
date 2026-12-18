@@ -11,6 +11,21 @@ python -m verimath explain --line 22 answers.jsonl
 
 With the pinned first shard, line 22 asks for the imaginary part of a complex number. Its key is `\text{D}`, the question declares the available letters, and the model ends its response with a boxed D. The last command prints `[equivalent] same option label`. On another shard, use an example line from your own review report. For an unrestricted import omit `--limit`. [First shard](https://huggingface.co/datasets/open-r1/OpenR1-Math-220k/resolve/e4e141ec9dea9f8326f4d347be56105859b2bd68/all/train-00000-of-00020.parquet) · [Batch output and exit codes](cli.md#review-a-batch)
 
+## Author-supplied rubrics (development)
+
+For an enriched Parquet file, map grading settings to separate, trusted columns. For example, an author can set `shape` to `tuple` or `interval`, or set `symbols` to `x,y` for a polynomial equation. Leave unused fields null.
+
+~~~python
+from verimath.openr1 import records
+
+rows = records("authored.parquet", generation=None,
+               rubric_columns={"answer_type": "shape", "variables": "symbols"})
+~~~
+
+This option disables choice inference. It accepts `variable`, `variables`, `answer_type`, `assignments`, `choices`, `unit`, `require_unit` and `abs_tol`. Use text for settings except the Boolean unit requirement. Every row needs a valid rubric. Missing or conflicting metadata raises an error. The adapter keeps completion extraction and exports the settings, `rubric_source="author"`, `source_row` and `generation`. Preserve the source revision and column mapping with your evaluation. Only a dataset curator can establish whether a column really comes from the author.
+
+Keep this evaluation separate from the pinned OpenR1 replay. The importer reads no extra columns by default. The existing [Datasets adapter](huggingface-datasets.md) supports the same mathematical settings.
+
 ## Select a generation
 
 ~~~python

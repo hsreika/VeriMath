@@ -14,6 +14,50 @@ def question(key, options, answers, kind="MCQ"):
     return dict(uuid="repeated-id", problem=options, answer=key, generations=answers, question_type=kind)
 
 
+def test_explicit_author_rubrics_are_separate_from_prompt_inference(tmp_path):
+    path = tmp_path / "authored.parquet"
+    prompt = "Pick one.\nA: first\nB: second\nC: third\nD: fourth"
+    fields = {"answer_type": "kind", "variables": "names", "choices": "labels", "assignments": "fields",
+              "unit": "measure", "require_unit": "required", "abs_tol": "tolerance", "variable": "symbol"}
+    cases = [
+        ("(0,1)", ["(0,1)", "(1,0)"], {"kind": "tuple"}),
+        ("(0,1)", ["0<x<1", "[0,1]"], {"kind": "interval"}),
+        ("x+y=2", ["2y=4-2x", "x=y"], {"names": "x,y"}),
+        ("A", ["A", "D"], {"labels": "ABCD"}),
+        ("x=2,y=3", ["y=3,x=2", "x=2"], {"fields": "x,y"}),
+        ("2", ["201 cm", "2"], {"measure": "m", "required": True, "tolerance": "0.02"}),
+        ("t+t", ["2t", "2x"], {"symbol": "t"}),
+    ]
+    rows = [{**question(k, prompt, responses), **dict.fromkeys(fields.values()), **rubric}
+            for k, responses, rubric in cases]
+    pq.write_table(pa.Table.from_pylist(rows), path)
+    data = list(records(path, generation=None, rubric_columns=fields))
+    assert all(row["rubric_source"] == "author" and row["source_row"] == i//2 for i, row in enumerate(data))
+    assert "rubric_source" not in next(records(path))
+    assert "answer_type" not in next(records(path))
+    command = [sys.executable, "-Im", "verimath", "batch", "--review"]
+    result = subprocess.check_output(command, input=b"".join(json.dumps(r).encode()+b"\n" for r in data))
+    statuses = [json.loads(line)["result"]["status"] for line in result.splitlines()]
+    assert statuses == ["equivalent", "not_equivalent"] * 4 + [
+        "equivalent", "inconclusive", "equivalent", "inconclusive", "equivalent", "unsupported_expression",
+    ]
+
+
+def test_author_rubric_errors_do_not_fall_back_to_inference(tmp_path):
+    path = tmp_path / "bad.parquet"
+    row = question("A", "Choose.\nA: one\nB: two\nC: three\nD: four", ["A"])
+    pq.write_table(pa.Table.from_pylist([{**row, "kind": None, "bad": 2, "correctness_math_verify": "A",
+                                         "labels": "ABCD", "units": "m", "extra": "x"*257}]), path)
+    assert next(records(path))["choices"] == "ABCD"
+    for mapping in [{}, {"choices": "answer"}, {"variable": "generations"}, {"choices": "correctness_math_verify"},
+                    {"answer_type": "kind"}, {"unit": "units", "choices": "labels"}, {"variable": "extra"},
+                    {"completion": "kind"}, {"variable": "missing"}, {"work": "bad"}]:
+        with pytest.raises(ValueError):
+            list(records(path, rubric_columns=mapping))
+    with pytest.raises(TypeError, match="dataset index 0"):
+        list(records(path, rubric_columns={"choices": "bad"}))
+
+
 def test_parquet_to_batch_and_review(tmp_path):
     options = "A triangle has these angles.\n(A) 30°\n(C) 50°\n(B) 40°\n(D) 60°"
     rows = [question(r"\text{B}", options, ["ignored", "Final answer: (B)"]),

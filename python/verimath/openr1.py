@@ -1,6 +1,7 @@
 """Convert a local OpenR1-Math-220k Parquet shard to VeriMath batch records."""
 import argparse
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
+from functools import lru_cache
 from itertools import islice
 import json
 import os
@@ -9,6 +10,9 @@ import re
 import sys
 from tempfile import NamedTemporaryFile
 from typing import BinaryIO
+
+from verimath import Verifier
+from verimath._rubrics import rule_columns, validate_values
 
 _COLUMNS = ("uuid", "problem", "answer", "question_type", "generations")
 # Read the whole key. A label in an explanation or a multi-select key is ambiguous.
@@ -49,11 +53,14 @@ def _choices(problem: str, key: str) -> str | None:
 
 
 def records(path: str | Path, *, generation: int | None = 0,
-            limit: int | None = None) -> Iterator[dict[str, str | int | bool | None]]:
+            limit: int | None = None,
+            rubric_columns: Mapping[str, str] | None = None) -> Iterator[dict[str, str | int | bool | None]]:
     """Yield a selected generation or, with generation=None, every response in source order.
 
     limit counts source questions. In all-generations mode each record carries
     its zero-based source_row and generation, including when UUIDs repeat.
+    A nonempty rubric_columns mapping selects trusted author metadata instead
+    of inferring choice labels. Every row must supply a mathematical rubric.
     """
     if (generation is not None and generation < 0) or (limit is not None and limit < 0):
         raise ValueError("generation and limit must be nonnegative")
@@ -67,7 +74,26 @@ def records(path: str | Path, *, generation: int | None = 0,
         missing = sorted(set(_COLUMNS).difference(shard.schema_arrow.names))
         if missing:
             raise ValueError("OpenR1 shard is missing columns: " + ", ".join(missing))
-        batches = shard.iter_batches(columns=list(_COLUMNS), batch_size=32)
+        fields = rule_columns(rubric_columns, shard.schema_arrow.names)
+        if rubric_columns is not None and not fields:
+            raise ValueError("rubric_columns cannot be empty")
+        columns = list(_COLUMNS)
+        for name, column in fields:
+            if name in ("completion", "extraction") or column in _COLUMNS or column.startswith("correctness_"):
+                raise ValueError(f"expected a separate author rubric column for {name!r}")
+            if shard.schema_arrow.names.count(column) != 1 or column in columns:
+                raise ValueError(f"ambiguous rubric column {column!r}")
+            columns.append(column)
+
+        @lru_cache(maxsize=8)
+        def trusted(values):
+            options = {name: value for (name, _), value in zip(fields, values, strict=True) if value is not None}
+            if not options.keys() - {"require_unit"}:
+                raise ValueError("missing author rubric")
+            Verifier(**options, workers=1, completion=True)
+            return options
+
+        batches = shard.iter_batches(columns=columns, batch_size=32)
         source = (row for batch in batches for row in batch.to_pylist())
         for index, row in enumerate(islice(source, limit)):
             if row["uuid"] is not None and not isinstance(row["uuid"], str):
@@ -80,7 +106,18 @@ def records(path: str | Path, *, generation: int | None = 0,
                 raise ValueError(f"source row {index}: generations must be a list")
             if generation is not None and generation >= len(generations):
                 raise ValueError(f"source row {index}: missing string at generations[{generation}]")
-            alphabet = _choices(row["problem"], row["answer"]) if row["question_type"] == "MCQ" else None
+            rubric = {}
+            if fields:
+                values = tuple(row[column] for _, column in fields)
+                validate_values(fields, values, index)
+                try:
+                    rubric = trusted(values)
+                except (TypeError, ValueError) as error:
+                    raise ValueError(f"source row {index}: {error}") from error
+            elif row["question_type"] == "MCQ":
+                alphabet = _choices(row["problem"], row["answer"])
+                if alphabet is not None:
+                    rubric = {"choices": alphabet}
             for position in (range(len(generations)) if generation is None else (generation,)):
                 actual = generations[position]
                 if not isinstance(actual, str):
@@ -89,10 +126,11 @@ def records(path: str | Path, *, generation: int | None = 0,
                     "id": row["uuid"], "expected": row["answer"], "actual": actual,
                     "generation": position, "completion": True,
                 }
-                if generation is None:
+                if generation is None or fields:
                     record["source_row"] = index
-                if alphabet is not None:
-                    record["choices"] = alphabet
+                if fields:
+                    record["rubric_source"] = "author"
+                record.update(rubric)
                 yield record
 
 
