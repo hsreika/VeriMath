@@ -1,0 +1,42 @@
+{
+  "baseline": {
+    "native_sha256": "2a7f7d43f6f6e40f3828471ed28ff712d10993f4506a60cbd023a417fa5f1e18",
+    "version": "0.2.0"
+  },
+  "commit": "99827cb7347da05bd5eb0bbdf090a7d83141ae23",
+  "dataset": "e4e141ec9dea9f8326f4d347be56105859b2bd68",
+  "engine_sha256": "996de83e7b220ef2981ce9a1acb85cf97ad51fa16bc78a2597ec9428f8341c22",
+  "fixture_trees": {
+    "benchmarks": "dec19a2e50543a66ffc96fa046d87780a61f1dcb",
+    "examples": "0a28cdd990f17b5d7208f1a9d0f9b3bdf7093975",
+    "python": "0c8d10c88958b013100d9b57c20d5f3a9a3cc6ec",
+    "src": "f5d65fabe4fdae8d215c2fc4f356ccc89b859247",
+    "tests": "584f34241d93ddb71fca31f6331cb4d50008de26"
+  },
+  "holdout_sha256": "c473ae89fa65f5c22e378bb3818beab47d78a63517bf4ceffffa9dd977cff022",
+  "pinned_utc": "2026-12-18T09:13:14.799262+00:00",
+  "previous": {
+    "native_sha256": "1920b0325c9250eea2f5cf0a6164f99b7673159c5031589dd7bec870581ff1fe",
+    "version": "0.2.0"
+  },
+  "protocol": "OpenR1 all/train, default grading, no new rubric inference. 228280 decisions needed for 50%. No held-out tuning.",
+  "sha256": {
+    ".tools\\v3final7-report.json": "f3841724dff538cf9e49facb78956b1ec40cb035daaddf862586ab95db236f8c",
+    ".tools\\v3final7-review.jsonl": "f29208e7efaebba64850a0d2f5ba55fa8bf403ce6a1e5e6380ff96d5b6432360",
+    ".tools\\v3final7-wheel\\verimath-0.2.0-cp310-abi3-win_amd64.whl": "2b146fc786bd3aad2386fb62a14a4b17eb43cc131451aecb0c4a19cd5c788f9a",
+    "Cargo.lock": "7aa2905e1fe3cc62f48d6fbcf2168ffb13ce6ee7065a40a39d244908b469dbd0",
+    "benchmarks/openr1_compare.py": "00464c2150293d9beeae4bc38d3aa242e5d6c4713d32e66005026ec0054357d4",
+    "benchmarks/openr1_full.py": "a25638bbee6cd57d436001ef3c491a58b047f57cc64abbc5db8d906b3facc9fe",
+    "benchmarks/release_workloads.py": "a5a80bbf688c5572148eda58d20ac9ec15561fde7a4e14d9f6680e8b2b67ee20",
+    "benchmarks\\evidence\\v0.2.0\\openr1-v020-replay.json": "60f576d61fd11faae871b55fa5ad40c3e8a8d7b5f4522a1a166f576592fcf00e",
+    "benchmarks\\openr1-v010-shards.json": "9897f55eb4edf06e3a7063c3298c8e2b6ce041864904d6cfd3c16183dfe0fe46"
+  },
+  "toolchain": {
+    "maturin": "1.16.0",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "pyarrow": "26.0.1",
+    "python": "3.12.16",
+    "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)"
+  },
+  "tree": "ae6e7394039d0abc138fdf28ac3354c06944685f"
+}
