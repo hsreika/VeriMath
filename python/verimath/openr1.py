@@ -65,7 +65,7 @@ _UNSAFE_CHOICE = re.compile(
     r"multiple (?:answers|selections|responses)|more than one (?:answer|option)|one or more|"
     r"multi[- ]?select|(?:two|three|both) (?:answers|choices|options)|"
     r"round(?:ing|ed)?|approximate(?:ly)?|closest|nearest|"
-    r"significant (?:figures|digits)|decimal places)\b", re.IGNORECASE)
+    r"significant (?:figures|digits)|decimal places)\b")
 _BOXED_LABEL = re.compile(r"\\boxed\{[ \t]*[A-Z][ \t]*\}\s*(?:\\\)|\\\]|\$\$?)?\.?\Z")
 _DISPUTED = re.compile(
     r"\b(?:unsure|uncertain|guess|maybe|perhaps|probably|likely|ambiguous|inconsistent|"
@@ -73,8 +73,7 @@ _DISPUTED = re.compile(
     r"answer|choose|chose|chosen|select(?:ed|ion)?|pick(?:ed)?|go with|doubt|"
     r"option|choice|part (?:[0-9]+|[ivx]+)|"
     r"(?:the |my )(?:final |correct )?(?:result|value|solution) is|"
-    r"(?:result|solution|final)(?=\s*:)|[a-f] is (?:correct|true|false|wrong|incorrect))\b",
-    re.IGNORECASE)
+    r"(?:result|solution|final)(?=\s*:)|[a-f] is (?:correct|true|false|wrong|incorrect))\b")
 _CONDITIONAL = re.compile(
     r"(?:if|unless|suppose|assuming|otherwise|for example|do not|never)\b", re.IGNORECASE)
 _LABEL_INTRO = re.compile(
@@ -83,7 +82,16 @@ _LABEL_INTRO = re.compile(
     r"(?:\\\(|\\\[|\$\$?)?", re.IGNORECASE)
 
 
-def _rational(text: str) -> Fraction | None:
+def _has_qualifier(pattern: re.Pattern[str], text: str) -> bool:
+    # Fold ASCII once, instead of repeating case-insensitive matches at each
+    # word boundary. Keep Unicode regex semantics for non-ASCII prompts.
+    normalized = " ".join(text.split())
+    if normalized.isascii():
+        return pattern.search(normalized.lower()) is not None
+    return re.search(pattern.pattern, normalized, re.IGNORECASE) is not None
+
+
+def _rational(text: str) -> int | Fraction | None:
     if len(text) > 128:
         return None
     text = text.strip()
@@ -91,6 +99,9 @@ def _rational(text: str) -> Fraction | None:
         text = text[1:-1].strip()
     elif text.startswith(r"\(") and text.endswith(r"\)"):
         text = text[2:-2].strip()
+    # Integers hash and compare exactly like their Fraction equivalents.
+    if text.isascii() and text.isdecimal():
+        return int(text)
     match = _RATIONAL.fullmatch(text)
     if match is None:
         return None
@@ -109,7 +120,7 @@ def _choice_value_key(problem: str, key: str) -> tuple[str, str] | None:
     if not 4 <= len(markers) <= 6:
         return None
     stem = problem[:markers[0].start()].strip()
-    if not stem.strip("$ \t\r\n") or _UNSAFE_CHOICE.search(" ".join(stem.split())):
+    if not stem.strip("$ \t\r\n"):
         return None
     values = {}
     labels = []
@@ -136,6 +147,8 @@ def _choice_value_key(problem: str, key: str) -> tuple[str, str] | None:
     alphabet = "".join(sorted(labels))
     if len(styles) != 1 or alphabet not in _ALPHABETS or target not in values:
         return None
+    if _has_qualifier(_UNSAFE_CHOICE, stem):
+        return None
     return alphabet, values[target]
 
 
@@ -149,13 +162,16 @@ def _boxed_label(actual: str) -> bool:
     if box is None or visible.count(r"\boxed{") != 1:
         return False
     # A display opener on a line of its own must not hide a qualification.
-    prefix = re.sub(r"(?m)^[ \t]*(?:\\[\[(]|\$\$?)\s*\Z", "", visible[:box.start()])
-    history, _, intro = prefix.rpartition("\n")
+    history, _, intro = visible[:box.start()].rpartition("\n")
+    if not intro.strip():
+        prior, _, opener = history.rstrip().rpartition("\n")
+        if opener.strip() in (r"\[", r"\(", "$", "$$"):
+            history = prior
     claim, stop, tail = intro.rpartition(". ")
     if stop and re.search(r"\b(?:answer|choice|option)\b", tail, re.I):
         history += "\n" + claim + "."
         intro = tail
-    if not _LABEL_INTRO.fullmatch(intro.strip()) or _DISPUTED.search(" ".join(history.split())):
+    if not _LABEL_INTRO.fullmatch(intro.strip()) or _has_qualifier(_DISPUTED, history):
         return False
     last = history.rstrip().rpartition("\n")[2].strip()
     if _CONDITIONAL.match(last):
