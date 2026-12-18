@@ -6,7 +6,7 @@ mod polynomial;
 pub(crate) use polynomial::check_polynomial_expression;
 mod approximation;
 mod cartesian;
-pub(crate) use cartesian::{check_cartesian_line, check_equation};
+pub(crate) use cartesian::{check_cartesian_line, check_equation, check_graph};
 mod choices;
 mod domain_intro;
 mod listed_set;
@@ -180,8 +180,10 @@ fn inline_choice<'a>(text: &'a str, line: &'a str, domain: &Domain) -> Option<(&
     }
     let start = pos(text, before);
     let history = &text[..start + before.len()];
-    (may_introduce_answer(history, domain) && may_introduce_answer(&text[..start], domain))
-        .then_some((value, history))
+    (may_introduce_answer(history, domain)
+        && may_introduce_answer(&text[..start], domain)
+        && choices::clear_introduction(&text[..start], *labels))
+    .then_some((value, history))
 }
 
 fn answer_title(title: &str) -> bool {
@@ -767,6 +769,74 @@ pub(crate) fn periodic_index(input: &str) -> Option<char> {
     crate::parser::periodic::boxed_binding(tail).map(|(_, index)| index)
 }
 
+// A separately displayed copy can confirm a completed answer sentence.
+// Keep the first record intact for the ordinary operand and history checks.
+// Never merge a list of boxes or infer a match from the reference.
+fn restated_box<'a>(
+    s: &'a str,
+    last: usize,
+    domain: &Domain,
+    again: &str,
+    suffix: &str,
+) -> Option<(&'a str, usize)> {
+    let first = s[..last].find(r"\boxed{")?;
+    let (value, _) = unbox(s, &s[first..last]).ok()?;
+    let scalar = match domain {
+        Domain::Math('x', AnswerType::Auto) => {
+            let digits = value.strip_prefix('-').unwrap_or(value);
+            if digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_digit()) {
+                return None;
+            }
+            true
+        }
+        Domain::Choices(labels) if matches!(value.as_bytes(), [b @ b'A'..=b'Z'] if labels & (1 << (b-b'A')) != 0) => {
+            false
+        }
+        _ => return None,
+    };
+    let (prior, heading) = s[..first].rsplit_once('\n').unwrap_or(("", &s[..first]));
+    let (heading, close) = heading
+        .trim_end()
+        .strip_suffix(r"\(")
+        .map_or((heading.trim(), ""), |head| (head.trim(), r"\)"));
+    let named = without_connector(heading).to_ascii_lowercase();
+    if !(declaration(heading, domain) == Some("")
+        || scalar
+            && matches!(
+                named.as_str(),
+                "the result is"
+                    | "the value is"
+                    | "the sum is"
+                    | "the minimum value is"
+                    | "the maximum value is"
+                    | "the total is"
+                    | "the product is"
+            ))
+        || binding::check_binding_history(prior, domain, first, false).is_err()
+        || matches!(domain, Domain::Choices(mask) if !choices::unambiguous_history(prior, *mask))
+    {
+        return None;
+    }
+    let tail = s[pos(s, value) + value.len() + 1..last].strip_prefix(close)?;
+    let end = pos(s, tail.strip_prefix('.').unwrap_or(tail));
+    if !s[end..last]
+        .trim_start_matches([' ', '\t', '\r'])
+        .starts_with('\n')
+    {
+        return None;
+    }
+    let mut echo = s[end..last].trim();
+    let display = echo.ends_with(r"\[");
+    if display {
+        echo = echo.strip_suffix(r"\[")?.trim();
+    }
+    if !echo.is_empty() && declaration(echo, domain) != Some("") {
+        return None;
+    }
+    let suffix = suffix.strip_suffix('.').unwrap_or(suffix).trim_end();
+    (again == value && suffix == if display { r"\]" } else { "" }).then_some((&s[..end], first))
+}
+
 fn boxed_completion<'a>(
     input: &str,
     s: &'a str,
@@ -774,15 +844,22 @@ fn boxed_completion<'a>(
     domain: &Domain,
     units: &mut Suffix<'a>,
 ) -> Result<&'a str, Fault> {
-    let box_offset = pos(input, s) + i;
+    // Check the closing brace even when earlier boxes are present.
     let (answer, tail) = unbox(input, &s[i..])?;
-    if s[..i].contains(r"\boxed{") {
-        return Err(Fault::new(
-            Status::Inconclusive,
-            "multiple boxed answers in the final text",
-        )
-        .at(box_offset));
-    }
+    let (i, answer, tail) = if s[..i].contains(r"\boxed{") {
+        let (record, first) = restated_box(s, i, domain, answer, tail).ok_or_else(|| {
+            Fault::new(
+                Status::Inconclusive,
+                "multiple boxed answers in the final text",
+            )
+            .at(pos(input, s) + i)
+        })?;
+        let (value, end) = unbox(input, &record[first..])?;
+        (first, value, end)
+    } else {
+        (i, answer, tail)
+    };
+    let box_offset = pos(input, s) + i;
     let leading = &s[..i];
     let prefix = leading.trim_end();
     // Typeset answers can put the sentence stop just inside the math span.
@@ -911,6 +988,7 @@ fn boxed_completion<'a>(
         && inline.is_none()
         && (choices::result_then_selection(prior, line, domain)
             || choices::boxed_statement(prior, line, answer, domain)
+            || choices::conclusion(prior, line, answer, domain)
             || option_review::confirms(prior, line, answer, domain));
     if approximate_history.is_none()
         && !choice_heading

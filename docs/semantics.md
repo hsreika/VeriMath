@@ -62,7 +62,18 @@ Write `x*(x+1)` for a variable followed by parentheses and `0.1*6` for a product
 
 Strict mode accepts a complete raw answer, an entire math-delimited answer, or an entire boxed answer, optionally inside the delimiters. Accepted delimiter pairs are single dollars, double dollars, \( … \) and \[ … \]. A single sentence period inside math delimiters after a closing brace or parenthesis is accepted.
 
-Completion mode recognizes a leading `<think>…</think>` block and reads the final text following it. An unfinished leading block is inconclusive. The final text may be a strict answer, an explicitly declared answer on the last line, or prose containing one terminal box. A declaration or Markdown answer heading can also introduce the value on the following line. Multiple boxes are ambiguous in scalar completion grading. For declared named fields, VeriMath v0.2.0 also supports individually boxed values, as described below. The suffix after the box may contain whitespace, one closing math delimiter and a sentence period. With a closing delimiter, the box must fill the math span. A recognized arithmetic or comparison operator directly before the box or its opening delimiter makes the answer inconclusive. For example, `Final: $2 \times \boxed{3}$.` abstains, while `Final: $\boxed{2 \times 3}$.` evaluates to 6. A trailing operation fails parsing. The extractor abstains on a prior answer declaration and on recognized English phrases that introduce the boxed value as rejected, uncertain, approximate or a bound. This heuristic relies on the producer using a terminal box to submit an answer. Arbitrarily worded or non-English prose can still be misread.
+Completion mode recognizes a leading `<think>…</think>` block and reads the final text following it. An unfinished leading block is inconclusive. The final text may be a strict answer, an explicitly declared answer on the last line, or prose containing one terminal box. A declaration or Markdown answer heading can also introduce the value on the following line. Multiple boxes normally require review. For declared named fields, VeriMath v0.2.0 also supports individually boxed values, as described below. The suffix after the box may contain whitespace, one closing math delimiter and a sentence period. With a closing delimiter, the box must fill the math span. A recognized arithmetic or comparison operator directly before the box or its opening delimiter makes the answer inconclusive. For example, `Final: $2 \times \boxed{3}$.` abstains, while `Final: $\boxed{2 \times 3}$.` evaluates to 6. A trailing operation fails parsing. The extractor abstains on a prior answer declaration and on recognized English phrases that introduce the boxed value as rejected, uncertain, approximate or a bound. This heuristic relies on the producer using a terminal box to submit an answer. Arbitrarily worded or non-English prose can still be misread.
+
+**Restated answers (development).** A complete declaration of a signed or unsigned integer or a declared choice can be followed on a new line by one exact copy in a box. For example, the following submits 12.
+
+```text
+The final answer is \(\boxed{12}\).
+
+**Final Answer**
+\boxed{12}
+```
+
+The copy must stand alone, optionally with an answer heading or display delimiters. Different values, separate part labels, two unlabelled boxes, operations between boxes and a third box require review. This rule checks the repeated text before comparing with the reference. It does not collapse two independently requested components that happen to have equal values.
 
 Since v0.1.1, the spacing commands `\,`, `\:`, `\;` and `\!` before a terminal box or its opening delimiter preserve the preceding mathematical context. In `2 \cdot\, \boxed{3}` the box marks only the second factor, so completion mode abstains. The same rule applies to a middle dot or fraction slash before the box. [Controls and recording](https://github.com/hsreika/VeriMath/blob/43603f8f095f6f89624083c78cb4a98267036953/benchmarks/extraction.md#when-a-box-marks-only-one-factor)
 
@@ -73,6 +84,10 @@ Completion mode also recognizes a line beginning with one to six hash marks, a s
 A completed line after a heading counts as answer content when the verifier encounters a later box. A lead such as “The probability is” immediately before the box can introduce the same answer. A section containing a table and then a separate boxed expectation abstains. This policy also abstains when a completed answer is repeated in a separate box. [Examples and field results](https://github.com/hsreika/VeriMath/blob/43603f8f095f6f89624083c78cb4a98267036953/benchmarks/answer-headings.md)
 
 With declared choices, a single boxed option can follow a completed mathematical result and its own answer sentence. For example, `We obtain \(n=2\). The answer is \boxed{C}.` submits C. The question determines whether C is correct. [Examples and measured coverage](https://github.com/hsreika/VeriMath/blob/43603f8f095f6f89624083c78cb4a98267036953/benchmarks/computed-choices.md)
+
+**Explicit choice conclusions (development).** With `choices="ABCD"` and completion mode, `Both methods agree. Therefore, the correct answer is \(\boxed{C}\).` selects C. The verifier compares that selection with the key. It does not check whether the reasoning implies C or the key solves the original problem. This rule requires a separate explicit answer clause. Earlier option labels, competing selections and recognized conditional or hypothetical introductions block it. A sentence such as `The value of x is \(\boxed{C}\).` alone does not establish a choice.
+
+The guard against a competing choice is conservative. An uppercase letter in the preceding line may be a point name, a coefficient or the article “A”. In those cases the verifier can request review even if the final choice is clear to a reader. For structured results, pass the selected label directly with the declared choice alphabet.
 
 A final answer may put one sentence period between the closing box brace and its matching math delimiter. Completion mode accepts this spelling when the math span is the entire visible submission or has an explicit, unconditional answer heading. An extra digit, another sentence stop or a conflicting declaration sends the answer to review. [Source checks and rounding counterexamples](https://github.com/hsreika/VeriMath/blob/43603f8f095f6f89624083c78cb4a98267036953/benchmarks/display-period.md)
 
@@ -107,6 +122,10 @@ In v0.2.0, an explicit yes/no answer compares with another yes/no answer. True a
 ## Cartesian line equations
 
 Automatic grading with the x variable can also compare complete affine equations with y as the output. For example, `y=2*(x-1)` and `y=2x-2` agree. Parallel equations with different intercepts disagree at every input. Lines with different slopes can intersect, so they remain in review without more information about the question's domain. [Line-specific extraction and source-question checks](https://github.com/hsreika/VeriMath/blob/43603f8f095f6f89624083c78cb4a98267036953/benchmarks/cartesian-lines.md)
+
+**Polynomial graphs (development).** In the same automatic mode, two complete equations `y=p(x)` with rational polynomial right-hand sides can be compared by coefficients. For example, `y=(x+1)^2` agrees with `y=x^2+2x+1`. A nonzero constant vertical shift proves disagreement at every input. Other unequal coefficient patterns require review because the graphs may intersect. A variable denominator, a restricted branch or a line heading on a quadratic also requires review. This rule does not turn an arbitrary implicit relation into a function.
+
+A single preceding display can confirm the boxed graph. Both polynomial rules must parse within a shared work and token budget and agree exactly. For example, `\[y=x*x\]` on one line followed by `The equation of the parabola is \boxed{y=x^2}.` confirms the same graph. Several different equations in the derivation can still prevent extraction.
 
 ## Polynomial function definitions
 

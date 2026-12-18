@@ -130,7 +130,7 @@ fn assertion(sentence: &str) -> Option<(u32, bool)> {
     Some((bit, verdict_word(value)?))
 }
 
-fn qualified(word: &str) -> bool {
+pub(super) fn qualified(word: &str) -> bool {
     matches!(
         word,
         "if" | "unless"

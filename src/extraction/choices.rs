@@ -63,7 +63,16 @@ fn written_label(field: &str) -> Option<u8> {
 // Inspect the final field only when the history contains an explicit
 // labelled assertion. Other calculations keep the usual single history pass.
 pub(super) fn conflicting_statement(line: &str, final_field: &str) -> bool {
-    let Some((_, field)) = super::option_review::selection(line) else {
+    let intro = super::without_connector(line.trim());
+    let personal = word(intro, "I")
+        .or_else(|| word(intro, "we"))
+        .and_then(|s| {
+            word(s, "choose")
+                .or_else(|| word(s, "select"))
+                .or_else(|| word(s, "pick"))
+        });
+    let Some(field) = personal.or_else(|| super::option_review::selection(line).map(|(_, f)| f))
+    else {
         return false;
     };
     let sentence = super::sentence_starts(field)
@@ -221,9 +230,176 @@ pub(super) fn result_then_selection(prior: &str, line: &str, domain: &crate::Dom
         s.split(|c: char| !c.is_alphanumeric())
             .any(|w| matches!(w.as_bytes(), [b @ b'A'..=b'Z'] if labels & (1 << (b - b'A')) != 0))
     }) && super::may_introduce_answer(prior, domain)
+        && clear_introduction(prior, *labels)
         && !qualified_history(prior, domain)
 }
 
+// A written conclusion can state an option after a sentence of prose. Only
+// the explicit selection is graded. A quantity followed by a boxed letter
+// could instead be naming a variable, so it cannot introduce this rule.
+pub(super) fn conclusion(prior: &str, line: &str, answer: &str, domain: &crate::Domain) -> bool {
+    let crate::Domain::Choices(labels) = domain else {
+        return false;
+    };
+    if !matches!(answer.trim().as_bytes(), [b @ b'A'..=b'Z'] if labels & (1 << (b - b'A')) != 0) {
+        return false;
+    }
+    let lower = line.trim().to_ascii_lowercase();
+    let Some(stem) = [
+        "the correct answer is",
+        "the final answer is",
+        "the answer is",
+    ]
+    .iter()
+    .find_map(|heading| lower.strip_suffix(heading))
+    .filter(|stem| stem.ends_with(char::is_whitespace)) else {
+        return false;
+    };
+    let stem = stem.trim_end();
+    let result = [" therefore,", " thus,", " hence,", " so,"]
+        .iter()
+        .find_map(|lead| stem.strip_suffix(lead))
+        .unwrap_or(stem)
+        .trim_end();
+    let Some(claim) = result
+        .strip_suffix('.')
+        .or_else(|| result.strip_suffix(", so"))
+        .or_else(|| {
+            result
+                .strip_suffix(',')
+                .filter(|s| s.starts_with("since ") || s.starts_with("comparing with "))
+        })
+    else {
+        return false;
+    };
+    if !claim.ends_with(|c: char| c.is_ascii_alphanumeric() || matches!(c, ')' | ']'))
+        || !claim.contains(' ')
+        || claim.contains(['?', '!', ';', ':', '"', '“', '”', '\x60', '$', '‘', '’'])
+        || super::binding::part_heading(claim)
+        || !complete_boundaries(claim)
+        || claim
+            .split(|c: char| !(c.is_alphanumeric() || matches!(c, '\'' | '’')))
+            .any(|w| {
+                super::disclaims_answer(w)
+                    || super::option_review::qualified(w)
+                    || matches!(
+                        w,
+                        "possible"
+                            | "probably"
+                            | "likely"
+                            | "suggest"
+                            | "suggests"
+                            | "would"
+                            | "only"
+                            | "under"
+                            | "assume"
+                            | "provided"
+                            | "given"
+                            | "below"
+                            | "following"
+                            | "uncertain"
+                            | "unsure"
+                            | "think"
+                    )
+            })
+    {
+        return false;
+    }
+    // A math span is evidence of a completed calculation only when both
+    // delimiters are present and no operation is left pending.
+    let mut rest = claim;
+    while let Some((before, after)) = rest.split_once(r"\(") {
+        let Some((_, tail)) = after.split_once(r"\)") else {
+            return false;
+        };
+        if before.contains('\\') || !stated_result(&rest[before.len()..rest.len() - tail.len()]) {
+            return false;
+        }
+        rest = tail;
+    }
+    !rest.contains('\\')
+        && unambiguous_history(prior, *labels)
+        && unambiguous_history(&line.trim()[..claim.len()], *labels)
+        && !qualified_history(prior, domain)
+        && clear_introduction(prior, *labels)
+}
+
+// Apply this guard before choosing either the calculation or prose route.
+// Adding a sentence stop to a competing selection must not turn it into
+// a calculation that can introduce another answer.
+pub(super) fn clear_introduction(prior: &str, labels: u32) -> bool {
+    !prior.trim_end().lines().next_back().is_some_and(|last| {
+        let lower = last.to_ascii_lowercase();
+        // "Equality holds when \(x=2\)." is completed mathematical work,
+        // whereas an introductory condition can qualify what follows.
+        let calculation = last.ends_with('.')
+            && last.contains(r"\(")
+            && last.contains(r"\)")
+            && lower.split_once("when ").is_some_and(|(before, after)| {
+                before.contains(char::is_alphabetic) || after.contains(", ")
+            });
+        super::binding::part_heading(last)
+            || mentions_label(last, labels)
+            || lower.contains("do not")
+            || lower.contains("don't")
+            || lower.contains("don’t")
+            || lower.split(|c: char| !c.is_alphabetic()).any(|w| {
+                (super::option_review::qualified(w) && !(calculation && w == "when"))
+                    || matches!(
+                        w,
+                        "choose" | "select" | "submit" | "withhold" | "avoid" | "omit" | "parts"
+                    )
+            })
+    })
+}
+
+fn mentions_label(text: &str, labels: u32) -> bool {
+    text.split(|c: char| !c.is_alphanumeric())
+        .any(|w| matches!(w.as_bytes(), [b @ b'A'..=b'Z'] if labels & (1 << (b - b'A')) != 0))
+}
+
+// The visible reasoning may discuss cases, but it must not already
+// specify an option, introduce an illustration, or declare another part.
+pub(super) fn unambiguous_history(text: &str, labels: u32) -> bool {
+    if text.lines().any(super::binding::part_heading) || text.contains(['\x60', '~']) {
+        return false;
+    }
+    if mentions_label(text, labels) {
+        return false;
+    }
+    let lower = text.to_ascii_lowercase();
+    !lower.split(|c: char| !c.is_alphabetic()).any(|w| {
+        (super::option_review::qualified(w) && !matches!(w, "if" | "when" | "unless"))
+            || matches!(
+                w,
+                "reject"
+                    | "choose"
+                    | "select"
+                    | "submit"
+                    | "answer"
+                    | "choice"
+                    | "option"
+                    | "answers"
+                    | "part"
+                    | "parts"
+                    | "sample"
+                    | "demonstration"
+                    | "alternative"
+                    | "candidate"
+                    | "withhold"
+                    | "avoid"
+                    | "tentatively"
+                    | "choosing"
+                    | "selected"
+                    | "picked"
+                    | "disregarded"
+                    | "omit"
+                    | "instructions"
+                    | "misleading"
+                    | "counterexample"
+            )
+    })
+}
 fn calculated_result(statement: &str, lower: &str) -> bool {
     let quantity = lower.strip_prefix("the ").and_then(|rest| {
         rest.rsplit_once(" is ")

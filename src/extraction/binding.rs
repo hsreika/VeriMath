@@ -69,7 +69,7 @@ pub(super) fn check_binding_history(
     Ok(())
 }
 
-fn part_heading(line: &str) -> bool {
+pub(super) fn part_heading(line: &str) -> bool {
     let line =
         line.trim_start_matches(|c: char| c.is_whitespace() || matches!(c, '*' | '#' | '-' | '>'));
     let Some((tag, _)) = line.strip_prefix('(').and_then(|s| s.split_once(')')) else {

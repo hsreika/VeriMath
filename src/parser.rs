@@ -1874,17 +1874,44 @@ pub(crate) fn parse(
         && suffix.found.is_none()
         && let Some(signature) = definition::Signature::read(s, *ambient)
     {
+        let (output, polynomial, used) = signature.parse(input, budget)?;
         if mode != Extraction::Strict {
-            match signature.output {
+            match output {
                 definition::Output::Function(_) => {
                     crate::extraction::check_definition(input, s, domain)?
                 }
                 definition::Output::CartesianLine => {
                     crate::extraction::check_cartesian_line(input, s, domain)?
                 }
+                definition::Output::PolynomialGraph => {
+                    if let Some(earlier) =
+                        crate::extraction::check_graph(input, s, domain, polynomial.0.len() - 1)?
+                    {
+                        let at = earlier.as_ptr() as usize - input.as_ptr() as usize;
+                        let conflict = || {
+                            Fault::new(
+                                crate::Status::Inconclusive,
+                                "expected the same polynomial graph",
+                            )
+                            .at(at)
+                        };
+                        let (kind, previous, count) = definition::Signature::read(earlier, 'x')
+                            .ok_or_else(conflict)?
+                            .parse(input, budget)?;
+                        if used + count > budget.limits.tokens {
+                            return Err(Fault::limit(
+                                "syntax token limit exceeded by repeated graph",
+                            )
+                            .at(at));
+                        }
+                        if kind != output || previous != polynomial {
+                            return Err(conflict());
+                        }
+                    }
+                }
             }
         }
-        return signature.parse(input, budget);
+        return Ok(Value::Definition(output, polynomial));
     }
     // Equality up to nonzero rational scale is independent of any restriction
     // on the x,y plane. An automatic comparison can only confirm this identity.

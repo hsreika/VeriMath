@@ -1,14 +1,15 @@
 use super::{Kind, Parser, lex};
-use crate::{AnswerType, Budget, Domain, Fault, Value};
+use crate::{AnswerType, Budget, Domain, Fault, Poly};
 
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) enum Output {
     Function(char),
     CartesianLine,
+    PolynomialGraph,
 }
 
 pub(super) struct Signature<'a> {
-    pub(super) output: Output,
+    output: Output,
     parameter: char,
     body: &'a str,
     prefix_tokens: usize,
@@ -64,7 +65,11 @@ impl<'a> Signature<'a> {
         })
     }
 
-    pub(super) fn parse(self, input: &str, budget: &mut Budget) -> Result<Value, Fault> {
+    pub(super) fn parse(
+        self,
+        input: &str,
+        budget: &mut Budget,
+    ) -> Result<(Output, Poly, usize), Fault> {
         let offset = self.body.as_ptr() as usize - input.as_ptr() as usize;
         if matches!(self.output, Output::Function(_)) && budget.limits.depth == 0 {
             return Err(Fault::limit("syntax depth exceeded by function parameter").at(offset));
@@ -79,7 +84,8 @@ impl<'a> Signature<'a> {
             &domain,
             budget,
         )?;
-        if tokens.len() - 1 + self.prefix_tokens > budget.limits.tokens {
+        let used = tokens.len() - 1 + self.prefix_tokens;
+        if used > budget.limits.tokens {
             return Err(Fault::limit("syntax token limit exceeded by polynomial rule").at(offset));
         }
         for (i, token) in tokens.iter().enumerate() {
@@ -126,11 +132,11 @@ impl<'a> Signature<'a> {
         let polynomial = parser.sum(0)?.polynomial().map_err(|e| e.at(offset))?;
         parser.end()?;
         parser.budget.charge(0)?;
-        if self.output == Output::CartesianLine && polynomial.0.len() > 2 {
-            return Err(
-                Fault::unsupported("expected an affine rule for a Cartesian line").at(offset),
-            );
-        }
-        Ok(Value::Definition(self.output, polynomial))
+        let output = if self.output == Output::CartesianLine && polynomial.0.len() > 2 {
+            Output::PolynomialGraph
+        } else {
+            self.output
+        };
+        Ok((output, polynomial, used))
     }
 }

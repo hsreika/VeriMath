@@ -185,6 +185,91 @@ pub(crate) fn check_equation<'a>(
     Ok(Some(display.trim()))
 }
 
+/// An explicit polynomial output says nothing about a restricted arc or
+/// a locus. Do not transfer line headings to a nonlinear graph.
+pub(crate) fn check_graph<'a>(
+    input: &'a str,
+    answer: &str,
+    domain: &Domain,
+    degree: usize,
+) -> Result<Option<&'a str>, Fault> {
+    let raw = record_prefix(input, answer)?;
+    let prefix = raw.trim_end();
+    let (prior, line) = if raw[prefix.len()..].contains('\n')
+        && (prefix.ends_with(r"\]") || prefix.ends_with(r"\)."))
+    {
+        (prefix, "")
+    } else {
+        prefix.rsplit_once('\n').unwrap_or(("", prefix))
+    };
+    let label = without_connector(line.trim())
+        .trim_end_matches(':')
+        .trim_end();
+    if prior.trim().is_empty() && (line.trim().is_empty() || declaration(line, domain) == Some(""))
+    {
+        return Ok(None);
+    }
+    let quadratic = |label: &str| {
+        degree == 2
+            && [
+                "the equation of the parabola is",
+                "the resulting equation of the parabola is",
+                "the expression of the resulting parabola is",
+                "the quadratic function is",
+                "the analytical expression of the resulting parabola is",
+                "the analytical expression of the quadratic function is",
+                "the quadratic function in vertex form is",
+            ]
+            .iter()
+            .any(|s| label.eq_ignore_ascii_case(s))
+    };
+    // Only a full display or an explicitly labelled equation may serve
+    // as corroboration. The parser compares both bodies under one budget.
+    let prior = prior.trim_end();
+    let display = prior
+        .strip_suffix(r"\]")
+        .and_then(|s| s.rsplit_once(r"\["))
+        .filter(|(work, body)| {
+            (work.is_empty() || work.ends_with('\n')) && body.trim_start().starts_with('y')
+        });
+    let sentence = prior
+        .strip_suffix(r"\).")
+        .and_then(|s| s.rsplit_once(r"\("))
+        .and_then(|(intro, body)| {
+            let (work, name) = intro.rsplit_once('\n').unwrap_or(("", intro));
+            quadratic(without_connector(name.trim())).then_some((work, body))
+        });
+    let (work, earlier) = display
+        .or(sentence)
+        .map_or((prior, None), |(work, body)| (work, Some(body.trim())));
+    if !(quadratic(label)
+        || ((line.is_empty() || declaration(line, domain) == Some("")) && earlier.is_some())
+        || label.eq_ignore_ascii_case("the polynomial function is")
+        || label.eq_ignore_ascii_case("the equation is"))
+        || restricted(prior)
+        || work.contains(r"\boxed")
+        || work.lines().any(super::binding::part_heading)
+        || work
+            .to_ascii_lowercase()
+            .split(|c: char| !c.is_alphabetic())
+            .any(|word| {
+                super::disclaims_answer(word)
+                    || matches!(
+                        word,
+                        "answer" | "answers" | "domain" | "locus" | "approximately"
+                    )
+            })
+        || work
+            .lines()
+            .any(|s| s.contains('=') && s.split(|c: char| !c.is_alphabetic()).any(|w| w == "y"))
+        || !may_introduce_record(work, domain, true)
+    {
+        return Err(ambiguous("expected one unrestricted polynomial graph").at(pos(input, answer)));
+    }
+    check_answer_history(work, domain, pos(input, answer))?;
+    Ok(earlier)
+}
+
 pub(crate) fn check_cartesian_line(
     input: &str,
     answer: &str,

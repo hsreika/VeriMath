@@ -698,6 +698,9 @@ fn compare(a: &Value, b: &Value, domain: &Domain, budget: &mut Budget) -> Verdic
                         parser::definition::Output::CartesianLine => {
                             "identical Cartesian line coefficients"
                         }
+                        parser::definition::Output::PolynomialGraph => {
+                            "identical polynomial graphs in x"
+                        }
                         parser::definition::Output::Function(_) => {
                             "identical polynomial rules for the same function"
                         }
@@ -709,6 +712,9 @@ fn compare(a: &Value, b: &Value, domain: &Domain, budget: &mut Budget) -> Verdic
                     match f {
                         parser::definition::Output::CartesianLine => {
                             "parallel Cartesian lines with different intercepts"
+                        }
+                        parser::definition::Output::PolynomialGraph => {
+                            "polynomial graphs differ by a nonzero vertical shift"
                         }
                         parser::definition::Output::Function(_) => {
                             "function values differ by a nonzero constant at every input"

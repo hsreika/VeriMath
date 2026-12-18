@@ -3,6 +3,48 @@ from hypothesis import given, settings, strategies as st
 from verimath import Verifier
 
 
+@settings(max_examples=42, derandomize=True, deadline=None)
+@given(st.integers(-8, 8).filter(bool), st.integers(-9, 9), st.integers(-12, 12))
+def test_polynomial_graph_coefficients_and_vertical_translation(a, h, k):
+    v = Verifier()
+    key = v.prepare(f"y={a}*(x-({h}))^2+({k})")
+    expanded = f"y={a}*x^2+({-2*a*h})*x+({a*h*h+k})"
+    assert key.verify(expanded).equivalent is True
+    assert key.verify(expanded + "+1/3").equivalent is False
+    assert key.verify(expanded + "+x").equivalent is None
+    assert key.verify(expanded.replace("y=", "f(x)=")).equivalent is None
+
+
+def test_polynomial_graph_requires_complete_unrestricted_equation():
+    v = Verifier(completion=True)
+    key = "y=(x+1)^2"
+    assert v.verify(key, r"The quadratic function is \boxed{y=x^2+2x+1}.").equivalent is True
+    assert v.verify("y=x^3", "y=x*x*x").equivalent is True
+    assert v.verify("y=x^3", "The equation of the parabola is y=x^3").equivalent is None
+    for text in ["y=x^2", "y=(x+1)^3/(x+1)", "y=(x+1)^2, x>0", "x=(y+1)^2",
+                 "y=(x+1)^0", "y=(x+1)^2+z", "y=(x+1)^2=0"]:
+        assert v.verify(key, text).equivalent is None
+    for lead in ["The equation of the line is ", "The arc is ", "For x>0:\n", "Only on this interval:\n",
+                 "Answer: y=x\n", "If x is positive, ", "The equation of the ellipse is "]:
+        assert v.verify(key, lead + r"\boxed{y=(x+1)^2}").equivalent is None
+    assert Verifier(degree=2).verify("y=x^3", "y=x^3").status == "resource_limit_exceeded"
+
+
+def test_repeated_graph_shares_budget_and_checks_both_equations():
+    v = Verifier(completion=True)
+    last = r"The equation of the parabola is \boxed{y=x^2}."
+    display = "\\[y=x*x\\]\n"
+    assert v.verify("y=x^2", display + last).equivalent is True
+    assert v.verify("y=x^2+1", display + last).equivalent is False
+    for bad in ["y=x*x+1", "y=x", "f(x)=x*x", "y=x^3/x", "y=x^2, x>0"]:
+        assert v.verify("y=x^2", display.replace("y=x*x", bad) + last).equivalent is None
+    assert v.verify("y=x^2", display + display + last).equivalent is None
+    assert v.verify("y=x^2", "The quadratic function is \\(y=x*x\\).\n" + r"\[\boxed{y=x^2}\]").equivalent is True
+    result = Verifier(completion=True, tokens=9).verify("y=x^2", display + last)
+    assert (result.status, result.side, result.offset) == ("resource_limit_exceeded", "actual", 2)
+    assert Verifier(completion=True, tokens=10).verify("y=x^2", display + last).equivalent is True
+
+
 def test_declared_plane_equations_can_confirm_one_display():
     grade = Verifier(variables="y,x", completion=True)
     equation = r"\frac{x^2}{4}+y^2=1"
