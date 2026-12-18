@@ -3,6 +3,25 @@ from hypothesis import given, settings, strategies as st
 from verimath import Verifier
 
 
+def test_declared_plane_equations_can_confirm_one_display():
+    grade = Verifier(variables="y,x", completion=True)
+    equation = r"\frac{x^2}{4}+y^2=1"
+    display = "\\[\n" + equation + "\n\\]\n"
+    final = r"Thus, the equation of the ellipse is \(\boxed{\dfrac{x^2}{4}+y^2=1}\)."
+    key = "x^2+4y^2=4"
+    assert grade.verify(key, display + final).equivalent is True
+    assert grade.verify(key, "Substituting:\n" + display + final).equivalent is True
+    line = "The equation of the line is " + r"\boxed{x+y=0}."
+    assert grade.verify("x+y=1", "\\[x+y=0\\]\n" + line).equivalent is False
+    for prior in ["For x>0:\n", "One example:\n", "Case two:\n", "Answer: x=y\n", "Discard this:\n",
+                  "The equation of the line is x=y.\nSubstituting:\n", "Only part of the curve:\n"]:
+        assert grade.verify(key, prior + display + final).equivalent is None
+    for bad in [display.replace("=1", "=0"), display + display, display.replace(r"\]", ""), r"\boxed{2}"]:
+        assert grade.verify(key, bad + final).equivalent is None
+    assert grade.verify(key, display + final.replace("ellipse", "arc")).equivalent is None
+    assert Verifier(completion=True).verify(key, display + final).equivalent is None
+
+
 @settings(max_examples=30, derandomize=True, deadline=None)
 @given(st.integers(-12, 12), st.integers(1, 8), st.integers(-4, 4))
 def test_affine_coefficients_under_rewriting(m, q, b):

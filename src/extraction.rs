@@ -6,7 +6,7 @@ mod polynomial;
 pub(crate) use polynomial::check_polynomial_expression;
 mod approximation;
 mod cartesian;
-pub(crate) use cartesian::check_cartesian_line;
+pub(crate) use cartesian::{check_cartesian_line, check_equation};
 mod choices;
 mod domain_intro;
 mod listed_set;
@@ -445,13 +445,6 @@ pub(crate) fn check_definition(input: &str, answer: &str, domain: &Domain) -> Re
         return Ok(());
     }
     let label = heading.trim_end_matches(':').trim_end();
-    if matches!(domain, Domain::Multivariate(_)) {
-        return if label.eq_ignore_ascii_case("the equation is") {
-            Ok(())
-        } else {
-            Err(ambiguous("expected a standalone unconditional equation").at(pos(input, answer)))
-        };
-    }
     if [
         "the function is",
         "the polynomial is",

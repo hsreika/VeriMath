@@ -1888,7 +1888,7 @@ pub(crate) fn parse(
             let rhs = parser.sum(0)?.into_multivariate().map_err(|e| e.at(at))?;
             parser.end()?;
             if mode != Extraction::Strict {
-                crate::extraction::check_definition(input, s, domain)?;
+                crate::extraction::check_equation(input, s, domain)?;
             }
             Value::MultivariateEquation(p.equation(rhs, parser.budget).map_err(|e| e.at(offset))?)
         } else {

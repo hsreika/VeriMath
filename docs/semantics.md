@@ -122,6 +122,8 @@ With `variables="x,y"`, an equation asks for its zero set over the declared real
 
 Different normalized affine equations have different solution sets. In higher degrees, different polynomials can vanish at the same points. Comparing `x=y` with `(x-y)^2=0` therefore requires review. Variable denominators, restrictions, chained equations and comparisons between a polynomial and an equation also need review. Use a separate assignments rubric for a system. In completion mode, submit one standalone equation, optionally under an answer heading or “The equation is”.
 
+For declared `x,y`, a line or conic equation can also follow a matching display. For example, `\[x+y=1\]` followed on the next line by `The equation of the line is \boxed{x+y=1}.` confirms a single equation. The two fields must agree in writing apart from surrounding whitespace and the display style of a TeX fraction. Different displays, multiple boxes and restricted branches require review. This grades the equation alone, without checking an accompanying geometric description or proving the derivation.
+
 ## Interval answers
 
 **Development.** Two comma-separated open pairs containing infinity can agree on both exact endpoints, as in `(-∞,1/2)` and `(-inf,0.5)`. Automatic comparison makes only this positive claim. Different endpoints, a predicate on just one side or a finite pair still require an explicit interpretation. Use `answer_type="interval"` to compare real solution sets. In completions, intermediate ranges, separate cases and qualified conclusions may leave the answer ungraded.
