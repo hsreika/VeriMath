@@ -1,4 +1,4 @@
-mod affine;
+pub(crate) mod affine;
 pub(crate) mod binary;
 mod collection;
 pub(crate) mod definition;

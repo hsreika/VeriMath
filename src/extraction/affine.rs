@@ -36,7 +36,7 @@ pub(crate) fn check_affine_expression(
     check_expression_history(prior, domain, name, at)
 }
 
-// A two-term Cartesian literal is already closed under the complex
+// A Cartesian literal is already closed under the complex
 // interpretation. Do not apply the affine cancellation rule to the working.
 fn check_cartesian_value(
     lead: &str,
@@ -51,38 +51,61 @@ fn check_cartesian_value(
     let heading = heading
         .strip_prefix("both methods confirm that ")
         .unwrap_or(heading);
-    let subject = heading
+    let named = heading
         .strip_suffix(" is")
-        .or_else(|| heading.strip_suffix(" simplifies to"));
-    let named = subject.is_some_and(|s| {
-        matches!(
-            s,
-            "the complex number"
-                | "the value of the complex number"
-                | "the value of the expression"
-        ) || after_lead(
-            s,
-            &[
-                "the complex number corresponding to point",
-                "the complex number",
-                "the conjugate of the complex number",
-                "the conjugate of",
-                "the value of",
-                "the product",
-                "the result of",
-            ],
-        )
-        .and_then(super::approximation::inline_math)
-        .is_some_and(|math| {
-            !math.contains(['=', ',', ';', ':', '?'])
-                && !domain_intro::has_domain_relation(math)
-                && super::choices::complete_boundaries(math)
-        })
-    });
+        .or_else(|| heading.strip_suffix(" simplifies to"))
+        .is_some_and(cartesian_subject);
     if !(lead.is_empty() || marked || named) {
         return Err(ambiguous("expected a single unconditional Cartesian value").at(at));
     }
+    // An intermediate binding for a different point or vector is not a
+    // conclusion. Check bare literals and explicit result headings.
+    if prior.lines().any(|row| {
+        let lower = without_connector(row.trim()).to_ascii_lowercase();
+        let field = lower.trim_end_matches('.').trim_end();
+        let value = field
+            .rsplit_once(" is ")
+            .or_else(|| field.rsplit_once(" simplifies to "))
+            .filter(|(subject, _)| {
+                matches!(*subject, "the value" | "the final value" | "the product")
+                    || cartesian_subject(subject)
+            })
+            .map(|(_, value)| value)
+            .or_else(|| affine_record(field))
+            .or_else(|| field.strip_prefix("we get "))
+            .unwrap_or(field)
+            .trim();
+        crate::parser::affine::cartesian_literal(
+            super::approximation::inline_math(value).unwrap_or(value),
+        )
+    }) {
+        return Err(ambiguous("competing Cartesian value").at(at));
+    }
     super::binding::check_result_history(prior, domain, at)
+}
+
+fn cartesian_subject(s: &str) -> bool {
+    matches!(
+        s,
+        "the complex number" | "the value of the complex number" | "the value of the expression"
+    ) || after_lead(
+        s,
+        &[
+            "the complex number corresponding to point",
+            "the complex number",
+            "the conjugate of the complex number",
+            "the conjugate of",
+            "the value of",
+            "the product",
+            "the result of",
+        ],
+    )
+    .and_then(super::approximation::inline_math)
+    .is_some_and(|math| {
+        !math.contains(['=', ',', ';', ':', '?'])
+            && !domain_intro::has_domain_relation(math)
+            && super::choices::complete_boundaries(math)
+    })
 }
 
 pub(super) fn check_expression_history(

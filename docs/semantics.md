@@ -248,7 +248,9 @@ Each equality for Q must evaluate exactly to the boxed coordinates. The calculat
 
 ### Two-term expressions in i
 
-The default exact verifier can confirm `3-2i` and `-2*i+3` by comparing both integer coefficients. This identity holds whether i denotes an indeterminate or the imaginary unit. Both terms must be present and nonzero. In completion mode a supported conclusion is `The complex number \(z\) is \(\boxed{3-2i}\).`
+The default exact verifier can confirm `3-2i` and `-2*i+3` by comparing both coefficients. This identity holds whether i denotes an indeterminate or the imaginary unit. In completion mode a supported conclusion is `The complex number \(z\) is \(\boxed{3-2i}\).`
+
+Version 0.3.0 requires two nonzero integer terms. The 0.4 development branch also recognizes an explicitly scaled `i` (such as `-15i`) and nonzero rational coefficients written with braced TeX fractions. For example, `\frac{1+3i}{2}` and `\frac{1}{2}+\frac{3}{2}i` agree exactly. Denominators must be positive integers. Ambiguous slash notation like `1/2i`, symbolic denominators and competing conclusions require review.
 
 Changing either coefficient sends the comparison to review. A bare `i` and powers of i also require an explicit interpretation. Use `answer_type="complex"` for complex arithmetic or `variable="i"` for real polynomials in i.
 

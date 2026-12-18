@@ -26,3 +26,9 @@
 {"id":"standalone-box","answer_type":"complex","expected":"1+i","actual":"The quotient is \\(\\boxed{i+1}\\).","expected_decision":"equivalent","extraction":"completion"}
 {"id":"named-boxed-operand","answer_type":"complex","expected":"1+i","actual":"Take the conjugate of the complex number \\boxed{1+i}.","expected_decision":"review","extraction":"completion"}
 {"id":"named-result","answer_type":"complex","expected":"1+i","actual":"The conjugate of z is \\boxed{1+i}.","expected_decision":"equivalent","extraction":"completion"}
+{"id":"auto-shared-denominator","expected":"\\frac{1+3i}{2}","actual":"\\frac{1}{2}+\\frac{3}{2}i","expected_decision":"equivalent"}
+{"id":"auto-scaled-i","expected":"-15i","actual":"Answer: \\boxed{-15*i}","expected_decision":"equivalent","extraction":"completion"}
+{"id":"auto-unequal-scale","expected":"2i","actual":"3i","expected_decision":"review"}
+{"id":"explicit-unequal-scale","answer_type":"complex","expected":"2i","actual":"3i","expected_decision":"not_equivalent"}
+{"id":"auto-symbolic-divisor","expected":"2","actual":"\\frac{2i}{i}","expected_decision":"review"}
+{"id":"auto-prior-fraction","expected":"2i","actual":"\\(\\frac{3}{2}i\\).\nAnswer: \\boxed{2i}","expected_decision":"review","extraction":"completion"}

@@ -42,6 +42,54 @@ def test_two_term_i_identity_without_choosing_the_domain(a, b, sign):
     assert Verifier().verify(key, f"-{a+1}{sign}{b}i").equivalent is None
 
 
+@settings(max_examples=64, derandomize=True, deadline=None)
+@given(st.integers(1, 99), st.integers(1, 99), st.integers(1, 24), st.sampled_from("+-"))
+def test_rational_i_coefficients_require_exact_identity(a, b, d, sign):
+    key = rf"\frac{{-{a}{sign}{b}i}}{{{d}}}"
+    value = sp.QQ_I(-sp.QQ(a, d), sp.QQ(b if sign == "+" else -b, d))
+    v = Verifier()
+    z = Verifier(answer_type="complex")
+    for n in (b, b + 1):
+        answer = rf"{sign}\dfrac{{{2*n}}}{{{2*d}}}i-\tfrac{{{a}}}{{{d}}}"
+        assert z.verify(cartesian(value), answer).equivalent is (n == b)
+        assert v.verify(key, answer).equivalent is (True if n == b else None)
+
+
+def test_scaled_i_does_not_enable_general_complex_arithmetic():
+    v = Verifier()
+    for left, right in [("-15i", "−15*i"), ("2×i", r"\frac{6i}{3}"),
+                        (r"\frac{i}{2}", r"\frac{2}{4}i"),
+                        (r"\frac{1+3i}{2}", r"\frac{1}{2}+\frac{3i}{2}")]:
+        assert v.verify(left, right).equivalent is True
+        assert v.verify(right, left).equivalent is True
+    for text in ["i", "-i", "0i", "2j", "i^2", "1/2i", "i/2", "2i\n+3",
+                 r"\frac{0}{2}i", r"\frac{2i}{0}", r"\frac{i}{i}", r"\frac{2}{3}j"]:
+        assert v.verify(text, text).equivalent is None
+    assert v.verify("2i", "3i").equivalent is None
+    assert v.verify("2i", "2").equivalent is None
+    assert Verifier(answer_type="complex").verify("2i", "3i").equivalent is False
+
+
+def test_scaled_i_completion_history_and_resource_limits():
+    key = Verifier(completion=True).prepare("2i")
+    line = r"Answer: \boxed{\frac{4}{2}i}"
+    assert key.verify(line).equivalent is True
+    for prior in [r"\(\frac{3}{2}i\).", "i", "3×i", r"Answer: \boxed{3i}", "If z is real.",
+                  "The final value is 3i.", r"The product \(z\) is \(3i\).", "We get 3i."]:
+        assert key.verify(prior + "\n" + line).equivalent is None
+    working = "Simplify the quotient:\n\\[\n\\frac{2+2i}{1-i}\n\\]\n"
+    assert key.verify(working + line).equivalent is True
+    assert key.verify("The vector AB is 3i.\n" + line).equivalent is True
+    for text in [r"Do not submit \boxed{2i}", line + " or 3i", line + " if i > 0"]:
+        assert key.verify(text).equivalent is None
+    text = r"−\frac{4}{2}i"
+    result = Verifier(tokens=9).verify("-2i", text)
+    assert result.status == "resource_limit_exceeded" and result.side == "actual"
+    assert result.offset == len(text[:-1].encode())
+    assert Verifier(tokens=10).verify("-2i", text).equivalent is True
+    assert Verifier(bits=4).verify("2i", r"\frac{32i}{16}").status == "resource_limit_exceeded"
+
+
 def test_cartesian_literal_requires_an_unconditional_complete_answer():
     v = Verifier(completion=True)
     key = v.prepare("3-2i")
