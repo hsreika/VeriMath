@@ -1,6 +1,7 @@
 """Convert a local OpenR1-Math-220k Parquet shard to VeriMath batch records."""
 import argparse
 from collections.abc import Iterator, Mapping
+from fractions import Fraction
 from functools import lru_cache
 from itertools import islice
 import json
@@ -20,6 +21,18 @@ _KEY = re.compile(r"(?:\\(?:text|mathrm|textbf)\{\s*(?:\(([A-Z])\)|([A-Z]))\s*\}
                   r"|\(([A-Z])\)|([A-Z]))\.?")
 _MARKERS = re.compile(r"(?m)^[ \t]*(?:\(([A-Z])\)[ \t]+|([A-Z])([:.)])[ \t]+|([A-Z])[ \t]+)"
                       r"|\\textbf\{\(([A-Z])\)[ \t]*\}")
+_ALPHABETS = ("ABCD", "ABCDE", "ABCDEF")
+
+
+def _marker(match: re.Match[str]) -> tuple[str, str]:
+    paren, punctuated, punctuation, bare, bold = match.groups()
+    if paren:
+        return "()", paren
+    if punctuated:
+        return punctuation, punctuated
+    if bare:
+        return "bare", bare
+    return "bold", bold
 
 
 def _choices(problem: str, key: str) -> str | None:
@@ -29,27 +42,125 @@ def _choices(problem: str, key: str) -> str | None:
     letter = next(label for label in match.groups() if label is not None)
     # Read the last run of one marker style. The stem can contain labels of
     # its own (e.g. a proof step "I."); two complete lists are ambiguous.
-    complete = ("ABCD", "ABCDE", "ABCDEF")
     previous_style = None
     labels: list[str] = []
     for m in _MARKERS.finditer(problem):
-        paren, punctuated, punctuation, bare, bold = m.groups()
-        if paren:
-            style, label = "()", paren
-        elif punctuated:
-            style, label = punctuation, punctuated
-        elif bare:
-            style, label = "bare", bare
-        else:
-            style, label = "bold", bold
+        style, label = _marker(m)
         if style != previous_style:
-            if "".join(sorted(labels)) in complete:
+            if "".join(sorted(labels)) in _ALPHABETS:
                 return None
             labels.clear()
             previous_style = style
         labels.append(label)
     alphabet = "".join(sorted(labels))
-    return alphabet if alphabet in complete and letter in alphabet else None
+    return alphabet if alphabet in _ALPHABETS and letter in alphabet else None
+
+
+# The opt-in value rubric deliberately accepts less syntax than the math
+# parser. A mixed expression or a rounded display cannot identify a label.
+_RATIONAL = re.compile(r"([+-]?)(?:([0-9]+(?:\.[0-9]+|/[0-9]+)?)|"
+                       r"\\[dt]?frac\{([0-9]+)\}\{([0-9]+)\})")
+_UNSAFE_CHOICE = re.compile(
+    r"\b(?:(?:select|choose|pick|mark) (?:all|two|three|both|[2-6])|all that|"
+    r"multiple (?:answers|selections|responses)|more than one (?:answer|option)|one or more|"
+    r"multi[- ]?select|(?:two|three|both) (?:answers|choices|options)|"
+    r"round(?:ing|ed)?|approximate(?:ly)?|closest|nearest|"
+    r"significant (?:figures|digits)|decimal places)\b", re.IGNORECASE)
+_BOXED_LABEL = re.compile(r"\\boxed\{[ \t]*[A-Z][ \t]*\}\s*(?:\\\)|\\\]|\$\$?)?\.?\Z")
+_DISPUTED = re.compile(
+    r"\b(?:unsure|uncertain|guess|maybe|perhaps|probably|likely|ambiguous|inconsistent|"
+    r"closest|nearest|misprint|no option|none of the|does not match|retract|ignore|"
+    r"answer|choose|chose|chosen|select(?:ed|ion)?|pick(?:ed)?|go with|doubt|"
+    r"option|choice|part (?:[0-9]+|[ivx]+)|"
+    r"(?:the |my )(?:final |correct )?(?:result|value|solution) is|"
+    r"(?:result|solution|final)(?=\s*:)|[a-f] is (?:correct|true|false|wrong|incorrect))\b",
+    re.IGNORECASE)
+_CONDITIONAL = re.compile(
+    r"(?:if|unless|suppose|assuming|otherwise|for example|do not|never)\b", re.IGNORECASE)
+_LABEL_INTRO = re.compile(
+    r"(?:(?:thus|therefore|hence|so),[ \t]*)?"
+    r"(?:(?:the (?:correct |final )?(?:answer|option|choice) is|(?:final )?answer:)[ \t]*)?"
+    r"(?:\\\(|\\\[|\$\$?)?", re.IGNORECASE)
+
+
+def _rational(text: str) -> Fraction | None:
+    if len(text) > 128:
+        return None
+    text = text.strip()
+    if text.startswith("$") and text.endswith("$"):
+        text = text[1:-1].strip()
+    elif text.startswith(r"\(") and text.endswith(r"\)"):
+        text = text[2:-2].strip()
+    match = _RATIONAL.fullmatch(text)
+    if match is None:
+        return None
+    sign, number, top, bottom = match.groups()
+    try:
+        return Fraction(sign + (number or f"{top}/{bottom}"))
+    except ZeroDivisionError:
+        return None
+
+
+def _choice_value_key(problem: str, key: str) -> tuple[str, str] | None:
+    """Build a unique value-to-label mapping without seeing a generation."""
+    if len(problem) > 65_536 or (target := _rational(key)) is None:
+        return None
+    markers = list(islice(_MARKERS.finditer(problem), 7))
+    if not 4 <= len(markers) <= 6:
+        return None
+    stem = problem[:markers[0].start()].strip()
+    if not stem.strip("$ \t\r\n") or _UNSAFE_CHOICE.search(" ".join(stem.split())):
+        return None
+    values = {}
+    labels = []
+    styles = set()
+    for index, marker in enumerate(markers):
+        style, label = _marker(marker)
+        styles.add(style)
+        labels.append(label)
+        last = index + 1 == len(markers)
+        end = len(problem) if last else markers[index + 1].start()
+        field = problem[marker.end():end].strip()
+        if style == "bold":
+            # An inline list must be a single, fully delimited TeX span.
+            if not stem.endswith("$") or not field.endswith("$" if last else r"\qquad"):
+                return None
+            field = field.removesuffix("$" if last else r"\qquad").strip()
+            field = field.removeprefix("\\ ").strip()
+        if "\n" in field or "\r" in field:
+            return None
+        value = _rational(field)
+        if value is None or value in values:
+            return None
+        values[value] = label
+    alphabet = "".join(sorted(labels))
+    if len(styles) != 1 or alphabet not in _ALPHABETS or target not in values:
+        return None
+    return alphabet, values[target]
+
+
+def _boxed_label(actual: str) -> bool:
+    # The response selects only the representation, never the correct option.
+    # Pass the original, uncut completion to the ordinary choice verifier.
+    if len(actual) > 65_536:
+        return False
+    visible = actual.rsplit("</think>", 1)[-1].rstrip()
+    box = _BOXED_LABEL.search(visible)
+    if box is None or visible.count(r"\boxed{") != 1:
+        return False
+    # A display opener on a line of its own must not hide a qualification.
+    prefix = re.sub(r"(?m)^[ \t]*(?:\\[\[(]|\$\$?)\s*\Z", "", visible[:box.start()])
+    history, _, intro = prefix.rpartition("\n")
+    claim, stop, tail = intro.rpartition(". ")
+    if stop and re.search(r"\b(?:answer|choice|option)\b", tail, re.I):
+        history += "\n" + claim + "."
+        intro = tail
+    if not _LABEL_INTRO.fullmatch(intro.strip()) or _DISPUTED.search(" ".join(history.split())):
+        return False
+    last = history.rstrip().rpartition("\n")[2].strip()
+    if _CONDITIONAL.match(last):
+        return False
+    return not re.search(r"(?m)^[ \t]*[A-F](?: is (?:correct|true))?\.?[ \t]*$", history)
 
 
 _REQUEST = re.compile(
@@ -103,7 +214,8 @@ def _pair_type(problem: str, key: str) -> str | None:
 def records(path: str | Path, *, generation: int | None = 0,
             limit: int | None = None,
             rubric_columns: Mapping[str, str] | None = None,
-            infer_answer_type: bool = False) -> Iterator[dict[str, str | int | bool | None]]:
+            infer_answer_type: bool = False,
+            map_choice_values: bool = False) -> Iterator[dict[str, str | int | bool | None]]:
     """Yield a selected generation or, with generation=None, every response in source order.
 
     limit counts source questions. In all-generations mode each record carries
@@ -112,11 +224,17 @@ def records(path: str | Path, *, generation: int | None = 0,
     of inferring choice labels. Every row must supply a mathematical rubric.
     The opt-in infer_answer_type setting recognizes a narrow set of explicit
     coordinate and interval requests without inspecting the generations.
+    map_choice_values also accepts terminal boxed labels for distinct exact
+    rational options with a unique value key. It preserves the original key.
     """
     if not isinstance(infer_answer_type, bool):
         raise TypeError("infer_answer_type must be a bool")
     if infer_answer_type and rubric_columns is not None:
         raise ValueError("choose either rubric_columns or infer_answer_type")
+    if not isinstance(map_choice_values, bool):
+        raise TypeError("map_choice_values must be a bool")
+    if map_choice_values and rubric_columns is not None:
+        raise ValueError("choose either rubric_columns or map_choice_values")
     if (generation is not None and generation < 0) or (limit is not None and limit < 0):
         raise ValueError("generation and limit must be nonnegative")
     try:
@@ -162,6 +280,7 @@ def records(path: str | Path, *, generation: int | None = 0,
             if generation is not None and generation >= len(generations):
                 raise ValueError(f"source row {index}: missing string at generations[{generation}]")
             rubric = {}
+            mapped = None
             if fields:
                 values = tuple(row[column] for _, column in fields)
                 validate_values(fields, values, index)
@@ -173,6 +292,8 @@ def records(path: str | Path, *, generation: int | None = 0,
                 alphabet = _choices(row["problem"], row["answer"])
                 if alphabet is not None:
                     rubric = {"choices": alphabet}
+                elif map_choice_values:
+                    mapped = _choice_value_key(row["problem"], row["answer"])
             elif infer_answer_type and row["question_type"] == "math-word-problem":
                 kind = _pair_type(row["problem"], row["answer"])
                 if kind is not None:
@@ -189,13 +310,17 @@ def records(path: str | Path, *, generation: int | None = 0,
                     record["source_row"] = index
                 if fields:
                     record["rubric_source"] = "author"
+                if mapped is not None and _boxed_label(actual):
+                    record.update(choices=mapped[0], expected=mapped[1],
+                                  original_expected=row["answer"], rubric_source="choice_values")
                 record.update(rubric)
                 yield record
 
 
 def _write(stream: BinaryIO, path: Path, generation: int | None, limit: int | None,
-           infer_answer_type: bool) -> None:
-    for row in records(path, generation=generation, limit=limit, infer_answer_type=infer_answer_type):
+           infer_answer_type: bool, map_choice_values: bool) -> None:
+    for row in records(path, generation=generation, limit=limit,
+                       infer_answer_type=infer_answer_type, map_choice_values=map_choice_values):
         stream.write(json.dumps(row, ensure_ascii=False, separators=(",", ":")).encode("utf8") + b"\n")
 
 
@@ -209,20 +334,24 @@ def main() -> None:
     parser.set_defaults(generation=0)
     parser.add_argument("--infer-answer-type", action="store_true",
                         help="use explicit coordinate or interval requests in math word problems")
+    parser.add_argument("--map-choice-values", action="store_true",
+                        help="accept boxed labels for uniquely keyed exact rational MCQ options")
     parser.add_argument("--limit", type=int, help="number of source rows to export")
     parser.add_argument("-o", "--output", type=Path, help="replace this JSONL file on success (default stdout)")
     args = parser.parse_args()
     tmp = None
     try:
         if args.output is None:
-            _write(sys.stdout.buffer, args.shard, args.generation, args.limit, args.infer_answer_type)
+            _write(sys.stdout.buffer, args.shard, args.generation, args.limit,
+                   args.infer_answer_type, args.map_choice_values)
             sys.stdout.buffer.flush()
         else:
             if args.shard.resolve() == args.output.resolve():
                 raise ValueError("choose a different output path from the Parquet source")
             with NamedTemporaryFile(dir=args.output.parent, delete=False) as out:
                 tmp = Path(out.name)
-                _write(out, args.shard, args.generation, args.limit, args.infer_answer_type)
+                _write(out, args.shard, args.generation, args.limit,
+                       args.infer_answer_type, args.map_choice_values)
             os.replace(tmp, args.output)
             tmp = None
     except (OSError, ValueError) as exc:

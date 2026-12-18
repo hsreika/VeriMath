@@ -14,6 +14,76 @@ def question(key, options, answers, kind="MCQ"):
     return dict(uuid="repeated-id", problem=options, answer=key, generations=answers, question_type=kind)
 
 
+def test_exact_choice_values_preserve_labels_and_numeric_responses(tmp_path):
+    path = tmp_path / "choices.parquet"
+    prompt = "Which number?\n(C) $0.5$\n(A) -3\n(D) 4/7\n(B) " + r"\(\frac{1}{3}\)"
+    replies = [r"Final answer: \boxed{C}", r"Answer: \boxed{A}", r"\boxed{1/2}",
+               r"\boxed{Z}", r"The value of \(x\) is \boxed{C}.",
+               "Answer: B\n" + r"Answer: \boxed{C}", r"\boxed{C} or D"]
+    rows = [question("2/4", prompt, replies), question("C", prompt, replies[:1]),
+            question("0.5", prompt, replies[:1], "proof")]
+    pq.write_table(pa.Table.from_pylist(rows), path)
+    plain = list(records(path, generation=None))
+    mapped = list(records(path, generation=None, map_choice_values=True))
+    assert mapped[2] == plain[2] and mapped[4:] == plain[4:]
+    for index in [0, 1, 3]:
+        assert mapped[index] == dict(plain[index], original_expected="2/4", expected="C",
+                                     choices="ABCD", rubric_source="choice_values")
+    cmd = [sys.executable, "-Im", "verimath.openr1", str(path),
+           "--all-generations", "--map-choice-values"]
+    exported = subprocess.check_output(cmd, cwd=tmp_path)
+    assert list(map(json.loads, exported.splitlines())) == mapped
+    output = subprocess.check_output([sys.executable, "-Im", "verimath", "batch"],
+                                     input=exported, cwd=tmp_path)
+    results = [json.loads(line)["result"]["status"] for line in output.splitlines()]
+    assert results[:3] == ["equivalent", "not_equivalent", "equivalent"]
+    assert all(r not in ("equivalent", "not_equivalent") for r in results[3:7])
+    with pytest.raises(ValueError, match="either"):
+        list(records(path, map_choice_values=True, rubric_columns={"choices": "labels"}))
+    with pytest.raises(TypeError, match="bool"):
+        list(records(path, map_choice_values=1))
+
+
+def test_value_mapping_is_exact_and_requires_one_complete_list(tmp_path):
+    path = tmp_path / "values.parquet"
+    prompt = "Choose one.\nA. 1\nB. 2\nC. 3\nD. 4"
+    tex = r"Find the result. $\textbf{(A) }1\qquad\textbf{(B) }2\qquad\textbf{(C) }3\qquad\textbf{(D) }4$"
+    good = [tex, prompt.replace("B. 2", "B. 2.000000000000000000000001")]
+    bad = [prompt.replace("3", value) for value in [
+        "2.00", "2/2", r"\frac{4}{2}", "1/0", "3 m", "x", "2+1", "9" * 129, "3\nMore"]]
+    bad += [prompt[:-5], prompt + "\nD. 6", prompt + "\n" + prompt,
+            prompt.replace("B.", "A."), prompt.replace("A.", "(A)"),
+            prompt.replace("Choose one", "Select all that apply"),
+            prompt.replace("Choose one", "Choose the closest value"),
+            tex.replace(r"\qquad", "+"), tex[:-1]]
+    data = [question("3", p, [r"\boxed{C}"]) for p in good + bad]
+    data += [question(k, prompt, [r"\boxed{C}"]) for k in ("3.000000000001", "5", "0/0", "3,4")]
+    pq.write_table(pa.Table.from_pylist(data), path)
+    out = list(records(path, map_choice_values=True))
+    assert [row["expected"] for row in out[:2]] == ["C", "C"]
+    assert out[2:] == list(records(path))[2:]
+
+
+def test_value_mapping_keeps_disputed_choices_in_review(tmp_path):
+    prompt = "Which number?\nA: 1\nB: 2\nC: 3\nD: 4"
+    rejected = ["Part I.", "I am unsure.", "If x is real.", "Option B is correct.",
+                "B.", r"\boxed{C}", "The value is 4.", "I choose A.", "Result: 4.",
+                "B is my selection.", "I would go with D.", "No correct option.",
+                "The correct value is 2.", "The solution is 5.", "I doubt this."]
+    replies = [lead + "\n" + r"Final answer: \boxed{C}" for lead in rejected]
+    replies += [lead + "\n\\[\n\\boxed{C}\n\\]" for lead in rejected]
+    replies += [r"If this holds. Thus, the answer is \boxed{C}.",
+                r"Option (D) is correct. The answer is \boxed{C}."]
+    replies.append(r"Both calculations agree. Thus, the answer is \boxed{C}.")
+    replies.append(r"<think>\boxed{A}</think>" + "\n" + r"Answer: \boxed{C}")
+    path = tmp_path / "disputed.parquet"
+    pq.write_table(pa.Table.from_pylist([question("3", prompt, replies)]), path)
+    rows = list(records(path, map_choice_values=True, generation=None))
+    assert rows[:-2] == list(records(path, generation=None))[:-2]
+    for row, actual in zip(rows[-2:], replies[-2:]):
+        assert row["expected"] == "C" and row["actual"] == actual
+
+
 def test_question_types_are_opt_in_and_shared_by_every_generation(tmp_path):
     path = tmp_path / "shapes.parquet"
     prompts = ["P is the midpoint of A and B. Find the coordinates of point P.",

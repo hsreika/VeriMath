@@ -11,6 +11,21 @@ python -m verimath explain --line 22 answers.jsonl
 
 With the pinned first shard, line 22 asks for the imaginary part of a complex number. Its key is `\text{D}`, the question declares the available letters, and the model ends its response with a boxed D. The last command prints `[equivalent] same option label`. On another shard, use an example line from your own review report. For an unrestricted import omit `--limit`. [First shard](https://huggingface.co/datasets/open-r1/OpenR1-Math-220k/resolve/e4e141ec9dea9f8326f4d347be56105859b2bd68/all/train-00000-of-00020.parquet) · [Batch output and exit codes](cli.md#review-a-batch)
 
+## Match a numeric key to an option
+
+On the 0.4 development branch, use `records(path, map_choice_values=True)` or the following command for an opt-in evaluation.
+
+~~~sh
+python -m verimath.openr1 shard.parquet --all-generations --map-choice-values -o mapped.jsonl
+python -m verimath batch --review mapped.jsonl
+~~~
+
+For example, with options `(A) 1`, `(B) 0.5`, `(C) 3`, `(D) 4` on separate lines and key `1/2`, a final `\boxed{B}` can match and `\boxed{D}` can be rejected. A numeric submission still uses the numeric key. The importer derives the correct letter from the question and key once per source row, preserving the original association even if options are reordered.
+
+The importer requires an MCQ with a single consistent A–D, A–E or A–F list. Values must be distinct exact integers, terminating decimals or simple fractions with a unique key match. It also accepts a single dollar-delimited list with bold parenthesized TeX labels separated by `\qquad`. Missing options, duplicate values, units, unsupported expressions and recognized rounding or multi-select instructions prevent mapping.
+
+Only a single terminal boxed letter in a supported answer format can use this mapping. The choice verifier reads the full original completion. A mapped record has `rubric_source="choice_values"`, the numeric key in `original_expected`, the matching letter in `expected` and the alphabet in `choices`. Other records retain their usual rubric. The importer cannot reliably identify every ambiguous question or incorrect dataset key. Inspect mapped records before using them for rewards. Report this evaluation separately from the default OpenR1 replay. The option cannot be combined with `rubric_columns`.
+
 ## Coordinate and interval requests
 
 For an experimental run, enable `infer_answer_type=True` in `records()` or pass `--infer-answer-type` when exporting a shard.
