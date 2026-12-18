@@ -1,6 +1,105 @@
+from fractions import Fraction
+
 from hypothesis import given, settings, strategies as st
 
 from verimath import Verifier
+
+
+@settings(max_examples=80, derandomize=True, deadline=None)
+@given(st.integers(1, 999_999_999), st.integers(1, 999_999_999),
+       st.integers(1, 999_999_999), st.integers(-99, 99))
+def test_flat_lines_agree_with_grouped_polynomials(a, b, c, k):
+    # Compare a short linear combination with a grouped expression that
+    # requires general polynomial arithmetic, including the zero intercept.
+    short = rf"\frac{{{a}}}{{{b}}}x-\frac{{{c}}}{{{a}}}y={k}"
+    grouped = f"({a*a}*x)-({b*c}*y)={k*a*b}"
+    v = Verifier()
+    assert v.verify(grouped, short).equivalent is True
+    assert v.verify(short, grouped+"+1").equivalent is None
+    assert v.verify(short, short.replace("}x", "}\nx")).equivalent is None
+
+
+def test_signed_fraction_products_and_large_coefficient_fallback():
+    v = Verifier()
+    for a in (-2**31-1, -2**31, -1, 0, 1, 2**31-1, 2**31, 2**80):
+        for b in (-2**31, -1, 1, 2**31-1, 2**31+1):
+            for expected, expr in [(Fraction(a, b), f"({a})/({b})"),
+                                   (Fraction(a*b, 15), f"(({a})/3)*(({b})/5)")]:
+                assert v.verify(str(expected), expr).equivalent is True
+                assert v.verify(str(expected+1), expr).equivalent is False
+    assert v.verify("x+y=1", r"x+\frac{1}{0}y=1").equivalent is None
+    assert Verifier(bits=6).verify("x+y=1", "100x+100y=100").status == "resource_limit_exceeded"
+
+
+def test_construction_checks_the_given_and_target_in_separate_steps():
+    key = "2x-y=3"
+    intro = r"To find the equation of the line passing through point \(A(2,1)\) and parallel to the line \(2x-y=-3\):"
+    setup = r"Convert the given line to slope-intercept form: \[2x-y=-3 \implies y=2x+3\]"
+    target = r"Use the point-slope form: \[y-1=2(x-2) \implies y=2x-3\]"
+    check = r"Substituting \(x=2\) and \(y=1\) into \(2x-y=3\) confirms the point."
+    final = r"Thus, the equation of the line is \(\boxed{2x-y=3}\)."
+    text = "\n".join((intro, setup, target, check, final))
+    v = Verifier(completion=True)
+    assert v.verify(key, text).equivalent is True
+    assert v.verify("y=2x+3", text).equivalent is None
+    assert Verifier().verify(key, text).equivalent is None
+    for old, new in [
+        ("(2,1)", "(2,3)"), ("parallel", "perpendicular"), ("point", "midpoint"),
+        ("2x-y=-3", "x-y=-3"), ("y=2x+3", "y=2x-3"), ("y-1", "y+1"),
+        ("x=2", "x=3"), ("y=1", "y=0"), ("and "+r"\(y=1\)", ""),
+        (target, ""), (target, r"Use the point-slope form: \(y-y_1=m(x-x_1)\)"),
+        (setup, r"The equation of the line is \(2x-y=-3\)."),
+        (setup, r"The desired line in slope-intercept form: \(y=2x+3\)."),
+        (setup, r"The desired line in slope-intercept form \(y=mx+b\): \[y=2x+3\]"),
+        (setup, r"Convert the given line: \(2x-y=-3\) + 2."),
+        ("implies y=2x-3", "implies y=2x+3"), ("implies", "iff"),
+        (final, r"The equation of the line is \boxed{2x-y=4}."),
+        ("2x-y=-3", "2x-y=3"), ("2x-y=-3", "(2x-y+3)^2=0"),
+        ("2x-y=-3", "2x-y=-3=0"), (target, "If the point lies on a ray, "+target),
+    ]:
+        assert v.verify(key, text.replace(old, new)).equivalent is None, (old, new)
+    for claim in [r"For \(x>0\).", "Part (ii).", "Only in one quadrant.", "Answer: 4.",
+                  r"An alternative is \(2x-y=3\).", "Discard this.", "Final: 42.",
+                  r"Assume \(a=b\).", r"\(y=2x+3\)", "This calculation is wrong."]:
+        assert v.verify(key, text.replace(check, claim)).equivalent is None, claim
+
+
+@settings(max_examples=50, derandomize=True, deadline=None)
+@given(st.integers(-10, 10).filter(bool), st.integers(1, 10), st.integers(-9, 9),
+       st.integers(-9, 9), st.booleans())
+def test_line_through_integer_point(a, b, x, y, perpendicular):
+    direction = "perpendicular" if perpendicular else "parallel"
+    u, w = (-b, a) if perpendicular else (a, b)
+    given = f"{a}x{b:+}y={a*x+b*y+1}"
+    key = f"{u}x{w:+}y={u*x+w*y}"
+    step = f"{2*w}y{2*u:+}x={2*(u*x+w*y)}"
+    intro = rf"To find the equation of the line that passes through the point ({x}, {y}) and is {direction} to the line \({given}\):"
+    text = "\n".join((intro, rf"Use the point-slope form: \[{step}\]",
+                      rf"The equation of the line is \boxed{{{key}}}."))
+    v = Verifier(completion=True)
+    assert v.verify(key, text).equivalent is True
+    assert v.verify(key, text.replace(step, step+"+1")).equivalent is None
+    assert v.verify(key, text.replace(f"({x}, {y})", f"({x+1}, {y})")).equivalent is None
+
+
+def test_construction_repetitions_share_limits_and_offsets():
+    intro = "<think>π</think>\n" + r"To find the equation of the line passing through point (1,1) and parallel to the line \(x+y=3\):"
+    setup = r"Rewrite the given line \(x+y=3\)."
+    step = r"Use the point-slope form: \[x+y=2\]"
+    key = "x+y=2"
+    final = r"The equation of the line is \boxed{x+y=2}."
+    text = "\n".join((intro, setup, step, final))
+    for count, at in [(9, text.index("x+y=3")), (14, text.rindex("x+y=3")), (19, text.index(key))]:
+        result = Verifier(completion=True, tokens=count).verify(key, text)
+        assert (result.status, result.side, result.offset) == (
+            "resource_limit_exceeded", "actual", len(text[:at].encode()))
+    v = Verifier(completion=True, tokens=20)
+    assert v.verify(key, text).equivalent is True
+    step = "Use the point-slope form: "
+    for n in [15, 16]:
+        chain = r"\[" + r" \implies ".join([key]*n) + r"\]"
+        result = Verifier(completion=True).verify(key, "\n".join((intro, step+chain, final)))
+        assert result.equivalent is (True if n == 15 else None)
 
 
 def test_plane_does_not_depend_on_which_coordinate_is_isolated():

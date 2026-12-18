@@ -4,6 +4,13 @@ use super::{
 };
 use crate::{Domain, Fault};
 
+mod construction;
+
+pub(crate) struct WorkedEquations<'a> {
+    pub given: Option<construction::GivenLine<'a>>,
+    pub displays: Vec<&'a str>,
+}
+
 fn line_record(line: &str) -> Option<&str> {
     let line = without_connector(line.trim())
         .trim_end_matches(':')
@@ -152,6 +159,11 @@ pub(crate) fn check_equation<'a>(
     if prior.is_empty() {
         return Ok(None);
     }
+    // An immediately repeated result cannot supersede a stated construction.
+    // Route the whole task through the point and direction checks below.
+    if plane && construction::introduced_by(lead) {
+        return Err(review());
+    }
     check_answer_history(prior, domain, at)?;
     let preceding = prior.trim_end();
     let Some((work, display)) = [(r"\[", r"\]"), ("$$", "$$")]
@@ -184,7 +196,6 @@ pub(crate) fn check_equation<'a>(
     let work = work.trim_end().to_ascii_lowercase();
     if !input[..at].trim_end().ends_with(r"\boxed{")
         || (!work.is_empty() && !work.ends_with(':'))
-        || restricted(&work)
         || work.lines().any(|line| {
             let row = line.trim_start();
             row.contains('=')
@@ -215,6 +226,7 @@ pub(crate) fn check_equation<'a>(
             work.split_once(s)
                 .is_some_and(|(_, tail)| !label.eq_ignore_ascii_case(s) || tail.trim() != ":")
         })
+        || restricted(&work)
     {
         return Err(review());
     }
@@ -258,7 +270,7 @@ pub(crate) fn worked_equations<'a>(
     answer: &str,
     equation: &crate::multivariate::Equation,
     budget: &mut crate::Budget,
-) -> Result<Option<Vec<&'a str>>, Fault> {
+) -> Result<Option<WorkedEquations<'a>>, Fault> {
     let at = pos(input, answer);
     if !input[..at].trim_end().ends_with(r"\boxed{") {
         return Ok(None);
@@ -275,6 +287,19 @@ pub(crate) fn worked_equations<'a>(
         .trim_end_matches(':')
         .trim_end()
         .to_ascii_lowercase();
+    let prior = prefix[..pos(prefix, heading)].trim_end();
+    if subject == "line" && construction::introduced_by(prior.trim_start()) {
+        budget.charge(prior.len() as u64).map_err(|e| e.at(at))?;
+        if heading.contains(r"\(")
+            && !heading
+                .split_once(r"\(")
+                .and_then(|(_, rest)| rest.split_once(r"\)"))
+                .is_some_and(|(name, _)| name.trim() == "l")
+        {
+            return Ok(None);
+        }
+        return Ok(construction::through_point(prior.trim_start(), &title));
+    }
     let named = title
         .strip_prefix("the equation of the ")
         .or_else(|| title.strip_prefix("the standard equation of the "))
@@ -283,9 +308,11 @@ pub(crate) fn worked_equations<'a>(
     if named != Some(subject) && !matches!(title.as_str(), "the final answer is" | "final answer") {
         return Ok(None);
     }
-    let prior = prefix[..pos(prefix, heading)].trim_end();
     budget.charge(prior.len() as u64).map_err(|e| e.at(at))?;
-    Ok(derivation(prior, subject))
+    Ok(derivation(prior, subject).map(|displays| WorkedEquations {
+        given: None,
+        displays,
+    }))
 }
 
 // Parameter definitions can contain "where" without restricting the
@@ -324,7 +351,7 @@ fn restricted_work(work: &str) -> bool {
     conditional(&work[start..])
 }
 
-fn calculation_step(line: &str) -> bool {
+fn calculation_step(line: &str, construction: bool) -> bool {
     let start = line.trim_start();
     let end = start.trim_start_matches(|c: char| c.is_ascii_digit());
     if end.len() == start.len()
@@ -339,6 +366,9 @@ fn calculation_step(line: &str) -> bool {
         return step.starts_with("substituting ");
     }
     let step = step.trim_start_matches('*');
+    if construction && (step.starts_with("convert ") || step.starts_with("verification**")) {
+        return true;
+    }
     [
         "substitut",
         "simplif",
@@ -355,32 +385,70 @@ fn calculation_step(line: &str) -> bool {
     .any(|verb| step.starts_with(verb))
 }
 
-fn qualified_work(prior: &str) -> bool {
-    if prior.contains(['$', '~', '`', '≈', '≡', '≠', '≤', '≥', '?', '<', '>']) {
+fn qualified_work(lower: &str, construction: bool) -> bool {
+    if lower
+        .bytes()
+        .any(|b| matches!(b, b'$' | b'~' | b'`' | b'?' | b'<' | b'>'))
+        || !lower.is_ascii() && lower.contains(['≈', '≡', '≠', '≤', '≥'])
+    {
         return true;
     }
-    let lower = prior.to_ascii_lowercase();
-    restricted_work(&lower)
+    (!construction && restricted_work(lower))
         || lower
             .lines()
-            .any(|s| super::binding::part_heading(s) || !calculation_step(s))
-        || ![
-            "substitut",
-            "simplif",
-            "expanding",
-            "rearrang",
-            "multiplying",
-            "eliminating",
-            "calculating",
-            "factoring",
-            "collecting",
-        ]
-        .iter()
-        .any(|action| lower.contains(action))
+            .any(|s| super::binding::part_heading(s) || !calculation_step(s, construction))
+        || !construction
+            && ![
+                "substitut",
+                "simplif",
+                "expanding",
+                "rearrang",
+                "multiplying",
+                "eliminating",
+                "calculating",
+                "factoring",
+                "collecting",
+            ]
+            .iter()
+            .any(|action| lower.contains(action))
         || lower
             .split(|c: char| !c.is_alphabetic())
             .filter(|w| !w.is_empty())
             .any(|w| {
+                if construction {
+                    // Line constructions only admit a closed list of TeX
+                    // commands. Test conditionals during this same word pass.
+                    if super::domain_intro::conditional_marker(w) {
+                        return true;
+                    }
+                    let at = pos(lower, w);
+                    match w {
+                        "negative" if lower[at + w.len()..].starts_with(" reciprocal") => {
+                            return false;
+                        }
+                        "another" if lower[..at].ends_with("perpendicular to ") => return false,
+                        "solution"
+                            if lower[..at].ends_with("**verify the ")
+                                && lower[at + w.len()..].starts_with("**") =>
+                        {
+                            return false;
+                        }
+                        "both"
+                            if lower[..at].ends_with("multiply ")
+                                && lower[at + w.len()..].starts_with(" sides") =>
+                        {
+                            return false;
+                        }
+                        "final" | "conclusion" | "conclude" | "requested" | "additional"
+                        | "separately" | "claim" | "claims" | "proposed" | "second" | "curve"
+                        | "locus" => return true,
+                        "for" => {
+                            return !lower[at + 3..].starts_with(" the ")
+                                && !lower[at + 3..].starts_with(" slope");
+                        }
+                        _ => {}
+                    }
+                }
                 restriction_word(w)
                     || super::disclaims_answer(w)
                     || super::binding::uncertain_result(w)
@@ -456,11 +524,17 @@ fn qualified_work(prior: &str) -> bool {
 // An unwrapped coordinate can attach a restriction, an operand or a
 // competing claim to a display. Axis names in prose are not variables.
 fn plain_work(text: &str) -> bool {
-    if text.contains('=') {
+    plain_lower(&text.to_ascii_lowercase())
+}
+
+fn plain_lower(lower: &str) -> bool {
+    if lower.contains('=') {
         return false;
     }
-    let lower = text.to_ascii_lowercase();
-    !(lower.contains(" is ")
+    let bytes = lower.as_bytes();
+    let boundary = |c: u8| !c.is_ascii_alphabetic() && c != b'-';
+    !(lower.contains("equation")
+        && lower.contains(" is ")
         && lower.split(['.', '\n', ';']).any(|s| {
             s.split_once("equation is ")
                 .is_some_and(|(_, tail)| !tail.trim().is_empty())
@@ -469,9 +543,9 @@ fn plain_work(text: &str) -> bool {
                         && tail.trim_start().starts_with(|c: char| c.is_ascii_digit())
                 })
         }))
-        && !lower
-            .split(|c: char| !c.is_ascii_alphabetic() && c != '-')
-            .any(|s| matches!(s, "x" | "y" | "z"))
+        && !memchr::memchr3_iter(b'x', b'y', b'z', bytes).any(|i| {
+            (i == 0 || boundary(bytes[i - 1])) && (i + 1 == bytes.len() || boundary(bytes[i + 1]))
+        })
 }
 
 fn derivation<'a>(prior: &'a str, subject: &str) -> Option<Vec<&'a str>> {
@@ -538,7 +612,10 @@ fn derivation<'a>(prior: &'a str, subject: &str) -> Option<Vec<&'a str>> {
         }
         displays.push(span.trim());
     }
-    if displays.is_empty() || qualified_work(prior) || !plain_work(rest) {
+    if displays.is_empty()
+        || qualified_work(&prior.to_ascii_lowercase(), false)
+        || !plain_work(rest)
+    {
         return None;
     }
     // Examine prose only after the cheap structural checks. Every delimiter

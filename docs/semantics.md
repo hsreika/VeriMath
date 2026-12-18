@@ -165,6 +165,21 @@ In automatic completion mode on the 0.4 development branch, a worked line or axi
 
 This rule requires a calculation step and one to eight earlier coordinate equations inside `\(…\)` or `\[…\]`. VeriMath checks every concrete equation against the final box up to nonzero rational scale. They share one token and work budget. A recognized symbolic template such as `(x-h)^2+(y-k)^2=r^2` introduced as the standard form can explain the parameters, but cannot confirm the answer on its own. A different earlier equation, even one intended as a given, can require review. So can a restricted branch, an alternative or a competing answer. The check establishes agreement of the equations. It does not validate the derivation or establish that a curve exists.
 
+### A given line and a constructed line
+
+In automatic completion mode, VeriMath can distinguish a given line from a requested parallel or perpendicular line through a stated integer point. For example, this response agrees with `x-2y=0`.
+
+~~~text
+To find the equation of the line passing through point (2,1) and perpendicular to the line \(2x+y=5\):
+Rewrite the given line \(y=5-2x\).
+Use the point-slope form: \[y-1=\frac{1}{2}(x-2) \implies x-2y=0\]
+The equation of the line is \(\boxed{x-2y=0}\).
+~~~
+
+The opening sentence identifies the given equation. An explicit point-slope step marks the switch to the requested line. Before that step, each coordinate equation must restate the given line. After it, at least one equation must confirm the box, and all must agree with it. The check includes each equation in a TeX `\implies` chain. The box must also pass through the point and have the stated direction. VeriMath checks both conditions with exact rational arithmetic, independently of the answer key.
+
+This rule covers a single construction with both coordinates present in each line. It allows up to 16 concrete equations before the box, including the given, under a shared token and work budget. Coincident lines, a changed point, conflicting rewrites and restrictions require review. The rule checks the stated equations and geometry. It does not certify every sentence of the explanation.
+
 ## Interval answers
 
 **Development.** Two comma-separated open pairs containing infinity can agree on both exact endpoints, as in `(-∞,1/2)` and `(-inf,0.5)`. Automatic comparison makes only this positive claim. Different endpoints, a predicate on just one side or a finite pair still require an explicit interpretation. Use `answer_type="interval"` to compare real solution sets. In completions, intermediate ranges, separate cases and qualified conclusions may leave the answer ungraded.

@@ -141,26 +141,33 @@ pub(super) fn uses_conditional_language(
         {
             return true;
         }
-        if [
-            "if",
-            "unless",
-            "when",
-            "whenever",
-            "where",
-            "provided",
-            "assuming",
-            "except",
-            "excluding",
-            "restricted",
-            "domain",
-            "nonzero",
-            "otherwise",
-        ]
-        .iter()
-        .any(|marker| word.eq_ignore_ascii_case(marker))
+        // Most words are already lowercase. Avoid comparing each word
+        // against the entire list of conditional markers.
+        if conditional_marker(word)
+            || (word.len() <= 10
+                && word.bytes().any(|c| c.is_ascii_uppercase())
+                && conditional_marker(&word.to_ascii_lowercase()))
         {
             return true;
         }
     }
     false
+}
+
+pub(super) fn conditional_marker(word: &str) -> bool {
+    matches!(
+        word,
+        "if" | "unless"
+            | "when"
+            | "whenever"
+            | "where"
+            | "provided"
+            | "assuming"
+            | "except"
+            | "excluding"
+            | "restricted"
+            | "domain"
+            | "nonzero"
+            | "otherwise"
+    )
 }

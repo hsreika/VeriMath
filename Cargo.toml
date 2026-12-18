@@ -22,7 +22,7 @@ include = [
 
 [features]
 default = ["cli"]
-cli = ["serde", "dep:serde_json", "dep:memchr"]
+cli = ["serde", "dep:serde_json"]
 serde = ["dep:serde"]
 
 [[bin]]
@@ -31,7 +31,7 @@ path = "src/bin/verimath.rs"
 required-features = ["cli"]
 
 [dependencies]
-memchr = { version = "2", optional = true }
+memchr = "2"
 num-bigint = "0.4"
 num-integer = "0.1"
 num-rational = "0.4"

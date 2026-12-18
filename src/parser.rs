@@ -173,7 +173,9 @@ fn lex_expression<'a>(
     let tuple_set = matches!(domain, Domain::TupleSet);
     let inline_members = fields.is_some() || tuple_set;
     let greek = variable.and_then(crate::variable::greek);
-    let mut tokens: Vec<Token<'a>> = Vec::new();
+    // Short equations often need more than one token per coefficient.
+    // Reserve once for those, without scaling allocation with long inputs.
+    let mut tokens: Vec<Token<'a>> = Vec::with_capacity(s.len().min(24).min(b.limits.tokens) + 1);
     let mut dollar_open = false;
     while !s.is_empty() {
         let trimmed = s.trim_start();
@@ -925,13 +927,32 @@ impl<'a> Parser<'a, '_, '_> {
         ))
     }
 
-    fn check_repeated_equation(
-        &mut self,
-        earlier: &str,
-        equation: &Value,
-        used: &mut usize,
-    ) -> Result<(), Fault> {
-        let at = earlier.as_ptr() as usize - self.input.as_ptr() as usize;
+    fn coordinate_equation(&mut self, text: &str) -> Result<Value, Fault> {
+        // Only short single-line equations fit this grammar. Tighter bit,
+        // degree and nesting limits retain the general parser's diagnostics.
+        let limits = self.budget.limits;
+        if self.tokens.len() <= 32
+            && limits.bits >= 64
+            && limits.degree >= 1
+            && limits.depth >= 3
+            && text
+                .bytes()
+                .all(|c| c.is_ascii_graphic() || matches!(c, b' ' | b'\t'))
+            && let Some(terms) = affine::flat_line(&self.tokens)
+        {
+            self.budget
+                .charge(self.tokens.len() as u64)
+                .map_err(|e| e.at(self.offset()))?;
+            return Ok(Value::MultivariateEquation(
+                crate::multivariate::Equation::flat_line(terms),
+                None,
+            ));
+        }
+        self.multivariate()
+    }
+
+    fn earlier_equation(&mut self, earlier: &str, used: &mut usize) -> Result<Value, Fault> {
+        let at = crate::extraction::pos(self.input, earlier);
         let tokens = lex(
             earlier,
             at,
@@ -954,14 +975,61 @@ impl<'a> Parser<'a, '_, '_> {
             variable_in_scope: true,
             budget: self.budget,
         };
-        let other = prior.multivariate()?;
+        let other = if matches!(self.domain, Domain::Multivariate(fields) if fields.len()==2) {
+            prior.coordinate_equation(earlier)?
+        } else {
+            prior.multivariate()?
+        };
         prior.budget.charge(earlier.len() as u64)?;
-        if &other != equation {
+        Ok(other)
+    }
+
+    fn check_repeated_equation(
+        &mut self,
+        earlier: &str,
+        equation: &Value,
+        used: &mut usize,
+    ) -> Result<(), Fault> {
+        if &self.earlier_equation(earlier, used)? != equation {
             return Err(Fault::new(
                 crate::Status::Inconclusive,
                 "earlier display does not confirm the final equation",
             )
-            .at(at));
+            .at(crate::extraction::pos(self.input, earlier)));
+        }
+        Ok(())
+    }
+
+    // Reuse only byte-identical equations already proved in this role.
+    // Repeated displays still count against the shared token and work limits.
+    fn check_rewrites<'s>(
+        &mut self,
+        original: &'s str,
+        token_count: usize,
+        equation: &Value,
+        rewrites: &[&'s str],
+        used: &mut usize,
+    ) -> Result<(), Fault> {
+        let mut seen = Vec::with_capacity(rewrites.len() + 1);
+        seen.push((original, token_count));
+        for &text in rewrites {
+            if let Some(&(_, count)) = seen.iter().find(|(s, _)| *s == text) {
+                let at = crate::extraction::pos(self.input, text);
+                *used += count;
+                if *used > self.budget.limits.tokens {
+                    return Err(Fault::limit(
+                        "syntax token limit exceeded by the repeated equation",
+                    )
+                    .at(at));
+                }
+                self.budget
+                    .charge((text.len() + count) as u64)
+                    .map_err(|e| e.at(at))?;
+            } else {
+                let before = *used;
+                self.check_repeated_equation(text, equation, used)?;
+                seen.push((text, *used - before));
+            }
         }
         Ok(())
     }
@@ -2236,7 +2304,11 @@ pub(crate) fn parse(
         parser.end()?;
         Value::Complex(Box::new(z))
     } else if matches!(domain, Domain::Multivariate(_)) {
-        let mut value = parser.multivariate()?;
+        let mut value = if coordinates && !spatial {
+            parser.coordinate_equation(s)?
+        } else {
+            parser.multivariate()?
+        };
         if spatial
             && !matches!(&value, Value::MultivariateEquation(e, _) if e.affine && e.uses_coordinates(3))
         {
@@ -2260,11 +2332,49 @@ pub(crate) fn parse(
                 Ok(Some(display)) => parser.check_repeated_equation(display, &value, &mut used)?,
                 Ok(None) => {}
                 Err(fault) if coordinates && !spatial && mode == Extraction::Completion => {
-                    let displays =
+                    let work =
                         crate::extraction::worked_equations(input, s, equation, parser.budget)?
                             .ok_or(fault)?;
-                    for display in displays {
-                        parser.check_repeated_equation(display, &value, &mut used)?;
+                    if let Some(given) = work.given {
+                        let at = crate::extraction::pos(input, given.source);
+                        let boxed_tokens = used;
+                        let reference = parser.earlier_equation(given.source, &mut used)?;
+                        let consistent = match &reference {
+                            Value::MultivariateEquation(line, _) => equation
+                                .verifies_line_through(
+                                    line,
+                                    given.point,
+                                    given.perpendicular,
+                                    parser.budget,
+                                )
+                                .map_err(|e| e.at(at))?,
+                            _ => false,
+                        };
+                        if !consistent {
+                            return Err(Fault::new(
+                                Status::Inconclusive,
+                                "boxed line does not confirm the stated point and direction",
+                            )
+                            .at(at));
+                        }
+                        parser.check_rewrites(
+                            given.source,
+                            used - boxed_tokens,
+                            &reference,
+                            &given.rewrites,
+                            &mut used,
+                        )?;
+                        parser.check_rewrites(
+                            s,
+                            boxed_tokens,
+                            &value,
+                            &work.displays,
+                            &mut used,
+                        )?;
+                    } else {
+                        for display in work.displays {
+                            parser.check_repeated_equation(display, &value, &mut used)?;
+                        }
                     }
                 }
                 Err(fault) => return Err(fault),

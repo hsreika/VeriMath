@@ -6,6 +6,36 @@ use crate::{Budget, Fault, Status};
 
 pub(crate) type Q = BigRational;
 
+// A product of two signed 32-bit factors fits in a signed 64-bit word,
+// including the sign change for a negative divisor. Reduce before widening.
+// Larger coefficients take the usual arbitrary-precision path.
+fn small_ratio(a: &Q, numerator: &BigInt, denominator: &BigInt) -> Option<Q> {
+    let n = i64::from(a.numer().to_i32()?) * i64::from(numerator.to_i32()?);
+    let d = i64::from(a.denom().to_i32()?) * i64::from(denominator.to_i32()?);
+    let reduced = num_rational::Ratio::new(n, d);
+    Some(Q::new_raw(
+        (*reduced.numer()).into(),
+        (*reduced.denom()).into(),
+    ))
+}
+
+pub(crate) fn product(a: &Q, c: &Q, b: &mut Budget) -> Result<Q, Fault> {
+    checked(
+        small_ratio(a, c.numer(), c.denom()).unwrap_or_else(|| a * c),
+        b,
+    )
+}
+
+pub(crate) fn quotient(a: &Q, c: &Q, b: &mut Budget) -> Result<Q, Fault> {
+    if c.is_zero() {
+        return Err(Fault::new(Status::Inconclusive, "division by zero"));
+    }
+    checked(
+        small_ratio(a, c.denom(), c.numer()).unwrap_or_else(|| a / c),
+        b,
+    )
+}
+
 pub(crate) fn factorial(n: Q, budget: &mut Budget) -> Result<Q, Fault> {
     if !n.is_integer() || n.is_negative() {
         return Err(Fault::unsupported(
@@ -172,7 +202,7 @@ impl Poly {
                     b.charge(2)?;
                     continue;
                 }
-                let product = checked(a * c, b)?;
+                let product = product(a, c, b)?;
                 let slot = &mut out[i + j];
                 if slot.is_zero() {
                     b.charge(1)?;
@@ -190,7 +220,7 @@ impl Poly {
             [] => Err(Fault::new(Status::Inconclusive, "division by zero")),
             [denom] => {
                 for q in &mut self.0 {
-                    *q = checked(&*q / denom, b)?;
+                    *q = quotient(q, denom, b)?;
                 }
                 Ok(self)
             }

@@ -264,17 +264,19 @@ fn markdown_declaration(line: &str) -> Option<&str> {
 // A heading can introduce an answer on the next line, so a later marker
 // cannot be considered in isolation.
 fn math_declaration_history(text: &str) -> Option<&str> {
-    let mut end = text.len();
-    for (marker, prefix, word) in [('w', 3, "answer"), ('W', 3, "answer"), (':', 5, "final:")] {
-        if let Some((i, _)) = text[..end].match_indices(marker).find(|&(i, _)| {
-            let start = i.saturating_sub(prefix);
-            text.get(start..start + word.len())
+    let bytes = text.as_bytes();
+    let end = memchr::memchr3_iter(b'w', b'W', b':', bytes).find(|&i| {
+        let (prefix, word) = if bytes[i] == b':' {
+            (5, b"final:")
+        } else {
+            (3, b"answer")
+        };
+        i >= prefix
+            && bytes
+                .get(i - prefix..i - prefix + word.len())
                 .is_some_and(|s| s.eq_ignore_ascii_case(word))
-        }) {
-            end = i;
-        }
-    }
-    (end < text.len()).then(|| &text[text[..end].rfind('\n').map_or(0, |i| i + 1)..])
+    })?;
+    Some(&text[text[..end].rfind('\n').map_or(0, |i| i + 1)..])
 }
 
 fn already_answered(context: &str, domain: &Domain, selected: Option<&str>) -> bool {
@@ -536,7 +538,7 @@ fn check_final_history(
     Ok(())
 }
 
-fn pos(input: &str, slice: &str) -> usize {
+pub(crate) fn pos(input: &str, slice: &str) -> usize {
     slice.as_ptr() as usize - input.as_ptr() as usize
 }
 
@@ -815,9 +817,8 @@ fn without_reasoning(input: &str) -> Result<&str, Fault> {
         // Scan only tag starts. Keep the missing-close diagnostic ahead of
         // nested blocks, even if a nested opener occurs first.
         let mut nested = None;
-        let final_text = thinking
-            .match_indices('<')
-            .find_map(|(i, _)| {
+        let final_text = memchr::memchr_iter(b'<', thinking.as_bytes())
+            .find_map(|i| {
                 let tag = &thinking[i..];
                 if nested.is_none() && tag.starts_with("<think>") {
                     nested = Some(i);
@@ -833,7 +834,7 @@ fn without_reasoning(input: &str) -> Result<&str, Fault> {
         s = final_text.trim_end();
     }
     let mut close = None;
-    for (i, _) in s.match_indices('<') {
+    for i in memchr::memchr_iter(b'<', s.as_bytes()) {
         if s[i..].starts_with("<think>") {
             return Err(
                 ambiguous("unexpected reasoning marker in final text").at(pos(input, s) + i)
@@ -1172,7 +1173,7 @@ fn boxed_completion<'a>(
 
 // A truncated fenced example can end in what looks like a real answer.
 fn check_code_fences(input: &str, s: &str) -> Result<(), Fault> {
-    if !s.contains('`') && !s.contains('~') {
+    if memchr::memchr2(b'`', b'~', s.as_bytes()).is_none() {
         return Ok(());
     }
     let mut open = None;

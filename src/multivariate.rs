@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use num_traits::{One, Signed, Zero};
 
-use crate::algebra::{Q, checked};
+use crate::algebra::{Q, checked, product, quotient};
 use crate::assignments::Fields;
 use crate::term::Arithmetic;
 use crate::{Budget, Fault, Status};
@@ -48,6 +48,73 @@ pub(crate) struct Equation {
 }
 
 impl Equation {
+    // Same pivot order as the sparse polynomial (constant, y, x).
+    // The lexer shortcut supplies at most nine decimal digits per factor,
+    // so each product of two factors fits in a signed 64-bit word.
+    pub(crate) fn flat_line(terms: [num_rational::Ratio<i64>; 3]) -> Self {
+        let pivot = if terms[2].is_zero() {
+            terms[1]
+        } else {
+            terms[2]
+        };
+        let mut row = BTreeMap::new();
+        for (index, term) in terms.into_iter().enumerate() {
+            if term.is_zero() {
+                continue;
+            }
+            let mut powers = CONSTANT;
+            if index < 2 {
+                powers[index] = 1;
+            }
+            let q = num_rational::Ratio::new(
+                term.numer() * pivot.denom(),
+                term.denom() * pivot.numer(),
+            );
+            row.insert(powers, Q::new_raw((*q.numer()).into(), (*q.denom()).into()));
+        }
+        Self {
+            residual: Polynomial(row),
+            affine: true,
+        }
+    }
+
+    /// A line through a fixed point with a prescribed direction is unique.
+    /// Compare the normals without dividing by a slope or sampling points.
+    pub(crate) fn verifies_line_through(
+        &self,
+        given: &Self,
+        point: [i32; 2],
+        perpendicular: bool,
+        budget: &mut Budget,
+    ) -> Result<bool, Fault> {
+        if !self.affine || !given.affine || self == given {
+            return Ok(false);
+        }
+        fn normal(e: &Equation) -> [Option<&Q>; 2] {
+            [0, 1].map(|axis| {
+                let mut powers = CONSTANT;
+                powers[axis] = 1;
+                e.residual.0.get(&powers)
+            })
+        }
+        let ([Some(a), Some(b)], [Some(c), Some(d)]) = (normal(self), normal(given)) else {
+            return Ok(false);
+        };
+        let direction = if perpendicular {
+            product(a, c, budget)? == -product(b, d, budget)?
+        } else {
+            product(a, d, budget)? == product(b, c, budget)?
+        };
+        if !direction {
+            return Ok(false);
+        }
+        let [x, y] = point.map(|n| Q::from_integer(n.into()));
+        let ax = product(a, &checked(x, budget)?, budget)?;
+        let by = product(b, &checked(y, budget)?, budget)?;
+        let constant = self.residual.0.get(&CONSTANT).cloned().unwrap_or_default();
+        Ok(checked(ax + by, budget)? == -constant)
+    }
+
     /// A necessary coefficient pattern for a heading in a worked x,y
     /// derivation. This does not classify the locus or assert existence.
     pub fn coordinate_heading(&self) -> Option<&'static str> {
@@ -86,7 +153,7 @@ impl Polynomial {
             let pivot = pivot.clone();
             for (powers, q) in &mut residual.0 {
                 affine &= powers.iter().copied().map(u16::from).sum::<u16>() <= 1;
-                *q = checked(&*q / &pivot, b)?;
+                *q = quotient(q, &pivot, b)?;
             }
         }
         Ok(Equation { residual, affine })
@@ -180,7 +247,7 @@ impl Polynomial {
                     }
                     *power = left[i] + right[i];
                 }
-                let q = checked(a * c, b)?;
+                let q = product(a, c, b)?;
                 out.accumulate(powers, q, b)?;
             }
         }
@@ -215,7 +282,7 @@ impl Polynomial {
                             "polynomial division requires a nonzero constant denominator",
                         ))?;
                 for q in self.0.values_mut() {
-                    *q = checked(&*q / divisor, b)?;
+                    *q = quotient(q, divisor, b)?;
                 }
             }
         }
