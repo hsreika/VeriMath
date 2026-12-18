@@ -14,6 +14,58 @@ def question(key, options, answers, kind="MCQ"):
     return dict(uuid="repeated-id", problem=options, answer=key, generations=answers, question_type=kind)
 
 
+def test_question_types_are_opt_in_and_shared_by_every_generation(tmp_path):
+    path = tmp_path / "shapes.parquet"
+    prompts = ["P is the midpoint of A and B. Find the coordinates of point P.",
+               "Solve 1<x<2. Give your answer in interval notation.",
+               "What is the answer?"]
+    submissions = [r"The ordered pair is \boxed{(1,2)}.", r"The interval is \boxed{(1,2)}."]
+    data = [question("(1,2)", p, submissions, "math-word-problem") for p in prompts]
+    pq.write_table(pa.Table.from_pylist(data), path)
+    plain = list(records(path, generation=None))
+    assert all("answer_type" not in row and "rubric_source" not in row for row in plain)
+    emitted = list(records(path, generation=None, infer_answer_type=True))
+    assert [row.get("answer_type") for row in emitted] == ["tuple"]*2 + ["interval"]*2 + [None]*2
+    assert all(row["rubric_source"] == "question" for row in emitted[:4])
+    assert emitted[4:] == plain[4:]
+    command = [sys.executable, "-Im", "verimath.openr1", str(path),
+               "--all-generations", "--infer-answer-type"]
+    exported = subprocess.check_output(command, cwd=tmp_path)
+    assert list(map(json.loads, exported.splitlines())) == emitted
+    batch = tmp_path / "inferred.jsonl"
+    batch.write_bytes(exported)
+    result = subprocess.check_output([sys.executable, "-Im", "verimath", "batch", str(batch)],
+                                     cwd=tmp_path)
+    assert [json.loads(line)["result"]["status"] for line in result.splitlines()] == [
+        "equivalent", "inconclusive", "inconclusive", "equivalent",
+        "unsupported_expression", "unsupported_expression"]
+    with pytest.raises(ValueError, match="either"):
+        list(records(path, rubric_columns={"answer_type": "kind"}, infer_answer_type=True))
+    with pytest.raises(TypeError, match="bool"):
+        list(records(path, infer_answer_type="yes"))
+
+
+def test_question_inference_does_not_guess_from_incidental_terms_or_bad_keys(tmp_path):
+    rows = [
+        ("(2,1)", "A point belongs to the interval (0,3). What is the answer?"),
+        ("(0,2)", "Prove the first claim. Find the coordinates of point P."),
+        ("(0,2)", "(I) Find the slope. (II) Give your answer as an ordered pair."),
+        ("(0,2)", "Do not give an interval. Give your answer as an ordered pair."),
+        ("(0,2)", "Use polar coordinates. Find the coordinates of point P."),
+        ("(0,2)", "Write the answer as an interval or set."),
+        ("(0,2,3)", "Give your answer in interval notation."),
+        ("(0,2,3)", "Give your answer as an ordered pair."),
+        ("(0,2)", "Give your answer as an ordered triple."),
+        ("[0,2]", "Find the coordinates of point P."),
+    ]
+    path = tmp_path / "abstain.parquet"
+    data = [question(k, p, [r"The interval is \boxed{(0,2)}."], "math-word-problem") for k,p in rows]
+    data += [question("(0,2)", "Find the coordinates of point P.", ["(0,2)"], kind)
+             for kind in ("proof", "MCQ", "other")]
+    pq.write_table(pa.Table.from_pylist(data), path)
+    assert list(records(path, infer_answer_type=True)) == list(records(path))
+
+
 def test_explicit_author_rubrics_are_separate_from_prompt_inference(tmp_path):
     path = tmp_path / "authored.parquet"
     prompt = "Pick one.\nA: first\nB: second\nC: third\nD: fourth"

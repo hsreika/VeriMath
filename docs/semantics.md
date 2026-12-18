@@ -231,6 +231,21 @@ Automatic grading can confirm the same explicit binding on both sides, such as `
 
 This rule covers single lowercase ASCII letters except `e`, `i`, `j`, `x` and `y`. The usual expression and equation rules still apply to the default variable and the Cartesian output coordinate. The verifier never takes a missing label from the reference.
 
+### Parameter ranges and coordinate headings (development)
+
+An unlabelled `(1,2)` can represent a point or an open interval. Supply the answer type from the question. With a tuple rubric the order matters. With an interval rubric the endpoints and their inclusion matter. In completion mode, an explicit conflicting heading such as “the point is” for an interval requires review, even if both numbers match. A range of possible x-coordinates of a point is still a range.
+
+Automatic grading can confirm two explicitly named real bounds on the same parameter, using the single-letter names listed above. For example, `1 < a <= 3`, `3 >= a > 1` and `a ∈ (1,3]` describe the same set. An equality requires exact agreement at both endpoints. A different variable or changed endpoint requires review. To reject unequal real solution sets, explicitly set `variable="a"`.
+
+A boxed interval can also carry its own subject. The following completion matches `m < 5`.
+
+```text
+\[5-m>0 \implies m<5\]
+The range of \(m\) is \boxed{(-\infty,5)}.
+```
+
+After a derivation, this rule requires the final solved bound and the boxed interval to agree. The parameter must be isolated, and both bounds of a chain must point in the same direction. The verifier checks the stated solution set. It does not certify every preceding algebraic manipulation. A bare finite pair in the key stays ambiguous even when the submission calls it an interval. See the [optional OpenR1 question setting](openr1.md#coordinate-and-interval-requests-development).
+
 ## Absolute error
 
 `Verifier(abs_tol="0.01")` selects numerical grading with an explicit error bound. The question supplies a reference $r$ and a nonnegative tolerance $t$ in the same units as the submitted value $v$. The result is `equivalent` exactly when $|v-r| \le t$. In this mode that status means the answer met the rubric. For positive tolerances the acceptance relation need not be transitive. Both endpoints count, including when the reference is negative or zero. A zero tolerance requires exact equality.

@@ -11,6 +11,21 @@ python -m verimath explain --line 22 answers.jsonl
 
 With the pinned first shard, line 22 asks for the imaginary part of a complex number. Its key is `\text{D}`, the question declares the available letters, and the model ends its response with a boxed D. The last command prints `[equivalent] same option label`. On another shard, use an example line from your own review report. For an unrestricted import omit `--limit`. [First shard](https://huggingface.co/datasets/open-r1/OpenR1-Math-220k/resolve/e4e141ec9dea9f8326f4d347be56105859b2bd68/all/train-00000-of-00020.parquet) · [Batch output and exit codes](cli.md#review-a-batch)
 
+## Coordinate and interval requests (development)
+
+For an experimental run, enable `infer_answer_type=True` in `records()` or pass `--infer-answer-type` when exporting a shard.
+
+```sh
+python -m verimath.openr1 shard.parquet --all-generations --infer-answer-type -o questions.jsonl
+python -m verimath batch questions.jsonl
+```
+
+For math word problems, this option recognizes a small set of explicit final instructions such as “Find the coordinates of point P”, “Give your answer as an ordered pair” and “Write your answer in interval notation”. It checks the delimiters and entry count of the key for compatibility. The model response never selects the rubric. Recognized records carry `rubric_source="question"` and `answer_type="tuple"` or `answer_type="interval"` for every generation of that question.
+
+An unrecognized request keeps the default behavior. A passing mention of a point, a range or an interval is insufficient. The importer skips recognized multipart, alternative and polar-coordinate requests. The English patterns cannot establish that every question or key is unambiguous. Inspect the inferred rubrics before using them for rewards and report any results separately from the default OpenR1 benchmark.
+
+Prefer trusted metadata when available. The experimental option and `rubric_columns` are mutually exclusive.
+
 ## Author-supplied rubrics (development)
 
 For an enriched Parquet file, map grading settings to separate, trusted columns. For example, an author can set `shape` to `tuple` or `interval`, or set `symbols` to `x,y` for a polynomial equation. Leave unused fields null.

@@ -213,9 +213,12 @@ enum Value {
         missing_unit_at: Option<usize>,
     },
     Constant(constant::Constant),
-    Predicate(Solution),
+    // Bare intervals can answer a predicate without naming its variable.
+    // Two explicitly named predicates must agree on the subject.
+    Predicate(Solution, Option<char>),
     // A single open pair containing infinity has no declared solution-set domain.
     OpenRange(Solution),
+    ParameterRange(char, Solution),
     Choice(u8),
     Ratio(Vec<algebra::Q>),
     Tuple(Vec<constant::Constant>),
@@ -831,6 +834,16 @@ fn compare(a: &Value, b: &Value, domain: &Domain, budget: &mut Budget) -> Verdic
             }
             result
         }
+        (Value::ParameterRange(a, p), Value::ParameterRange(b, q)) if a == b && p == q => {
+            Verdict::new(
+                Status::Equivalent,
+                "the same parameter has the same real solution set",
+            )
+        }
+        (Value::ParameterRange(..), _) | (_, Value::ParameterRange(..)) => Verdict::new(
+            Status::Inconclusive,
+            "expected the same explicit parameter and range",
+        ),
         (Value::OpenRange(p), Value::OpenRange(q)) if p == q => Verdict::new(
             Status::Equivalent,
             "identical open endpoints including infinity",
@@ -839,13 +852,17 @@ fn compare(a: &Value, b: &Value, domain: &Domain, budget: &mut Budget) -> Verdic
             Status::Inconclusive,
             "declare interval semantics to compare different unbounded forms",
         ),
-        (Value::Predicate(p), Value::Predicate(q)) if p != q => {
+        (Value::Predicate(_, Some(a)), Value::Predicate(_, Some(b))) if a != b => Verdict::new(
+            Status::Inconclusive,
+            "the ranges describe different variables",
+        ),
+        (Value::Predicate(p, _), Value::Predicate(q, _)) if p != q => {
             Verdict::new(Status::NotEquivalent, "real solution sets differ")
         }
         (Value::Scalar(_), Value::Scalar(_)) => {
             Verdict::new(Status::Equivalent, "identical polynomial coefficients")
         }
-        (Value::Predicate(_), Value::Predicate(_)) => {
+        (Value::Predicate(..), Value::Predicate(..)) => {
             Verdict::new(Status::Equivalent, "identical real solution sets")
         }
         (Value::Rational(p), Value::Rational(q)) => {
@@ -1376,7 +1393,7 @@ impl Prepared {
             Value::Multivariate(p) => p.len(),
             Value::MultivariateEquation(e) => e.residual.len(),
             Value::Function(f) | Value::Exponential(f) => f.size(),
-            Value::Predicate(s) | Value::OpenRange(s) => s.size(),
+            Value::Predicate(s, _) | Value::OpenRange(s) | Value::ParameterRange(_, s) => s.size(),
             Value::NamedTuple(v) => v.iter().map(|(_, r)| 1 + r.0.len()).sum(),
             Value::NamedPoint(_, v)
             | Value::Tuple(v)
@@ -1422,8 +1439,8 @@ impl Prepared {
                 if verdict.status == Status::NotEquivalent
                     && let Some(slot) = witness
                     && let (
-                        Value::Predicate(reference),
-                        Value::Predicate(candidate),
+                        Value::Predicate(reference, _),
+                        Value::Predicate(candidate, _),
                         Domain::Math(variable, _),
                     ) = (self.reference.as_ref(), &value, domain)
                     && let Ok(point) = reference.distinguish(candidate, *variable, &mut b)
@@ -1442,6 +1459,17 @@ impl Prepared {
         label: Option<char>,
         budget: &mut Budget<'_>,
     ) -> Result<Verdict, Fault> {
+        if let Value::ParameterRange(name, expected) = self.reference.as_ref()
+            && Some(*name) == label
+            && let Value::Predicate(actual, _) | Value::OpenRange(actual) = value
+            && expected == actual
+        {
+            budget.charge(0)?;
+            return Ok(Verdict::new(
+                Status::Equivalent,
+                "the parameter and its boxed range agree",
+            ));
+        }
         if let Some(label) = label
             && let Value::NamedTuple(fields) = self.reference.as_ref()
             && let [(name, expected)] = fields.as_slice()

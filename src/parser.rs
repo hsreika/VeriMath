@@ -7,6 +7,7 @@ mod linear_system;
 mod logarithm;
 pub(crate) mod matrix;
 mod named_tuple;
+mod parameter_range;
 pub(crate) mod periodic;
 mod point;
 pub(crate) mod power;
@@ -605,11 +606,16 @@ impl<'a> Parser<'a, '_, '_> {
             self.end()?;
             return Ok(Value::Predicate(
                 IntervalUnion::default().finish(self.budget)?,
+                None,
             ));
         }
-        if matches!(self.peek(), Kind::Variable(_)) && self.tokens[1].kind == Kind::In {
+        if let Kind::Variable(name) = self.peek()
+            && self.tokens[1].kind == Kind::In
+        {
             self.cursor += 2;
-            return self.interval_union().map(Value::Predicate);
+            return self
+                .interval_union()
+                .map(|s| Value::Predicate(s, Some(name)));
         }
         let first = self.tokens[usize::from(self.peek() == Kind::LeftSize)].kind;
         if matches!(first, Kind::LParen | Kind::LBracket)
@@ -627,7 +633,7 @@ impl<'a> Parser<'a, '_, '_> {
                 || half_open
                 || self.tokens.iter().any(|t| t.kind == Kind::Union)
             {
-                return self.interval_union().map(Value::Predicate);
+                return self.interval_union().map(|s| Value::Predicate(s, None));
             }
             // In auto mode compare only matching ordered endpoints. Do not
             // coerce these into predicates or assume a domain for differences.
@@ -659,7 +665,11 @@ impl<'a> Parser<'a, '_, '_> {
         }
         let solution = self.conjunction(lhs, 0)?;
         self.end()?;
-        Ok(Value::Predicate(solution.finish(self.budget)?))
+        let name = match self.domain {
+            Domain::Math(name, _) => Some(*name),
+            _ => None,
+        };
+        Ok(Value::Predicate(solution.finish(self.budget)?, name))
     }
 
     fn conjunction(&mut self, mut lhs: Term, depth: usize) -> Result<Conjunction, Fault> {
@@ -1762,6 +1772,11 @@ pub(crate) fn parse(
         Domain::Numeric { .. } => (None, AnswerType::Auto),
     };
     let offset = s.as_ptr() as usize - input.as_ptr() as usize;
+    if mode == Extraction::Completion
+        && matches!(answer_type, AnswerType::Tuple | AnswerType::Interval)
+    {
+        crate::extraction::check_shape(input, s, domain)?;
+    }
     // Single solved parameters use the same closed-value grammar as
     // multi-field assignments. Extract first so an intermediate equation
     // cannot set the schema of a later scalar answer.
@@ -1904,6 +1919,21 @@ pub(crate) fn parse(
         Err(fault)
             if fault.status == Status::UnsupportedExpression
                 && matches!(domain, Domain::Math('x', AnswerType::Auto))
+                && suffix.found.is_none()
+                && !listed_set
+                && mode != Extraction::Gsm8k
+                && let Some(at) = fault.offset.and_then(|p| p.checked_sub(offset))
+                && let Some(name) = parameter_range::subject(s, at) =>
+        {
+            if mode != Extraction::Strict {
+                crate::extraction::standalone_constraint(input, s, domain)?;
+            }
+            let (solution, _) = parameter_range::constraint(input, s, name, budget)?;
+            return Ok(Value::ParameterRange(name, solution));
+        }
+        Err(fault)
+            if fault.status == Status::UnsupportedExpression
+                && matches!(domain, Domain::Math('x', AnswerType::Auto))
                 && !listed_set
                 && suffix.found.is_none()
                 && let Some(at) = fault.offset.and_then(|p| p.checked_sub(offset))
@@ -2035,6 +2065,17 @@ pub(crate) fn parse(
             missing_unit_at: None,
         });
     }
+    if matches!(domain, Domain::Math('x', AnswerType::Auto))
+        && mode == Extraction::Completion
+        && (s.starts_with(['(', '[']) || s.starts_with(r"\left"))
+        && s.contains([',', ';'])
+        && let Some((name, prior)) = crate::extraction::parameter_heading(input, s, domain)
+        && let Operand::Candidate(_, label) = operand
+    {
+        let range = parser.boxed_range(s, name, prior)?;
+        *label = Some(name);
+        return Ok(range);
+    }
     let value = if listed_set {
         parser.automatic_listed_set(s, mode)?
     } else if matches!(domain, Domain::TupleSet) {
@@ -2074,6 +2115,13 @@ pub(crate) fn parse(
     } else {
         parser.answer(answer_type)?
     };
+    if mode == Extraction::Completion
+        && answer_type == AnswerType::Auto
+        && matches!(value, Value::Predicate(..) | Value::OpenRange(_))
+        && s.contains([',', ';'])
+    {
+        crate::extraction::check_shape(input, s, domain)?;
+    }
     if matches!(value, Value::OpenRange(_)) && mode != Extraction::Strict {
         crate::extraction::check_open_range(input, s, domain)?;
     }

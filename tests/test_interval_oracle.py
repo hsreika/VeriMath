@@ -34,6 +34,50 @@ def test_auto_unbounded_does_not_infer_a_predicate_or_choose_one_case():
     assert Verifier(tokens=3).verify(key, answer).status == "resource_limit_exceeded"
 
 
+@settings(derandomize=True, deadline=None, max_examples=50)
+@given(st.integers(-20, 20), st.integers(1, 12), st.booleans(), st.booleans())
+def test_parameter_ranges_preserve_each_endpoint(n, d, left, right):
+    low, high = Fraction(n, d), Fraction(n+1, d)
+    key = f"{low} {'<=' if left else '<'} a {'<=' if right else '<'} {high}"
+    reverse = f"{high} {'>=' if right else '>'} a {'>=' if left else '>'} {low}"
+    reference = sp.Interval(sp.Rational(low), sp.Rational(high), left_open=not left, right_open=not right)
+    v = Verifier(completion=True).prepare(key)
+    assert v.verify(reverse).equivalent is True
+    for l, r in [(left, right), (not left, right), (left, not right)]:
+        submitted = sp.Interval(sp.Rational(low), sp.Rational(high), left_open=not l, right_open=not r)
+        bounds = ("[" if l else "(") + f"{low},{high}" + ("]" if r else ")")
+        expected = True if reference == submitted else None
+        assert v.verify(r"a\in" + bounds).equivalent is expected
+        assert v.verify(r"The range of \(a\) is \boxed{" + bounds + "}.").equivalent is expected
+        assert v.verify(r"The range of \(b\) is \boxed{" + bounds + "}.").equivalent is None
+        assert v.verify(bounds).equivalent is None
+
+
+def test_solved_range_requires_a_complete_consistent_bound():
+    v = Verifier(completion=True)
+    answer = r"The range of the real number \(m\) is \boxed{(-\infty,5)}."
+    proof = r"\[5-m>0 \implies m<5\]" + "\n"
+    assert v.verify("m<5", proof + answer).equivalent is True
+    assert v.verify("m<5", r"m \in (-\infty,10/2)").equivalent is True
+    for text in [r"\[m\le 5\]" + "\n" + answer, "If x is positive.\n" + proof + answer,
+                 r"\[m>1\]" + "\n" + proof + answer,
+                 r"\[1<m\]" + "\n" + proof + answer,
+                 "(II) Report the range.\n" + proof + answer,
+                 "Do not use the following.\n" + proof + answer,
+                 proof + answer.replace("5", "6"), proof + answer.replace("m", "k"),
+                 "m<5<6", "m<5m", "m>1<5", "m<5 or m>6", "m<1/0", "m<5 cm", "x<5"]:
+        assert v.verify("m<5", text).equivalent is None, text
+    assert Verifier(completion=True, tokens=8).verify("m<5", proof + answer).status == "resource_limit_exceeded"
+    assert Verifier(variable="t").verify("a<1", "a<1").equivalent is None
+    assert v.verify("a<1", "a<=1").equivalent is None
+    named = r"The range of \(a\) is \boxed{[2,\infty)}."
+    assert v.verify("x>=2", named).equivalent is None
+    assert v.verify("x>=3", named).equivalent is None
+    assert v.verify("[2,inf)", named).equivalent is True
+    assert v.verify("a>=2", named).equivalent is True
+    assert Verifier(variable="a").verify("a<1", "a<=1").equivalent is False
+
+
 @st.composite
 def intervals(draw):
     values = st.fractions(min_value=-5, max_value=5, max_denominator=5)

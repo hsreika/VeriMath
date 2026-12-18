@@ -6,7 +6,12 @@ use crate::{Domain, Fault};
 
 /// A complete calculation may be typeset on one line or between two
 /// delimiter lines. This exception is local to checked bindings.
-fn check_binding_history(prior: &str, domain: &Domain, at: usize) -> Result<(), Fault> {
+pub(super) fn check_binding_history(
+    prior: &str,
+    domain: &Domain,
+    at: usize,
+    allow_bound: bool,
+) -> Result<(), Fault> {
     // A key for one parameter cannot grade a whole multipart answer.
     // Treat parenthesized section labels as scope boundaries, even when
     // the last section is the only one with a box.
@@ -45,7 +50,11 @@ fn check_binding_history(prior: &str, domain: &Domain, at: usize) -> Result<(), 
     }
     let last = prior.trim_end().lines().next_back().unwrap_or("").trim();
     if let Some(display) = last.strip_prefix(r"\[").and_then(|s| s.strip_suffix(r"\]"))
-        && display.contains('=')
+        && (display.contains('=')
+            || allow_bound
+                && (display.contains(['<', '>', '≤', '≥'])
+                    || display.contains(r"\le")
+                    || display.contains(r"\ge")))
         && !display.contains(r"\]")
         && !display.contains(r"\[")
         && !display.contains(r"\text")
@@ -144,7 +153,7 @@ fn check_scalar_history(
     domain: &Domain,
     at: usize,
 ) -> Result<(), Fault> {
-    check_binding_history(prior, domain, at)?;
+    check_binding_history(prior, domain, at, false)?;
     let review = || ambiguous("competing or qualified parameter assignments").at(at);
     if super::domain_intro::uses_conditional_language(prior, |_| false) {
         return Err(review());
@@ -234,7 +243,7 @@ pub(crate) fn point_label<'a>(
     }
     let at = pos(input, answer);
     let review = || ambiguous("expected a single unqualified point label").at(at);
-    check_binding_history(prior, domain, at)?;
+    check_binding_history(prior, domain, at, false)?;
     if let Some(tail) = name {
         let (label, verb) = tail.rsplit_once(char::is_whitespace).ok_or_else(review)?;
         let label = label.trim();

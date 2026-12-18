@@ -40,6 +40,42 @@ def test_named_coordinates_preserve_identity_and_order(values):
             assert ref.verify(answer).equivalent is (delta == 0)
 
 
+@pytest.mark.parametrize("kind,wrong", [
+    ("tuple", "The interval is"), ("tuple", "The solution set is"),
+    ("tuple", "The range of x is"), ("tuple", "The ordered triple is"),
+    ("interval", "The ordered pair is"), ("interval", "The coordinates are"),
+    ("interval", "The point is"), ("interval", "The vector is"),
+    ("interval", "The closed interval is"), ("interval", "The half-open interval is"),
+])
+def test_explicit_heading_disagrees_with_rubric(kind, wrong):
+    v = Verifier(answer_type=kind, completion=True)
+    text = wrong + r" \(\boxed{(1,2)}\)."
+    for key in ("(1,2)", "(2,3)"):
+        result = v.verify(key, text)
+        assert result.status == "inconclusive" and result.side == "actual"
+        assert result.offset == text.index("(1,2)")
+
+
+def test_shape_is_supplied_by_the_rubric_and_not_by_the_submission():
+    pair = r"The ordered pair is \boxed{(1,2)}."
+    line = r"The open interval is \boxed{(1,2)}."
+    auto = Verifier(completion=True)
+    assert auto.verify("(1,2)", pair).equivalent is None
+    assert auto.verify("(1,2)", line).equivalent is None
+    assert auto.verify("[1,2)", r"The point is \boxed{[1,2)}.").equivalent is None
+    point = Verifier(answer_type="tuple", completion=True)
+    assert point.verify("(1,2)", "Start with an interval. " + pair).equivalent is True
+    assert point.verify("(2,1)", pair).equivalent is False
+    assert point.verify("(1,2)", "The interval is:\nFinal answer: (1,2)").equivalent is None
+    interval = Verifier(answer_type="interval", completion=True)
+    assert interval.verify("1<x<2", "Plot a point. " + line).equivalent is True
+    assert interval.verify("1<=x<2", line).equivalent is False
+    assert interval.verify("[1,2)", r"The half-open interval is \boxed{[1,2)}.").equivalent is True
+    assert interval.verify("[1,2)", r"The range of the x-coordinate of point P is \boxed{[1,2)}.").equivalent is True
+    assert interval.verify("[1,2)", r"Checking the critical point, the solution is \boxed{[1,2)}.").equivalent is True
+    assert point.verify("(1,2)", r"Given the interval, the coordinates are \boxed{(1,2)}.").equivalent is True
+
+
 def test_coordinate_review_and_label_budgets():
     point = Verifier(answer_type="tuple", completion=True).prepare("P(1,2)")
     assert point.verify("P(2,1)").equivalent is False
