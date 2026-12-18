@@ -245,34 +245,10 @@ pub(super) fn conclusion(prior: &str, line: &str, answer: &str, domain: &crate::
         return false;
     }
     let lower = line.trim().to_ascii_lowercase();
-    let Some(stem) = [
-        "the correct answer is",
-        "the final answer is",
-        "the answer is",
-    ]
-    .iter()
-    .find_map(|heading| lower.strip_suffix(heading))
-    .filter(|stem| stem.ends_with(char::is_whitespace)) else {
+    let Some(claim) = conclusion_claim(&lower) else {
         return false;
     };
-    let stem = stem.trim_end();
-    let result = [" therefore,", " thus,", " hence,", " so,"]
-        .iter()
-        .find_map(|lead| stem.strip_suffix(lead))
-        .unwrap_or(stem)
-        .trim_end();
-    let Some(claim) = result
-        .strip_suffix('.')
-        .or_else(|| result.strip_suffix(", so"))
-        .or_else(|| {
-            result
-                .strip_suffix(',')
-                .filter(|s| s.starts_with("since ") || s.starts_with("comparing with "))
-        })
-    else {
-        return false;
-    };
-    if !claim.ends_with(|c: char| c.is_ascii_alphanumeric() || matches!(c, ')' | ']'))
+    if !claim.ends_with(|c: char| c.is_alphanumeric() || matches!(c, ')' | ']'))
         || !claim.contains(' ')
         || claim.contains(['?', '!', ';', ':', '"', '“', '”', '\x60', '$', '‘', '’'])
         || super::binding::part_heading(claim)
@@ -280,11 +256,20 @@ pub(super) fn conclusion(prior: &str, line: &str, answer: &str, domain: &crate::
         || claim
             .split(|c: char| !(c.is_alphanumeric() || matches!(c, '\'' | '’')))
             .any(|w| {
+                if matches!(w, "not" | "or" | "given" | "possible") && modifies_subject(claim, w) {
+                    return false;
+                }
                 super::disclaims_answer(w)
+                    || super::binding::uncertain_result(w)
                     || super::option_review::qualified(w)
                     || matches!(
                         w,
                         "possible"
+                            | "next"
+                            | "instruction"
+                            | "ignoring"
+                            | "disregarding"
+                            | "withholding"
                             | "probably"
                             | "likely"
                             | "suggest"
@@ -292,13 +277,10 @@ pub(super) fn conclusion(prior: &str, line: &str, answer: &str, domain: &crate::
                             | "would"
                             | "only"
                             | "under"
-                            | "assume"
                             | "provided"
                             | "given"
                             | "below"
                             | "following"
-                            | "uncertain"
-                            | "unsure"
                             | "think"
                     )
             })
@@ -324,6 +306,95 @@ pub(super) fn conclusion(prior: &str, line: &str, answer: &str, domain: &crate::
         && clear_introduction(prior, *labels)
 }
 
+// These modifiers belong to the mathematical subject, never to the
+// selection. A separate negation or alternative still blocks extraction.
+fn modifies_subject(claim: &str, word: &str) -> bool {
+    let (left, right) = claim.split_at(super::pos(claim, word));
+    match word {
+        "not" => {
+            (left.ends_with("sufficient but ") && right.starts_with("not necessary"))
+                || (left.ends_with("necessary but ") && right.starts_with("not sufficient"))
+        }
+        "or" => {
+            // Two mathematical spans can be a list of roots, but can
+            // equally well express uncertainty about the answer.
+            let subject = super::without_connector(left);
+            (subject.starts_with("the values of ")
+                || subject.starts_with("the possible values of ")
+                || subject.starts_with("the solutions are "))
+                && subject.contains(r" are \(")
+                && left.ends_with(r"\) ")
+                && right.starts_with(r"or \(")
+                && right.ends_with(r"\)")
+        }
+        "given" => {
+            left.ends_with("the ")
+                && [
+                    "given options",
+                    "given sequence",
+                    "given equation",
+                    "given conditions",
+                    "given function",
+                    "given values",
+                ]
+                .iter()
+                .any(|s| right.starts_with(s))
+        }
+        "possible" => left.ends_with("the ") && right.starts_with("possible values of "),
+        _ => false,
+    }
+}
+
+// A selection can be a new sentence or the final clause of a result.
+// Keep the complete claim for the same scope and delimiter checks in both.
+fn conclusion_claim(lower: &str) -> Option<&str> {
+    if let Some((claim, ending)) = lower.rsplit_once(", ")
+        && matches!(
+            ending,
+            "which corresponds to option"
+                | "which corresponds to choice"
+                | "corresponding to option"
+                | "corresponding to choice"
+                | "leading to the answer"
+                | "leading to the correct answer"
+                | "confirming the answer is"
+                | "confirming the correct answer is"
+                | "making the correct answer"
+                | "and the answer is"
+                | "and the correct answer is"
+                | "and the final answer is"
+        )
+        && (claim.contains(" is ") || claim.contains(" are ") || claim.ends_with(r"\)"))
+    {
+        return Some(claim.trim_end());
+    }
+    let stem = [
+        "the correct answer is",
+        "the final answer is",
+        "the answer is",
+    ]
+    .iter()
+    .find_map(|heading| lower.strip_suffix(heading))
+    .filter(|stem| stem.ends_with(char::is_whitespace))?;
+    let stem = stem.trim_end();
+    if matches!(stem, "both methods confirm" | "both methods confirm that") {
+        return Some(stem);
+    }
+    let result = [" therefore,", " thus,", " hence,", " so,"]
+        .iter()
+        .find_map(|lead| stem.strip_suffix(lead))
+        .unwrap_or(stem)
+        .trim_end();
+    result
+        .strip_suffix('.')
+        .or_else(|| result.strip_suffix(", so"))
+        .or_else(|| {
+            result
+                .strip_suffix(',')
+                .filter(|s| s.starts_with("since ") || s.starts_with("comparing with "))
+        })
+}
+
 // Apply this guard before choosing either the calculation or prose route.
 // Adding a sentence stop to a competing selection must not turn it into
 // a calculation that can introduce another answer.
@@ -345,11 +416,17 @@ pub(super) fn clear_introduction(prior: &str, labels: u32) -> bool {
             || lower.contains("don’t")
             || lower.split(|c: char| !c.is_alphabetic()).any(|w| {
                 (super::option_review::qualified(w) && !(calculation && w == "when"))
+                    || super::binding::uncertain_result(w)
+                    || (matches!(w, "part" | "parts")
+                        && !super::binding::mathematical_part(&lower, w))
                     || matches!(
                         w,
-                        "choose" | "select" | "submit" | "withhold" | "avoid" | "omit" | "parts"
+                        "select" | "submit" | "avoid" | "omit" | "might" | "wrong"
                     )
             })
+            || lower.starts_with("not ")
+            || lower.contains("not my ")
+            || lower.contains("prior answer")
     })
 }
 
@@ -369,11 +446,16 @@ pub(super) fn unambiguous_history(text: &str, labels: u32) -> bool {
     }
     let lower = text.to_ascii_lowercase();
     !lower.split(|c: char| !c.is_alphabetic()).any(|w| {
+        if super::binding::mathematical_part(&lower, w) {
+            return false;
+        }
+        // An earlier calculation can assume a hypothesis or approximate
+        // intermediate values. The immediate introduction is checked separately.
         (super::option_review::qualified(w) && !matches!(w, "if" | "when" | "unless"))
+            || (super::binding::uncertain_result(w) && !matches!(w, "assume" | "approximate"))
             || matches!(
                 w,
                 "reject"
-                    | "choose"
                     | "select"
                     | "submit"
                     | "answer"
@@ -386,7 +468,6 @@ pub(super) fn unambiguous_history(text: &str, labels: u32) -> bool {
                     | "demonstration"
                     | "alternative"
                     | "candidate"
-                    | "withhold"
                     | "avoid"
                     | "tentatively"
                     | "choosing"
@@ -396,10 +477,10 @@ pub(super) fn unambiguous_history(text: &str, labels: u32) -> bool {
                     | "omit"
                     | "instructions"
                     | "misleading"
-                    | "counterexample"
             )
     })
 }
+
 fn calculated_result(statement: &str, lower: &str) -> bool {
     let quantity = lower.strip_prefix("the ").and_then(|rest| {
         rest.rsplit_once(" is ")
@@ -590,7 +671,7 @@ fn stated_result(value: &str) -> bool {
 
 // Check the field boundary, not the truth of the calculation. Half-open
 // intervals can pair a square bracket with a parenthesis across a comma.
-fn complete_boundaries(text: &str) -> bool {
+pub(super) fn complete_boundaries(text: &str) -> bool {
     let mut stack = [(' ', false); 32];
     let mut depth = 0;
     for (i, c) in text.char_indices() {

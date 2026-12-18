@@ -27,10 +27,62 @@ pub(crate) fn check_affine_expression(
     let (prior, line) = lead.rsplit_once('\n').unwrap_or(("", lead));
     let at = pos(input, answer);
     let marked = declaration(line, domain) == Some("") || affine_record(line) == Some("");
+    if name == 'i' {
+        return check_cartesian_value(lead, prior, line, marked, domain, at);
+    }
     if !(lead.is_empty() || marked) {
         return Err(ambiguous("expected a complete unconditional affine expression").at(at));
     }
     check_expression_history(prior, domain, name, at)
+}
+
+// A two-term Cartesian literal is already closed under the complex
+// interpretation. Do not apply the affine cancellation rule to the working.
+fn check_cartesian_value(
+    lead: &str,
+    prior: &str,
+    line: &str,
+    marked: bool,
+    domain: &Domain,
+    at: usize,
+) -> Result<(), Fault> {
+    let lower = without_connector(line.trim()).to_ascii_lowercase();
+    let heading = lower.trim_end_matches(':').trim_end();
+    let heading = heading
+        .strip_prefix("both methods confirm that ")
+        .unwrap_or(heading);
+    let subject = heading
+        .strip_suffix(" is")
+        .or_else(|| heading.strip_suffix(" simplifies to"));
+    let named = subject.is_some_and(|s| {
+        matches!(
+            s,
+            "the complex number"
+                | "the value of the complex number"
+                | "the value of the expression"
+        ) || after_lead(
+            s,
+            &[
+                "the complex number corresponding to point",
+                "the complex number",
+                "the conjugate of the complex number",
+                "the conjugate of",
+                "the value of",
+                "the product",
+                "the result of",
+            ],
+        )
+        .and_then(super::approximation::inline_math)
+        .is_some_and(|math| {
+            !math.contains(['=', ',', ';', ':', '?'])
+                && !domain_intro::has_domain_relation(math)
+                && super::choices::complete_boundaries(math)
+        })
+    });
+    if !(lead.is_empty() || marked || named) {
+        return Err(ambiguous("expected a single unconditional Cartesian value").at(at));
+    }
+    super::binding::check_result_history(prior, domain, at)
 }
 
 pub(super) fn check_expression_history(

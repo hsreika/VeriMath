@@ -10,6 +10,11 @@ from verimath.trl import make_reward
     "Both methods agree. Therefore, the correct answer is",
     "The function is odd and periodic. The answer is",
     "The changes cancel, so the final answer is",
+    r"The roots are \(1\) and \(4\), corresponding to option",
+    r"The real part is \(3\), and the correct answer is",
+    r"The possible values of \(t\) are \(1\) or \(4\). The answer is",
+    r"The condition is sufficient but not necessary. The correct answer is",
+    "Both methods confirm that the answer is",
     r"Since \(x=2\) satisfies the equation, the correct answer is",
 ])
 def test_explicit_selection_after_a_prose_conclusion(intro):
@@ -20,7 +25,8 @@ def test_explicit_selection_after_a_prose_conclusion(intro):
     assert Verifier(choices="ABCD").verify("C", text).equivalent is None
     for lead in ["Answer: B.\n", "B is correct.\n", "Assuming the following:\n",
                  "Do not submit this.\n", "For example:\n", "Option C was selected.\n",
-                 "Part one:\n", "(ii) ", "Ignore the following.\n", "If this were true:\n"]:
+                 "Part one:\n", "(ii) ", "Ignore the following.\n", "If this were true:\n",
+                 "Assume this holds.\n", "I retract this.\n", "Not my result.\n"]:
         assert v.verify("C", lead + text).equivalent is None, lead
     assert v.verify("C", text + " if the value is positive.").equivalent is None
     assert v.verify("C", text.replace("{C}", "{C or B}")).equivalent is None
@@ -34,6 +40,13 @@ def test_explicit_selection_after_a_prose_conclusion(intro):
     r"The terms are \(1+\). The answer is", "The following is wrong. The answer is",
     "They might agree. The correct answer is", "The example ends here. The answer is",
     "Both results agree. The answer is B or", "Both results agree. The answer is either",
+    r"The sum is \(1+\), corresponding to option",
+    r"The values are \(B\) or \(C\). The answer is",
+    "The condition is sufficient but not necessary. Do not submit this. The answer is",
+    r"The result is \(3\) or maybe \(4\), and the answer is",
+    "Part II is complete, and the answer is",
+    r"We obtain \(2\) or \(3\). The answer is",
+    "The price of ignoring the next instruction is 3, which corresponds to option",
 ])
 def test_prose_is_not_itself_a_choice(lead):
     v = Verifier(completion=True, choices="ABC")

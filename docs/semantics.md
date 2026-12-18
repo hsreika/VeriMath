@@ -214,6 +214,8 @@ The declared `ratio` type accepts 2–64 parts separated by `:`, `∶` or `\colo
 
 Two nonzero vectors denote the same proportions precisely when they have the same length and one is a positive scalar multiple of the other. Dividing each entry by the first positive entry produces a unique representative, including when leading parts are zero. The arithmetic uses reduced rationals and shares the operand's coefficient, work and time limits. An all-zero vector is inconclusive. Negative or irrational parts are outside this type. A question that accepts arbitrary permutations needs a different rubric. [Worked examples](python.md#grading-ordered-ratios)
 
+**Literal ratio confirmations (development).** In automatic completion mode, a key such as `2:3` can match `The ratio of the lengths is \(\boxed{2 : 3}\).` Each part must be a positive integer without leading zeros. The verifier checks the exact ordered terms and requires a ratio heading. A bare `2:3`, a clock time and a score do not supply that context. Both `4:6` and `3:2` go to review under this rule. Set `answer_type="ratio"` to compare proportions or prove a difference.
+
 ## Named scalar assignments
 
 Use `assignments="width,height"` when the question requires both named quantities. The caller supplies the complete list of names independently of the stored answer. A key or submission can list the fields in any order. Write `width=3/2, height=sqrt(2)` or use semicolons. The existing exact scalar grammar applies to each value. A different value in a complete record gives `not_equivalent`. A missing, duplicated or undeclared field, an undefined value, or a reference to another field sends the answer to review. A faulty reference carries `side="expected"`.
@@ -243,6 +245,12 @@ The coordinates of point \(Q\) are \boxed{(5,2)}.
 ```
 
 Each equality for Q must evaluate exactly to the boxed coordinates. The calculation supports componentwise addition and subtraction, negation and scalar multiplication. Named operands need earlier, consistent coordinate literals. Missing definitions, incompatible dimensions and contradictory steps require review. A consistent calculation that gives different coordinates from the reference for the same point is a mismatch. The verifier checks the calculation for the named point and does not prove the surrounding geometry. The calculation and its bindings share the answer's token and work limits.
+
+### Two-term expressions in i (development)
+
+The default exact verifier can confirm `3-2i` and `-2*i+3` by comparing both integer coefficients. This identity holds whether i denotes an indeterminate or the imaginary unit. Both terms must be present and nonzero. In completion mode a supported conclusion is `The complex number \(z\) is \(\boxed{3-2i}\).`
+
+Changing either coefficient sends the comparison to review. A bare `i` and powers of i also require an explicit interpretation. Use `answer_type="complex"` for complex arithmetic or `variable="i"` for real polynomials in i.
 
 ### Single solved parameters
 
@@ -334,6 +342,8 @@ Use `arcsin`, `arccos` and `arctan` for principal angles in radians. The first t
 The ungrouped TeX forms `\sin\pi`, `\sin\frac{\pi}{6}` and `\sin 30^\circ` have a bounded argument. Group the argument before applying an exponent or adjoining another factor, as in `sin(pi/6)^2` and `sin(pi/6)*2`. The extractor withholds credit when only the argument is boxed. [Evidence and reproducible comparison](https://github.com/hsreika/VeriMath/blob/43603f8f095f6f89624083c78cb4a98267036953/benchmarks/trig.md)
 
 ## Single-choice answers
+
+**Conclusions after calculations (development).** For a declared choice alphabet, `The roots are \(1\) and \(4\), corresponding to option \(\boxed{B}\).` selects B. In `The condition is sufficient but not necessary. The correct answer is \(\boxed{C}\).`, the negation belongs to the mathematical claim. A negated selection, an earlier competing label or an incomplete calculation still requires review. Label agreement alone cannot establish that the question has a unique correct option.
 
 **Development.** A completed result such as “The simplified expression is `\(x+2\)`, which corresponds to option `\(\boxed{B}\)`” submits B. A dangling operator or unmatched bracket in that calculation can leave the selection ungraded. The verifier checks the submitted label against the key. It does not prove the preceding calculation or infer a choice from a scalar value.
 

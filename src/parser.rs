@@ -855,8 +855,7 @@ impl<'a> Parser<'a, '_, '_> {
         }
     }
 
-    fn ratio(&mut self) -> Result<Value, Fault> {
-        let start = self.offset();
+    fn ratio_parts(&mut self) -> Result<Vec<Q>, Fault> {
         let mut parts = Vec::new();
         loop {
             let pos = self.offset();
@@ -873,6 +872,12 @@ impl<'a> Parser<'a, '_, '_> {
             }
         }
         self.end()?;
+        Ok(parts)
+    }
+
+    fn ratio(&mut self) -> Result<Value, Fault> {
+        let start = self.offset();
+        let mut parts = self.ratio_parts()?;
         if parts.len() == 1 {
             // A quotient q denotes the two-part ratio q:1.
             parts.push(Q::one());
@@ -1934,7 +1939,21 @@ pub(crate) fn parse(
         (domain, variable)
     };
     let listed_set = matches!(domain, Domain::Math(_, AnswerType::Auto)) && listed_set_text(s);
-    let syntax = if listed_set {
+    let written_parts = matches!(domain, Domain::Math('x', AnswerType::Auto))
+        && suffix.found.is_none()
+        && matches!(
+            operand,
+            Operand::Reference(Extraction::Completion)
+                | Operand::Candidate(Extraction::Completion, _)
+        )
+        && s.contains(':')
+        && s.split(':').all(|term| {
+            let term = term.trim();
+            !term.is_empty() && !term.starts_with('0') && term.bytes().all(|b| b.is_ascii_digit())
+        });
+    let syntax = if written_parts {
+        AnswerType::Ratio
+    } else if listed_set {
         AnswerType::Set
     } else {
         answer_type
@@ -2035,6 +2054,14 @@ pub(crate) fn parse(
         variable_in_scope: syntax != AnswerType::Set,
         budget,
     };
+    if written_parts {
+        let parts = parser.ratio_parts()?;
+        if mode == Extraction::Completion {
+            crate::extraction::check_ratio_heading(input, s, domain)?;
+        }
+        parser.budget.charge(0)?;
+        return Ok(Value::WrittenParts(parts));
+    }
     if let Some((source, position)) = suffix.found {
         // The sentinel occupies one slot. Count the suffix as a syntax token.
         if parser.tokens.len() > parser.budget.limits.tokens {

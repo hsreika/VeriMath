@@ -221,6 +221,9 @@ enum Value {
     ParameterRange(char, Solution),
     Choice(u8),
     Ratio(Vec<algebra::Q>),
+    // Unscaled colon-separated terms. Only a completion explicitly naming
+    // a ratio can confirm them. A bare key alone could be a clock reading.
+    WrittenParts(Vec<algebra::Q>),
     Tuple(Vec<constant::Constant>),
     NamedPoint(char, Vec<constant::Constant>),
     Matrix(parser::matrix::Matrix),
@@ -885,6 +888,10 @@ fn compare(a: &Value, b: &Value, domain: &Domain, budget: &mut Budget) -> Verdic
                 Verdict::new(Status::NotEquivalent, "ratio lengths or proportions differ")
             }
         }
+        (Value::WrittenParts(_), _) | (_, Value::WrittenParts(_)) => Verdict::new(
+            Status::Inconclusive,
+            "colon-separated terms require a ratio heading or a declared ratio type",
+        ),
         (_, Value::SystemSolution(_, at)) => Fault::new(
             Status::Inconclusive,
             "submit a solved assignment for each field",
@@ -1382,7 +1389,7 @@ impl Prepared {
         let cost = |value: &Value| match value {
             Value::Constant(r) => r.0.len(),
             Value::Choice(_) | Value::Binary(..) | Value::Rational(_) => 1,
-            Value::Ratio(parts) => parts.len(),
+            Value::Ratio(parts) | Value::WrittenParts(parts) => parts.len(),
             Value::Quantity { magnitude, .. }
             | Value::Percentage(magnitude)
             | Value::Measurement(_, magnitude) => magnitude.size(),
@@ -1465,6 +1472,22 @@ impl Prepared {
         label: Option<char>,
         budget: &mut Budget<'_>,
     ) -> Result<Verdict, Fault> {
+        if let (Value::WrittenParts(expected), Value::WrittenParts(actual)) =
+            (self.reference.as_ref(), value)
+        {
+            budget.charge(0)?;
+            return Ok(if expected == actual {
+                Verdict::new(
+                    Status::Equivalent,
+                    "identical ordered terms in an explicit ratio",
+                )
+            } else {
+                Verdict::new(
+                    Status::Inconclusive,
+                    "declare the ratio type to compare proportions",
+                )
+            });
+        }
         if let Value::ParameterRange(name, expected) = self.reference.as_ref()
             && Some(*name) == label
             && let Value::Predicate(actual, _) | Value::OpenRange(actual) = value

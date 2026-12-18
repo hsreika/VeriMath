@@ -12,46 +12,89 @@ pub(super) fn check_binding_history(
     at: usize,
     allow_bound: bool,
 ) -> Result<(), Fault> {
+    let kind = if allow_bound {
+        History::Bound
+    } else {
+        History::Binding
+    };
+    check_history(prior, domain, at, kind)
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum History {
+    Binding,
+    Bound,
+    ClosedValue,
+}
+
+// In a calculation, "the imaginary part" names a quantity. A section
+// marker such as "Part II" must still block a single-field conclusion.
+pub(super) fn mathematical_part(lower: &str, word: &str) -> bool {
+    if !matches!(word, "part" | "parts") {
+        return false;
+    }
+    let (before, after) = lower.split_at(pos(lower, word));
+    let adjective = before
+        .strip_suffix(' ')
+        .and_then(|s| s.rsplit(|c: char| !c.is_alphabetic()).next());
+    matches!(
+        adjective,
+        Some("real" | "imaginary" | "integer" | "fractional" | "numerical")
+    ) && !after[word.len()..]
+        .trim_start()
+        .starts_with(|c: char| c.is_ascii_digit() || c == '(')
+}
+
+fn check_history(prior: &str, domain: &Domain, at: usize, kind: History) -> Result<(), Fault> {
+    let lower = prior.to_ascii_lowercase();
     // A key for one parameter cannot grade a whole multipart answer.
     // Treat parenthesized section labels as scope boundaries, even when
     // the last section is the only one with a box.
     if prior.lines().any(part_heading)
         || prior.contains(['~', '\u{60}', '≈', '≠'])
-        || prior
-            .to_ascii_lowercase()
-            .split(|c: char| !c.is_alphabetic())
-            .any(|word| {
-                super::disclaims_answer(word)
-                    || matches!(
-                        word,
-                        "alternatively"
-                            | "examples"
-                            | "quote"
-                            | "quoted"
-                            | "discard"
-                            | "ignore"
-                            | "instead"
-                            | "possible"
-                            | "case"
-                            | "cases"
-                            | "part"
-                            | "parts"
-                            | "hypothetical"
-                            | "suppose"
-                            | "assume"
-                            | "approximately"
-                            | "approx"
-                            | "answer"
-                            | "answers"
-                    )
-            })
+        || lower.split(|c: char| !c.is_alphabetic()).any(|word| {
+            if kind == History::ClosedValue {
+                if mathematical_part(&lower, word) {
+                    return false;
+                }
+                if super::option_review::qualified(word)
+                    || uncertain_result(word)
+                    || matches!(word, "whenever" | "provided" | "otherwise" | "restricted")
+                {
+                    return true;
+                }
+            }
+            super::disclaims_answer(word)
+                || matches!(
+                    word,
+                    "alternatively"
+                        | "examples"
+                        | "quote"
+                        | "quoted"
+                        | "discard"
+                        | "ignore"
+                        | "instead"
+                        | "possible"
+                        | "case"
+                        | "cases"
+                        | "part"
+                        | "parts"
+                        | "hypothetical"
+                        | "suppose"
+                        | "assume"
+                        | "approximately"
+                        | "approx"
+                        | "answer"
+                        | "answers"
+                )
+        })
     {
         return Err(ambiguous("competing or qualified bindings").at(at));
     }
     let last = prior.trim_end().lines().next_back().unwrap_or("").trim();
     if let Some(display) = last.strip_prefix(r"\[").and_then(|s| s.strip_suffix(r"\]"))
         && (display.contains('=')
-            || allow_bound
+            || kind == History::Bound
                 && (display.contains(['<', '>', '≤', '≥'])
                     || display.contains(r"\le")
                     || display.contains(r"\ge")))
@@ -69,6 +112,60 @@ pub(super) fn check_binding_history(
     Ok(())
 }
 
+pub(super) fn uncertain_result(word: &str) -> bool {
+    matches!(
+        word,
+        "retract"
+            | "withdraw"
+            | "withhold"
+            | "unsure"
+            | "uncertain"
+            | "doubt"
+            | "guessing"
+            | "approximate"
+            | "counterexample"
+            | "assume"
+            | "pretend"
+            | "choose"
+    )
+}
+
+// A definition in earlier work ("where n = ...") need not qualify a
+// closed literal. Check the introduction and reject competing results.
+pub(super) fn check_result_history(prior: &str, domain: &Domain, at: usize) -> Result<(), Fault> {
+    let introduction = prior.trim_end().lines().next_back().unwrap_or("");
+    if super::domain_intro::uses_conditional_language(introduction, |_| false)
+        || prior.lines().any(|line| {
+            let lower = without_connector(line.trim()).to_ascii_lowercase();
+            let field = lower.trim_end_matches('.').trim_end();
+            let literal = super::approximation::inline_math(field).unwrap_or(field);
+            let bare = (literal.contains(':') || literal.contains('i'))
+                && literal.contains(|c: char| c.is_ascii_digit())
+                && literal.chars().all(|c| {
+                    c.is_ascii_digit()
+                        || c.is_whitespace()
+                        || matches!(c, 'i' | ':' | '-' | '−' | '+' | '*')
+                });
+            bare || lower.contains(" in the ratio ")
+                || lower.starts_with("my result")
+                || lower.starts_with("i got ")
+                || lower.starts_with("another result")
+                || ([
+                    "the ratio ",
+                    "the complex number ",
+                    "the conjugate of ",
+                    "the value of ",
+                    "the result ",
+                ]
+                .iter()
+                .any(|lead| lower.starts_with(lead))
+                    && lower.contains(" is "))
+        })
+    {
+        return Err(ambiguous("conditional or competing result").at(at));
+    }
+    check_history(prior, domain, at, History::ClosedValue)
+}
 pub(super) fn part_heading(line: &str) -> bool {
     let line =
         line.trim_start_matches(|c: char| c.is_whitespace() || matches!(c, '*' | '#' | '-' | '>'));

@@ -3,6 +3,56 @@ use super::{
 };
 use crate::{AnswerType, Domain, Fault};
 
+/// Colons alone do not distinguish ratios from times or scores. Only an
+/// unconditional ratio heading can confirm a literal list of integer parts.
+pub(crate) fn check_ratio_heading(input: &str, answer: &str, domain: &Domain) -> Result<(), Fault> {
+    let prefix = record_prefix(input, answer)?.trim_end();
+    let (prior, line) = prefix.rsplit_once('\n').unwrap_or(("", prefix));
+    let lower = without_connector(line.trim()).to_ascii_lowercase();
+    let head = lower.trim_end_matches(':').trim_end();
+    let head = head
+        .strip_prefix("both methods confirm that ")
+        .unwrap_or(head);
+    let subject = head.strip_suffix(" is").is_some_and(|s| {
+        s == "the ratio"
+            || s.starts_with("the ratio of ")
+            || s.starts_with(r"the ratio \(")
+            || s.starts_with("the ratio in which ")
+    });
+    let division = head.ends_with(" in the ratio")
+        && head.contains(" divides ")
+        && (head.starts_with("the ") || head.starts_with(r"\(") || head.starts_with("point "));
+    let at = pos(input, answer);
+    if !(subject || division)
+        || head.len() > 512
+        || !super::choices::complete_boundaries(head)
+        || head.contains(['?', '!', ';', '.', '"', '“', '”', '\x60', '='])
+        || head.contains(" is ")
+        || head.split(|c: char| !c.is_alphabetic()).any(|w| {
+            super::disclaims_answer(w)
+                || super::option_review::qualified(w)
+                || super::binding::uncertain_result(w)
+                || matches!(
+                    w,
+                    "answer"
+                        | "part"
+                        | "parts"
+                        | "approximately"
+                        | "rounded"
+                        | "possible"
+                        | "likely"
+                        | "would"
+                        | "only"
+                        | "provided"
+                        | "under"
+                )
+        })
+    {
+        return Err(ambiguous("expected a single explicit ratio conclusion").at(at));
+    }
+    super::binding::check_result_history(prior, domain, at)
+}
+
 /// A heading can contradict an explicit rubric, but cannot supply the
 /// missing type of a bare reference pair. Inspect the final claim only.
 pub(crate) fn check_shape(input: &str, answer: &str, domain: &Domain) -> Result<(), Fault> {
