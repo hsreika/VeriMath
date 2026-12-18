@@ -17,7 +17,7 @@ pub(crate) use listed_set::check_listed_set;
 pub(crate) use marked_quantity::{check_measurement, check_percentage};
 mod named_tuple;
 mod tuple_set;
-pub(crate) use named_tuple::{check_named_tuple, tuple_heading_names};
+pub(crate) use named_tuple::{check_named_tuple, point_label, tuple_heading_names};
 
 use crate::units::Suffix;
 use crate::{AnswerType, Domain, Extraction, Fault, Status};
@@ -80,6 +80,10 @@ fn assignment_declaration<'a>(line: &'a str, domain: &Domain) -> Option<&'a str>
     if !matches!(domain, Domain::Assignments(_)) {
         return None;
     }
+    field_heading(line)
+}
+
+fn field_heading(line: &str) -> Option<&str> {
     after_lead(
         without_connector(line.trim()),
         &[
@@ -89,6 +93,25 @@ fn assignment_declaration<'a>(line: &'a str, domain: &Domain) -> Option<&'a str>
             "the parameters are",
         ],
     )
+}
+
+pub(crate) fn written_fields(
+    input: &str,
+    mode: Extraction,
+    domain: &Domain,
+) -> Option<crate::assignments::Fields> {
+    let line = input.trim_end().rsplit('\n').next()?;
+    if !line.contains('=') {
+        return None;
+    }
+    let text = if mode == Extraction::Strict {
+        input
+    } else {
+        declaration(line, domain)
+            .or_else(|| field_heading(line))
+            .unwrap_or(line)
+    };
+    crate::assignments::Fields::written(text)
 }
 
 fn without_connector(line: &str) -> &str {
@@ -428,13 +451,14 @@ fn pos(input: &str, slice: &str) -> usize {
 
 fn record_prefix<'a>(input: &'a str, answer: &str) -> Result<&'a str, Fault> {
     let visible = without_reasoning(input)?;
-    let mut heading = &visible[..pos(visible, answer)];
-    for wrapper in [r"\boxed{", r"\(", r"\[", "$$", "$"] {
-        if let Some(rest) = heading.trim_end().strip_suffix(wrapper) {
-            heading = rest;
-        }
-    }
-    Ok(heading)
+    let prefix = &visible[..pos(visible, answer)];
+    let heading = prefix.trim_end().strip_suffix(r"\boxed{").unwrap_or(prefix);
+    // Strip only the current math opener. A preceding display may itself
+    // end in dollars, and its closing delimiter belongs to the history.
+    Ok([r"\(", r"\[", "$$", "$"]
+        .into_iter()
+        .find_map(|opener| heading.trim_end().strip_suffix(opener))
+        .unwrap_or(heading))
 }
 
 /// A function rule can be one branch, an example or an intermediate definition.
@@ -854,7 +878,17 @@ fn boxed_completion<'a>(
             return Err(operand());
         }
     }
-    domain_intro::check_intro(context, domain, box_offset)?;
+    // A display immediately before a boxed equation is an additional claim.
+    // The polynomial parser must verify both residuals under one budget.
+    if matches!(domain, Domain::Multivariate(_))
+        && answer.contains('=')
+        && (before.ends_with(r"\]") || before.ends_with("$$"))
+    {
+        check_equation(input, answer, domain)?
+            .ok_or_else(|| ambiguous("expected a preceding equation to confirm").at(box_offset))?;
+    } else {
+        domain_intro::check_intro(context, domain, box_offset)?;
+    }
     let approximate_history = approximate_box_history(context, domain);
     if approximate_history.is_none() && qualified_intro(context, domain) {
         return Err(
@@ -1116,7 +1150,7 @@ pub(crate) fn extract<'a>(
         domain_intro::check_intro(previous, domain, pos(input, answer))?;
         let answer = marked_approximation(answer, domain).unwrap_or(answer);
         let value = completion_value(input, declared_value(answer, domain), domain, units)?;
-        if matches!(domain, Domain::Assignments(_)) && value.contains(r"\boxed{") {
+        if matches!(domain, Domain::Assignments(_)) && answer.contains(r"\boxed{") {
             check_field_history(previous, domain, pos(input, answer))?;
         }
         return Ok(value);
@@ -1264,7 +1298,10 @@ fn strict<'a>(
     }
     if s.starts_with(r"\boxed{") {
         let (answer, tail) = unbox(input, s)?;
-        if matches!(domain, Domain::TupleSet) && !tail.trim().is_empty() {
+        if !tail.trim().is_empty()
+            && (matches!(domain, Domain::TupleSet)
+                || matches!(domain, Domain::Assignments(fields) if fields.starts_boxed_field(s)))
+        {
             return Ok(s);
         }
         let tail = units.peel(tail)?;

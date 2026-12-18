@@ -22,6 +22,8 @@ Install the checkout's wheel for correctness tests. The comparison suite require
 
 ## Development comparisons
 
+To isolate the four synthetic cases in the expanded workload, run `python benchmarks/release_workloads.py . path/to/baseline/python .tools/profile.json --profile-expanded --cpu 4`. Choose an available logical CPU or omit `--cpu` on platforms without processor affinity. This mode reads no dataset. Install psutil in both environments. The driver interleaves eight processes per build and measures the mixture and its individual angle, logarithm, set and line cases. Each process warms up once and times 30 passes of 300 pairs with default caching and again with the reference cache disabled. Compare median calls per second, latency percentiles and verdict counts for each case separately. These repeated inputs measure specific parser and cache paths. They cannot predict full-response throughput.
+
 Use both the published wheel and a checkout build in separate environments with PyArrow installed. Run from the repository root. Both interpreters exclude held-out prompts before grading. Original shard, row and generation coordinates are preserved even when only part of a batch is selected.
 
 ~~~sh

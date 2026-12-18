@@ -28,6 +28,46 @@ def test_same_notation_different_answers():
     assert Verifier(answer_type="set").verify("(0,1)", "(1,0)").equivalent is None
 
 
+@settings(derandomize=True, deadline=None, max_examples=30)
+@given(st.lists(st.integers(-20, 20), min_size=2, max_size=3))
+def test_named_coordinates_preserve_identity_and_order(values):
+    ref = Verifier(answer_type="tuple", completion=True).prepare(
+        "P(" + ",".join(map(str, values)) + ")")
+    for delta in (0, 1):
+        entries = ",".join(f"{2*(n + (delta if i == 1 else 0))}/2" for i, n in enumerate(values))
+        for answer in (rf"P=\left({entries}\right)",
+                       rf"Thus, the coordinates of point \(P\) are \(\boxed{{({entries})}}\)."):
+            assert ref.verify(answer).equivalent is (delta == 0)
+
+
+def test_coordinate_review_and_label_budgets():
+    point = Verifier(answer_type="tuple", completion=True).prepare("P(1,2)")
+    assert point.verify("P(2,1)").equivalent is False
+    for answer in ("(1,2)", "Q(1,2)", "P(1,2,0)", "P(1,)", "P(1,2,3,4)", "P(x,2)",
+                   r"The coordinates of Q are \boxed{P(1,2)}.",
+                   r"The coordinates of P are \boxed{Q(1,2)}.",
+                   "P(2,3).\n" + r"The coordinates of P are \boxed{(1,2)}.",
+                   r"If x>0, the coordinates of P are \boxed{(1,2)}.",
+                   r"\boxed{P(1,2)} or \boxed{P(2,1)}"):
+        assert point.verify(answer).equivalent is None, answer
+    assert verify("P(1,2)", "P(1,2)").equivalent is None
+    v = Verifier(answer_type="tuple", tokens=6)
+    assert v.verify("P(1,2)", "P=(1,2)").status == "resource_limit_exceeded"
+    assert v.verify("P(1,2)", "P(1,2)").equivalent is True
+
+
+def test_collection_literal_path_keeps_exact_limits_and_expressions():
+    for answer_type, left, right in (("tuple", "(", ")"), ("set", "{", "}")):
+        for n in (0, 1, 10**19-1, 10**19, 2**80+3):
+            v = Verifier(answer_type=answer_type)
+            key = f"{left}{n},.50{right}"
+            assert v.verify(key, f"{left}{n}+0,1/2{right}").equivalent is True
+            assert v.verify(key, f"{left}{n}+1,1/2{right}").equivalent is False
+        for limits in ({"depth": 0}, {"bits": 3}, {"work": 1}):
+            result = Verifier(answer_type=answer_type, **limits).verify(key, key)
+            assert result.status == "resource_limit_exceeded"
+
+
 def test_finite_set_and_tuple_syntax():
     point = Verifier(answer_type="tuple", extraction="final_line")
     key = point.prepare("(sqrt(8),1/2)")

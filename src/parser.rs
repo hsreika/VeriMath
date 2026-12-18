@@ -111,6 +111,24 @@ struct Token<'a> {
     offset: usize,
 }
 
+fn field_position(tokens: &[Token<'_>]) -> bool {
+    use Kind::*;
+    // A complete field can start inside a box. In x=\boxed{...} the
+    // preceding '=' instead puts us in the scalar expression grammar.
+    let prefix = match tokens {
+        [
+            before @ ..,
+            Token { kind: Boxed, .. },
+            Token { kind: LBrace, .. },
+        ] => before,
+        _ => tokens,
+    };
+    matches!(
+        prefix.last().map(|t| t.kind),
+        None | Some(Comma | Semicolon | And | InlineOpen | DollarOpen)
+    )
+}
+
 fn lex<'a>(
     s: &'a str,
     offset: usize,
@@ -194,12 +212,7 @@ fn lex_expression<'a>(
                 offset += space.len();
                 continue;
             }
-            _ if fields.is_some()
-                && matches!(
-                    tokens.last().map(|t| t.kind),
-                    None | Some(Comma | Semicolon | And | InlineOpen | DollarOpen)
-                ) =>
-            {
+            _ if fields.is_some() && !s.starts_with(r"\boxed{") && field_position(&tokens) => {
                 let c = s.chars().next().expect("nonempty input");
                 let len = if c == '\\' {
                     1 + bytes[1..]
@@ -862,7 +875,61 @@ impl<'a> Parser<'a, '_, '_> {
         Ok(Value::Ratio(parts))
     }
 
-    fn assignments(&mut self, fields: &crate::assignments::Fields) -> Result<Value, Fault> {
+    fn multivariate(&mut self) -> Result<Value, Fault> {
+        let start = self.offset();
+        let p = self.sum(0)?.into_multivariate().map_err(|e| e.at(start))?;
+        if !self.take(Kind::Relation(Op::Eq)) {
+            self.end()?;
+            return Ok(Value::Multivariate(p));
+        }
+        let at = self.offset();
+        let rhs = self.sum(0)?.into_multivariate().map_err(|e| e.at(at))?;
+        self.end()?;
+        Ok(Value::MultivariateEquation(
+            p.equation(rhs, self.budget).map_err(|e| e.at(start))?,
+        ))
+    }
+
+    fn check_repeated_equation(&mut self, earlier: &str, equation: &Value) -> Result<(), Fault> {
+        let at = earlier.as_ptr() as usize - self.input.as_ptr() as usize;
+        let tokens = lex(
+            earlier,
+            at,
+            None,
+            AnswerType::Auto,
+            self.domain,
+            self.budget,
+        )?;
+        if tokens.len() + self.tokens.len() - 2 > self.budget.limits.tokens {
+            return Err(
+                Fault::limit("syntax token limit exceeded by the repeated equation").at(at),
+            );
+        }
+        let mut prior = Parser {
+            input: self.input,
+            domain: self.domain,
+            tokens,
+            cursor: 0,
+            variable_in_scope: true,
+            budget: self.budget,
+        };
+        let other = prior.multivariate()?;
+        prior.budget.charge(earlier.len() as u64)?;
+        if &other != equation {
+            return Err(Fault::new(
+                crate::Status::Inconclusive,
+                "earlier display does not confirm the final equation",
+            )
+            .at(at));
+        }
+        Ok(())
+    }
+
+    fn assignments(
+        &mut self,
+        fields: &crate::assignments::Fields,
+        written: bool,
+    ) -> Result<Value, Fault> {
         let mut values: Vec<Option<Constant>> = (0..fields.len()).map(|_| None).collect();
         let mut boxed_record = None;
         loop {
@@ -873,6 +940,10 @@ impl<'a> Parser<'a, '_, '_> {
             } else {
                 None
             };
+            let whole = self.take(Kind::Boxed);
+            if whole {
+                self.require(Kind::LBrace, "expected a braced assignment")?;
+            }
             let start = self.offset();
             let Kind::Field(index) = self.peek() else {
                 return Err(Fault::parse("expected an assignment field").at(start));
@@ -890,14 +961,25 @@ impl<'a> Parser<'a, '_, '_> {
                 "expected '=' after the assignment field",
             )?;
             let value_start = self.offset();
-            let boxed = self.take(Kind::Boxed);
-            if *boxed_record.get_or_insert(boxed) != boxed || (close.is_some() && !boxed) {
+            let inner = self.take(Kind::Boxed);
+            let boxed = whole || inner;
+            if (inner && whole)
+                || *boxed_record.get_or_insert((whole, inner)) != (whole, inner)
+                || (close.is_some() && !boxed)
+            {
                 return Err(
-                    Fault::unsupported("box the complete value of every named field")
+                    Fault::unsupported("use the same box placement for every named field")
                         .at(value_start),
                 );
             }
-            let value = if boxed { self.group(0)? } else { self.sum(0)? };
+            let value = if inner {
+                self.group(0)?
+            } else {
+                self.sum(usize::from(whole))?
+            };
+            if whole {
+                self.require(Kind::RBrace, "expected one complete assignment in each box")?;
+            }
             values[index] = Some(value.into_constant().map_err(|e| e.at(value_start))?);
             if let Some(end) = close {
                 self.require(
@@ -926,7 +1008,20 @@ impl<'a> Parser<'a, '_, '_> {
                 )
                 .at(self.offset())
             })?;
-        Ok(Value::Assignments(complete))
+        if written {
+            // No host schema: preserve the order actually written. A different
+            // order, label or value cannot establish an automatic mismatch.
+            let mut values = complete;
+            let mut pairs = Vec::with_capacity(fields.len());
+            for token in &self.tokens {
+                if let Kind::Field(i) = token.kind {
+                    pairs.push((fields.written_name(i), std::mem::take(&mut values[i])));
+                }
+            }
+            Ok(Value::NamedTuple(pairs))
+        } else {
+            Ok(Value::Assignments(complete))
+        }
     }
 
     fn interval_union(&mut self) -> Result<Solution, Fault> {
@@ -1294,11 +1389,15 @@ impl<'a> Parser<'a, '_, '_> {
         Ok(lhs)
     }
 
-    fn signed(&mut self, depth: usize) -> Result<Term, Fault> {
+    fn charge_operand(&mut self, depth: usize) -> Result<(), Fault> {
         if depth > self.budget.limits.depth {
             return Err(Fault::limit("syntax depth exceeded").at(self.offset()));
         }
-        self.budget.charge(1)?;
+        self.budget.charge(1)
+    }
+
+    fn signed(&mut self, depth: usize) -> Result<Term, Fault> {
+        self.charge_operand(depth)?;
         if self.take(Kind::Minus) {
             return self.signed(depth + 1)?.neg(self.budget);
         }
@@ -1613,6 +1712,16 @@ pub(crate) fn parse(
         Operand::Reference(_) => Extraction::Strict,
         Operand::Candidate(mode) => mode,
     };
+    let written = if matches!(domain, Domain::Math('x', AnswerType::Auto))
+        && mode != Extraction::Gsm8k
+        && input.contains('=')
+    {
+        crate::extraction::written_fields(input, mode, domain)
+            .map(|fields| Domain::Assignments(std::sync::Arc::new(fields)))
+    } else {
+        None
+    };
+    let domain = written.as_ref().unwrap_or(domain);
     let mut suffix = crate::units::Suffix::new(input, domain);
     let external_index = if matches!(domain, Domain::Periodic(_)) && mode == Extraction::Completion
     {
@@ -1646,7 +1755,13 @@ pub(crate) fn parse(
     };
     let offset = s.as_ptr() as usize - input.as_ptr() as usize;
     if suffix.found.is_none() {
+        if answer_type == AnswerType::Tuple
+            && let Some(point) = named_tuple::point(input, s, domain, mode, budget)?
+        {
+            return Ok(point);
+        }
         if let Domain::Assignments(fields) = domain
+            && written.is_none()
             && linear_system::starts(s, fields)
         {
             return linear_system::read(
@@ -1726,6 +1841,28 @@ pub(crate) fn parse(
         }
         return signature.parse(input, budget);
     }
+    // Equality up to nonzero rational scale is independent of any restriction
+    // on the x,y plane. An automatic comparison can only confirm this identity.
+    // Keep the existing y=... output grammar above and the original comparison
+    // domain in the verifier. Only the local parser uses the two generators.
+    let plane = matches!(domain, Domain::Math('x', AnswerType::Auto))
+        && suffix.found.is_none()
+        && s.contains('=')
+        && s.contains('y')
+        && s.contains('x');
+    let (domain, variable) = if plane {
+        static XY: std::sync::OnceLock<Domain> = std::sync::OnceLock::new();
+        (
+            XY.get_or_init(|| {
+                Domain::Multivariate(std::sync::Arc::new(
+                    crate::multivariate::declarations("x,y").expect("valid coordinate names"),
+                ))
+            }),
+            None,
+        )
+    } else {
+        (domain, variable)
+    };
     let listed_set = matches!(domain, Domain::Math(_, AnswerType::Auto)) && listed_set_text(s);
     let syntax = if listed_set {
         AnswerType::Set
@@ -1879,24 +2016,21 @@ pub(crate) fn parse(
         parser.end()?;
         Value::Complex(Box::new(z))
     } else if matches!(domain, Domain::Multivariate(_)) {
-        let p = parser
-            .sum(0)?
-            .into_multivariate()
-            .map_err(|e| e.at(offset))?;
-        if parser.take(Kind::Relation(Op::Eq)) {
-            let at = parser.offset();
-            let rhs = parser.sum(0)?.into_multivariate().map_err(|e| e.at(at))?;
-            parser.end()?;
-            if mode != Extraction::Strict {
-                crate::extraction::check_equation(input, s, domain)?;
-            }
-            Value::MultivariateEquation(p.equation(rhs, parser.budget).map_err(|e| e.at(offset))?)
-        } else {
-            parser.end()?;
-            Value::Multivariate(p)
+        let value = parser.multivariate()?;
+        if plane && !matches!(&value, Value::MultivariateEquation(e) if e.uses_both_coordinates()) {
+            return Err(
+                Fault::unsupported("expected an equation involving both x and y").at(offset),
+            );
         }
+        if matches!(value, Value::MultivariateEquation(_))
+            && mode != Extraction::Strict
+            && let Some(display) = crate::extraction::check_equation(input, s, domain)?
+        {
+            parser.check_repeated_equation(display, &value)?;
+        }
+        value
     } else if let Domain::Assignments(fields) = domain {
-        parser.assignments(fields)?
+        parser.assignments(fields, written.is_some())?
     } else if answer_type == AnswerType::MixedNumber {
         let q = if let Some(value) = parser.mixed_literal(text.trim(), None)? {
             value

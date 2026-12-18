@@ -35,6 +35,7 @@ def test_circle_expansion_and_nonproportional_residuals(a, b, radius):
     v = Verifier(variables="x,y", workers=2)
     rows = [(key, f"{expanded}=0"), (key, f"({expanded})^2=0"), (key, f"{expanded}=1")]
     assert [r.equivalent for r in v.verify_batch(rows * 8)] == [True, None, None] * 8
+    assert [r.equivalent for r in Verifier().verify_batch(rows)] == [True, None, None]
 
 OPS = {"<": operator.lt, "<=": operator.le, "=": operator.eq, "!=": operator.ne,
        ">=": operator.ge, ">": operator.gt}

@@ -547,6 +547,57 @@ fn rational_function_rubric_preserves_excluded_inputs() {
 }
 
 #[test]
+fn written_equations_and_records_need_an_identity_or_a_rubric() {
+    let auto = Verifier::default();
+    for (key, actual, expected) in [
+        ("x+y=3", "6=2y+2x", Some(true)),
+        ("x+y=3", "x+y=4", None),
+        ("x+y=3", "x/y=3", None),
+        ("x+y=3", "(x+y-3)^2=0", None),
+        ("x+y-y=1", "x+y-y=1", None),
+        ("x=1,y=2", r"\boxed{x=1};\boxed{y=2}", Some(true)),
+        ("x=1;y=2", "a=1;b=2", None),
+        ("x=1;y=2", "x=1;y=3", None),
+        ("x=1;y=2", "y=2;x=1", None),
+    ] {
+        assert_eq!(
+            auto.verify(key, actual).equivalent(),
+            expected,
+            "{key} vs {actual}"
+        );
+    }
+    let fields = Verifier::with_assignments(Config::default(), "x,y").unwrap();
+    let key = fields.prepare("x=1,y=2").unwrap();
+    assert_eq!(
+        key.verify(r"\boxed{y=2};\boxed{x=1}").equivalent(),
+        Some(true)
+    );
+    assert_eq!(
+        key.verify(r"\boxed{y=1};\boxed{x=2}").equivalent(),
+        Some(false)
+    );
+    assert_eq!(key.verify(r"\boxed{y=2};\boxed{y=2}").equivalent(), None);
+}
+
+#[test]
+fn named_points_preserve_labels_and_dimensions() {
+    let grade = Verifier::with_rubric(
+        Config::default(),
+        verimath::Rubric {
+            answer_type: Some("tuple"),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    let key = grade.prepare("B=(1/2,2)").unwrap();
+    assert_eq!(key.verify("B(0.5,2)").equivalent(), Some(true));
+    assert_eq!(key.verify("B(2,0.5)").equivalent(), Some(false));
+    for other in ["A(0.5,2)", "(0.5,2)", "B(0.5,2,0)"] {
+        assert_eq!(key.verify(other).equivalent(), None);
+    }
+}
+
+#[test]
 fn multivariate_equations_preserve_zero_sets_and_budgets() {
     let v = Verifier::with_variables(Config::default(), "x,y").unwrap();
     let circle = v.prepare("(x-1)^2+y^2=4").unwrap();

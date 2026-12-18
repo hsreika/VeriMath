@@ -22,6 +22,49 @@ def test_permutations_and_perturbed_values(values):
                 for i in order
             )
             assert ref.verify(boxed).equivalent is (delta == 0)
+            fields_boxed = ", ".join(
+                rf"\boxed{{{fields[i]}={values[i] + (delta if i == 1 else 0)}}}"
+                for i in order
+            )
+            assert ref.verify(fields_boxed).equivalent is (delta == 0)
+
+
+def test_complete_field_boxes_keep_labels_and_scope():
+    v = Verifier(assignments="x,y", completion=True)
+    key = "x=1,y=2"
+    final = r"Final answer: \(\boxed{y=2}\) and \(\boxed{x=1}\)."
+    assert v.verify(key, final).equivalent is True
+    assert v.verify(key, final.replace("y=2", "y=-2")).equivalent is False
+    for response in (
+        r"\boxed{x=1}", r"\boxed{x=1}, \boxed{x=1}", r"\boxed{x=1}, \boxed{z=2}",
+        r"\boxed{x=1}, y=\boxed{2}", r"x=1, \boxed{y=2}",
+        r"\boxed{x=1}+\boxed{y=2}", r"\boxed{x=1},\boxed{y=2}+3",
+        r"\boxed{x=1} or \boxed{y=2}", r"\boxed{x=1},\boxed{y=2,z=3}",
+        r"\boxed{x=\boxed{1}},\boxed{y=2}", "x=3,y=4.\n" + final,
+        "Do not use this.\n" + final, final.replace(r"\)", "$", 1),
+    ):
+        assert v.verify(key, response).equivalent is None, response
+    assert Verifier(completion=True).verify("1", final).equivalent is None
+    assert Verifier(assignments="x,y", tokens=12).verify(
+        key, r"\boxed{x=1},\boxed{y=2}").status == "resource_limit_exceeded"
+
+
+def test_automatic_records_require_all_names_and_values_in_order():
+    v = Verifier(completion=True)
+    ref = v.prepare("p=1,q=2")
+    final = r"Thus, the values are \(p=\boxed{1}\) and \(q=\boxed{2}\)."
+    assert ref.verify(final).equivalent is True
+    assert ref.verify(r"\boxed{p=1/1},\boxed{q=2}").equivalent is True
+    assert ref.verify("(p,q)=(1,2)").equivalent is True
+    assert ref.verify("p=1,q=2").equivalent is True
+    for response in ("q=2,p=1", "p=1,q=3", "p=1,r=2", "p=1,p=2", "p=1", "p=1,q=2,r=3",
+                     r"\boxed{1},\boxed{2}", "p=1,q=2 if x>0", "p=1,q=2.\n" + final,
+                     "Do not submit this.\n" + final, "One alternative is " + final):
+        assert ref.verify(response).equivalent is None, response
+    assert v.verify("e=1,i=2", "e=1,i=2").equivalent is None
+    # Intermediate bindings must not change the meaning of a scalar conclusion.
+    assert v.verify("6", r"Thus, the values are \(p=2\), \(q=3\), and the product is \(\boxed{6}\).").equivalent is True
+    assert v.verify("1", r"The values are \(a=2\), \(b=1\). Therefore, the value of \(b\) is \(\boxed{1}\).").equivalent is True
 
 
 def test_schema_identity_and_invalid_references():

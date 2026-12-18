@@ -47,6 +47,13 @@ pub(crate) struct Equation {
     pub affine: bool,
 }
 
+impl Equation {
+    /// In the two-generator ring, require both symbols to survive cancellation.
+    pub fn uses_both_coordinates(&self) -> bool {
+        (0..2).all(|i| self.residual.0.keys().any(|powers| powers[i] != 0))
+    }
+}
+
 impl Polynomial {
     pub fn equation(self, rhs: Self, b: &mut Budget) -> Result<Equation, Fault> {
         let mut residual = self.calculate(Arithmetic::Subtract, rhs, b)?;

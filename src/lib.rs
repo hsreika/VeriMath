@@ -219,6 +219,7 @@ enum Value {
     Choice(u8),
     Ratio(Vec<algebra::Q>),
     Tuple(Vec<constant::Constant>),
+    NamedPoint(char, Vec<constant::Constant>),
     Matrix(parser::matrix::Matrix),
     TupleSet(BTreeSet<Vec<constant::Constant>>),
     Assignments(Vec<constant::Constant>),
@@ -728,7 +729,7 @@ fn compare(a: &Value, b: &Value, domain: &Domain, budget: &mut Budget) -> Verdic
                     Status::Equivalent,
                     "identical normalized polynomial equations",
                 )
-            } else if p.affine && q.affine {
+            } else if matches!(domain, Domain::Multivariate(_)) && p.affine && q.affine {
                 // Two proper affine hyperplanes coincide iff their rows are
                 // proportional. Zero and nonzero constants normalize separately.
                 Verdict::new(
@@ -738,7 +739,7 @@ fn compare(a: &Value, b: &Value, domain: &Domain, budget: &mut Budget) -> Verdic
             } else {
                 Verdict::new(
                     Status::Inconclusive,
-                    "nonproportional polynomials may have the same zeros",
+                    "distinct residuals need a declared domain and a proof of different zero sets",
                 )
             }
         }
@@ -885,6 +886,23 @@ fn compare(a: &Value, b: &Value, domain: &Domain, budget: &mut Budget) -> Verdic
                 )
             }
         }
+        (Value::NamedPoint(a, p), Value::NamedPoint(b, q)) if a == b && p.len() == q.len() => {
+            if p == q {
+                Verdict::new(
+                    Status::Equivalent,
+                    "same point label and ordered coordinates",
+                )
+            } else {
+                Verdict::new(
+                    Status::NotEquivalent,
+                    "coordinates of the named point differ",
+                )
+            }
+        }
+        (Value::NamedPoint(..), _) | (_, Value::NamedPoint(..)) => Verdict::new(
+            Status::Inconclusive,
+            "expected the same point label and dimension",
+        ),
         (Value::Tuple(p), Value::Tuple(q)) => {
             if p == q {
                 Verdict::new(Status::Equivalent, "same ordered tuple")
@@ -1354,9 +1372,10 @@ impl Prepared {
             Value::Function(f) | Value::Exponential(f) => f.size(),
             Value::Predicate(s) | Value::OpenRange(s) => s.size(),
             Value::NamedTuple(v) => v.iter().map(|(_, r)| 1 + r.0.len()).sum(),
-            Value::Tuple(v) | Value::Assignments(v) | Value::SystemSolution(v, _) => {
-                v.iter().map(|r| 1 + r.0.len()).sum()
-            }
+            Value::NamedPoint(_, v)
+            | Value::Tuple(v)
+            | Value::Assignments(v)
+            | Value::SystemSolution(v, _) => v.iter().map(|r| 1 + r.0.len()).sum(),
             Value::Set(v) => v.iter().map(|r| 1 + r.0.len()).sum(),
             Value::TupleSet(v) => v
                 .iter()

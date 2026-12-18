@@ -116,13 +116,15 @@ Automatic grading in v0.2.0 compares explicit single-argument polynomial rules f
 
 Each reference preparation and each candidate evaluation has an independent work counter and cooperative deadline. Input scans, token/node processing and coefficient operations consume work. Size caps bound the work between checks, including individual rational operations. A reduced coefficient may reach the configured bit cap. A single arithmetic step can temporarily require products or a sum of products of two bounded operands. The input, degree, coefficient count and nesting have implementation ceilings even when user-configured limits are higher. Callers requiring a hard wall-clock limit must supervise a process. Time and cancellation are operational outcomes.
 
-## Polynomial equations with declared variables (development)
+## Polynomial equations (development)
 
 With `variables="x,y"`, an equation asks for its zero set over the declared real coordinates. Move both sides to the left and divide by the first nonzero rational coefficient in a fixed monomial order. For example, `(x-1)^2+y^2=4` and `2x^2+2y^2-4x=6` have the same normalized polynomial. This proves equality for equations of any supported degree. A zero polynomial holds everywhere. A nonzero constant has no solutions.
 
 Different normalized affine equations have different solution sets. In higher degrees, different polynomials can vanish at the same points. Comparing `x=y` with `(x-y)^2=0` therefore requires review. Variable denominators, restrictions, chained equations and comparisons between a polynomial and an equation also need review. Use a separate assignments rubric for a system. In completion mode, submit one standalone equation, optionally under an answer heading or “The equation is”.
 
-For declared `x,y`, a line or conic equation can also follow a matching display. For example, `\[x+y=1\]` followed on the next line by `The equation of the line is \boxed{x+y=1}.` confirms a single equation. The two fields must agree in writing apart from surrounding whitespace and the display style of a TeX fraction. Different displays, multiple boxes and restricted branches require review. This grades the equation alone, without checking an accompanying geometric description or proving the derivation.
+Automatic grading can confirm an identity when both residuals involve both `x` and `y` and differ only by a nonzero rational scale. For instance, `x+y=1` agrees with `2-2x=2y`. Without a declared domain, `x+y=2` stays in review against either equation. The separate `y=…` line rule above still applies to explicit output formulas. Use `variables="x,y"` to compare implicit and explicit forms together.
+
+In completion mode an immediately preceding display can confirm the same equation. For example, `\[2x+2y=2\]` followed on the next line by `The equation of the line is \boxed{x+y=1}.` gives one result. Both expressions must parse under the same grammar, share the token and work budgets and have identical normalized residuals. A contradictory display, multiple boxes or a restricted branch needs review. This checks the equation alone. The geometric description and the reasoning leading up to it are outside the comparison.
 
 ## Interval answers
 
@@ -204,6 +206,14 @@ Declare up to 16 distinct, case-sensitive names in a comma-separated string of a
 A declared assignment can also use `(x,y)=(3,2)`. The field order on each side of its equals sign determines the name-to-value mapping. A reference may be a semicolon-separated rational linear system, such as `x+y=5; x-y=1`, or a TeX `cases` environment. The engine checks all rows and requires exactly one value for every declared unknown. Use at most eight unknowns and sixteen equations for a system. An inconsistent or rank-deficient reference requires review. Submissions must give solved assignments. [Exact solver, timing and replay](https://github.com/hsreika/VeriMath/blob/43603f8f095f6f89624083c78cb4a98267036953/benchmarks/named-systems.md)
 
 In automatic grading, the reference and submission can independently give the same ordered names and exact values. An explicit heading such as “the ordered pair `(x,y)` is” can supply the names for a terminal tuple. A bare pair, different names or a different value needs review in this mode. The host's declared assignment schema permits reordering and decisive comparison of different complete records.
+
+### Multipart answers and named points (development)
+
+With `assignments="p,q"`, a submission such as `\boxed{q=2}, \boxed{p=1}` agrees with `p=1,q=2`. Each field must use the same placement of the box, either around its entire assignment or around its value. Each declared name must appear exactly once. Partial records, mixed placements and competing answers require review.
+
+Automatic grading can confirm complete records with two to sixteen distinct, lowercase single-letter labels other than `e`, `i` and `j`. For example, `p=1,q=2` agrees with `\boxed{p=1},\boxed{q=2}`. The written order matters. Changing a name, order or value requires review. Only an author-supplied schema can establish that the record includes all parts the question asks for.
+
+With `answer_type="tuple"`, `P(1,2)` and `P=(1,2)` identify the same point. The two or three coordinates are ordered, so `P(2,1)` is different. The label must be a single uppercase ASCII letter. A standalone completion such as `The coordinates of point P are \boxed{(1,2)}.` supplies the label explicitly. A missing or conflicting name, a dimension change or an unsupported coordinate requires review. Automatic grading leaves a bare finite pair ambiguous between a point and an interval.
 
 ## Absolute error
 

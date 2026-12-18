@@ -19,7 +19,41 @@ def test_declared_plane_equations_can_confirm_one_display():
     for bad in [display.replace("=1", "=0"), display + display, display.replace(r"\]", ""), r"\boxed{2}"]:
         assert grade.verify(key, bad + final).equivalent is None
     assert grade.verify(key, display + final.replace("ellipse", "arc")).equivalent is None
-    assert Verifier(completion=True).verify(key, display + final).equivalent is None
+    auto = Verifier(completion=True)
+    assert auto.verify(key, display + final).equivalent is True
+    assert auto.verify("x+y=1", "\\[x+y=0\\]\n" + line).equivalent is None
+    assert auto.verify(key, display.replace("=1", "=0") + final).equivalent is None
+
+
+def test_display_must_prove_the_same_equation_under_one_budget():
+    key = "x+y=1"
+    final = r"The equation of the tangent line is \boxed{x+y=1}."
+    for options in ({}, {"variables": "y,x"}):
+        v = Verifier(completion=True, **options)
+        for display in (r"\[2-2y=2x\]", "$$y=1-x$$", r"\[x+y-1=0\]"):
+            assert v.verify(key, display + "\n" + final).equivalent is True
+            assert v.verify(key, display + "\n" + r"\[\boxed{x+y=1}\]").equivalent is True
+            assert v.verify(key, display + "\n" + r"\[\boxed{x+y=2}\]").equivalent is None
+            assert v.verify(key, "x+y=2.\nSimplifying:\n" + display + "\n" + final).equivalent is None
+        for display in (r"\[x+y=2\]", r"\[(x+y-1)^2=0\]", r"\[x+y-1\]",
+                        r"\[x+y=1=2\]", r"\[x+y=1\] or", r"\[x/y=1\]",
+                        r"Only if x>0: \[x+y=1\]", r"Discard: \[x+y=1\]"):
+            assert v.verify(key, display + "\n" + final).equivalent is None, display
+        response = "<think>π</think>\n" + r"\[y=1-x\]" + "\n" + final
+        limited = Verifier(completion=True, tokens=9, **options)
+        result = limited.verify(key, response)
+        assert (result.status, result.side, result.offset) == (
+            "resource_limit_exceeded", "actual", response.encode().index(b"y="))
+        assert Verifier(completion=True, tokens=10, **options).verify(key, response).equivalent is True
+        assert limited.verify(key, final).equivalent is True
+
+
+def test_unwrapped_boxes_retain_the_line_boundary_after_prior_work():
+    v = Verifier(completion=True)
+    assert v.verify(r"\text{true}", "The arithmetic agrees.\n\n" + r"\boxed{True}").equivalent is True
+    assert v.verify(r"\text{true}", "The arithmetic agrees.\n\n" + r"\boxed{False}").equivalent is False
+    assert v.verify("x+y=1", "\\[x+y=1\\]\n" + r"\[\boxed{x+y=1}\]").equivalent is True
+    assert v.verify("x+y=1", r"\[x+y=1\]\boxed{x+y=1}").equivalent is None
 
 
 @settings(max_examples=30, derandomize=True, deadline=None)

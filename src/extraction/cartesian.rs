@@ -70,11 +70,29 @@ fn restricted(prior: &str) -> bool {
         })
 }
 
-/// A declared polynomial equation may be repeated verbatim in the final
-/// box after a display. Never pick between two different proposed equations.
-pub(crate) fn check_equation(input: &str, answer: &str, domain: &Domain) -> Result<(), Fault> {
-    let lead = record_prefix(input, answer)?.trim();
-    let (prior, line) = lead.rsplit_once('\n').unwrap_or(("", lead));
+/// A display before a boxed conclusion must be verified under the same
+/// polynomial grammar and budget. Return its original slice for diagnostics.
+pub(crate) fn check_equation<'a>(
+    input: &'a str,
+    answer: &str,
+    domain: &Domain,
+) -> Result<Option<&'a str>, Fault> {
+    let prefix = record_prefix(input, answer)?;
+    let lead = prefix.trim();
+    // A standalone boxed display can also repeat the immediately preceding
+    // display with no intervening heading. Both must be complete equations.
+    let unlabelled = lead.ends_with(r"\]") || lead.ends_with("$$");
+    if unlabelled && !prefix[prefix.trim_end().len()..].contains('\n') {
+        return Err(
+            ambiguous("separate the repeated equation from the preceding display")
+                .at(pos(input, answer)),
+        );
+    }
+    let (prior, line) = if unlabelled {
+        (lead, "")
+    } else {
+        lead.rsplit_once('\n').unwrap_or(("", lead))
+    };
     let at = pos(input, answer);
     let label = without_connector(line.trim())
         .trim_end_matches(':')
@@ -84,7 +102,7 @@ pub(crate) fn check_equation(input: &str, answer: &str, domain: &Domain) -> Resu
             || declaration(line, domain) == Some("")
             || label.eq_ignore_ascii_case("the equation is"))
     {
-        return Ok(());
+        return Ok(None);
     }
     let plane = matches!(domain, Domain::Multivariate(fields) if fields.len() == 2
         && fields.contains_word("x") && fields.contains_word("y"));
@@ -94,28 +112,64 @@ pub(crate) fn check_equation(input: &str, answer: &str, domain: &Domain) -> Resu
         "the equation of the parabola is",
         "the equation of the ellipse is",
         "the equation of the hyperbola is",
+        "the standard equation of the circle is",
+        "the standard equation of the parabola is",
+        "the standard equation of the ellipse is",
+        "the standard equation of the hyperbola is",
+        "the equation of the line in implicit form is",
+        "the equation of the line in standard form is",
+        "the equation of the line in general form is",
+        "the equation of the tangent line is",
+        "the equation of the normal line is",
+        "the equation of the straight line is",
+        "the equation of the directrix is",
+        "the tangent line is",
+        "the standard equation is",
+        "the equation is",
     ];
     let review = || ambiguous("expected a standalone unconditional equation").at(at);
-    if !plane || !headings.iter().any(|s| label.eq_ignore_ascii_case(s)) {
+    if !plane
+        || !(unlabelled
+            || headings.iter().any(|s| label.eq_ignore_ascii_case(s))
+            || declaration(line, domain) == Some(""))
+    {
         return Err(review());
     }
     if prior.is_empty() {
-        return Ok(());
+        return Ok(None);
     }
     check_answer_history(prior, domain, at)?;
-    let Some((work, display)) = prior
-        .trim_end()
-        .strip_suffix(r"\]")
-        .and_then(|s| s.rsplit_once(r"\["))
+    let preceding = prior.trim_end();
+    let Some((work, display)) = [(r"\[", r"\]"), ("$$", "$$")]
+        .into_iter()
+        .find_map(|(open, close)| preceding.strip_suffix(close)?.rsplit_once(open))
     else {
         return Err(review());
     };
     let work = work.trim_end().to_ascii_lowercase();
     if !input[..at].trim_end().ends_with(r"\boxed{")
-        || display.trim().replace(r"\dfrac{", r"\frac{")
-            != answer.trim().replace(r"\dfrac{", r"\frac{")
         || (!work.is_empty() && !work.ends_with(':'))
         || restricted(&work)
+        || work.lines().any(|line| {
+            let row = line.trim_start();
+            row.contains('=')
+                && row.contains('x')
+                && row.contains('y')
+                && row.split(|c: char| !c.is_alphabetic()).all(|word| {
+                    matches!(
+                        word,
+                        "" | "x"
+                            | "y"
+                            | "frac"
+                            | "dfrac"
+                            | "tfrac"
+                            | "left"
+                            | "right"
+                            | "cdot"
+                            | "times"
+                    )
+                })
+        })
         || work.contains(r"\boxed")
         || work.split(|c: char| !c.is_alphabetic()).any(|word| {
             super::disclaims_answer(word)
@@ -128,7 +182,7 @@ pub(crate) fn check_equation(input: &str, answer: &str, domain: &Domain) -> Resu
     {
         return Err(review());
     }
-    Ok(())
+    Ok(Some(display.trim()))
 }
 
 pub(crate) fn check_cartesian_line(

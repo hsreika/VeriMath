@@ -328,10 +328,19 @@ impl Parser<'_, '_, '_> {
             }
             *remaining -= 1;
             let pos = self.offset();
-            let entry = self
-                .sum(depth + 1)?
-                .into_constant()
-                .map_err(|e| e.at(pos))?;
+            // A complete decimal member needs no intermediate polynomial.
+            // Keep the same operand depth, work charge and coefficient checks.
+            let entry = if let Kind::Number(digits) = self.peek()
+                && [Kind::Comma, end].contains(&self.tokens[self.cursor + 1].kind)
+            {
+                self.charge_operand(depth + 1)?;
+                self.cursor += 1;
+                Constant::rational(super::decimal(digits, self.budget).map_err(|e| e.at(pos))?)
+            } else {
+                self.sum(depth + 1)?
+                    .into_constant()
+                    .map_err(|e| e.at(pos))?
+            };
             insert(entry, self.budget)?;
             if !self.take(Kind::Comma) {
                 if answer_type == AnswerType::Tuple && first {
