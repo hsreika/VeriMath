@@ -3,6 +3,16 @@ from hypothesis import given, settings, strategies as st
 from verimath import Verifier
 
 
+def test_plane_does_not_depend_on_which_coordinate_is_isolated():
+    forms = ["x+z-y=0", "x=y-z", "y=x+z", "z=y-x"]
+    for key in forms:
+        ref = Verifier(completion=True).prepare(key)
+        for form in forms:
+            assert ref.verify(rf"The equation of the plane is \boxed{{{form}}}.").equivalent is True
+        for other in ["y=x-z", "z=y-x+1", "z=y*x", "y=x+z-z", "z=y/x"]:
+            assert ref.verify(other).equivalent is None
+
+
 @settings(max_examples=44, derandomize=True, deadline=None)
 @given(st.lists(st.integers(-7, 7).filter(bool), min_size=4, max_size=4), st.integers(-12, 12))
 def test_automatic_plane_requires_proportional_residuals(coefficients, d):

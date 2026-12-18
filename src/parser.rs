@@ -921,6 +921,7 @@ impl<'a> Parser<'a, '_, '_> {
         self.end()?;
         Ok(Value::MultivariateEquation(
             p.equation(rhs, self.budget).map_err(|e| e.at(start))?,
+            None,
         ))
     }
 
@@ -1811,12 +1812,22 @@ pub(crate) fn parse(
     {
         crate::extraction::check_shape(input, s, domain)?;
     }
+    // Recognize a possible spatial relation before treating z=... as
+    // a scalar assignment or y=... as a two-dimensional graph. The
+    // multivariate parser below checks that all three axes survive.
+    let coordinates = matches!(domain, Domain::Math('x', AnswerType::Auto))
+        && suffix.found.is_none()
+        && s.contains('=')
+        && s.contains('y')
+        && s.contains('x');
+    let spatial = coordinates && s.contains('z');
     // Single solved parameters use the same closed-value grammar as
     // multi-field assignments. Extract first so an intermediate equation
     // cannot set the schema of a later scalar answer.
     let single = if matches!(domain, Domain::Math('x', AnswerType::Auto))
         && mode != Extraction::Gsm8k
         && suffix.found.is_none()
+        && !spatial
         && s.starts_with(crate::assignments::parameter)
         && let Some(rhs) = s[1..].trim_start().strip_prefix('=')
         && !rhs.contains('=')
@@ -1943,6 +1954,7 @@ pub(crate) fn parse(
     }
     if let Domain::Math(ambient, AnswerType::Auto) = domain
         && suffix.found.is_none()
+        && !spatial
         && let Some(signature) = definition::Signature::read(s, *ambient)
     {
         let (output, polynomial, used) = signature.parse(input, budget)?;
@@ -1991,12 +2003,7 @@ pub(crate) fn parse(
     // on the coordinates. An automatic comparison can only confirm this identity.
     // Keep the existing y=... output grammar above and the original comparison
     // domain in the verifier. Only the local parser uses the generators.
-    let coordinates = matches!(domain, Domain::Math('x', AnswerType::Auto))
-        && suffix.found.is_none()
-        && s.contains('=')
-        && s.contains('y')
-        && s.contains('x');
-    let spatial = coordinates && s.contains('z');
+    let coordinates = coordinates && single.is_none();
     let (domain, variable) = if coordinates {
         static XY: std::sync::OnceLock<Domain> = std::sync::OnceLock::new();
         static XYZ: std::sync::OnceLock<Domain> = std::sync::OnceLock::new();
@@ -2223,9 +2230,9 @@ pub(crate) fn parse(
         parser.end()?;
         Value::Complex(Box::new(z))
     } else if matches!(domain, Domain::Multivariate(_)) {
-        let value = parser.multivariate()?;
+        let mut value = parser.multivariate()?;
         if spatial
-            && !matches!(&value, Value::MultivariateEquation(e) if e.affine && e.uses_coordinates(3))
+            && !matches!(&value, Value::MultivariateEquation(e, _) if e.affine && e.uses_coordinates(3))
         {
             return Err(
                 Fault::unsupported("expected an affine plane involving x, y and z").at(offset),
@@ -2233,17 +2240,20 @@ pub(crate) fn parse(
         }
         if coordinates
             && !spatial
-            && !matches!(&value, Value::MultivariateEquation(e) if e.uses_coordinates(2))
+            && !matches!(&value, Value::MultivariateEquation(e, _) if e.uses_coordinates(2))
         {
             return Err(
                 Fault::unsupported("expected an equation involving both x and y").at(offset),
             );
         }
-        if matches!(value, Value::MultivariateEquation(_))
+        if matches!(value, Value::MultivariateEquation(..))
             && mode != Extraction::Strict
             && let Some(display) = crate::extraction::check_equation(input, s, domain)?
         {
             parser.check_repeated_equation(display, &value)?;
+        }
+        if spatial && let Value::MultivariateEquation(_, third) = &mut value {
+            *third = s.find('z').map(|i| offset + i);
         }
         value
     } else if let Domain::Assignments(fields) = domain {

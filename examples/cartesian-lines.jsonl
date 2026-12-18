@@ -1,5 +1,6 @@
 {"id":"expanded","expected":"y=2*(x-3)","actual":"y=2x-6","expected_decision":"equivalent"}
 {"id":"spatial-proportional","expected":"x+y-z=4","actual":"The equation of the plane is \\boxed{2x+2y-2z=8}.","extraction":"completion","expected_decision":"equivalent"}
+{"id":"spatial-isolated-coordinate","expected":"y=x+z","actual":"z=y-x","expected_decision":"equivalent"}
 {"id":"spatial-undeclared-mismatch","expected":"x+y-z=4","actual":"x+y-z=5","expected_decision":"review"}
 {"id":"spatial-cancelled-coordinate","expected":"x+y=4","actual":"x+y+z-z=4","expected_decision":"review"}
 {"id":"order","expected":"y=1-3x","actual":"y=-3x+1","expected_decision":"equivalent"}

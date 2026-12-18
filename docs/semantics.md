@@ -157,7 +157,7 @@ Automatic grading can confirm an identity when both residuals involve both `x` a
 
 In completion mode an immediately preceding display can confirm the same equation. For example, `\[2x+2y=2\]` followed on the next line by `The equation of the line is \boxed{x+y=1}.` gives one result. Both expressions must parse under the same grammar, share the token and work budgets and have identical normalized residuals. A contradictory display, multiple boxes or a restricted branch needs review. This checks the equation alone. The geometric description and the reasoning leading up to it are outside the comparison.
 
-The 0.4 development branch extends automatic comparison to affine planes whose residuals retain all three coordinates `x`, `y` and `z`. For example, `x+y-z=4` agrees with `2x+2y-2z=8`. A changed plane stays in review unless the real variables are declared with `variables="x,y,z"`. The automatic rule excludes nonlinear surfaces and coordinates that disappear through cancellation. A separate labelled equation can follow arithmetic for coefficients or a radius. An earlier conflicting equation or a restriction can prevent a decision.
+The 0.4 development branch extends automatic comparison to affine planes whose residuals retain all three coordinates `x`, `y` and `z`. For example, `x+y-z=4` agrees with both `2x+2y-2z=8` and `z=x+y-4`. A changed plane stays in review unless the real variables are declared with `variables="x,y,z"`. The automatic rule excludes nonlinear surfaces and coordinates that disappear through cancellation. A separate labelled equation can follow arithmetic for coefficients or a radius. An earlier conflicting equation or a restriction can prevent a decision.
 
 ## Interval answers
 

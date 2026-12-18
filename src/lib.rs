@@ -207,7 +207,9 @@ enum Value {
     Periodic(periodic::Periodic),
     Complex(Box<complex::Complex>),
     Multivariate(multivariate::Polynomial),
-    MultivariateEquation(multivariate::Equation),
+    // An inferred third coordinate carries its byte position for comparisons
+    // with a planar graph. It is not part of the normalized equation.
+    MultivariateEquation(multivariate::Equation, Option<usize>),
     Function(Box<rational_function::RationalFunction>),
     Rational(algebra::Q),
     Quantity {
@@ -747,11 +749,21 @@ fn compare(a: &Value, b: &Value, domain: &Domain, budget: &mut Budget) -> Verdic
                 )
             }
         }
+        (
+            Value::Definition(
+                parser::definition::Output::CartesianLine
+                | parser::definition::Output::PolynomialGraph,
+                _,
+            ),
+            Value::MultivariateEquation(_, Some(at)),
+        ) => Fault::unsupported("unexpected third coordinate in a planar graph")
+            .at(*at)
+            .on("actual"),
         (Value::Definition(..), _) | (_, Value::Definition(..)) => Verdict::new(
             Status::Inconclusive,
             "expected polynomial rules for the same output",
         ),
-        (Value::MultivariateEquation(p), Value::MultivariateEquation(q)) => {
+        (Value::MultivariateEquation(p, _), Value::MultivariateEquation(q, _)) => {
             if p == q {
                 Verdict::new(
                     Status::Equivalent,
@@ -771,7 +783,7 @@ fn compare(a: &Value, b: &Value, domain: &Domain, budget: &mut Budget) -> Verdic
                 )
             }
         }
-        (Value::MultivariateEquation(_), _) | (_, Value::MultivariateEquation(_)) => {
+        (Value::MultivariateEquation(..), _) | (_, Value::MultivariateEquation(..)) => {
             Verdict::new(Status::Inconclusive, "expected two polynomial equations")
         }
         (Value::Multivariate(p), Value::Multivariate(q)) => {
@@ -1427,7 +1439,7 @@ impl Prepared {
             Value::Matrix(m) => m.size(),
             Value::Complex(z) => z.re.0.len() + z.im.0.len(),
             Value::Multivariate(p) => p.len(),
-            Value::MultivariateEquation(e) => e.residual.len(),
+            Value::MultivariateEquation(e, _) => e.residual.len(),
             Value::Function(f) | Value::Exponential(f) => f.size(),
             Value::Predicate(s, _) | Value::OpenRange(s) | Value::ParameterRange(_, s) => s.size(),
             Value::NamedTuple(v) => v.iter().map(|(_, r)| 1 + r.0.len()).sum(),
