@@ -242,9 +242,33 @@ fn markdown_declaration(line: &str) -> Option<&str> {
     Some(value.trim())
 }
 
+// Every plain or Markdown math declaration contains "answer" or "final:".
+// Search for the less frequent letters before walking all the lines and
+// sentence boundaries in long calculations. A hit must still pass the grammar.
+fn possible_math_declaration(text: &str) -> bool {
+    text.match_indices('w')
+        .chain(text.match_indices('W'))
+        .any(|(i, _)| {
+            text.get(i.saturating_sub(3)..i + 3)
+                .is_some_and(|s| s.eq_ignore_ascii_case("answer"))
+        })
+        || text.match_indices(':').any(|(i, _)| {
+            text.get(i.saturating_sub(5)..i)
+                .is_some_and(|s| s.eq_ignore_ascii_case("final"))
+        })
+}
+
+fn already_answered(context: &str, domain: &Domain, selected: Option<&str>) -> bool {
+    if matches!(domain, Domain::Math(..)) && !possible_math_declaration(context) {
+        debug_assert!(!scan_declarations(context, domain, selected));
+        return false;
+    }
+    scan_declarations(context, domain, selected)
+}
+
 // A declaration with an answer, including one split across two lines, must
 // not be overwritten by a later answer. Ignore a heading still awaiting its value.
-fn already_answered(context: &str, domain: &Domain, selected: Option<&str>) -> bool {
+fn scan_declarations(context: &str, domain: &Domain, selected: Option<&str>) -> bool {
     let conflicts =
         |line: &str| selected.is_some_and(|value| choices::conflicting_statement(line, value));
     let mut awaiting_value = false;

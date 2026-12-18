@@ -92,6 +92,18 @@ def test_cli_and_mixed_jsonl_extraction(tmp_path):
     assert json.loads(p.stderr)["invalid_records"] == 2 and p.returncode == 2
 
 
+def test_math_history_keeps_mixed_case_and_multibyte_conflicts():
+    grade = Verifier(completion=True)
+    prefix = "计算结果。πwλ: 2 + 2 = 4.\n" * 20
+    line = r"Final answer: \boxed{3}"
+    assert grade.verify("3", prefix + line).equivalent is True
+    for claim in ["fInAl: 4", "AnSwEr: 4", "## **FINAL ANSWER:** 4", "My answer is 4",
+                  "Hence, the correct ANSWER is 4", "计算结果。**Answer:** 4", "FINAL:\n4"]:
+        result = grade.verify("3", prefix + claim + "\n" + line)
+        assert result.status == "inconclusive" and result.side == "actual"
+        assert result.message == "multiple final answer declarations"
+
+
 def test_period_inside_boxed_math_span_preserves_offsets_and_conflicts():
     grade = Verifier(completion=True)
     for opening, closing in [(r"\[", r"\]"), (r"\(", r"\)"), ("$$", "$$"), ("$", "$")]:
