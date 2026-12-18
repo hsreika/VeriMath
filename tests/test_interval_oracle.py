@@ -7,6 +7,77 @@ import sympy as sp
 from verimath import Verifier, verify
 
 
+@settings(derandomize=True, deadline=None, max_examples=100)
+@given(st.integers(-100, 100), st.integers(1, 20), st.booleans())
+def test_auto_open_infinite_pair_requires_exact_endpoint_agreement(n, d, lower):
+    def pair(boundary):
+        return f"({boundary},+inf)" if lower else f"(-∞,{boundary})"
+    key = pair(Fraction(n, d))
+    same = pair(rf"\frac{{{n*3}}}{{{d*3}}}")
+    other = pair(Fraction(n+1, d))
+    assert verify(key, same).equivalent is True
+    assert verify(key, other).equivalent is None
+    assert Verifier(answer_type="interval").verify(key, other).equivalent is False
+
+
+def test_auto_unbounded_does_not_infer_a_predicate_or_choose_one_case():
+    key = r"\left(-\infty,\sqrt{2}/2\right)"
+    answer = "(-∞,sqrt(8)/4)"
+    v = Verifier(completion=True)
+    assert v.verify(key, "Work.\nThus, the solution set is " + rf"\(\boxed{{{answer}}}\).").equivalent is True
+    for prefix in ["Only if x>0.\n", "Case two.\n", "The answer is (1,2).\n",
+                   "Earlier (-∞,0).\n", "Discard this.\n", "Assuming x>0.\n"]:
+        assert v.verify(key, prefix + "Final answer: " + answer).equivalent is None
+    for other in ["x<sqrt(2)/2", "(-inf,sqrt(2)/2]", "(0,1)", "(inf,2)", "(-inf,x-x)", "(-inf,0,1)"]:
+        assert verify(key, other).equivalent is None
+    assert verify("(1,2)", "(1,2)").equivalent is None
+    assert Verifier(tokens=3).verify(key, answer).status == "resource_limit_exceeded"
+
+
+@settings(derandomize=True, deadline=None, max_examples=50)
+@given(st.integers(-20, 20), st.integers(1, 12), st.booleans(), st.booleans())
+def test_parameter_ranges_preserve_each_endpoint(n, d, left, right):
+    low, high = Fraction(n, d), Fraction(n+1, d)
+    key = f"{low} {'<=' if left else '<'} a {'<=' if right else '<'} {high}"
+    reverse = f"{high} {'>=' if right else '>'} a {'>=' if left else '>'} {low}"
+    reference = sp.Interval(sp.Rational(low), sp.Rational(high), left_open=not left, right_open=not right)
+    v = Verifier(completion=True).prepare(key)
+    assert v.verify(reverse).equivalent is True
+    for l, r in [(left, right), (not left, right), (left, not right)]:
+        submitted = sp.Interval(sp.Rational(low), sp.Rational(high), left_open=not l, right_open=not r)
+        bounds = ("[" if l else "(") + f"{low},{high}" + ("]" if r else ")")
+        expected = True if reference == submitted else None
+        assert v.verify(r"a\in" + bounds).equivalent is expected
+        assert v.verify(r"The range of \(a\) is \boxed{" + bounds + "}.").equivalent is expected
+        assert v.verify(r"The range of \(b\) is \boxed{" + bounds + "}.").equivalent is None
+        assert v.verify(bounds).equivalent is None
+
+
+def test_solved_range_requires_a_complete_consistent_bound():
+    v = Verifier(completion=True)
+    answer = r"The range of the real number \(m\) is \boxed{(-\infty,5)}."
+    proof = r"\[5-m>0 \implies m<5\]" + "\n"
+    assert v.verify("m<5", proof + answer).equivalent is True
+    assert v.verify("m<5", r"m \in (-\infty,10/2)").equivalent is True
+    for text in [r"\[m\le 5\]" + "\n" + answer, "If x is positive.\n" + proof + answer,
+                 r"\[m>1\]" + "\n" + proof + answer,
+                 r"\[1<m\]" + "\n" + proof + answer,
+                 "(II) Report the range.\n" + proof + answer,
+                 "Do not use the following.\n" + proof + answer,
+                 proof + answer.replace("5", "6"), proof + answer.replace("m", "k"),
+                 "m<5<6", "m<5m", "m>1<5", "m<5 or m>6", "m<1/0", "m<5 cm", "x<5"]:
+        assert v.verify("m<5", text).equivalent is None, text
+    assert Verifier(completion=True, tokens=8).verify("m<5", proof + answer).status == "resource_limit_exceeded"
+    assert Verifier(variable="t").verify("a<1", "a<1").equivalent is None
+    assert v.verify("a<1", "a<=1").equivalent is None
+    named = r"The range of \(a\) is \boxed{[2,\infty)}."
+    assert v.verify("x>=2", named).equivalent is None
+    assert v.verify("x>=3", named).equivalent is None
+    assert v.verify("[2,inf)", named).equivalent is True
+    assert v.verify("a>=2", named).equivalent is True
+    assert Verifier(variable="a").verify("a<1", "a<=1").equivalent is False
+
+
 @st.composite
 def intervals(draw):
     values = st.fractions(min_value=-5, max_value=5, max_denominator=5)

@@ -205,6 +205,7 @@ enum Value {
     Periodic(periodic::Periodic),
     Complex(Box<complex::Complex>),
     Multivariate(multivariate::Polynomial),
+    MultivariateEquation(multivariate::Equation),
     Function(Box<rational_function::RationalFunction>),
     Rational(algebra::Q),
     Quantity {
@@ -212,10 +213,19 @@ enum Value {
         missing_unit_at: Option<usize>,
     },
     Constant(constant::Constant),
-    Predicate(Solution),
+    // Bare intervals can answer a predicate without naming its variable.
+    // Two explicitly named predicates must agree on the subject.
+    Predicate(Solution, Option<char>),
+    // A single open pair containing infinity has no declared solution-set domain.
+    OpenRange(Solution),
+    ParameterRange(char, Solution),
     Choice(u8),
     Ratio(Vec<algebra::Q>),
+    // Unscaled colon-separated terms. Only a completion explicitly naming
+    // a ratio can confirm them. A bare key alone could be a clock reading.
+    WrittenParts(Vec<algebra::Q>),
     Tuple(Vec<constant::Constant>),
+    NamedPoint(char, Vec<constant::Constant>),
     Matrix(parser::matrix::Matrix),
     TupleSet(BTreeSet<Vec<constant::Constant>>),
     Assignments(Vec<constant::Constant>),
@@ -691,6 +701,9 @@ fn compare(a: &Value, b: &Value, domain: &Domain, budget: &mut Budget) -> Verdic
                         parser::definition::Output::CartesianLine => {
                             "identical Cartesian line coefficients"
                         }
+                        parser::definition::Output::PolynomialGraph => {
+                            "identical polynomial graphs in x"
+                        }
                         parser::definition::Output::Function(_) => {
                             "identical polynomial rules for the same function"
                         }
@@ -702,6 +715,9 @@ fn compare(a: &Value, b: &Value, domain: &Domain, budget: &mut Budget) -> Verdic
                     match f {
                         parser::definition::Output::CartesianLine => {
                             "parallel Cartesian lines with different intercepts"
+                        }
+                        parser::definition::Output::PolynomialGraph => {
+                            "polynomial graphs differ by a nonzero vertical shift"
                         }
                         parser::definition::Output::Function(_) => {
                             "function values differ by a nonzero constant at every input"
@@ -719,6 +735,29 @@ fn compare(a: &Value, b: &Value, domain: &Domain, budget: &mut Budget) -> Verdic
             Status::Inconclusive,
             "expected polynomial rules for the same output",
         ),
+        (Value::MultivariateEquation(p), Value::MultivariateEquation(q)) => {
+            if p == q {
+                Verdict::new(
+                    Status::Equivalent,
+                    "identical normalized polynomial equations",
+                )
+            } else if matches!(domain, Domain::Multivariate(_)) && p.affine && q.affine {
+                // Two proper affine hyperplanes coincide iff their rows are
+                // proportional. Zero and nonzero constants normalize separately.
+                Verdict::new(
+                    Status::NotEquivalent,
+                    "affine equations have different solution sets",
+                )
+            } else {
+                Verdict::new(
+                    Status::Inconclusive,
+                    "distinct residuals need a declared domain and a proof of different zero sets",
+                )
+            }
+        }
+        (Value::MultivariateEquation(_), _) | (_, Value::MultivariateEquation(_)) => {
+            Verdict::new(Status::Inconclusive, "expected two polynomial equations")
+        }
         (Value::Multivariate(p), Value::Multivariate(q)) => {
             if p == q {
                 Verdict::new(
@@ -804,13 +843,35 @@ fn compare(a: &Value, b: &Value, domain: &Domain, budget: &mut Budget) -> Verdic
             }
             result
         }
-        (Value::Predicate(p), Value::Predicate(q)) if p != q => {
+        (Value::ParameterRange(a, p), Value::ParameterRange(b, q)) if a == b && p == q => {
+            Verdict::new(
+                Status::Equivalent,
+                "the same parameter has the same real solution set",
+            )
+        }
+        (Value::ParameterRange(..), _) | (_, Value::ParameterRange(..)) => Verdict::new(
+            Status::Inconclusive,
+            "expected the same explicit parameter and range",
+        ),
+        (Value::OpenRange(p), Value::OpenRange(q)) if p == q => Verdict::new(
+            Status::Equivalent,
+            "identical open endpoints including infinity",
+        ),
+        (Value::OpenRange(_), _) | (_, Value::OpenRange(_)) => Verdict::new(
+            Status::Inconclusive,
+            "declare interval semantics to compare different unbounded forms",
+        ),
+        (Value::Predicate(_, Some(a)), Value::Predicate(_, Some(b))) if a != b => Verdict::new(
+            Status::Inconclusive,
+            "the ranges describe different variables",
+        ),
+        (Value::Predicate(p, _), Value::Predicate(q, _)) if p != q => {
             Verdict::new(Status::NotEquivalent, "real solution sets differ")
         }
         (Value::Scalar(_), Value::Scalar(_)) => {
             Verdict::new(Status::Equivalent, "identical polynomial coefficients")
         }
-        (Value::Predicate(_), Value::Predicate(_)) => {
+        (Value::Predicate(..), Value::Predicate(..)) => {
             Verdict::new(Status::Equivalent, "identical real solution sets")
         }
         (Value::Rational(p), Value::Rational(q)) => {
@@ -827,6 +888,10 @@ fn compare(a: &Value, b: &Value, domain: &Domain, budget: &mut Budget) -> Verdic
                 Verdict::new(Status::NotEquivalent, "ratio lengths or proportions differ")
             }
         }
+        (Value::WrittenParts(_), _) | (_, Value::WrittenParts(_)) => Verdict::new(
+            Status::Inconclusive,
+            "colon-separated terms require a ratio heading or a declared ratio type",
+        ),
         (_, Value::SystemSolution(_, at)) => Fault::new(
             Status::Inconclusive,
             "submit a solved assignment for each field",
@@ -851,6 +916,23 @@ fn compare(a: &Value, b: &Value, domain: &Domain, budget: &mut Budget) -> Verdic
                 )
             }
         }
+        (Value::NamedPoint(a, p), Value::NamedPoint(b, q)) if a == b && p.len() == q.len() => {
+            if p == q {
+                Verdict::new(
+                    Status::Equivalent,
+                    "same point label and ordered coordinates",
+                )
+            } else {
+                Verdict::new(
+                    Status::NotEquivalent,
+                    "coordinates of the named point differ",
+                )
+            }
+        }
+        (Value::NamedPoint(..), _) | (_, Value::NamedPoint(..)) => Verdict::new(
+            Status::Inconclusive,
+            "expected the same point label and dimension",
+        ),
         (Value::Tuple(p), Value::Tuple(q)) => {
             if p == q {
                 Verdict::new(Status::Equivalent, "same ordered tuple")
@@ -1178,13 +1260,19 @@ impl Verifier {
         }
     }
 
-    fn parse_candidate(&self, actual: &str, budget: &mut Budget<'_>) -> Result<Value, Fault> {
-        parser::parse(
+    fn parse_candidate(
+        &self,
+        actual: &str,
+        budget: &mut Budget<'_>,
+    ) -> Result<(Value, Option<char>), Fault> {
+        let mut label = None;
+        let value = parser::parse(
             actual,
-            parser::Operand::Candidate(self.0.config.extraction),
+            parser::Operand::Candidate(self.0.config.extraction, &mut label),
             &self.0.domain,
             budget,
-        )
+        )?;
+        Ok((value, label))
     }
 
     /// Grade one submission against prepared alternatives from this verifier.
@@ -1214,7 +1302,7 @@ impl Verifier {
             return Err("all references must have been prepared by this verifier");
         }
         let mut budget = Budget::new(self.limits(), None);
-        let value = match self.parse_candidate(actual, &mut budget) {
+        let (value, label) = match self.parse_candidate(actual, &mut budget) {
             Ok(value) => value,
             Err(fault) => return Ok((0, fault.on("actual"))),
         };
@@ -1222,7 +1310,7 @@ impl Verifier {
         let mut fallback: Option<(usize, Verdict)> = None;
         for (index, reference) in references.iter().enumerate() {
             let result = reference
-                .compare_candidate(&value, &mut comparison_budget())
+                .compare_candidate(&value, label, &mut comparison_budget())
                 .unwrap_or_else(|e| e.on("actual"));
             match result.status {
                 Status::NotEquivalent => {
@@ -1301,7 +1389,7 @@ impl Prepared {
         let cost = |value: &Value| match value {
             Value::Constant(r) => r.0.len(),
             Value::Choice(_) | Value::Binary(..) | Value::Rational(_) => 1,
-            Value::Ratio(parts) => parts.len(),
+            Value::Ratio(parts) | Value::WrittenParts(parts) => parts.len(),
             Value::Quantity { magnitude, .. }
             | Value::Percentage(magnitude)
             | Value::Measurement(_, magnitude) => magnitude.size(),
@@ -1316,12 +1404,14 @@ impl Prepared {
             Value::Matrix(m) => m.size(),
             Value::Complex(z) => z.re.0.len() + z.im.0.len(),
             Value::Multivariate(p) => p.len(),
+            Value::MultivariateEquation(e) => e.residual.len(),
             Value::Function(f) | Value::Exponential(f) => f.size(),
-            Value::Predicate(s) => s.size(),
+            Value::Predicate(s, _) | Value::OpenRange(s) | Value::ParameterRange(_, s) => s.size(),
             Value::NamedTuple(v) => v.iter().map(|(_, r)| 1 + r.0.len()).sum(),
-            Value::Tuple(v) | Value::Assignments(v) | Value::SystemSolution(v, _) => {
-                v.iter().map(|r| 1 + r.0.len()).sum()
-            }
+            Value::NamedPoint(_, v)
+            | Value::Tuple(v)
+            | Value::Assignments(v)
+            | Value::SystemSolution(v, _) => v.iter().map(|r| 1 + r.0.len()).sum(),
             Value::Set(v) => v.iter().map(|r| 1 + r.0.len()).sum(),
             Value::TupleSet(v) => v
                 .iter()
@@ -1357,13 +1447,13 @@ impl Prepared {
         let result = self
             .verifier
             .parse_candidate(actual, &mut b)
-            .and_then(|value| {
-                let verdict = self.compare_candidate(&value, &mut b)?;
+            .and_then(|(value, label)| {
+                let verdict = self.compare_candidate(&value, label, &mut b)?;
                 if verdict.status == Status::NotEquivalent
                     && let Some(slot) = witness
                     && let (
-                        Value::Predicate(reference),
-                        Value::Predicate(candidate),
+                        Value::Predicate(reference, _),
+                        Value::Predicate(candidate, _),
                         Domain::Math(variable, _),
                     ) = (self.reference.as_ref(), &value, domain)
                     && let Ok(point) = reference.distinguish(candidate, *variable, &mut b)
@@ -1376,7 +1466,61 @@ impl Prepared {
         result.unwrap_or_else(|e| e.on("actual"))
     }
 
-    fn compare_candidate(&self, value: &Value, budget: &mut Budget<'_>) -> Result<Verdict, Fault> {
+    fn compare_candidate(
+        &self,
+        value: &Value,
+        label: Option<char>,
+        budget: &mut Budget<'_>,
+    ) -> Result<Verdict, Fault> {
+        if let (Value::WrittenParts(expected), Value::WrittenParts(actual)) =
+            (self.reference.as_ref(), value)
+        {
+            budget.charge(0)?;
+            return Ok(if expected == actual {
+                Verdict::new(
+                    Status::Equivalent,
+                    "identical ordered terms in an explicit ratio",
+                )
+            } else {
+                Verdict::new(
+                    Status::Inconclusive,
+                    "declare the ratio type to compare proportions",
+                )
+            });
+        }
+        if let Value::ParameterRange(name, expected) = self.reference.as_ref()
+            && Some(*name) == label
+            && let Value::Predicate(actual, _) | Value::OpenRange(actual) = value
+            && expected == actual
+        {
+            budget.charge(0)?;
+            return Ok(Verdict::new(
+                Status::Equivalent,
+                "the parameter and its boxed range agree",
+            ));
+        }
+        if let Some(label) = label
+            && let Value::NamedTuple(fields) = self.reference.as_ref()
+            && let [(name, expected)] = fields.as_slice()
+            && *name == label
+        {
+            budget.charge(1)?;
+            let equal = match value {
+                Value::Scalar(p) if p.0.len() <= 1 => expected
+                    .clone()
+                    .into_rational()
+                    .is_ok_and(|q| q == p.0.first().cloned().unwrap_or_default()),
+                Value::Constant(c) => c == expected,
+                _ => false,
+            };
+            if equal {
+                budget.charge(0)?;
+                return Ok(Verdict::new(
+                    Status::Equivalent,
+                    "the parameter and its exact value agree",
+                ));
+            }
+        }
         let verdict = compare(&self.reference, value, &self.verifier.0.domain, budget);
         budget.charge(0)?;
         Ok(verdict)

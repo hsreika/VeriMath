@@ -6,17 +6,23 @@ mod polynomial;
 pub(crate) use polynomial::check_polynomial_expression;
 mod approximation;
 mod cartesian;
-pub(crate) use cartesian::check_cartesian_line;
+pub(crate) use cartesian::{check_cartesian_line, check_equation, check_graph};
 mod choices;
 mod domain_intro;
 mod listed_set;
 mod marked_quantity;
 mod operand;
 mod option_review;
+mod shape;
 pub(crate) use listed_set::check_listed_set;
 pub(crate) use marked_quantity::{check_measurement, check_percentage};
+pub(crate) use shape::{
+    check_ratio_heading, check_shape, parameter_heading, standalone_constraint,
+};
+mod binding;
 mod named_tuple;
 mod tuple_set;
+pub(crate) use binding::{check_single, point_claims, point_label, scalar_label};
 pub(crate) use named_tuple::{check_named_tuple, tuple_heading_names};
 
 use crate::units::Suffix;
@@ -80,6 +86,10 @@ fn assignment_declaration<'a>(line: &'a str, domain: &Domain) -> Option<&'a str>
     if !matches!(domain, Domain::Assignments(_)) {
         return None;
     }
+    field_heading(line)
+}
+
+fn field_heading(line: &str) -> Option<&str> {
     after_lead(
         without_connector(line.trim()),
         &[
@@ -89,6 +99,25 @@ fn assignment_declaration<'a>(line: &'a str, domain: &Domain) -> Option<&'a str>
             "the parameters are",
         ],
     )
+}
+
+pub(crate) fn written_fields(
+    input: &str,
+    mode: Extraction,
+    domain: &Domain,
+) -> Option<crate::assignments::Fields> {
+    let line = input.trim_end().rsplit('\n').next()?;
+    if !line.contains('=') {
+        return None;
+    }
+    let text = if mode == Extraction::Strict {
+        input
+    } else {
+        declaration(line, domain)
+            .or_else(|| field_heading(line))
+            .unwrap_or(line)
+    };
+    crate::assignments::Fields::written(text)
 }
 
 fn without_connector(line: &str) -> &str {
@@ -110,12 +139,18 @@ fn without_connector(line: &str) -> &str {
 
 // A decimal point or punctuation inside a word does not start an answer sentence.
 fn sentence_starts(line: &str) -> impl DoubleEndedIterator<Item = (&str, &str)> {
-    line.match_indices(['.', '!', '?', ';', '。', '．', '！', '？', '；'])
-        .filter_map(|(i, mark)| {
-            let (before, after) = line.split_at(i + mark.len());
-            let tail = after.trim_start();
-            (mark.len() > 1 || after.len() != tail.len()).then_some((before, tail))
-        })
+    // Only two UTF-8 leading bytes can start a non-ASCII terminator here.
+    // Skip the rest of each calculation without decoding every character.
+    line.bytes().enumerate().filter_map(|(i, byte)| {
+        let width = match byte {
+            b'.' | b'!' | b'?' | b';' => 1,
+            0xe3 | 0xef if line[i..].starts_with(['。', '．', '！', '？', '；']) => 3,
+            _ => return None,
+        };
+        let (before, after) = line.split_at(i + width);
+        let tail = after.trim_start();
+        (width > 1 || after.len() != tail.len()).then_some((before, tail))
+    })
 }
 
 fn inline_choice<'a>(text: &'a str, line: &'a str, domain: &Domain) -> Option<(&'a str, &'a str)> {
@@ -153,8 +188,10 @@ fn inline_choice<'a>(text: &'a str, line: &'a str, domain: &Domain) -> Option<(&
     }
     let start = pos(text, before);
     let history = &text[..start + before.len()];
-    (may_introduce_answer(history, domain) && may_introduce_answer(&text[..start], domain))
-        .then_some((value, history))
+    (may_introduce_answer(history, domain)
+        && may_introduce_answer(&text[..start], domain)
+        && choices::clear_introduction(&text[..start], *labels))
+    .then_some((value, history))
 }
 
 fn answer_title(title: &str) -> bool {
@@ -428,13 +465,14 @@ fn pos(input: &str, slice: &str) -> usize {
 
 fn record_prefix<'a>(input: &'a str, answer: &str) -> Result<&'a str, Fault> {
     let visible = without_reasoning(input)?;
-    let mut heading = &visible[..pos(visible, answer)];
-    for wrapper in [r"\boxed{", r"\(", r"\[", "$$", "$"] {
-        if let Some(rest) = heading.trim_end().strip_suffix(wrapper) {
-            heading = rest;
-        }
-    }
-    Ok(heading)
+    let prefix = &visible[..pos(visible, answer)];
+    let heading = prefix.trim_end().strip_suffix(r"\boxed{").unwrap_or(prefix);
+    // Strip only the current math opener. A preceding display may itself
+    // end in dollars, and its closing delimiter belongs to the history.
+    Ok([r"\(", r"\[", "$$", "$"]
+        .into_iter()
+        .find_map(|opener| heading.trim_end().strip_suffix(opener))
+        .unwrap_or(heading))
 }
 
 /// A function rule can be one branch, an example or an intermediate definition.
@@ -456,6 +494,85 @@ pub(crate) fn check_definition(input: &str, answer: &str, domain: &Domain) -> Re
         return Ok(());
     }
     Err(ambiguous("expected a standalone unconditional function definition").at(pos(input, answer)))
+}
+
+/// An intermediate interval (e.g. one case of a union) is not a complete answer.
+pub(crate) fn check_open_range(input: &str, answer: &str, domain: &Domain) -> Result<(), Fault> {
+    let prefix = record_prefix(input, answer)?.trim();
+    if prefix.is_empty() {
+        return Ok(());
+    }
+    let (prior, line) = prefix.rsplit_once('\n').unwrap_or(("", prefix));
+    let at = pos(input, answer);
+    check_answer_history(prior, domain, at)?;
+    let label = without_connector(line.trim())
+        .trim_end_matches(':')
+        .trim_end();
+    let named = after_lead(
+        label,
+        &[
+            "the range of values for the real number",
+            "the range of the real number",
+            "the range of values for",
+            "the range of",
+        ],
+    )
+    .and_then(|s| {
+        s.strip_suffix(" is")?
+            .strip_prefix(r"\(")?
+            .strip_suffix(r"\)")
+    })
+    .is_some_and(|s| matches!(s.trim().as_bytes(), [b'a'..=b'z']));
+    let heading = named
+        || declaration(line, domain) == Some("")
+        || [
+            "the solution set is",
+            "the solution set of the inequality is",
+            "the solution to the inequality is",
+            "the range is",
+            "the interval is",
+            "the domain is",
+            "the domain of the function is",
+        ]
+        .iter()
+        .any(|s| label.eq_ignore_ascii_case(s));
+    let history = prior.to_ascii_lowercase();
+    if heading
+        && may_introduce_record(prior, domain, true)
+        && !domain_intro::uses_conditional_language(prior, |_| false)
+        && !history.contains(['∞', '∪'])
+        // Allow a restatement of the task, but no previous interval claim.
+        && !history.lines().any(|line| {
+            (line.contains("range") || line.contains("interval") || line.contains("solution"))
+                && !(["to determine ", "to find ", "we need to find "].iter()
+                    .any(|intro| line.trim_start().starts_with(intro))
+                    && !line.contains(" is ") && !line.contains(" are "))
+        })
+        && !history.split(|c: char| !c.is_alphabetic()).any(|word| {
+            disclaims_answer(word)
+                || matches!(
+                    word,
+                    "inf"
+                        | "infty"
+                        | "infinity"
+                        | "cup"
+                        | "union"
+                        | "box"
+                        | "boxed"
+                        | "case"
+                        | "cases"
+                        | "part"
+                        | "parts"
+                        | "partial"
+                        | "ignore"
+                        | "discard"
+                        | "answer"
+                )
+        })
+    {
+        return Ok(());
+    }
+    Err(ambiguous("expected a standalone unbounded answer").at(at))
 }
 
 pub(crate) fn check_matrix(input: &str, answer: &str, domain: &Domain) -> Result<(), Fault> {
@@ -618,15 +735,38 @@ fn ends_in_factorial(line: &str) -> bool {
 fn without_reasoning(input: &str) -> Result<&str, Fault> {
     let mut s = input.trim_end();
     if let Some(thinking) = s.trim_start().strip_prefix("<think>") {
-        let (body, final_text) = thinking.split_once("</think>").ok_or_else(|| {
-            ambiguous("reasoning block has no final answer").at(pos(input, s.trim_start()))
-        })?;
-        if let Some(i) = body.find("<think>") {
-            return Err(ambiguous("nested reasoning block").at(pos(input, body) + i));
+        // Scan only tag starts. Keep the missing-close diagnostic ahead of
+        // nested blocks, even if a nested opener occurs first.
+        let mut nested = None;
+        let final_text = thinking
+            .match_indices('<')
+            .find_map(|(i, _)| {
+                let tag = &thinking[i..];
+                if nested.is_none() && tag.starts_with("<think>") {
+                    nested = Some(i);
+                }
+                tag.strip_prefix("</think>")
+            })
+            .ok_or_else(|| {
+                ambiguous("reasoning block has no final answer").at(pos(input, s.trim_start()))
+            })?;
+        if let Some(i) = nested {
+            return Err(ambiguous("nested reasoning block").at(pos(input, thinking) + i));
         }
         s = final_text.trim_end();
     }
-    if let Some(i) = s.find("<think>").or_else(|| s.find("</think>")) {
+    let mut close = None;
+    for (i, _) in s.match_indices('<') {
+        if s[i..].starts_with("<think>") {
+            return Err(
+                ambiguous("unexpected reasoning marker in final text").at(pos(input, s) + i)
+            );
+        }
+        if close.is_none() && s[i..].starts_with("</think>") {
+            close = Some(i);
+        }
+    }
+    if let Some(i) = close {
         return Err(ambiguous("unexpected reasoning marker in final text").at(pos(input, s) + i));
     }
     Ok(s)
@@ -660,6 +800,74 @@ pub(crate) fn periodic_index(input: &str) -> Option<char> {
     crate::parser::periodic::boxed_binding(tail).map(|(_, index)| index)
 }
 
+// A separately displayed copy can confirm a completed answer sentence.
+// Keep the first record intact for the ordinary operand and history checks.
+// Never merge a list of boxes or infer a match from the reference.
+fn restated_box<'a>(
+    s: &'a str,
+    last: usize,
+    domain: &Domain,
+    again: &str,
+    suffix: &str,
+) -> Option<(&'a str, usize)> {
+    let first = s[..last].find(r"\boxed{")?;
+    let (value, _) = unbox(s, &s[first..last]).ok()?;
+    let scalar = match domain {
+        Domain::Math('x', AnswerType::Auto) => {
+            let digits = value.strip_prefix('-').unwrap_or(value);
+            if digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_digit()) {
+                return None;
+            }
+            true
+        }
+        Domain::Choices(labels) if matches!(value.as_bytes(), [b @ b'A'..=b'Z'] if labels & (1 << (b-b'A')) != 0) => {
+            false
+        }
+        _ => return None,
+    };
+    let (prior, heading) = s[..first].rsplit_once('\n').unwrap_or(("", &s[..first]));
+    let (heading, close) = heading
+        .trim_end()
+        .strip_suffix(r"\(")
+        .map_or((heading.trim(), ""), |head| (head.trim(), r"\)"));
+    let named = without_connector(heading).to_ascii_lowercase();
+    if !(declaration(heading, domain) == Some("")
+        || scalar
+            && matches!(
+                named.as_str(),
+                "the result is"
+                    | "the value is"
+                    | "the sum is"
+                    | "the minimum value is"
+                    | "the maximum value is"
+                    | "the total is"
+                    | "the product is"
+            ))
+        || binding::check_binding_history(prior, domain, first, false).is_err()
+        || matches!(domain, Domain::Choices(mask) if !choices::unambiguous_history(prior, *mask))
+    {
+        return None;
+    }
+    let tail = s[pos(s, value) + value.len() + 1..last].strip_prefix(close)?;
+    let end = pos(s, tail.strip_prefix('.').unwrap_or(tail));
+    if !s[end..last]
+        .trim_start_matches([' ', '\t', '\r'])
+        .starts_with('\n')
+    {
+        return None;
+    }
+    let mut echo = s[end..last].trim();
+    let display = echo.ends_with(r"\[");
+    if display {
+        echo = echo.strip_suffix(r"\[")?.trim();
+    }
+    if !echo.is_empty() && declaration(echo, domain) != Some("") {
+        return None;
+    }
+    let suffix = suffix.strip_suffix('.').unwrap_or(suffix).trim_end();
+    (again == value && suffix == if display { r"\]" } else { "" }).then_some((&s[..end], first))
+}
+
 fn boxed_completion<'a>(
     input: &str,
     s: &'a str,
@@ -667,15 +875,22 @@ fn boxed_completion<'a>(
     domain: &Domain,
     units: &mut Suffix<'a>,
 ) -> Result<&'a str, Fault> {
-    let box_offset = pos(input, s) + i;
+    // Check the closing brace even when earlier boxes are present.
     let (answer, tail) = unbox(input, &s[i..])?;
-    if s[..i].contains(r"\boxed{") {
-        return Err(Fault::new(
-            Status::Inconclusive,
-            "multiple boxed answers in the final text",
-        )
-        .at(box_offset));
-    }
+    let (i, answer, tail) = if s[..i].contains(r"\boxed{") {
+        let (record, first) = restated_box(s, i, domain, answer, tail).ok_or_else(|| {
+            Fault::new(
+                Status::Inconclusive,
+                "multiple boxed answers in the final text",
+            )
+            .at(pos(input, s) + i)
+        })?;
+        let (value, end) = unbox(input, &record[first..])?;
+        (first, value, end)
+    } else {
+        (i, answer, tail)
+    };
+    let box_offset = pos(input, s) + i;
     let leading = &s[..i];
     let prefix = leading.trim_end();
     // Typeset answers can put the sentence stop just inside the math span.
@@ -775,7 +990,17 @@ fn boxed_completion<'a>(
             return Err(operand());
         }
     }
-    domain_intro::check_intro(context, domain, box_offset)?;
+    // A display immediately before a boxed equation is an additional claim.
+    // The polynomial parser must verify both residuals under one budget.
+    if matches!(domain, Domain::Multivariate(_))
+        && answer.contains('=')
+        && (before.ends_with(r"\]") || before.ends_with("$$"))
+    {
+        check_equation(input, answer, domain)?
+            .ok_or_else(|| ambiguous("expected a preceding equation to confirm").at(box_offset))?;
+    } else {
+        domain_intro::check_intro(context, domain, box_offset)?;
+    }
     let approximate_history = approximate_box_history(context, domain);
     if approximate_history.is_none() && qualified_intro(context, domain) {
         return Err(
@@ -794,6 +1019,7 @@ fn boxed_completion<'a>(
         && inline.is_none()
         && (choices::result_then_selection(prior, line, domain)
             || choices::boxed_statement(prior, line, answer, domain)
+            || choices::conclusion(prior, line, answer, domain)
             || option_review::confirms(prior, line, answer, domain));
     if approximate_history.is_none()
         && !choice_heading
@@ -1037,7 +1263,7 @@ pub(crate) fn extract<'a>(
         domain_intro::check_intro(previous, domain, pos(input, answer))?;
         let answer = marked_approximation(answer, domain).unwrap_or(answer);
         let value = completion_value(input, declared_value(answer, domain), domain, units)?;
-        if matches!(domain, Domain::Assignments(_)) && value.contains(r"\boxed{") {
+        if matches!(domain, Domain::Assignments(_)) && answer.contains(r"\boxed{") {
             check_field_history(previous, domain, pos(input, answer))?;
         }
         return Ok(value);
@@ -1185,7 +1411,10 @@ fn strict<'a>(
     }
     if s.starts_with(r"\boxed{") {
         let (answer, tail) = unbox(input, s)?;
-        if matches!(domain, Domain::TupleSet) && !tail.trim().is_empty() {
+        if !tail.trim().is_empty()
+            && (matches!(domain, Domain::TupleSet)
+                || matches!(domain, Domain::Assignments(fields) if fields.starts_boxed_field(s)))
+        {
             return Ok(s);
         }
         let tail = units.peel(tail)?;

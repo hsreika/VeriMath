@@ -90,6 +90,14 @@ pub(crate) fn decimal(s: &str, budget: &mut Budget) -> Result<Q, Fault> {
     }
     let n = if significant.is_empty() {
         BigInt::zero()
+    } else if significant.len() <= 19 {
+        // Every unsigned 19-digit decimal fits in u64. Avoid allocating a
+        // radix-conversion buffer for ordinary coefficients and set entries.
+        BigInt::from(
+            significant
+                .parse::<u64>()
+                .map_err(|_| Fault::parse("invalid decimal"))?,
+        )
     } else {
         BigInt::parse_bytes(significant.as_bytes(), 10).ok_or(Fault::parse("invalid decimal"))?
     };

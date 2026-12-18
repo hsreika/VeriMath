@@ -5,8 +5,9 @@ use crate::{AnswerType, Budget, Domain, Fault, Value};
 /// product, unit or numeral cannot supply its meaning to the other operand.
 pub(super) fn parameter(text: &str, fault_at: usize) -> Option<char> {
     let name = text.get(fault_at..)?.chars().next()?;
-    if !name.is_ascii_lowercase() || matches!(name, 'e' | 'i' | 'x') || text.contains(['\r', '\n'])
-    {
+    // a + bi is the same ordered pair of coefficients whether i is an
+    // indeterminate or the imaginary unit. Never apply i² = -1 here.
+    if !name.is_ascii_lowercase() || matches!(name, 'e' | 'x') || text.contains(['\r', '\n']) {
         return None;
     }
     let unsigned = text

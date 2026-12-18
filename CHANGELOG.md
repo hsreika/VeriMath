@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.0 (release candidate)
+
+VeriMath decided 228,399 of 456,559 OpenR1 generations (50.0262%), a net increase of 2,426 decisions over v0.2.0. Held-out coverage was 45.2747%. [Evaluation, correctness checks and limitations](benchmarks/evidence/v0.3.0/README.md)
+
+- Verify complete multipart answers, labelled coordinates and supported equations. Distinguish point and interval claims according to the declared answer type. [Answer semantics](docs/semantics.md)
+- Recognize explicit option conclusions, consistent restatements, literal ratios and bounded two-term expressions in `i`. Ambiguous choice labels can now return to review.
+- Supply rubric columns or opt into inference for explicit coordinate and interval requests when exporting [OpenR1 data](docs/openr1.md). The default evaluation protocol is unchanged.
+
 ## [0.2.0](https://github.com/hsreika/VeriMath/releases/tag/v0.2.0) · 2026-12-05
 
 In the release evaluation, VeriMath decided 225,973 of 456,559 OpenR1 responses (49.49%). This release retains the three-way API, adds exact domain-specific comparisons and improves extraction of complete conclusions. [Full release evaluation](benchmarks/evidence/v0.2.0/README.md) · [Migration guide](docs/migration-020.md) · [Mathematical coverage](docs/mathematics.md)

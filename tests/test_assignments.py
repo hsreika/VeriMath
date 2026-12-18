@@ -7,6 +7,43 @@ from verimath import Verifier
 from verimath.trl import make_reward, make_reward_from_columns
 
 
+@settings(max_examples=35, derandomize=True, deadline=None)
+@given(st.sampled_from("abcdfghklmnopqrstuvwz"),
+       st.fractions(min_value=-20, max_value=20, max_denominator=16))
+def test_single_parameter_needs_independent_name_and_value(name, q):
+    v = Verifier(completion=True)
+    ref = v.prepare(f"{name}={q}")
+    exact = rf"\frac{{{3*q.numerator}}}{{{3*q.denominator}}}"
+    assert ref.verify(rf"Final answer: \boxed{{{name}={exact}}}").equivalent is True
+    assert ref.verify(rf"The value of \({name}\) is \boxed{{{exact}}}.").equivalent is True
+    assert ref.verify(rf"The parameter \({name}\) is \boxed{{{q+1}}}.").equivalent is None
+    assert ref.verify(rf"The value of \({name.upper()}\) is \boxed{{{exact}}}.").equivalent is None
+    assert ref.verify(str(q)).equivalent is None
+
+
+def test_parameter_conclusions_do_not_borrow_names_or_override_claims():
+    v = Verifier(completion=True)
+    ref = v.prepare("a=3")
+    end = r"Thus, the value of \(a\) is \(\boxed{3}\)."
+    assert ref.verify(r"\[2a=6 \implies a=3\]" + "\n" + end).equivalent is True
+    assert ref.verify("<think>a=4</think>\n" + end).equivalent is True
+    assert v.verify("3", end).equivalent is True
+    assert v.verify("a=sqrt(2)", r"The parameter $a$ is \boxed{\sqrt{8}/2}.").equivalent is True
+    for text in ("a=2", "b=3", "a=3,b=1", "a=3=3", "a=3 cm", r"\boxed{3}",
+                 r"The value of \(b\) is \boxed{3}.", r"The value of \(a+b\) is \boxed{3}.",
+                 r"The value of \(a\) is \boxed{3} or 4.", r"Possibly, " + end,
+                 r"\[a=4\]" + "\n" + end, r"\[a=30\]" + "\n" + end,
+                 r"\(a\) is 4." + "\n" + end, "If t is zero.\n" + end,
+                 "Do not use the following.\n" + end, "Part 1.\n" + end,
+                 "(I) Convert the equation.\n(II) Solve.\n" + end,
+                 "**(1)** Find the line.\n**(2)** Find the slope.\n" + end,
+                 "Final answer: a=4.\n" + end, r"An example is \boxed{a=3}."):
+        assert ref.verify(text).equivalent is None, text
+    assert Verifier(tokens=2).verify("a=3", "a=3").status == "resource_limit_exceeded"
+    for name in "eij":
+        assert v.verify(f"{name}=3", f"{name}=3").equivalent is None
+
+
 @settings(max_examples=20, derandomize=True, deadline=None)
 @given(st.tuples(*(st.fractions(min_value=-5, max_value=5, max_denominator=12) for _ in range(3))))
 def test_permutations_and_perturbed_values(values):
@@ -22,6 +59,49 @@ def test_permutations_and_perturbed_values(values):
                 for i in order
             )
             assert ref.verify(boxed).equivalent is (delta == 0)
+            fields_boxed = ", ".join(
+                rf"\boxed{{{fields[i]}={values[i] + (delta if i == 1 else 0)}}}"
+                for i in order
+            )
+            assert ref.verify(fields_boxed).equivalent is (delta == 0)
+
+
+def test_complete_field_boxes_keep_labels_and_scope():
+    v = Verifier(assignments="x,y", completion=True)
+    key = "x=1,y=2"
+    final = r"Final answer: \(\boxed{y=2}\) and \(\boxed{x=1}\)."
+    assert v.verify(key, final).equivalent is True
+    assert v.verify(key, final.replace("y=2", "y=-2")).equivalent is False
+    for response in (
+        r"\boxed{x=1}", r"\boxed{x=1}, \boxed{x=1}", r"\boxed{x=1}, \boxed{z=2}",
+        r"\boxed{x=1}, y=\boxed{2}", r"x=1, \boxed{y=2}",
+        r"\boxed{x=1}+\boxed{y=2}", r"\boxed{x=1},\boxed{y=2}+3",
+        r"\boxed{x=1} or \boxed{y=2}", r"\boxed{x=1},\boxed{y=2,z=3}",
+        r"\boxed{x=\boxed{1}},\boxed{y=2}", "x=3,y=4.\n" + final,
+        "Do not use this.\n" + final, final.replace(r"\)", "$", 1),
+    ):
+        assert v.verify(key, response).equivalent is None, response
+    assert Verifier(completion=True).verify("1", final).equivalent is None
+    assert Verifier(assignments="x,y", tokens=12).verify(
+        key, r"\boxed{x=1},\boxed{y=2}").status == "resource_limit_exceeded"
+
+
+def test_automatic_records_require_all_names_and_values_in_order():
+    v = Verifier(completion=True)
+    ref = v.prepare("p=1,q=2")
+    final = r"Thus, the values are \(p=\boxed{1}\) and \(q=\boxed{2}\)."
+    assert ref.verify(final).equivalent is True
+    assert ref.verify(r"\boxed{p=1/1},\boxed{q=2}").equivalent is True
+    assert ref.verify("(p,q)=(1,2)").equivalent is True
+    assert ref.verify("p=1,q=2").equivalent is True
+    for response in ("q=2,p=1", "p=1,q=3", "p=1,r=2", "p=1,p=2", "p=1", "p=1,q=2,r=3",
+                     r"\boxed{1},\boxed{2}", "p=1,q=2 if x>0", "p=1,q=2.\n" + final,
+                     "Do not submit this.\n" + final, "One alternative is " + final):
+        assert ref.verify(response).equivalent is None, response
+    assert v.verify("e=1,i=2", "e=1,i=2").equivalent is None
+    # Intermediate bindings must not change the meaning of a scalar conclusion.
+    assert v.verify("6", r"Thus, the values are \(p=2\), \(q=3\), and the product is \(\boxed{6}\).").equivalent is True
+    assert v.verify("1", r"The values are \(a=2\), \(b=1\). Therefore, the value of \(b\) is \(\boxed{1}\).").equivalent is True
 
 
 def test_schema_identity_and_invalid_references():

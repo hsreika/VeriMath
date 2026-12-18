@@ -98,7 +98,7 @@ pub(super) fn read(
                 variable_in_scope: true,
                 budget,
             }
-            .assignments(fields)
+            .assignments(fields, false)
         });
         match ordinary {
             Ok(value) => {

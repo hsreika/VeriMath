@@ -60,14 +60,58 @@ impl Fields {
             .any(|f| f.name == word || f.tex.is_some_and(|tex| &tex[1..] == word))
     }
 
-    fn first_value<'a>(&self, text: &'a str) -> Option<&'a str> {
+    /// Collect candidate labels for the lexer only. The assignment parser
+    /// still has to consume every byte and bind each label exactly once.
+    pub fn written(text: &str) -> Option<Self> {
+        let (first, rest) = text.split_once('=')?;
+        if !rest.contains('=') {
+            return None;
+        }
+        let start = Self::field_start(first);
+        let label = start.strip_prefix(r"\boxed{").unwrap_or(start).trim();
+        if label.len() != 1 || !label.as_bytes()[0].is_ascii_lowercase() {
+            return None;
+        }
+        // A sentence can list intermediate assignments before giving one
+        // boxed scalar. Only claim boxed records that start at the first field.
+        if text.contains(r"\boxed{")
+            && !start.starts_with(r"\boxed{")
+            && !rest.trim_start().starts_with(r"\boxed{")
+        {
+            return None;
+        }
+        let mut names = String::new();
+        let mut remaining = text;
+        while let Some((prefix, tail)) = remaining.split_once('=') {
+            let name = prefix.trim_end().chars().next_back()?;
+            if !name.is_ascii_lowercase() || matches!(name, 'e' | 'i' | 'j') || names.len() >= 31 {
+                return None;
+            }
+            if !names.is_empty() {
+                names.push(',');
+            }
+            names.push(name);
+            remaining = tail;
+        }
+        Self::parse(&names).ok()
+    }
+
+    pub fn written_name(&self, index: usize) -> char {
+        self.0[index].name.as_bytes()[0] as char
+    }
+
+    fn field_start(text: &str) -> &str {
         let text = text.trim_start();
-        let text = text
-            .strip_prefix(r"\(")
+        text.strip_prefix(r"\(")
             .or_else(|| text.strip_prefix(r"\["))
             .or_else(|| text.strip_prefix("$$"))
             .or_else(|| text.strip_prefix('$'))
-            .unwrap_or(text);
+            .unwrap_or(text)
+            .trim_start()
+    }
+
+    fn first_value<'a>(&self, text: &'a str) -> Option<&'a str> {
+        let text = Self::field_start(text);
         let (name, value) = text.split_once('=')?;
         self.lookup(name.trim()).map(|_| value.trim_start())
     }
@@ -75,6 +119,9 @@ impl Fields {
     pub fn starts_boxed_field(&self, text: &str) -> bool {
         self.first_value(text)
             .is_some_and(|v| v.starts_with(r"\boxed{"))
+            || Self::field_start(text)
+                .strip_prefix(r"\boxed{")
+                .is_some_and(|inner| self.first_value(inner).is_some())
     }
 
     pub fn looks_like_record(&self, line: &str) -> bool {
@@ -90,4 +137,9 @@ impl Fields {
                     .any(|field| self.first_value(field).is_some())
         })
     }
+}
+/// Avoid taking over the default variable, the Cartesian output
+/// coordinate or symbols commonly used for mathematical constants.
+pub(crate) fn parameter(name: char) -> bool {
+    name.is_ascii_lowercase() && !matches!(name, 'e' | 'i' | 'j' | 'x' | 'y')
 }

@@ -21,9 +21,9 @@ def digest(path):
         return file_digest(f, "sha256").hexdigest()
 
 
-def grade(path):
+def grade(path, row_ids):
     graders = {}
-    for row in source(path, ["problem", "answer", "question_type", "generations"]):
+    for row in source(path, ["problem", "answer", "question_type", "generations"], row_ids=row_ids):
         key = row["answer"]
         choices = _choices(row["problem"], key) if row["question_type"] == "MCQ" else None
         if choices not in graders:
@@ -33,7 +33,7 @@ def grade(path):
 
 def worker(path):
     print(json.dumps({"version": version("verimath"), "native_sha256": digest(_native.__file__)}))
-    for _, verdicts in grade(path):
+    for _, verdicts in grade(path, json.load(sys.stdin)):
         print(json.dumps([r.status for r in verdicts]))
 
 
@@ -59,11 +59,17 @@ def compare(args):
     with args.review.open("w", encoding="utf-8") as review:
         for i, path in enumerate(paths):
             # Each interpreter loads its own native extension. Buffer one shard of status names.
-            output = subprocess.check_output([args.baseline_python, __file__, "--worker", path], text=True)
+            selected = None
+            if args.development_only and i == 18:
+                selected = [j for j, row in enumerate(source(path, ["problem"]))
+                            if question_id(row["problem"]) in development]
+            output = subprocess.check_output([args.baseline_python, __file__, "--worker", path],
+                                             input=json.dumps(selected), text=True)
             header, *lines = output.splitlines()
             public = json.loads(header)
             assert public["version"] == baseline["verimath"]
-            for row_id, ((row, current), line) in enumerate(zip(grade(path), lines, strict=True)):
+            ids = range(len(lines)) if selected is None else selected
+            for row_id, (row, current), line in zip(ids, grade(path, selected), lines, strict=True):
                 partition = "holdout" if i == 18 and question_id(row["problem"]) not in development else "development"
                 for gen, (old, new) in enumerate(zip(json.loads(line), current, strict=True)):
                     totals[partition][old] += 1
@@ -73,11 +79,13 @@ def compare(args):
                     if partition == "development" and (old in DECISIONS or new.status in DECISIONS):
                         review.write(json.dumps(dict(shard=i, row=row_id, generation=gen, before=old,
                                                      after=new.status, key=row["answer"], actual=row["generations"][gen])) + "\n")
-    for part in ("development", "holdout"):
+    for part in (("development",) if args.development_only else ("development", "holdout")):
         assert totals[part] == baseline["partitions"][part]["status"]
+    if args.development_only:
+        assert "holdout" not in totals
     report = dict(revision=manifest["revision"], baseline=public, baseline_report_sha256=digest(args.baseline_report),
                   candidate_native_sha256=digest(_native.__file__),
-                  previous_statuses=totals, changed_statuses=transitions)
+                  development_only=args.development_only, previous_statuses=totals, changed_statuses=transitions)
     args.output.write_text(json.dumps(report, sort_keys=True, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(transitions, sort_keys=True))
 
@@ -89,6 +97,8 @@ if __name__ == "__main__":
         parser = argparse.ArgumentParser(description=__doc__)
         parser.add_argument("directory", type=Path)
         parser.add_argument("--baseline-python", type=Path, required=True)
+        parser.add_argument("--development-only", action="store_true",
+                            help="exclude held-out prompts in both interpreters before grading")
         parser.add_argument("--baseline-report", type=Path, default=HERE / "evidence/v0.2.0/openr1-v011-replay.json")
         parser.add_argument("--review", type=Path, required=True, help="local development-only changed decisions JSONL")
         parser.add_argument("--output", type=Path, required=True)

@@ -30,3 +30,6 @@
 {"id":"thought","expected":"y=x","actual":"<think>Maybe a segment?</think>\n\\boxed{y=x}","expected_decision":"equivalent","extraction":"completion"}
 {"id":"mixed-unit","expected":"y=x","actual":"y=x\u00b0","expected_decision":"review"}
 {"id":"positive-axis","expected":"y=x","actual":"Use positive inputs.\nThe equation of the tangent line is \\boxed{y=x}.","expected_decision":"review","extraction":"completion"}
+{"id":"proportional-residuals","expected":"x+y=3","actual":"\\[2x+2y=6\\]\nThe equation of the line is \\boxed{x+y=3}.","extraction":"completion","expected_decision":"equivalent"}
+{"id":"conflicting-display","expected":"x+y=3","actual":"\\[2x+2y=5\\]\nThe equation of the line is \\boxed{x+y=3}.","extraction":"completion","expected_decision":"review"}
+{"id":"parallel-declared","expected":"x+y=3","actual":"x+y=4","variables":"x,y","expected_decision":"not_equivalent"}

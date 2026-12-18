@@ -10,6 +10,36 @@ struct Case {
 }
 
 #[test]
+fn named_parameter_and_scalar_alternatives_share_one_submission() {
+    let v = Verifier::new(Config {
+        extraction: Extraction::Completion,
+        ..Config::default()
+    })
+    .unwrap();
+    let keys = ["b=3", "a=3", "3"].map(|s| v.prepare(s).unwrap());
+    let answer = r"The value of \(a\) is \boxed{3}.";
+    let (index, result) = v.verify_prepared_any(&keys, answer).unwrap();
+    assert_eq!((index, result.equivalent()), (1, Some(true)));
+    let (index, result) = v.verify_prepared_any(&keys, r"\boxed{3}").unwrap();
+    assert_eq!((index, result.equivalent()), (2, Some(true)));
+    assert_eq!(
+        keys[1].compare(&v.prepare("a=6/2").unwrap()).equivalent(),
+        Some(true)
+    );
+    assert_eq!(keys[1].compare(&keys[0]).equivalent(), None);
+    assert_eq!(
+        keys[1]
+            .verify(&format!("Solving for \\(a\\):\n\\[a=3\\]\n{answer}"))
+            .equivalent(),
+        Some(true)
+    );
+    assert_eq!(
+        keys[1].verify(&format!("a: 4.\n{answer}")).equivalent(),
+        None
+    );
+}
+
+#[test]
 fn tuple_set_prepared_and_diagnostics() {
     let grade = Verifier::with_rubric(
         Config::default(),
@@ -544,6 +574,94 @@ fn rational_function_rubric_preserves_excluded_inputs() {
     assert_eq!(result.witness, Some("t = 0"));
     assert_eq!(grade.verify("1", "1/(t-t)").equivalent(), None);
     assert_eq!(Verifier::default().verify("x/x", "1").equivalent(), None);
+}
+
+#[test]
+fn written_equations_and_records_need_an_identity_or_a_rubric() {
+    let auto = Verifier::default();
+    for (key, actual, expected) in [
+        ("x+y=3", "6=2y+2x", Some(true)),
+        ("x+y=3", "x+y=4", None),
+        ("x+y=3", "x/y=3", None),
+        ("x+y=3", "(x+y-3)^2=0", None),
+        ("x+y-y=1", "x+y-y=1", None),
+        ("x=1,y=2", r"\boxed{x=1};\boxed{y=2}", Some(true)),
+        ("x=1;y=2", "a=1;b=2", None),
+        ("x=1;y=2", "x=1;y=3", None),
+        ("x=1;y=2", "y=2;x=1", None),
+    ] {
+        assert_eq!(
+            auto.verify(key, actual).equivalent(),
+            expected,
+            "{key} vs {actual}"
+        );
+    }
+    let fields = Verifier::with_assignments(Config::default(), "x,y").unwrap();
+    let key = fields.prepare("x=1,y=2").unwrap();
+    assert_eq!(
+        key.verify(r"\boxed{y=2};\boxed{x=1}").equivalent(),
+        Some(true)
+    );
+    assert_eq!(
+        key.verify(r"\boxed{y=1};\boxed{x=2}").equivalent(),
+        Some(false)
+    );
+    assert_eq!(key.verify(r"\boxed{y=2};\boxed{y=2}").equivalent(), None);
+}
+
+#[test]
+fn named_points_preserve_labels_and_dimensions() {
+    let grade = Verifier::with_rubric(
+        Config::default(),
+        verimath::Rubric {
+            answer_type: Some("tuple"),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    let key = grade.prepare("B=(1/2,2)").unwrap();
+    assert_eq!(key.verify("B(0.5,2)").equivalent(), Some(true));
+    assert_eq!(key.verify("B(2,0.5)").equivalent(), Some(false));
+    for other in ["A(0.5,2)", "(0.5,2)", "B(0.5,2,0)"] {
+        assert_eq!(key.verify(other).equivalent(), None);
+    }
+}
+
+#[test]
+fn multivariate_equations_preserve_zero_sets_and_budgets() {
+    let v = Verifier::with_variables(Config::default(), "x,y").unwrap();
+    let circle = v.prepare("(x-1)^2+y^2=4").unwrap();
+    let reversed = Verifier::with_variables(Config::default(), "y,x").unwrap();
+    let other = reversed.prepare("6=2x^2+2y^2-4x").unwrap();
+    assert_eq!(circle.compare(&other).equivalent(), Some(true));
+    for (a, b, result) in [
+        ("0=0", "0=1", Some(false)),
+        ("x=x+1", "y=y-2", Some(true)),
+        ("x+y=1", "y=2-x", Some(false)),
+        ("x=y", "x-y", None),
+        ("x=y", "x=y=1", None),
+        ("x=y", "x^2=y^2", None),
+        ("x=y", "(x-y)^2=0", None),
+        ("x=y", "x/y=1", None),
+    ] {
+        assert_eq!(v.verify(a, b).equivalent(), result);
+    }
+    let limited = Verifier::with_variables(
+        Config {
+            limits: Limits {
+                bits: 12,
+                ..Limits::default()
+            },
+            ..Config::default()
+        },
+        "x,y",
+    )
+    .unwrap();
+    // Each input fits in 12 bits, but normalization needs 127 * 129.
+    assert_eq!(
+        limited.verify("x=y", "127x+1/129=0").status,
+        Status::ResourceLimitExceeded
+    );
 }
 
 #[test]

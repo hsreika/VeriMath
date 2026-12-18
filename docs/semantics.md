@@ -62,7 +62,18 @@ Write `x*(x+1)` for a variable followed by parentheses and `0.1*6` for a product
 
 Strict mode accepts a complete raw answer, an entire math-delimited answer, or an entire boxed answer, optionally inside the delimiters. Accepted delimiter pairs are single dollars, double dollars, \( … \) and \[ … \]. A single sentence period inside math delimiters after a closing brace or parenthesis is accepted.
 
-Completion mode recognizes a leading `<think>…</think>` block and reads the final text following it. An unfinished leading block is inconclusive. The final text may be a strict answer, an explicitly declared answer on the last line, or prose containing one terminal box. A declaration or Markdown answer heading can also introduce the value on the following line. Multiple boxes are ambiguous in scalar completion grading. For declared named fields, VeriMath v0.2.0 also supports individually boxed values, as described below. The suffix after the box may contain whitespace, one closing math delimiter and a sentence period. With a closing delimiter, the box must fill the math span. A recognized arithmetic or comparison operator directly before the box or its opening delimiter makes the answer inconclusive. For example, `Final: $2 \times \boxed{3}$.` abstains, while `Final: $\boxed{2 \times 3}$.` evaluates to 6. A trailing operation fails parsing. The extractor abstains on a prior answer declaration and on recognized English phrases that introduce the boxed value as rejected, uncertain, approximate or a bound. This heuristic relies on the producer using a terminal box to submit an answer. Arbitrarily worded or non-English prose can still be misread.
+Completion mode recognizes a leading `<think>…</think>` block and reads the final text following it. An unfinished leading block is inconclusive. The final text may be a strict answer, an explicitly declared answer on the last line, or prose containing one terminal box. A declaration or Markdown answer heading can also introduce the value on the following line. Multiple boxes normally require review. For declared named fields, VeriMath v0.2.0 also supports individually boxed values, as described below. The suffix after the box may contain whitespace, one closing math delimiter and a sentence period. With a closing delimiter, the box must fill the math span. A recognized arithmetic or comparison operator directly before the box or its opening delimiter makes the answer inconclusive. For example, `Final: $2 \times \boxed{3}$.` abstains, while `Final: $\boxed{2 \times 3}$.` evaluates to 6. A trailing operation fails parsing. The extractor abstains on a prior answer declaration and on recognized English phrases that introduce the boxed value as rejected, uncertain, approximate or a bound. This heuristic relies on the producer using a terminal box to submit an answer. Arbitrarily worded or non-English prose can still be misread.
+
+**Restated answers (development).** A complete declaration of a signed or unsigned integer or a declared choice can be followed on a new line by one exact copy in a box. For example, the following submits 12.
+
+```text
+The final answer is \(\boxed{12}\).
+
+**Final Answer**
+\boxed{12}
+```
+
+The copy must stand alone, optionally with an answer heading or display delimiters. Different values, separate part labels, two unlabelled boxes, operations between boxes and a third box require review. This rule checks the repeated text before comparing with the reference. It does not collapse two independently requested components that happen to have equal values.
 
 Since v0.1.1, the spacing commands `\,`, `\:`, `\;` and `\!` before a terminal box or its opening delimiter preserve the preceding mathematical context. In `2 \cdot\, \boxed{3}` the box marks only the second factor, so completion mode abstains. The same rule applies to a middle dot or fraction slash before the box. [Controls and recording](https://github.com/hsreika/VeriMath/blob/43603f8f095f6f89624083c78cb4a98267036953/benchmarks/extraction.md#when-a-box-marks-only-one-factor)
 
@@ -73,6 +84,10 @@ Completion mode also recognizes a line beginning with one to six hash marks, a s
 A completed line after a heading counts as answer content when the verifier encounters a later box. A lead such as “The probability is” immediately before the box can introduce the same answer. A section containing a table and then a separate boxed expectation abstains. This policy also abstains when a completed answer is repeated in a separate box. [Examples and field results](https://github.com/hsreika/VeriMath/blob/43603f8f095f6f89624083c78cb4a98267036953/benchmarks/answer-headings.md)
 
 With declared choices, a single boxed option can follow a completed mathematical result and its own answer sentence. For example, `We obtain \(n=2\). The answer is \boxed{C}.` submits C. The question determines whether C is correct. [Examples and measured coverage](https://github.com/hsreika/VeriMath/blob/43603f8f095f6f89624083c78cb4a98267036953/benchmarks/computed-choices.md)
+
+**Explicit choice conclusions (development).** With `choices="ABCD"` and completion mode, `Both methods agree. Therefore, the correct answer is \(\boxed{C}\).` selects C. The verifier compares that selection with the key. It does not check whether the reasoning implies C or the key solves the original problem. This rule requires a separate explicit answer clause. Earlier option labels, competing selections and recognized conditional or hypothetical introductions block it. A sentence such as `The value of x is \(\boxed{C}\).` alone does not establish a choice.
+
+The guard against a competing choice is conservative. An uppercase letter in the preceding line may be a point name, a coefficient or the article “A”. In those cases the verifier can request review even if the final choice is clear to a reader. For structured results, pass the selected label directly with the declared choice alphabet.
 
 A final answer may put one sentence period between the closing box brace and its matching math delimiter. Completion mode accepts this spelling when the math span is the entire visible submission or has an explicit, unconditional answer heading. An extra digit, another sentence stop or a conflicting declaration sends the answer to review. [Source checks and rounding counterexamples](https://github.com/hsreika/VeriMath/blob/43603f8f095f6f89624083c78cb4a98267036953/benchmarks/display-period.md)
 
@@ -108,6 +123,10 @@ In v0.2.0, an explicit yes/no answer compares with another yes/no answer. True a
 
 Automatic grading with the x variable can also compare complete affine equations with y as the output. For example, `y=2*(x-1)` and `y=2x-2` agree. Parallel equations with different intercepts disagree at every input. Lines with different slopes can intersect, so they remain in review without more information about the question's domain. [Line-specific extraction and source-question checks](https://github.com/hsreika/VeriMath/blob/43603f8f095f6f89624083c78cb4a98267036953/benchmarks/cartesian-lines.md)
 
+**Polynomial graphs (development).** In the same automatic mode, two complete equations `y=p(x)` with rational polynomial right-hand sides can be compared by coefficients. For example, `y=(x+1)^2` agrees with `y=x^2+2x+1`. A nonzero constant vertical shift proves disagreement at every input. Other unequal coefficient patterns require review because the graphs may intersect. A variable denominator, a restricted branch or a line heading on a quadratic also requires review. This rule does not turn an arbitrary implicit relation into a function.
+
+A single preceding display can confirm the boxed graph. Both polynomial rules must parse within a shared work and token budget and agree exactly. For example, `\[y=x*x\]` on one line followed by `The equation of the parabola is \boxed{y=x^2}.` confirms the same graph. Several different equations in the derivation can still prevent extraction.
+
 ## Polynomial function definitions
 
 Automatic grading in v0.2.0 compares explicit single-argument polynomial rules for the same named function. For example, `f(x)=(x-1)^2` equals `f(t)=t^2-2t+1`. A constant nonzero difference separates two rules for every possible input. Other differences can depend on the question's domain and go to review. Submit a standalone rule or use a supported final-answer heading. [Grammar, extraction and examples](https://github.com/hsreika/VeriMath/blob/43603f8f095f6f89624083c78cb4a98267036953/benchmarks/polynomial-definitions.md)
@@ -116,7 +135,19 @@ Automatic grading in v0.2.0 compares explicit single-argument polynomial rules f
 
 Each reference preparation and each candidate evaluation has an independent work counter and cooperative deadline. Input scans, token/node processing and coefficient operations consume work. Size caps bound the work between checks, including individual rational operations. A reduced coefficient may reach the configured bit cap. A single arithmetic step can temporarily require products or a sum of products of two bounded operands. The input, degree, coefficient count and nesting have implementation ceilings even when user-configured limits are higher. Callers requiring a hard wall-clock limit must supervise a process. Time and cancellation are operational outcomes.
 
+## Polynomial equations (development)
+
+With `variables="x,y"`, an equation asks for its zero set over the declared real coordinates. Move both sides to the left and divide by the first nonzero rational coefficient in a fixed monomial order. For example, `(x-1)^2+y^2=4` and `2x^2+2y^2-4x=6` have the same normalized polynomial. This proves equality for equations of any supported degree. A zero polynomial holds everywhere. A nonzero constant has no solutions.
+
+Different normalized affine equations have different solution sets. In higher degrees, different polynomials can vanish at the same points. Comparing `x=y` with `(x-y)^2=0` therefore requires review. Variable denominators, restrictions, chained equations and comparisons between a polynomial and an equation also need review. Use a separate assignments rubric for a system. In completion mode, submit one standalone equation, optionally under an answer heading or “The equation is”.
+
+Automatic grading can confirm an identity when both residuals involve both `x` and `y` and differ only by a nonzero rational scale. For instance, `x+y=1` agrees with `2-2x=2y`. Without a declared domain, `x+y=2` stays in review against either equation. The separate `y=…` line rule above still applies to explicit output formulas. Use `variables="x,y"` to compare implicit and explicit forms together.
+
+In completion mode an immediately preceding display can confirm the same equation. For example, `\[2x+2y=2\]` followed on the next line by `The equation of the line is \boxed{x+y=1}.` gives one result. Both expressions must parse under the same grammar, share the token and work budgets and have identical normalized residuals. A contradictory display, multiple boxes or a restricted branch needs review. This checks the equation alone. The geometric description and the reasoning leading up to it are outside the comparison.
+
 ## Interval answers
+
+**Development.** Two comma-separated open pairs containing infinity can agree on both exact endpoints, as in `(-∞,1/2)` and `(-inf,0.5)`. Automatic comparison makes only this positive claim. Different endpoints, a predicate on just one side or a finite pair still require an explicit interpretation. Use `answer_type="interval"` to compare real solution sets. In completions, intermediate ranges, separate cases and qualified conclusions may leave the answer ungraded.
 
 An explicit membership statement, such as \(x \in (0,1]\), denotes the real numbers satisfying it. Use `x in`, `x ∈` or `x \in` with an interval or a union of intervals. The union operators are `∪` and `\cup`. A union and a half-open interval are also recognizable without a membership statement. A bare `(a,b)` or `[a,b]` could be an ordered pair or a list. In auto mode, such an answer needs explicit interval meaning in the same input. A caller can also declare that the question asks for an interval.
 
@@ -183,6 +214,8 @@ The declared `ratio` type accepts 2–64 parts separated by `:`, `∶` or `\colo
 
 Two nonzero vectors denote the same proportions precisely when they have the same length and one is a positive scalar multiple of the other. Dividing each entry by the first positive entry produces a unique representative, including when leading parts are zero. The arithmetic uses reduced rationals and shares the operand's coefficient, work and time limits. An all-zero vector is inconclusive. Negative or irrational parts are outside this type. A question that accepts arbitrary permutations needs a different rubric. [Worked examples](python.md#grading-ordered-ratios)
 
+**Literal ratio confirmations (development).** In automatic completion mode, a key such as `2:3` can match `The ratio of the lengths is \(\boxed{2 : 3}\).` Each part must be a positive integer without leading zeros. The verifier checks the exact ordered terms and requires a ratio heading. A bare `2:3`, a clock time and a score do not supply that context. Both `4:6` and `3:2` go to review under this rule. Set `answer_type="ratio"` to compare proportions or prove a difference.
+
 ## Named scalar assignments
 
 Use `assignments="width,height"` when the question requires both named quantities. The caller supplies the complete list of names independently of the stored answer. A key or submission can list the fields in any order. Write `width=3/2, height=sqrt(2)` or use semicolons. The existing exact scalar grammar applies to each value. A different value in a complete record gives `not_equivalent`. A missing, duplicated or undeclared field, an undefined value, or a reference to another field sends the answer to review. A faulty reference carries `side="expected"`.
@@ -194,6 +227,51 @@ Declare up to 16 distinct, case-sensitive names in a comma-separated string of a
 A declared assignment can also use `(x,y)=(3,2)`. The field order on each side of its equals sign determines the name-to-value mapping. A reference may be a semicolon-separated rational linear system, such as `x+y=5; x-y=1`, or a TeX `cases` environment. The engine checks all rows and requires exactly one value for every declared unknown. Use at most eight unknowns and sixteen equations for a system. An inconsistent or rank-deficient reference requires review. Submissions must give solved assignments. [Exact solver, timing and replay](https://github.com/hsreika/VeriMath/blob/43603f8f095f6f89624083c78cb4a98267036953/benchmarks/named-systems.md)
 
 In automatic grading, the reference and submission can independently give the same ordered names and exact values. An explicit heading such as “the ordered pair `(x,y)` is” can supply the names for a terminal tuple. A bare pair, different names or a different value needs review in this mode. The host's declared assignment schema permits reordering and decisive comparison of different complete records.
+
+### Multipart answers and named points (development)
+
+With `assignments="p,q"`, a submission such as `\boxed{q=2}, \boxed{p=1}` agrees with `p=1,q=2`. Each field must use the same placement of the box, either around its entire assignment or around its value. Each declared name must appear exactly once. Partial records, mixed placements and competing answers require review.
+
+Automatic grading can confirm complete records with two to sixteen distinct, lowercase single-letter labels other than `e`, `i` and `j`. For example, `p=1,q=2` agrees with `\boxed{p=1},\boxed{q=2}`. The written order matters. Changing a name, order or value requires review. Only an author-supplied schema can establish that the record includes all parts the question asks for.
+
+With `answer_type="tuple"`, `P(1,2)` and `P=(1,2)` identify the same point. The two or three coordinates are ordered, so `P(2,1)` is different. The label must be a single uppercase ASCII letter. A standalone completion such as `The coordinates of point P are \boxed{(1,2)}.` supplies the label explicitly. A missing or conflicting name, a dimension change or an unsupported coordinate requires review. Automatic grading leaves a bare finite pair ambiguous between a point and an interval.
+
+In completion mode, a boxed coordinate conclusion can follow a vector calculation. For example, a reflection through the midpoint M can be written as
+
+```text
+Given \(P(1,4)\) and \(M(3,3)\).
+\[Q=2M-P=(6,6)-(1,4)=(5,2)\]
+The coordinates of point \(Q\) are \boxed{(5,2)}.
+```
+
+Each equality for Q must evaluate exactly to the boxed coordinates. The calculation supports componentwise addition and subtraction, negation and scalar multiplication. Named operands need earlier, consistent coordinate literals. Missing definitions, incompatible dimensions and contradictory steps require review. A consistent calculation that gives different coordinates from the reference for the same point is a mismatch. The verifier checks the calculation for the named point and does not prove the surrounding geometry. The calculation and its bindings share the answer's token and work limits.
+
+### Two-term expressions in i (development)
+
+The default exact verifier can confirm `3-2i` and `-2*i+3` by comparing both integer coefficients. This identity holds whether i denotes an indeterminate or the imaginary unit. Both terms must be present and nonzero. In completion mode a supported conclusion is `The complex number \(z\) is \(\boxed{3-2i}\).`
+
+Changing either coefficient sends the comparison to review. A bare `i` and powers of i also require an explicit interpretation. Use `answer_type="complex"` for complex arithmetic or `variable="i"` for real polynomials in i.
+
+### Single solved parameters
+
+Automatic grading can confirm the same explicit binding on both sides, such as `a=2/3` and `a=4/6`. In completion mode, `The value of \(a\) is \boxed{4/6}.` supplies both the name and the exact value. A bare number, a different name or value, competing assignments or a numbered multipart response requires review against this key. Use an explicit assignment rubric when the task supplies a schema and a wrong value should receive a definitive rejection.
+
+This rule covers single lowercase ASCII letters except `e`, `i`, `j`, `x` and `y`. The usual expression and equation rules still apply to the default variable and the Cartesian output coordinate. The verifier never takes a missing label from the reference.
+
+### Parameter ranges and coordinate headings (development)
+
+An unlabelled `(1,2)` can represent a point or an open interval. Supply the answer type from the question. With a tuple rubric the order matters. With an interval rubric the endpoints and their inclusion matter. In completion mode, an explicit conflicting heading such as “the point is” for an interval requires review, even if both numbers match. A range of possible x-coordinates of a point is still a range.
+
+Automatic grading can confirm two explicitly named real bounds on the same parameter, using the single-letter names listed above. For example, `1 < a <= 3`, `3 >= a > 1` and `a ∈ (1,3]` describe the same set. An equality requires exact agreement at both endpoints. A different variable or changed endpoint requires review. To reject unequal real solution sets, explicitly set `variable="a"`.
+
+A boxed interval can also carry its own subject. The following completion matches `m < 5`.
+
+```text
+\[5-m>0 \implies m<5\]
+The range of \(m\) is \boxed{(-\infty,5)}.
+```
+
+After a derivation, this rule requires the final solved bound and the boxed interval to agree. The parameter must be isolated, and both bounds of a chain must point in the same direction. The verifier checks the stated solution set. It does not certify every preceding algebraic manipulation. A bare finite pair in the key stays ambiguous even when the submission calls it an interval. See the [optional OpenR1 question setting](openr1.md#coordinate-and-interval-requests-development).
 
 ## Absolute error
 
@@ -264,6 +342,10 @@ Use `arcsin`, `arccos` and `arctan` for principal angles in radians. The first t
 The ungrouped TeX forms `\sin\pi`, `\sin\frac{\pi}{6}` and `\sin 30^\circ` have a bounded argument. Group the argument before applying an exponent or adjoining another factor, as in `sin(pi/6)^2` and `sin(pi/6)*2`. The extractor withholds credit when only the argument is boxed. [Evidence and reproducible comparison](https://github.com/hsreika/VeriMath/blob/43603f8f095f6f89624083c78cb4a98267036953/benchmarks/trig.md)
 
 ## Single-choice answers
+
+**Conclusions after calculations (development).** For a declared choice alphabet, `The roots are \(1\) and \(4\), corresponding to option \(\boxed{B}\).` selects B. In `The condition is sufficient but not necessary. The correct answer is \(\boxed{C}\).`, the negation belongs to the mathematical claim. A negated selection, an earlier competing label or an incomplete calculation still requires review. Label agreement alone cannot establish that the question has a unique correct option.
+
+**Development.** A completed result such as “The simplified expression is `\(x+2\)`, which corresponds to option `\(\boxed{B}\)`” submits B. A dangling operator or unmatched bracket in that calculation can leave the selection ungraded. The verifier checks the submitted label against the key. It does not prove the preceding calculation or infer a choice from a scalar value.
 
 In v0.2.0, a single-choice question can end with an explicit boxed label after “the correct statement is”, “the correct conclusion is” or “the correct proposition is”. An earlier visible label or qualified introduction can make this wording ambiguous. A different earlier labelled assertion also sends a later final selection to review. [Examples and nine independently checked source questions](https://github.com/hsreika/VeriMath/blob/43603f8f095f6f89624083c78cb4a98267036953/benchmarks/statement-choices.md)
 

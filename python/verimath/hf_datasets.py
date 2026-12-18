@@ -12,6 +12,12 @@ from filelock import FileLock
 
 from verimath import VerificationError, Verifier, verify_iter
 
+if __package__:
+    from ._rubrics import RULE_TYPES, rule_columns, validate_values
+else:
+    # The compatibility suites load this adapter next to older installed wheels.
+    from _rubrics import RULE_TYPES, rule_columns, validate_values
+
 
 _VERDICT = {
     "status": Value("string"),
@@ -101,23 +107,6 @@ class _GradeAlternatives(_GradeBatch):
         return {self.column: grades}
 
 
-_RULE_TYPES = {"answer_type": str, "choices": str, "assignments": str, "variables": str, "variable": str, "unit": str,
-               "require_unit": bool, "abs_tol": str, "extraction": str, "completion": bool}
-
-
-def _rule_columns(mapping, dataset):
-    if mapping is None:
-        return ()
-    if not isinstance(mapping, Mapping):
-        raise TypeError("rubric_columns must map grading settings to dataset column names")
-    for name, column in mapping.items():
-        if name not in _RULE_TYPES:
-            raise ValueError(f"unknown per-row grading setting {name!r}")
-        if not isinstance(column, str) or column not in dataset.column_names:
-            raise ValueError(f"missing rubric column {column!r} for {name!r}")
-    return tuple(sorted(mapping.items()))
-
-
 class _GradeByRubric:
     def __init__(self, mapper_type, column, options, revision, fields):
         self.mapper_type = mapper_type
@@ -150,14 +139,7 @@ class _GradeByRubric:
         *columns, indices = columns_and_indices
         groups = {}
         for i, values in enumerate(zip(*columns, strict=True)):
-            for (name, source), value in zip(self.fields, values, strict=True):
-                if value is None:
-                    continue
-                if not isinstance(value, _RULE_TYPES[name]):
-                    raise TypeError(f"{source!r} at dataset index {indices[i]} must be "
-                                    f"{_RULE_TYPES[name].__name__} or None for {name}")
-                if isinstance(value, str) and len(value) > 256:
-                    raise ValueError(f"{source!r} at dataset index {indices[i]} exceeds 256 characters")
+            validate_values(self.fields, values, indices[i])
             groups.setdefault(values, []).append(i)
         ordered = [None] * len(keys)
         for values, positions in groups.items():
@@ -207,7 +189,7 @@ def grade_dataset(dataset: Dataset, *, expected: str = "expected", actual: str =
     if type(alternatives) is not bool:
         raise TypeError("alternatives must be a boolean")
     mapper_type = _GradeAlternatives if alternatives else _GradeBatch
-    fields = _rule_columns(rubric_columns, dataset)
+    fields = rule_columns(rubric_columns, dataset.column_names)
     options = {"workers": workers, **verifier_options}
     revision = (version("verimath"), cache_revision)
     mapper = (_GradeByRubric(mapper_type, column, options, revision, fields) if fields
@@ -216,7 +198,7 @@ def grade_dataset(dataset: Dataset, *, expected: str = "expected", actual: str =
         if fields:
             # No row can complete a partial rule (e.g. a required unit supplied
             # by a column), but fixed execution settings must still be valid.
-            Verifier(**{k: v for k, v in options.items() if k not in _RULE_TYPES})
+            Verifier(**{k: v for k, v in options.items() if k not in RULE_TYPES})
         return dataset.add_column(column, [], feature=mapper.feature)
 
     # Grade stored strings even if the caller displays examples as tensors or Arrow.

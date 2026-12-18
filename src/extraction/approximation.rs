@@ -47,7 +47,7 @@ pub(super) fn marked_approximation<'a>(text: &'a str, domain: &Domain) -> Option
 
 // Read a single inline math span as the subject of a sentence. It never supplies
 // the submitted value or overrides the caller's tolerance.
-fn inline_math(text: &str) -> Option<&str> {
+pub(super) fn inline_math(text: &str) -> Option<&str> {
     let inner = if let Some(open) = text.strip_prefix(r"\(") {
         open.strip_suffix(r"\)")?
     } else {

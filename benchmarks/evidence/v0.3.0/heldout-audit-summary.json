@@ -1,0 +1,13 @@
+{
+  "added_by_type": {
+    "choice": 31,
+    "ratio": 2,
+    "two_term_i": 8
+  },
+  "added_questions": 37,
+  "added_rows": 41,
+  "source_caveats": "One previously flagged ambiguity. One additional malformed distractor, with an unambiguous correct option.",
+  "total": 103,
+  "total_questions": 88,
+  "unchanged_since_previous": 62
+}

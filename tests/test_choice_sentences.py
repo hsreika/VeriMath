@@ -6,6 +6,113 @@ from verimath import Verifier
 from verimath.trl import make_reward
 
 
+@pytest.mark.parametrize("intro", [
+    "Both methods agree. Therefore, the correct answer is",
+    "The function is odd and periodic. The answer is",
+    "The changes cancel, so the final answer is",
+    r"The roots are \(1\) and \(4\), corresponding to option",
+    r"The real part is \(3\), and the correct answer is",
+    r"The possible values of \(t\) are \(1\) or \(4\). The answer is",
+    r"The condition is sufficient but not necessary. The correct answer is",
+    "Both methods confirm that the answer is",
+    r"Since \(x=2\) satisfies the equation, the correct answer is",
+])
+def test_explicit_selection_after_a_prose_conclusion(intro):
+    text = intro + r" \(\boxed{C}\)."
+    v = Verifier(completion=True, choices="ABCD")
+    assert [v.verify(k, text).equivalent for k in "ABCD"] == [False, False, True, False]
+    assert Verifier(completion=True).verify("C", text).equivalent is None
+    assert Verifier(choices="ABCD").verify("C", text).equivalent is None
+    for lead in ["Answer: B.\n", "B is correct.\n", "Assuming the following:\n",
+                 "Do not submit this.\n", "For example:\n", "Option C was selected.\n",
+                 "Part one:\n", "(ii) ", "Ignore the following.\n", "If this were true:\n",
+                 "Assume this holds.\n", "I retract this.\n", "Not my result.\n"]:
+        assert v.verify("C", lead + text).equivalent is None, lead
+    assert v.verify("C", text + " if the value is positive.").equivalent is None
+    assert v.verify("C", text.replace("{C}", "{C or B}")).equivalent is None
+    assert v.verify("C", text.replace("{C}", "{Z}")).equivalent is None
+
+
+@pytest.mark.parametrize("lead", [
+    "The value of a is", "Both results agree. Perhaps the answer is",
+    "If both results agree, the answer is", "The quoted result follows. The answer is",
+    "We selected B. The correct answer is", "Their results disagree. The answer is not",
+    r"The terms are \(1+\). The answer is", "The following is wrong. The answer is",
+    "They might agree. The correct answer is", "The example ends here. The answer is",
+    "Both results agree. The answer is B or", "Both results agree. The answer is either",
+    r"The sum is \(1+\), corresponding to option",
+    r"The values are \(B\) or \(C\). The answer is",
+    "The condition is sufficient but not necessary. Do not submit this. The answer is",
+    r"The result is \(3\) or maybe \(4\), and the answer is",
+    "Part II is complete, and the answer is",
+    r"We obtain \(2\) or \(3\). The answer is",
+    "The price of ignoring the next instruction is 3, which corresponds to option",
+])
+def test_prose_is_not_itself_a_choice(lead):
+    v = Verifier(completion=True, choices="ABC")
+    assert v.verify("C", lead + r" \(\boxed{C}\).").equivalent is None
+
+
+def test_prior_option_cannot_enable_a_different_extraction_path():
+    v = Verifier(completion=True, choices="ABC")
+    line = r"Both methods confirm that \(y=4\). Therefore, the answer is \(\boxed{C}\)."
+    assert v.verify("C", line).equivalent is True
+    for prior in ["I choose A.", "We select B.", "A is correct.", "A.", "My pick is A.",
+                  "Suppose the arithmetic works.", "(ii) first claim."]:
+        for key in "AC":
+            assert v.verify(key, prior + "\n" + line).equivalent is None
+    assert v.verify("B", "I choose option A.\nMore work.\nFinal answer: B").equivalent is None
+    assert v.verify("C", "Equality holds when \\(x=2\\).\n" + line).equivalent is True
+    assert v.verify("C", "When this is true:\n" + line).equivalent is None
+    assert v.verify("C", "When \\(x=2\\).\n" + line).equivalent is None
+
+
+@pytest.mark.parametrize("options,key,wrong", [({}, "12", "13"), ({"choices": "ABC"}, "B", "C")])
+def test_restatement_requires_one_complete_declaration_and_one_exact_copy(options, key, wrong):
+    grade = Verifier(completion=True, **options)
+    box = rf"\boxed{{{key}}}"
+    claim = rf"The final answer is \({box}\)."
+    for copy in [box, "\\[\n" + box + "\n\\]", "Final answer: " + box, "**Answer:**\n" + box]:
+        text = claim + "\n\n" + copy
+        assert grade.verify(key, text).equivalent is True
+        assert grade.verify(wrong, text).equivalent is False
+        assert grade.verify(key, "Answer: " + box + "\n" + copy).equivalent is True
+        assert grade.verify(key, text + "\n" + box).equivalent is None
+        assert grade.verify(key, claim + "\n" + copy.replace(key, wrong)).equivalent is None
+        for lead in ["(i) ", "Do not use this.\n", "For example:\n", "Part 1:\n", "Answer: 9\n"]:
+            assert grade.verify(key, lead + text).equivalent is None
+    for mid in [" and ", " + ", "\n(ii) ", "\nDo not use ", "\n2 * ", "\nOr ", "\nAnswer: -"]:
+        assert grade.verify(key, claim + mid + box).equivalent is None
+    assert grade.verify(key, box + "\n" + box).equivalent is None
+    assert grade.verify(key, claim + "\n" + box + " cm").equivalent is None
+    assert grade.verify(key, claim + "\n" + box + " + 1").equivalent is None
+    assert grade.verify(key, claim.replace(box, "2*" + box) + "\n" + box).equivalent is None
+    limited = Verifier(completion=True, input_bytes=64, **options)
+    assert limited.verify(key, claim + "\n"*65 + box).status == "resource_limit_exceeded"
+
+
+@pytest.mark.parametrize("result", [
+    r"the simplified expression is \(x+1\)", r"the solution set is \((2,5)\)",
+    r"the range of the real number \(a\) is \([0,1)\)", "the number of correct conclusions is 2",
+    r"the order from largest to smallest is \(c>b>a\)", r"the value of \(\alpha\) is \(3\)",
+])
+def test_calculation_identifies_only_the_submitted_label(result):
+    text = rf"Thus, {result}, which corresponds to option \(\boxed{{B}}\)."
+    v = Verifier(completion=True, choices="ABC")
+    assert [v.verify(label, text).equivalent for label in "ABC"] == [False, True, False]
+    for prefix in ["The answer is A.\n", "For example:\n", "Assuming x > 0, "]:
+        assert v.verify("B", prefix + text).equivalent is None
+
+
+@pytest.mark.parametrize("field", ["3+", "3=", "3/", r"3\times", "3+(2", "{3]", "3+()", "3+{4-}",
+                                    r"\text{probably}", "$3$", "(" * 33 + "2" + ")" * 33])
+def test_unfinished_result_cannot_introduce_a_choice(field):
+    v = Verifier(completion=True, choices="ABC")
+    for subject in ["sum", "simplified expression"]:
+        text = rf"The {subject} is \({field}\). The answer is \boxed{{B}}."
+        assert v.verify("B", text).equivalent is None
+
+
 @settings(max_examples=36, deadline=None)
 @given(key=st.sampled_from("ABCD"), selected=st.sampled_from("ABCD"),
        n=st.integers(-100, 100), q=st.integers(1, 20))

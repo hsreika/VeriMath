@@ -1,0 +1,210 @@
+{
+  "baseline": {
+    "all": {
+      "coverage_pct": 49.49480789996474,
+      "decisions": 225973,
+      "generations": 456559,
+      "minimum_for_half": 228280,
+      "review": 230586,
+      "shortfall": 2307,
+      "status": {
+        "equivalent": 221076,
+        "inconclusive": 82877,
+        "not_equivalent": 4897,
+        "parse_failure": 11149,
+        "resource_limit_exceeded": 1193,
+        "unsupported_expression": 135367
+      }
+    },
+    "development": {
+      "coverage_pct": 49.672708448277035,
+      "decisions": 218775,
+      "generations": 440433,
+      "minimum_for_half": 220217,
+      "review": 221658,
+      "shortfall": 1442,
+      "status": {
+        "equivalent": 214045,
+        "inconclusive": 79663,
+        "not_equivalent": 4730,
+        "parse_failure": 10799,
+        "resource_limit_exceeded": 1159,
+        "unsupported_expression": 130037
+      }
+    },
+    "holdout": {
+      "coverage_pct": 44.63599156641448,
+      "decisions": 7198,
+      "generations": 16126,
+      "minimum_for_half": 8063,
+      "review": 8928,
+      "shortfall": 865,
+      "status": {
+        "equivalent": 7031,
+        "inconclusive": 3214,
+        "not_equivalent": 167,
+        "parse_failure": 350,
+        "resource_limit_exceeded": 34,
+        "unsupported_expression": 5330
+      }
+    },
+    "upstream_label_mismatch": {
+      "equivalent/False": 1136,
+      "not_equivalent/True": 20
+    }
+  },
+  "candidate": {
+    "all": {
+      "coverage_pct": 50.026174054174824,
+      "decisions": 228399,
+      "generations": 456559,
+      "minimum_for_half": 228280,
+      "review": 228160,
+      "shortfall": 0,
+      "status": {
+        "equivalent": 223491,
+        "inconclusive": 95294,
+        "not_equivalent": 4908,
+        "parse_failure": 11526,
+        "resource_limit_exceeded": 1205,
+        "unsupported_expression": 120135
+      }
+    },
+    "development": {
+      "coverage_pct": 50.20014394924994,
+      "decisions": 221098,
+      "generations": 440433,
+      "minimum_for_half": 220217,
+      "review": 219335,
+      "shortfall": 0,
+      "status": {
+        "equivalent": 216357,
+        "inconclusive": 91575,
+        "not_equivalent": 4741,
+        "parse_failure": 11156,
+        "resource_limit_exceeded": 1170,
+        "unsupported_expression": 115434
+      }
+    },
+    "holdout": {
+      "coverage_pct": 45.27471164578941,
+      "decisions": 7301,
+      "generations": 16126,
+      "minimum_for_half": 8063,
+      "review": 8825,
+      "shortfall": 762,
+      "status": {
+        "equivalent": 7134,
+        "inconclusive": 3719,
+        "not_equivalent": 167,
+        "parse_failure": 370,
+        "resource_limit_exceeded": 35,
+        "unsupported_expression": 4701
+      }
+    },
+    "upstream_label_mismatch": {
+      "equivalent/False": 1142,
+      "not_equivalent/True": 20
+    }
+  },
+  "commit": "99827cb7347da05bd5eb0bbdf090a7d83141ae23",
+  "contract_checks": 365,
+  "dataset": "e4e141ec9dea9f8326f4d347be56105859b2bd68",
+  "holdout_sha256": "c473ae89fa65f5c22e378bb3818beab47d78a63517bf4ceffffa9dd977cff022",
+  "normalized_holdout_prompts": 7885,
+  "performance": {
+    "candidate": {
+      "calls_per_second": 39026.42,
+      "median_us": 20.5,
+      "p95_us": 58.3,
+      "p99_us": 90.4,
+      "peak_mib": 381.23,
+      "seconds_verifying": 11.6988
+    },
+    "candidate_uncached": {
+      "calls_per_second": 32591.02,
+      "median_us": 22.4,
+      "p95_us": 68.3,
+      "p99_us": 140.8,
+      "peak_mib": 363.51,
+      "seconds_verifying": 14.0087
+    },
+    "change_pct": {
+      "calls_per_second": 22.921,
+      "median_us": -8.072,
+      "p95_us": -24.628,
+      "p99_us": -36.338,
+      "peak_mib": 13.379,
+      "seconds_verifying": -18.894
+    },
+    "public": {
+      "calls_per_second": 31749.29,
+      "median_us": 22.3,
+      "p95_us": 77.35,
+      "p99_us": 142.0,
+      "peak_mib": 336.245,
+      "seconds_verifying": 14.4241
+    }
+  },
+  "previous": {
+    "all": {
+      "coverage_pct": 49.83145661349354,
+      "decisions": 227510,
+      "generations": 456559,
+      "minimum_for_half": 228280,
+      "review": 229049,
+      "shortfall": 770,
+      "status": {
+        "equivalent": 222604,
+        "inconclusive": 94383,
+        "not_equivalent": 4906,
+        "parse_failure": 11479,
+        "resource_limit_exceeded": 1205,
+        "unsupported_expression": 121982
+      }
+    },
+    "development": {
+      "coverage_pct": 50.00760615121936,
+      "decisions": 220250,
+      "generations": 440433,
+      "minimum_for_half": 220217,
+      "review": 220183,
+      "shortfall": 0,
+      "status": {
+        "equivalent": 215511,
+        "inconclusive": 90674,
+        "not_equivalent": 4739,
+        "parse_failure": 11109,
+        "resource_limit_exceeded": 1170,
+        "unsupported_expression": 117230
+      }
+    },
+    "holdout": {
+      "coverage_pct": 45.020463847203274,
+      "decisions": 7260,
+      "generations": 16126,
+      "minimum_for_half": 8063,
+      "review": 8866,
+      "shortfall": 803,
+      "status": {
+        "equivalent": 7093,
+        "inconclusive": 3709,
+        "not_equivalent": 167,
+        "parse_failure": 370,
+        "resource_limit_exceeded": 35,
+        "unsupported_expression": 4752
+      }
+    },
+    "upstream_label_mismatch": {
+      "equivalent/False": 1142,
+      "not_equivalent/True": 20
+    }
+  },
+  "transitions": {
+    "new": 2437,
+    "reversals": 0,
+    "review_reason_only": 14857,
+    "withdrawn": 11
+  },
+  "tree": "ae6e7394039d0abc138fdf28ac3354c06944685f"
+}

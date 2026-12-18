@@ -6,6 +6,36 @@ from math import isqrt
 
 from hypothesis import given, settings, strategies as st
 from verimath import Verifier, verify
+import sympy as sp
+
+
+@settings(derandomize=True, deadline=None, max_examples=120)
+@given(st.lists(st.integers(-5, 5), min_size=6, max_size=6))
+def test_declared_affine_equations_against_independent_solution_sets(coefficients):
+    x, y = sp.symbols("x y", real=True)
+    a, b, c, d, e, f = coefficients
+    def equation(i, j, k):
+        return f"{i}*x+({j})*y={k}"
+    def solutions(i, j, k):
+        return sp.linsolve([i*x + j*y - k], (x, y))
+    expected = solutions(a, b, c) == solutions(d, e, f)
+    v = Verifier(variables="x,y")
+    key = equation(a, b, c)
+    assert v.verify(key, equation(d, e, f)).equivalent is expected
+    assert v.verify(key, equation(-2*a, -2*b, -2*c)).equivalent is True
+
+
+@settings(derandomize=True, deadline=None, max_examples=60)
+@given(st.integers(-8, 8), st.integers(-8, 8), st.integers(1, 8))
+def test_circle_expansion_and_nonproportional_residuals(a, b, radius):
+    x, y = sp.symbols("x y")
+    p = (x-a)**2 + (y-b)**2 - radius**2
+    expanded = str(sp.expand(-3*p)).replace("**", "^")
+    key = f"(x-({a}))^2+(y-({b}))^2={radius**2}"
+    v = Verifier(variables="x,y", workers=2)
+    rows = [(key, f"{expanded}=0"), (key, f"({expanded})^2=0"), (key, f"{expanded}=1")]
+    assert [r.equivalent for r in v.verify_batch(rows * 8)] == [True, None, None] * 8
+    assert [r.equivalent for r in Verifier().verify_batch(rows)] == [True, None, None]
 
 OPS = {"<": operator.lt, "<=": operator.le, "=": operator.eq, "!=": operator.ne,
        ">=": operator.ge, ">": operator.gt}

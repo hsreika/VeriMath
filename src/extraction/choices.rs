@@ -63,7 +63,16 @@ fn written_label(field: &str) -> Option<u8> {
 // Inspect the final field only when the history contains an explicit
 // labelled assertion. Other calculations keep the usual single history pass.
 pub(super) fn conflicting_statement(line: &str, final_field: &str) -> bool {
-    let Some((_, field)) = super::option_review::selection(line) else {
+    let intro = super::without_connector(line.trim());
+    let personal = word(intro, "I")
+        .or_else(|| word(intro, "we"))
+        .and_then(|s| {
+            word(s, "choose")
+                .or_else(|| word(s, "select"))
+                .or_else(|| word(s, "pick"))
+        });
+    let Some(field) = personal.or_else(|| super::option_review::selection(line).map(|(_, f)| f))
+    else {
         return false;
     };
     let sentence = super::sentence_starts(field)
@@ -221,7 +230,255 @@ pub(super) fn result_then_selection(prior: &str, line: &str, domain: &crate::Dom
         s.split(|c: char| !c.is_alphanumeric())
             .any(|w| matches!(w.as_bytes(), [b @ b'A'..=b'Z'] if labels & (1 << (b - b'A')) != 0))
     }) && super::may_introduce_answer(prior, domain)
+        && clear_introduction(prior, *labels)
         && !qualified_history(prior, domain)
+}
+
+// A written conclusion can state an option after a sentence of prose. Only
+// the explicit selection is graded. A quantity followed by a boxed letter
+// could instead be naming a variable, so it cannot introduce this rule.
+pub(super) fn conclusion(prior: &str, line: &str, answer: &str, domain: &crate::Domain) -> bool {
+    let crate::Domain::Choices(labels) = domain else {
+        return false;
+    };
+    if !matches!(answer.trim().as_bytes(), [b @ b'A'..=b'Z'] if labels & (1 << (b - b'A')) != 0) {
+        return false;
+    }
+    let lower = line.trim().to_ascii_lowercase();
+    let Some(claim) = conclusion_claim(&lower) else {
+        return false;
+    };
+    if !claim.ends_with(|c: char| c.is_alphanumeric() || matches!(c, ')' | ']'))
+        || !claim.contains(' ')
+        || claim.contains(['?', '!', ';', ':', '"', '“', '”', '\x60', '$', '‘', '’'])
+        || super::binding::part_heading(claim)
+        || !complete_boundaries(claim)
+        || claim
+            .split(|c: char| !(c.is_alphanumeric() || matches!(c, '\'' | '’')))
+            .any(|w| {
+                if matches!(w, "not" | "or" | "given" | "possible") && modifies_subject(claim, w) {
+                    return false;
+                }
+                super::disclaims_answer(w)
+                    || super::binding::uncertain_result(w)
+                    || super::option_review::qualified(w)
+                    || matches!(
+                        w,
+                        "possible"
+                            | "next"
+                            | "instruction"
+                            | "ignoring"
+                            | "disregarding"
+                            | "withholding"
+                            | "probably"
+                            | "likely"
+                            | "suggest"
+                            | "suggests"
+                            | "would"
+                            | "only"
+                            | "under"
+                            | "provided"
+                            | "given"
+                            | "below"
+                            | "following"
+                            | "think"
+                    )
+            })
+    {
+        return false;
+    }
+    // A math span is evidence of a completed calculation only when both
+    // delimiters are present and no operation is left pending.
+    let mut rest = claim;
+    while let Some((before, after)) = rest.split_once(r"\(") {
+        let Some((_, tail)) = after.split_once(r"\)") else {
+            return false;
+        };
+        if before.contains('\\') || !stated_result(&rest[before.len()..rest.len() - tail.len()]) {
+            return false;
+        }
+        rest = tail;
+    }
+    !rest.contains('\\')
+        && unambiguous_history(prior, *labels)
+        && unambiguous_history(&line.trim()[..claim.len()], *labels)
+        && !qualified_history(prior, domain)
+        && clear_introduction(prior, *labels)
+}
+
+// These modifiers belong to the mathematical subject, never to the
+// selection. A separate negation or alternative still blocks extraction.
+fn modifies_subject(claim: &str, word: &str) -> bool {
+    let (left, right) = claim.split_at(super::pos(claim, word));
+    match word {
+        "not" => {
+            (left.ends_with("sufficient but ") && right.starts_with("not necessary"))
+                || (left.ends_with("necessary but ") && right.starts_with("not sufficient"))
+        }
+        "or" => {
+            // Two mathematical spans can be a list of roots, but can
+            // equally well express uncertainty about the answer.
+            let subject = super::without_connector(left);
+            (subject.starts_with("the values of ")
+                || subject.starts_with("the possible values of ")
+                || subject.starts_with("the solutions are "))
+                && subject.contains(r" are \(")
+                && left.ends_with(r"\) ")
+                && right.starts_with(r"or \(")
+                && right.ends_with(r"\)")
+        }
+        "given" => {
+            left.ends_with("the ")
+                && [
+                    "given options",
+                    "given sequence",
+                    "given equation",
+                    "given conditions",
+                    "given function",
+                    "given values",
+                ]
+                .iter()
+                .any(|s| right.starts_with(s))
+        }
+        "possible" => left.ends_with("the ") && right.starts_with("possible values of "),
+        _ => false,
+    }
+}
+
+// A selection can be a new sentence or the final clause of a result.
+// Keep the complete claim for the same scope and delimiter checks in both.
+fn conclusion_claim(lower: &str) -> Option<&str> {
+    if let Some((claim, ending)) = lower.rsplit_once(", ")
+        && matches!(
+            ending,
+            "which corresponds to option"
+                | "which corresponds to choice"
+                | "corresponding to option"
+                | "corresponding to choice"
+                | "leading to the answer"
+                | "leading to the correct answer"
+                | "confirming the answer is"
+                | "confirming the correct answer is"
+                | "making the correct answer"
+                | "and the answer is"
+                | "and the correct answer is"
+                | "and the final answer is"
+        )
+        && (claim.contains(" is ") || claim.contains(" are ") || claim.ends_with(r"\)"))
+    {
+        return Some(claim.trim_end());
+    }
+    let stem = [
+        "the correct answer is",
+        "the final answer is",
+        "the answer is",
+    ]
+    .iter()
+    .find_map(|heading| lower.strip_suffix(heading))
+    .filter(|stem| stem.ends_with(char::is_whitespace))?;
+    let stem = stem.trim_end();
+    if matches!(stem, "both methods confirm" | "both methods confirm that") {
+        return Some(stem);
+    }
+    let result = [" therefore,", " thus,", " hence,", " so,"]
+        .iter()
+        .find_map(|lead| stem.strip_suffix(lead))
+        .unwrap_or(stem)
+        .trim_end();
+    result
+        .strip_suffix('.')
+        .or_else(|| result.strip_suffix(", so"))
+        .or_else(|| {
+            result
+                .strip_suffix(',')
+                .filter(|s| s.starts_with("since ") || s.starts_with("comparing with "))
+        })
+}
+
+// Apply this guard before choosing either the calculation or prose route.
+// Adding a sentence stop to a competing selection must not turn it into
+// a calculation that can introduce another answer.
+pub(super) fn clear_introduction(prior: &str, labels: u32) -> bool {
+    !prior.trim_end().lines().next_back().is_some_and(|last| {
+        let lower = last.to_ascii_lowercase();
+        // "Equality holds when \(x=2\)." is completed mathematical work,
+        // whereas an introductory condition can qualify what follows.
+        let calculation = last.ends_with('.')
+            && last.contains(r"\(")
+            && last.contains(r"\)")
+            && lower.split_once("when ").is_some_and(|(before, after)| {
+                before.contains(char::is_alphabetic) || after.contains(", ")
+            });
+        super::binding::part_heading(last)
+            || mentions_label(last, labels)
+            || lower.contains("do not")
+            || lower.contains("don't")
+            || lower.contains("don’t")
+            || lower.split(|c: char| !c.is_alphabetic()).any(|w| {
+                (super::option_review::qualified(w) && !(calculation && w == "when"))
+                    || super::binding::uncertain_result(w)
+                    || (matches!(w, "part" | "parts")
+                        && !super::binding::mathematical_part(&lower, w))
+                    || matches!(
+                        w,
+                        "select" | "submit" | "avoid" | "omit" | "might" | "wrong"
+                    )
+            })
+            || lower.starts_with("not ")
+            || lower.contains("not my ")
+            || lower.contains("prior answer")
+    })
+}
+
+fn mentions_label(text: &str, labels: u32) -> bool {
+    text.split(|c: char| !c.is_alphanumeric())
+        .any(|w| matches!(w.as_bytes(), [b @ b'A'..=b'Z'] if labels & (1 << (b - b'A')) != 0))
+}
+
+// The visible reasoning may discuss cases, but it must not already
+// specify an option, introduce an illustration, or declare another part.
+pub(super) fn unambiguous_history(text: &str, labels: u32) -> bool {
+    if text.lines().any(super::binding::part_heading) || text.contains(['\x60', '~']) {
+        return false;
+    }
+    if mentions_label(text, labels) {
+        return false;
+    }
+    let lower = text.to_ascii_lowercase();
+    !lower.split(|c: char| !c.is_alphabetic()).any(|w| {
+        if super::binding::mathematical_part(&lower, w) {
+            return false;
+        }
+        // An earlier calculation can assume a hypothesis or approximate
+        // intermediate values. The immediate introduction is checked separately.
+        (super::option_review::qualified(w) && !matches!(w, "if" | "when" | "unless"))
+            || (super::binding::uncertain_result(w) && !matches!(w, "assume" | "approximate"))
+            || matches!(
+                w,
+                "reject"
+                    | "select"
+                    | "submit"
+                    | "answer"
+                    | "choice"
+                    | "option"
+                    | "answers"
+                    | "part"
+                    | "parts"
+                    | "sample"
+                    | "demonstration"
+                    | "alternative"
+                    | "candidate"
+                    | "avoid"
+                    | "tentatively"
+                    | "choosing"
+                    | "selected"
+                    | "picked"
+                    | "disregarded"
+                    | "omit"
+                    | "instructions"
+                    | "misleading"
+            )
+    })
 }
 
 fn calculated_result(statement: &str, lower: &str) -> bool {
@@ -229,11 +486,6 @@ fn calculated_result(statement: &str, lower: &str) -> bool {
         rest.rsplit_once(" is ")
             .or_else(|| rest.rsplit_once(" are "))
     });
-    if quantity
-        .is_some_and(|(subject, value)| quantity_subject(subject) && stated_result(value.trim()))
-    {
-        return true;
-    }
     if let Some((subject, value)) = quantity {
         let count = subject.strip_prefix("number of ").is_some_and(|name| {
             matches!(
@@ -247,12 +499,29 @@ fn calculated_result(statement: &str, lower: &str) -> bool {
                     | "true statements"
                     | "correct statements"
                     | "correct judgments"
+                    | "correct conclusions"
             )
         });
-        let named = ["range of values for ", "coordinates of point "]
-            .iter()
-            .any(|lead| subject.strip_prefix(lead).is_some_and(math_field));
-        return (count || named) && math_field(value.trim());
+        let named = [
+            "range of values for ",
+            "coordinates of point ",
+            "range of the real number ",
+        ]
+        .iter()
+        .any(|lead| subject.strip_prefix(lead).is_some_and(math_field));
+        let result = matches!(
+            subject,
+            "simplified expression"
+                | "solution set"
+                | "range of the function"
+                | "value of the expression"
+                | "order from smallest to largest"
+                | "order from largest to smallest"
+        );
+        if quantity_subject(subject) {
+            return stated_result(value.trim());
+        }
+        return (count || named || result) && math_field(value.trim());
     }
     [
         "we get ",
@@ -281,15 +550,6 @@ fn math_field(text: &str) -> bool {
         return true;
     };
     let mut s = inner.trim();
-    if s.len() > 512
-        || s.starts_with(['=', '<', '>', '≤', '≥', '≠', '*', '/', '^', '_'])
-        || s.ends_with([
-            '=', '<', '>', '≤', '≥', '≠', '*', '/', '^', '_', '+', '-', '−', ',',
-        ])
-        || !s.chars().any(|c| c.is_alphanumeric() || c == '∞')
-    {
-        return false;
-    }
     while !s.is_empty() {
         let n = s.bytes().take_while(u8::is_ascii_alphabetic).count();
         if n != 0 {
@@ -326,6 +586,9 @@ fn math_field(text: &str) -> bool {
                 return false;
             }
             s = &command[len..];
+            if s.trim().is_empty() && !matches!(&command[..len], "pi" | "infty") {
+                return false;
+            }
         } else {
             let ch = s.chars().next().expect("nonempty field");
             if !(ch.is_ascii_digit()
@@ -387,7 +650,15 @@ fn quantity_subject(subject: &str) -> bool {
 fn stated_result(value: &str) -> bool {
     for (open, close) in [(r"\(", r"\)"), ("$", "$")] {
         if let Some(inner) = value.strip_prefix(open).and_then(|s| s.strip_suffix(close)) {
-            return !inner.trim().is_empty() && !inner.contains(open) && !inner.contains(close);
+            let s = inner.trim();
+            return s.len() <= 512
+                && !s.contains(open)
+                && !s.contains(close)
+                && !s.contains('$')
+                && !s.contains(r"\text")
+                && !s.starts_with(['=', '<', '>', '≤', '≥', '≠', '*', '/', '^', '_'])
+                && s.chars().any(|c| c.is_alphanumeric() || c == '∞')
+                && complete_boundaries(s);
         }
     }
     let unsigned = value.strip_prefix(['-', '+', '−']).unwrap_or(value);
@@ -396,6 +667,67 @@ fn stated_result(value: &str) -> bool {
         || digits(unsigned),
         |(whole, frac)| digits(whole) && digits(frac),
     )
+}
+
+// Check the field boundary, not the truth of the calculation. Half-open
+// intervals can pair a square bracket with a parenthesis across a comma.
+pub(super) fn complete_boundaries(text: &str) -> bool {
+    let mut stack = [(' ', false); 32];
+    let mut depth = 0;
+    for (i, c) in text.char_indices() {
+        match c {
+            '(' | '[' | '{' => {
+                if depth == stack.len() {
+                    return false;
+                }
+                stack[depth] = (c, false);
+                depth += 1;
+            }
+            ',' if depth != 0 => stack[depth - 1].1 = true,
+            ')' | ']' | '}' => {
+                if depth == 0 || unfinished(&text[..i]) {
+                    return false;
+                }
+                depth -= 1;
+                if !matches!(
+                    (stack[depth], c),
+                    (('(', _), ')')
+                        | (('[', _), ']')
+                        | (('{', _), '}')
+                        | (('(' | '[', true), ')' | ']')
+                ) {
+                    return false;
+                }
+            }
+            _ => {}
+        }
+    }
+    depth == 0 && !unfinished(text)
+}
+
+fn unfinished(text: &str) -> bool {
+    let s = text.trim_end();
+    s.ends_with([
+        '=', '<', '>', '≤', '≥', '≠', '*', '/', '^', '_', '+', '-', '−', ',', '(', '[', '{',
+    ]) || s.rsplit_once('\\').is_some_and(|(_, cmd)| {
+        matches!(
+            cmd,
+            "times"
+                | "cdot"
+                | "frac"
+                | "dfrac"
+                | "tfrac"
+                | "sqrt"
+                | "pm"
+                | "le"
+                | "leq"
+                | "ge"
+                | "geq"
+                | "ne"
+                | "neq"
+                | "in"
+        )
+    })
 }
 
 // A quoted example or an instruction to reject the next line can have a

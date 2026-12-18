@@ -7,14 +7,16 @@ mod linear_system;
 mod logarithm;
 pub(crate) mod matrix;
 mod named_tuple;
+mod parameter_range;
 pub(crate) mod periodic;
+mod point;
 pub(crate) mod power;
 
 use crate::algebra::{Poly, Q, binomial, checked, decimal, factorial};
 use crate::choice;
 use crate::constant::Constant;
 use crate::extraction::extract;
-use crate::relation::{Conjunction, IntervalUnion, Op, Point};
+use crate::relation::{Conjunction, IntervalUnion, Op, Point, Solution};
 use crate::term::{Arithmetic, Term};
 use crate::tolerance::Magnitude;
 use crate::trig::Function;
@@ -40,6 +42,7 @@ const TEX_INFIX: &[(&str, Kind<'static>)] = &[
 enum Kind<'a> {
     Number(&'a str),
     Field(usize),
+    PointName(char),
     Boxed,
     And,
     InlineOpen,
@@ -109,6 +112,24 @@ enum Kind<'a> {
 struct Token<'a> {
     kind: Kind<'a>,
     offset: usize,
+}
+
+fn field_position(tokens: &[Token<'_>]) -> bool {
+    use Kind::*;
+    // A complete field can start inside a box. In x=\boxed{...} the
+    // preceding '=' instead puts us in the scalar expression grammar.
+    let prefix = match tokens {
+        [
+            before @ ..,
+            Token { kind: Boxed, .. },
+            Token { kind: LBrace, .. },
+        ] => before,
+        _ => tokens,
+    };
+    matches!(
+        prefix.last().map(|t| t.kind),
+        None | Some(Comma | Semicolon | And | InlineOpen | DollarOpen)
+    )
 }
 
 fn lex<'a>(
@@ -194,12 +215,7 @@ fn lex_expression<'a>(
                 offset += space.len();
                 continue;
             }
-            _ if fields.is_some()
-                && matches!(
-                    tokens.last().map(|t| t.kind),
-                    None | Some(Comma | Semicolon | And | InlineOpen | DollarOpen)
-                ) =>
-            {
+            _ if fields.is_some() && !s.starts_with(r"\boxed{") && field_position(&tokens) => {
                 let c = s.chars().next().expect("nonempty input");
                 let len = if c == '\\' {
                     1 + bytes[1..]
@@ -306,6 +322,12 @@ fn lex_expression<'a>(
                             Variable(name.as_bytes()[0] as char)
                         }
                         "and" if tuple_set => And,
+                        name if answer_type == AnswerType::Tuple
+                            && name.len() == 1
+                            && bytes[0].is_ascii_uppercase() =>
+                        {
+                            PointName(bytes[0] as char)
+                        }
                         r"\text" if tuple_set => {
                             let body = s[len..].strip_prefix('{').and_then(|v| v.split_once('}'));
                             let Some((_, tail)) = body.filter(|(v, _)| v.trim() == "and") else {
@@ -584,11 +606,16 @@ impl<'a> Parser<'a, '_, '_> {
             self.end()?;
             return Ok(Value::Predicate(
                 IntervalUnion::default().finish(self.budget)?,
+                None,
             ));
         }
-        if matches!(self.peek(), Kind::Variable(_)) && self.tokens[1].kind == Kind::In {
+        if let Kind::Variable(name) = self.peek()
+            && self.tokens[1].kind == Kind::In
+        {
             self.cursor += 2;
-            return self.interval_union();
+            return self
+                .interval_union()
+                .map(|s| Value::Predicate(s, Some(name)));
         }
         let first = self.tokens[usize::from(self.peek() == Kind::LeftSize)].kind;
         if matches!(first, Kind::LParen | Kind::LBracket)
@@ -606,7 +633,20 @@ impl<'a> Parser<'a, '_, '_> {
                 || half_open
                 || self.tokens.iter().any(|t| t.kind == Kind::Union)
             {
-                return self.interval_union();
+                return self.interval_union().map(|s| Value::Predicate(s, None));
+            }
+            // In auto mode compare only matching ordered endpoints. Do not
+            // coerce these into predicates or assume a domain for differences.
+            if matches!(self.domain, Domain::Math(_, AnswerType::Auto))
+                && first == Kind::LParen
+                && last == Kind::RParen
+                && self.tokens.iter().any(|t| t.kind == Kind::Infinity)
+                && !self
+                    .tokens
+                    .iter()
+                    .any(|t| matches!(t.kind, Kind::Variable(_) | Kind::Semicolon))
+            {
+                return self.interval_union().map(Value::OpenRange);
             }
             return Err(Fault::unsupported(
                 "ambiguous pair or list; use explicit interval membership",
@@ -625,7 +665,11 @@ impl<'a> Parser<'a, '_, '_> {
         }
         let solution = self.conjunction(lhs, 0)?;
         self.end()?;
-        Ok(Value::Predicate(solution.finish(self.budget)?))
+        let name = match self.domain {
+            Domain::Math(name, _) => Some(*name),
+            _ => None,
+        };
+        Ok(Value::Predicate(solution.finish(self.budget)?, name))
     }
 
     fn conjunction(&mut self, mut lhs: Term, depth: usize) -> Result<Conjunction, Fault> {
@@ -811,8 +855,7 @@ impl<'a> Parser<'a, '_, '_> {
         }
     }
 
-    fn ratio(&mut self) -> Result<Value, Fault> {
-        let start = self.offset();
+    fn ratio_parts(&mut self) -> Result<Vec<Q>, Fault> {
         let mut parts = Vec::new();
         loop {
             let pos = self.offset();
@@ -829,6 +872,12 @@ impl<'a> Parser<'a, '_, '_> {
             }
         }
         self.end()?;
+        Ok(parts)
+    }
+
+    fn ratio(&mut self) -> Result<Value, Fault> {
+        let start = self.offset();
+        let mut parts = self.ratio_parts()?;
         if parts.len() == 1 {
             // A quotient q denotes the two-part ratio q:1.
             parts.push(Q::one());
@@ -849,7 +898,61 @@ impl<'a> Parser<'a, '_, '_> {
         Ok(Value::Ratio(parts))
     }
 
-    fn assignments(&mut self, fields: &crate::assignments::Fields) -> Result<Value, Fault> {
+    fn multivariate(&mut self) -> Result<Value, Fault> {
+        let start = self.offset();
+        let p = self.sum(0)?.into_multivariate().map_err(|e| e.at(start))?;
+        if !self.take(Kind::Relation(Op::Eq)) {
+            self.end()?;
+            return Ok(Value::Multivariate(p));
+        }
+        let at = self.offset();
+        let rhs = self.sum(0)?.into_multivariate().map_err(|e| e.at(at))?;
+        self.end()?;
+        Ok(Value::MultivariateEquation(
+            p.equation(rhs, self.budget).map_err(|e| e.at(start))?,
+        ))
+    }
+
+    fn check_repeated_equation(&mut self, earlier: &str, equation: &Value) -> Result<(), Fault> {
+        let at = earlier.as_ptr() as usize - self.input.as_ptr() as usize;
+        let tokens = lex(
+            earlier,
+            at,
+            None,
+            AnswerType::Auto,
+            self.domain,
+            self.budget,
+        )?;
+        if tokens.len() + self.tokens.len() - 2 > self.budget.limits.tokens {
+            return Err(
+                Fault::limit("syntax token limit exceeded by the repeated equation").at(at),
+            );
+        }
+        let mut prior = Parser {
+            input: self.input,
+            domain: self.domain,
+            tokens,
+            cursor: 0,
+            variable_in_scope: true,
+            budget: self.budget,
+        };
+        let other = prior.multivariate()?;
+        prior.budget.charge(earlier.len() as u64)?;
+        if &other != equation {
+            return Err(Fault::new(
+                crate::Status::Inconclusive,
+                "earlier display does not confirm the final equation",
+            )
+            .at(at));
+        }
+        Ok(())
+    }
+
+    fn assignments(
+        &mut self,
+        fields: &crate::assignments::Fields,
+        written: bool,
+    ) -> Result<Value, Fault> {
         let mut values: Vec<Option<Constant>> = (0..fields.len()).map(|_| None).collect();
         let mut boxed_record = None;
         loop {
@@ -860,6 +963,10 @@ impl<'a> Parser<'a, '_, '_> {
             } else {
                 None
             };
+            let whole = self.take(Kind::Boxed);
+            if whole {
+                self.require(Kind::LBrace, "expected a braced assignment")?;
+            }
             let start = self.offset();
             let Kind::Field(index) = self.peek() else {
                 return Err(Fault::parse("expected an assignment field").at(start));
@@ -877,14 +984,25 @@ impl<'a> Parser<'a, '_, '_> {
                 "expected '=' after the assignment field",
             )?;
             let value_start = self.offset();
-            let boxed = self.take(Kind::Boxed);
-            if *boxed_record.get_or_insert(boxed) != boxed || (close.is_some() && !boxed) {
+            let inner = self.take(Kind::Boxed);
+            let boxed = whole || inner;
+            if (inner && whole)
+                || *boxed_record.get_or_insert((whole, inner)) != (whole, inner)
+                || (close.is_some() && !boxed)
+            {
                 return Err(
-                    Fault::unsupported("box the complete value of every named field")
+                    Fault::unsupported("use the same box placement for every named field")
                         .at(value_start),
                 );
             }
-            let value = if boxed { self.group(0)? } else { self.sum(0)? };
+            let value = if inner {
+                self.group(0)?
+            } else {
+                self.sum(usize::from(whole))?
+            };
+            if whole {
+                self.require(Kind::RBrace, "expected one complete assignment in each box")?;
+            }
             values[index] = Some(value.into_constant().map_err(|e| e.at(value_start))?);
             if let Some(end) = close {
                 self.require(
@@ -913,10 +1031,23 @@ impl<'a> Parser<'a, '_, '_> {
                 )
                 .at(self.offset())
             })?;
-        Ok(Value::Assignments(complete))
+        if written {
+            // No host schema: preserve the order actually written. A different
+            // order, label or value cannot establish an automatic mismatch.
+            let mut values = complete;
+            let mut pairs = Vec::with_capacity(fields.len());
+            for token in &self.tokens {
+                if let Kind::Field(i) = token.kind {
+                    pairs.push((fields.written_name(i), std::mem::take(&mut values[i])));
+                }
+            }
+            Ok(Value::NamedTuple(pairs))
+        } else {
+            Ok(Value::Assignments(complete))
+        }
     }
 
-    fn interval_union(&mut self) -> Result<Value, Fault> {
+    fn interval_union(&mut self) -> Result<Solution, Fault> {
         let mut union = IntervalUnion::default();
         loop {
             let sized = self.take(Kind::LeftSize);
@@ -945,7 +1076,7 @@ impl<'a> Parser<'a, '_, '_> {
             }
         }
         self.end()?;
-        Ok(Value::Predicate(union.finish(self.budget)?))
+        union.finish(self.budget)
     }
 
     fn endpoint(&mut self, lower: bool) -> Result<Option<Point>, Fault> {
@@ -1281,11 +1412,15 @@ impl<'a> Parser<'a, '_, '_> {
         Ok(lhs)
     }
 
-    fn signed(&mut self, depth: usize) -> Result<Term, Fault> {
+    fn charge_operand(&mut self, depth: usize) -> Result<(), Fault> {
         if depth > self.budget.limits.depth {
             return Err(Fault::limit("syntax depth exceeded").at(self.offset()));
         }
-        self.budget.charge(1)?;
+        self.budget.charge(1)
+    }
+
+    fn signed(&mut self, depth: usize) -> Result<Term, Fault> {
+        self.charge_operand(depth)?;
         if self.take(Kind::Minus) {
             return self.signed(depth + 1)?.neg(self.budget);
         }
@@ -1565,9 +1700,9 @@ impl<'a> Parser<'a, '_, '_> {
     }
 }
 
-pub(crate) enum Operand {
+pub(crate) enum Operand<'a> {
     Reference(Extraction),
-    Candidate(Extraction),
+    Candidate(Extraction, &'a mut Option<char>),
 }
 
 fn listed_set_text(s: &str) -> bool {
@@ -1587,7 +1722,7 @@ fn listed_set_text(s: &str) -> bool {
 
 pub(crate) fn parse(
     input: &str,
-    operand: Operand,
+    operand: Operand<'_>,
     domain: &Domain,
     budget: &mut Budget,
 ) -> Result<Value, Fault> {
@@ -1598,8 +1733,16 @@ pub(crate) fn parse(
     let mode = match operand {
         Operand::Reference(Extraction::Gsm8k) => Extraction::Gsm8k,
         Operand::Reference(_) => Extraction::Strict,
-        Operand::Candidate(mode) => mode,
+        Operand::Candidate(mode, _) => mode,
     };
+    let written =
+        if matches!(domain, Domain::Math('x', AnswerType::Auto)) && mode != Extraction::Gsm8k {
+            crate::extraction::written_fields(input, mode, domain)
+                .map(|fields| Domain::Assignments(std::sync::Arc::new(fields)))
+        } else {
+            None
+        };
+    let domain = written.as_ref().unwrap_or(domain);
     let mut suffix = crate::units::Suffix::new(input, domain);
     let external_index = if matches!(domain, Domain::Periodic(_)) && mode == Extraction::Completion
     {
@@ -1632,15 +1775,48 @@ pub(crate) fn parse(
         Domain::Numeric { .. } => (None, AnswerType::Auto),
     };
     let offset = s.as_ptr() as usize - input.as_ptr() as usize;
+    if mode == Extraction::Completion
+        && matches!(answer_type, AnswerType::Tuple | AnswerType::Interval)
+    {
+        crate::extraction::check_shape(input, s, domain)?;
+    }
+    // Single solved parameters use the same closed-value grammar as
+    // multi-field assignments. Extract first so an intermediate equation
+    // cannot set the schema of a later scalar answer.
+    let single = if matches!(domain, Domain::Math('x', AnswerType::Auto))
+        && mode != Extraction::Gsm8k
+        && suffix.found.is_none()
+        && s.starts_with(crate::assignments::parameter)
+        && let Some(rhs) = s[1..].trim_start().strip_prefix('=')
+        && !rhs.contains('=')
+    {
+        let name = s.as_bytes()[0] as char;
+        if mode != Extraction::Strict {
+            crate::extraction::check_single(input, s, name, rhs.trim(), domain)?;
+        }
+        Some(Domain::Assignments(std::sync::Arc::new(
+            crate::assignments::Fields::parse(&s[..1]).map_err(Fault::unsupported)?,
+        )))
+    } else {
+        None
+    };
+    let domain = single.as_ref().unwrap_or(domain);
     if suffix.found.is_none() {
+        if answer_type == AnswerType::Tuple
+            && let Some(point) = point::point(input, s, domain, mode, budget)?
+        {
+            return Ok(point);
+        }
         if let Domain::Assignments(fields) = domain
+            && written.is_none()
+            && single.is_none()
             && linear_system::starts(s, fields)
         {
             return linear_system::read(
                 input,
                 s,
                 fields,
-                matches!(operand, Operand::Candidate(_)),
+                matches!(operand, Operand::Candidate(..)),
                 budget,
             );
         }
@@ -1701,26 +1877,104 @@ pub(crate) fn parse(
         && suffix.found.is_none()
         && let Some(signature) = definition::Signature::read(s, *ambient)
     {
+        let (output, polynomial, used) = signature.parse(input, budget)?;
         if mode != Extraction::Strict {
-            match signature.output {
+            match output {
                 definition::Output::Function(_) => {
                     crate::extraction::check_definition(input, s, domain)?
                 }
                 definition::Output::CartesianLine => {
                     crate::extraction::check_cartesian_line(input, s, domain)?
                 }
+                definition::Output::PolynomialGraph => {
+                    if let Some(earlier) =
+                        crate::extraction::check_graph(input, s, domain, polynomial.0.len() - 1)?
+                    {
+                        let at = earlier.as_ptr() as usize - input.as_ptr() as usize;
+                        let conflict = || {
+                            Fault::new(
+                                crate::Status::Inconclusive,
+                                "expected the same polynomial graph",
+                            )
+                            .at(at)
+                        };
+                        let (kind, previous, count) = definition::Signature::read(earlier, 'x')
+                            .ok_or_else(conflict)?
+                            .parse(input, budget)?;
+                        if used + count > budget.limits.tokens {
+                            return Err(Fault::limit(
+                                "syntax token limit exceeded by repeated graph",
+                            )
+                            .at(at));
+                        }
+                        if kind != output || previous != polynomial {
+                            return Err(conflict());
+                        }
+                    }
+                }
             }
         }
-        return signature.parse(input, budget);
+        return Ok(Value::Definition(output, polynomial));
     }
+    // Equality up to nonzero rational scale is independent of any restriction
+    // on the x,y plane. An automatic comparison can only confirm this identity.
+    // Keep the existing y=... output grammar above and the original comparison
+    // domain in the verifier. Only the local parser uses the two generators.
+    let plane = matches!(domain, Domain::Math('x', AnswerType::Auto))
+        && suffix.found.is_none()
+        && s.contains('=')
+        && s.contains('y')
+        && s.contains('x');
+    let (domain, variable) = if plane {
+        static XY: std::sync::OnceLock<Domain> = std::sync::OnceLock::new();
+        (
+            XY.get_or_init(|| {
+                Domain::Multivariate(std::sync::Arc::new(
+                    crate::multivariate::declarations("x,y").expect("valid coordinate names"),
+                ))
+            }),
+            None,
+        )
+    } else {
+        (domain, variable)
+    };
     let listed_set = matches!(domain, Domain::Math(_, AnswerType::Auto)) && listed_set_text(s);
-    let syntax = if listed_set {
+    let written_parts = matches!(domain, Domain::Math('x', AnswerType::Auto))
+        && suffix.found.is_none()
+        && matches!(
+            operand,
+            Operand::Reference(Extraction::Completion)
+                | Operand::Candidate(Extraction::Completion, _)
+        )
+        && s.contains(':')
+        && s.split(':').all(|term| {
+            let term = term.trim();
+            !term.is_empty() && !term.starts_with('0') && term.bytes().all(|b| b.is_ascii_digit())
+        });
+    let syntax = if written_parts {
+        AnswerType::Ratio
+    } else if listed_set {
         AnswerType::Set
     } else {
         answer_type
     };
     let mut tokens = match lex(&text, offset, variable, syntax, domain, budget) {
         Ok(tokens) => tokens,
+        Err(fault)
+            if fault.status == Status::UnsupportedExpression
+                && matches!(domain, Domain::Math('x', AnswerType::Auto))
+                && suffix.found.is_none()
+                && !listed_set
+                && mode != Extraction::Gsm8k
+                && let Some(at) = fault.offset.and_then(|p| p.checked_sub(offset))
+                && let Some(name) = parameter_range::subject(s, at) =>
+        {
+            if mode != Extraction::Strict {
+                crate::extraction::standalone_constraint(input, s, domain)?;
+            }
+            let (solution, _) = parameter_range::constraint(input, s, name, budget)?;
+            return Ok(Value::ParameterRange(name, solution));
+        }
         Err(fault)
             if fault.status == Status::UnsupportedExpression
                 && matches!(domain, Domain::Math('x', AnswerType::Auto))
@@ -1800,6 +2054,14 @@ pub(crate) fn parse(
         variable_in_scope: syntax != AnswerType::Set,
         budget,
     };
+    if written_parts {
+        let parts = parser.ratio_parts()?;
+        if mode == Extraction::Completion {
+            crate::extraction::check_ratio_heading(input, s, domain)?;
+        }
+        parser.budget.charge(0)?;
+        return Ok(Value::WrittenParts(parts));
+    }
     if let Some((source, position)) = suffix.found {
         // The sentinel occupies one slot. Count the suffix as a syntax token.
         if parser.tokens.len() > parser.budget.limits.tokens {
@@ -1855,6 +2117,17 @@ pub(crate) fn parse(
             missing_unit_at: None,
         });
     }
+    if matches!(domain, Domain::Math('x', AnswerType::Auto))
+        && mode == Extraction::Completion
+        && (s.starts_with(['(', '[']) || s.starts_with(r"\left"))
+        && s.contains([',', ';'])
+        && let Some((name, prior)) = crate::extraction::parameter_heading(input, s, domain)
+        && let Operand::Candidate(_, label) = operand
+    {
+        let range = parser.boxed_range(s, name, prior)?;
+        *label = Some(name);
+        return Ok(range);
+    }
     let value = if listed_set {
         parser.automatic_listed_set(s, mode)?
     } else if matches!(domain, Domain::TupleSet) {
@@ -1866,14 +2139,21 @@ pub(crate) fn parse(
         parser.end()?;
         Value::Complex(Box::new(z))
     } else if matches!(domain, Domain::Multivariate(_)) {
-        let p = parser
-            .sum(0)?
-            .into_multivariate()
-            .map_err(|e| e.at(offset))?;
-        parser.end()?;
-        Value::Multivariate(p)
+        let value = parser.multivariate()?;
+        if plane && !matches!(&value, Value::MultivariateEquation(e) if e.uses_both_coordinates()) {
+            return Err(
+                Fault::unsupported("expected an equation involving both x and y").at(offset),
+            );
+        }
+        if matches!(value, Value::MultivariateEquation(_))
+            && mode != Extraction::Strict
+            && let Some(display) = crate::extraction::check_equation(input, s, domain)?
+        {
+            parser.check_repeated_equation(display, &value)?;
+        }
+        value
     } else if let Domain::Assignments(fields) = domain {
-        parser.assignments(fields)?
+        parser.assignments(fields, written.is_some() || single.is_some())?
     } else if answer_type == AnswerType::MixedNumber {
         let q = if let Some(value) = parser.mixed_literal(text.trim(), None)? {
             value
@@ -1887,6 +2167,25 @@ pub(crate) fn parse(
     } else {
         parser.answer(answer_type)?
     };
+    if mode == Extraction::Completion
+        && answer_type == AnswerType::Auto
+        && matches!(value, Value::Predicate(..) | Value::OpenRange(_))
+        && s.contains([',', ';'])
+    {
+        crate::extraction::check_shape(input, s, domain)?;
+    }
+    if matches!(value, Value::OpenRange(_)) && mode != Extraction::Strict {
+        crate::extraction::check_open_range(input, s, domain)?;
+    }
+    if let Operand::Candidate(Extraction::Completion, label) = operand
+        && matches!(domain, Domain::Math('x', AnswerType::Auto))
+        && matches!(value, Value::Scalar(_) | Value::Constant(_))
+        && parser.tokens.len() <= parser.budget.limits.tokens
+    {
+        // The end sentinel leaves room for one heading token. Preserve the
+        // scalar itself for unlabelled alternatives in the same comparison.
+        *label = crate::extraction::scalar_label(input, s, domain);
+    }
     parser.budget.charge(0)?;
     if let Domain::Numeric { unit, .. } = domain {
         let magnitude = match value {

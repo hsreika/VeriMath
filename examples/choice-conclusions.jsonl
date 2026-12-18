@@ -1,3 +1,6 @@
+{"id":"expression-option","choices":"ABCD","extraction":"completion","expected":"B","actual":"The simplified expression is \\(x+2\\), which corresponds to option \\(\\boxed{B}\\).","expected_decision":"equivalent"}
+{"id":"range-option","choices":"ABCD","extraction":"completion","expected":"C","actual":"The range of the function is \\([1,2)\\). Therefore, the correct answer is \\(\\boxed{A}\\).","expected_decision":"not_equivalent"}
+{"id":"unfinished-result","choices":"ABCD","extraction":"completion","expected":"B","actual":"The sum is \\(3+\\). The answer is \\boxed{B}.","expected_decision":"review"}
 {"id":"mapping","choices":"ABCD","extraction":"completion","expected":"B","actual":"Thus, the value of \\(x\\) is \\(3/2\\), which corresponds to option \\(\\boxed{B}\\).","expected_decision":"equivalent"}
 {"id":"other-key","choices":"ABCD","extraction":"completion","expected":"C","actual":"Thus, the value of \\(x\\) is \\(3/2\\), which corresponds to option \\(\\boxed{B}\\).","expected_decision":"not_equivalent"}
 {"id":"decimal","choices":"ABCD","extraction":"completion","expected":"A","actual":"The area is 12.25. The final answer is $\\boxed{(A)}$.","expected_decision":"equivalent"}

@@ -1,5 +1,26 @@
 [
   {
+    "expected": "(-\\infty,1/2)",
+    "actual": "Final answer: \\boxed{(-∞,0.5)}",
+    "status": "equivalent",
+    "reason": "both open endpoints agree exactly without inferring a domain",
+    "completion": true
+  },
+  {
+    "expected": "(1,+inf)",
+    "actual": "(2,∞)",
+    "status": "inconclusive",
+    "reason": "different endpoints require an explicit interval rubric",
+    "completion": false
+  },
+  {
+    "expected": "(0,inf)",
+    "actual": "Case one.\nFinal answer: \\boxed{(0,inf)}",
+    "status": "inconclusive",
+    "reason": "a conditional interval may be only one component of the solution",
+    "completion": true
+  },
+  {
     "expected": "sqrt(75)/4",
     "actual": "Therefore \\(\\boxed{\\frac{5}{4}\\sqrt{3}}\\).",
     "status": "equivalent",
