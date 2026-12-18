@@ -8,4 +8,4 @@
 | Dataset review | [Polars and Parquet](https://github.com/hsreika/VeriMath/blob/43603f8f095f6f89624083c78cb4a98267036953/benchmarks/choice-key-review.md) | Compare resolved option text before flagging inconsistent labels. |
 | Existing Math-Verify code | [Migration adapter](compat.md) | Check parser options and uncertainty handling before replacing an evaluator. |
 
-[Public interfaces](api.md) · [Reproducible evaluation results](../benchmarks/evidence/v0.2.0/README.md)
+[Public interfaces](api.md) · [Reproducible evaluation results](../benchmarks/evidence/v0.3.0/README.md)

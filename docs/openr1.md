@@ -11,7 +11,7 @@ python -m verimath explain --line 22 answers.jsonl
 
 With the pinned first shard, line 22 asks for the imaginary part of a complex number. Its key is `\text{D}`, the question declares the available letters, and the model ends its response with a boxed D. The last command prints `[equivalent] same option label`. On another shard, use an example line from your own review report. For an unrestricted import omit `--limit`. [First shard](https://huggingface.co/datasets/open-r1/OpenR1-Math-220k/resolve/e4e141ec9dea9f8326f4d347be56105859b2bd68/all/train-00000-of-00020.parquet) · [Batch output and exit codes](cli.md#review-a-batch)
 
-## Coordinate and interval requests (development)
+## Coordinate and interval requests
 
 For an experimental run, enable `infer_answer_type=True` in `records()` or pass `--infer-answer-type` when exporting a shard.
 
@@ -26,7 +26,7 @@ An unrecognized request keeps the default behavior. A passing mention of a point
 
 Prefer trusted metadata when available. The experimental option and `rubric_columns` are mutually exclusive.
 
-## Author-supplied rubrics (development)
+## Author-supplied rubrics
 
 For an enriched Parquet file, map grading settings to separate, trusted columns. For example, an author can set `shape` to `tuple` or `interval`, or set `symbols` to `x,y` for a polynomial equation. Leave unused fields null.
 

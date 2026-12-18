@@ -9,10 +9,10 @@ Choose the rule from the question before reading the submitted answer. For a bar
 | What the question provides or asks for | Python entry point | Worked example |
 | --- | --- | --- |
 | Exact value or algebraic identity | `verify(expected, actual)` | [Compare two answers](#grading-one-answer) |
-| All ordered coordinate solutions in a finite set (v0.2 development) | `Verifier(answer_type="tuple_set")` | [Compare complete solution sets](https://github.com/hsreika/VeriMath/blob/43603f8f095f6f89624083c78cb4a98267036953/benchmarks/tuple-sets.md) |
-| A periodic solution set with an integer index (v0.2 development) | `Verifier(answer_type="periodic")` | [Compare solution families](https://github.com/hsreika/VeriMath/blob/43603f8f095f6f89624083c78cb4a98267036953/benchmarks/periodic.md) |
-| A rational function whose real domain matters (v0.2 development) | `Verifier(answer_type="rational_function")` | [Grade a cancelled denominator](https://github.com/hsreika/VeriMath/blob/43603f8f095f6f89624083c78cb4a98267036953/benchmarks/rational-functions.md) |
-| A single complex number (v0.2 development) | `Verifier(answer_type="complex")` | [Check both components and select the principal root](https://github.com/hsreika/VeriMath/blob/43603f8f095f6f89624083c78cb4a98267036953/benchmarks/complex-numbers.md) |
+| All ordered coordinate solutions in a finite set | `Verifier(answer_type="tuple_set")` | [Compare complete solution sets](https://github.com/hsreika/VeriMath/blob/43603f8f095f6f89624083c78cb4a98267036953/benchmarks/tuple-sets.md) |
+| A periodic solution set with an integer index | `Verifier(answer_type="periodic")` | [Compare solution families](https://github.com/hsreika/VeriMath/blob/43603f8f095f6f89624083c78cb4a98267036953/benchmarks/periodic.md) |
+| A rational function whose real domain matters | `Verifier(answer_type="rational_function")` | [Grade a cancelled denominator](https://github.com/hsreika/VeriMath/blob/43603f8f095f6f89624083c78cb4a98267036953/benchmarks/rational-functions.md) |
+| A single complex number | `Verifier(answer_type="complex")` | [Check both components and select the principal root](https://github.com/hsreika/VeriMath/blob/43603f8f095f6f89624083c78cb4a98267036953/benchmarks/complex-numbers.md) |
 | A stated rounding allowance | `Verifier(abs_tol="0.01")` | [Set an absolute error](#grading-with-an-absolute-tolerance) |
 | A percentage or proportion | `Verifier(unit="percent")` or `Verifier(unit="ratio")` | [Interpret bare numbers](#grading-percentages-and-ratios) |
 | A physical unit such as minutes | `Verifier(unit="min", require_unit=True)` if submissions must name the unit | [Convert quantities](#grading-physical-quantities) |
@@ -330,7 +330,7 @@ True
 
 For several named scalar values in v0.2.0, use `Verifier(assignments="width,height")`. For example, `verify("width=3,height=4", "height=4,width=3")` on that verifier accepts, while an omitted width requires review. [Named assignment examples](https://github.com/hsreika/VeriMath/blob/43603f8f095f6f89624083c78cb4a98267036953/benchmarks/assignments.md)
 
-In v0.2.0, `Verifier(variable="θ").verify("2θ", r"\theta+\theta").equivalent` returns `True`. Use the Unicode letter in the configuration and either notation in the answer. [Development examples](https://github.com/hsreika/VeriMath/blob/43603f8f095f6f89624083c78cb4a98267036953/benchmarks/greek-variables.md)
+In v0.2.0, `Verifier(variable="θ").verify("2θ", r"\theta+\theta").equivalent` returns `True`. Use the Unicode letter in the configuration and either notation in the answer. [Examples](https://github.com/hsreika/VeriMath/blob/43603f8f095f6f89624083c78cb4a98267036953/benchmarks/greek-variables.md)
 
 Pass a single lowercase letter with `Verifier(variable="t")`. Both inputs and all cached references share that declaration. The command-line equivalent is `verimath --variable t "t <= 1" "t in (0,1]"`. A TRL callback for the same problem uses `make_reward(variable="t")`.
 
@@ -544,7 +544,7 @@ False
 
 Rationalized results can be reused as rational coefficients in polynomials. A square root that depends on a variable, such as `sqrt(x^2)`, requires a different domain analysis and remains ungraded. [Supported arithmetic and limits](semantics.md#exact-square-root-constants)
 
-In v0.2.0, the same verifier grades signed real cube roots and grouped fraction exponents. Check `equivalent` to distinguish a different value from a question that needs review. [Real-root rules](semantics.md#real-cube-roots-and-rational-powers-on-the-v02-development-branch)
+In v0.2.0, the same verifier grades signed real cube roots and grouped fraction exponents. Check `equivalent` to distinguish a different value from a question that needs review. [Real-root rules](semantics.md#real-cube-roots-and-rational-powers)
 
 ~~~python
 from verimath import Verifier
@@ -592,7 +592,7 @@ False
 
 The index starts at 1 and identifies the key that supplied the result. A match or operational failure stops comparison. Otherwise the first undecided comparison takes precedence over the first mismatch. A candidate parsing error points to index 1. If preparing a key raises `VerificationError`, its `reference_index` identifies the rejected key and `result` contains its diagnostic. Editing the original list leaves the prepared answers available in their original order. [Geometry question and both solutions](https://github.com/hsreika/VeriMath/blob/43603f8f095f6f89624083c78cb4a98267036953/benchmarks/metric-area.md#a-single-key-misses-a-possible-area)
 
-These examples run with the published v0.2.0 Python package. [Build and download options](../README.md#installation)
+These examples run with the published v0.3.0 Python package. [Build and download options](../README.md#installation)
 
 ### Rewarding any of several accepted answers
 
