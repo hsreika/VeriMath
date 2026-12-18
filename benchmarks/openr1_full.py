@@ -19,9 +19,18 @@ def question_id(problem):
     return hashlib.sha256(normalized.encode()).digest()
 
 
-def source(path, columns):
+def source(path, columns, *, row_ids=None):
+    """Project selected rows before converting any generations to Python."""
+    selected = None if row_ids is None else set(row_ids)
+    offset = 0
     with pq.ParquetFile(path) as table:
         for batch in table.iter_batches(columns=columns, batch_size=64):
+            if selected is not None:
+                keep = [i for i in range(batch.num_rows) if offset + i in selected]
+                offset += batch.num_rows
+                if not keep:
+                    continue
+                batch = batch.take(keep)
             yield from batch.to_pylist()
 
 

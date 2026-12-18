@@ -20,6 +20,16 @@ Install the checkout's wheel for correctness tests. The comparison suite require
 - **Dataset replay.** Verify the checksums of all 20 input shards. The evaluation partition uses normalized prompts from shard 18 that occur in no other shard. Preserve this partition during development. To compare two engines use `openr1_compare.py` with explicit baseline interpreter, report, local review path and output path. Inspect changed verdicts independently before interpreting label agreement. [Pinned input manifest](openr1-v010-shards.json)
 - **Integrations.** Adapter tests use concrete datasets, fixtures or a real training step. The TRL suite runs a CPU optimizer step and checks advantages and weight changes. Pass adapter flags after its name, for example `integration trl --box-key single`. The optional OpenR1 Datasets field study uses shared reviewed rows and original question-level labels. [Runnable workflows](../examples/README.md)
 
+## Development comparisons
+
+Use both the published wheel and a checkout build in separate environments with PyArrow installed. Run from the repository root. Both interpreters exclude held-out prompts before grading. Original shard, row and generation coordinates are preserved even when only part of a batch is selected.
+
+~~~sh
+python benchmarks/openr1_compare.py data --development-only --baseline-python PUBLIC_PYTHON --baseline-report benchmarks/evidence/v0.2.0/openr1-v020-replay.json --review .tools/review.jsonl --output .tools/dev-report.json
+~~~
+
+The review file contains source text. Keep it local. Inspect every change involving a definitive decision independently, including withdrawals. Count review-to-review changes separately. Reserve a full comparison for a pinned revision. Additional author rubrics change the evaluation protocol. Exercise those separately with the authored Parquet cases in `tests/test_openr1.py`, which cover two submissions per question, missing fields and conflicting settings.
+
 ## Results and reproduction
 
 The suite writes measurement reports into a new ignored `.tools/benchmarks/` directory for each run. Keep explorations, changed development rows and validation captures local or in CI artifacts. For a release, promote selected aggregate results, their method, dependency versions, source revisions and verification instructions into `evidence/vX.Y.Z/`. Use a new directory for new measurements.
