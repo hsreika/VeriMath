@@ -20,8 +20,10 @@ def check_markdown_downloads(request, origin):
         return fetch(urljoin(guide, target))
 
     index = {entry["url"] for entry in json.loads(fetch("search.json"))}
-    assert {"benchmarks/README.html", "benchmarks/evidence/v0.2.0/README.html", "docs/roadmap.html"} <= index
+    assert {"benchmarks/README.html", "benchmarks/evidence/v0.2.0/README.html",
+            "benchmarks/evidence/v0.3.0/README.html", "docs/roadmap.html"} <= index
     assert not {"docs/state.html", "docs/maintainers/release-engineering.html", "benchmarks/factorial-counts.html"} & index
+    assert 'href="benchmarks/evidence/v0.3.0/README.html"' in fetch("index.html")
     history = fetch("benchmarks/factorial-counts.html")
     assert "Historical research record." in history and 'name="robots" content="noindex"' in history
     assert "/benchmarks/stable.md)" in fetch("llms.txt")

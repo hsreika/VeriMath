@@ -1,6 +1,6 @@
 # Supported mathematics
 
-The table describes VeriMath v0.2.0. Use the question’s declared answer type when notation alone cannot determine its meaning. Unsupported inputs, conflicting conclusions and exhausted budgets produce structured review verdicts.
+The table describes VeriMath v0.3.0. Use the question’s declared answer type when notation alone cannot determine its meaning. Unsupported inputs, conflicting conclusions and exhausted budgets produce structured review verdicts.
 
 | Domain | Supported comparison | Boundary and evidence |
 | --- | --- | --- |
@@ -16,4 +16,4 @@ The table describes VeriMath v0.2.0. Use the question’s declared answer type w
 
 ## Limits
 
-VeriMath verifies supported representations of final answers. It does not grade arbitrary proofs, infer unstated physical units or solve general calculus problems. A stored answer can itself be incomplete or wrong. [Full grammar, extraction rules and resource controls](semantics.md) · [Release evaluation](../benchmarks/evidence/v0.2.0/README.md)
+VeriMath verifies supported representations of final answers. It does not grade arbitrary proofs, infer unstated physical units or solve general calculus problems. A stored answer can itself be incomplete or wrong. [Full grammar, extraction rules and resource controls](semantics.md) · [Release evaluation](../benchmarks/evidence/v0.3.0/README.md)
