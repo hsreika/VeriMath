@@ -56,6 +56,57 @@ def test_coordinate_review_and_label_budgets():
     assert v.verify("P(1,2)", "P(1,2)").equivalent is True
 
 
+@settings(derandomize=True, deadline=None, max_examples=40)
+@given(st.lists(st.tuples(st.integers(-20, 20), st.integers(-20, 20)),
+                min_size=2, max_size=3))
+def test_coordinate_calculation_from_two_points(pairs):
+    def coords(values):
+        return "(" + ",".join(map(str, values)) + ")"
+
+    left, right = zip(*pairs)
+    # Independent component-wise arithmetic, including nonintegral midpoints.
+    mid = [Fraction(a+b, 2) for a, b in pairs]
+    work = (rf"Given \(A{coords(left)}\) and \(B{coords(right)}\)." + "\n"
+            + rf"\[M=\frac{{1}}{{2}}A+\frac{{1}}{{2}}B={coords(mid)}\]" + "\n")
+    conclusion = r"Thus, the coordinates of point \(M\) are \(\boxed{%s}\)."
+    moved = [mid[0] + 1, *mid[1:]]
+    v = Verifier(answer_type="tuple", completion=True)
+    actual = work + conclusion % coords(mid)
+    assert v.verify("M" + coords(mid), actual).equivalent is True
+    assert v.verify("M" + coords(moved), actual).equivalent is False
+    assert v.verify("M" + coords(mid), work + conclusion % coords(moved)).equivalent is None
+
+
+def test_coordinate_calculation_must_be_complete_and_consistent():
+    end = "\n" + r"The coordinates of \(Q\) are \boxed{(3,4)}."
+    proof = r"\[Q=2(2,3)-(1,2)=(3,4)\]"
+    v = Verifier(answer_type="tuple", completion=True)
+    ref = v.prepare("Q(3,4)")
+    assert ref.verify(proof + end).equivalent is True
+    assert ref.verify(r"\[Q=2\left(\frac{1}{2}\right)(3,4)\]" + end).equivalent is True
+    assert ref.verify(r"\[Q=-(1,-4)+(4,0)\]" + end).equivalent is True
+    for work in (
+        r"\[Q=(0,0)\]", r"\[Q=(3,4)\]", r"\[Q=(0,0)+(3,4,5)\]",
+        r"\[Q=(2,3)+(1,1)=(3,5)=(3,4)\]", r"\[Q=P+(1,1)\]",
+        r"\[Q=Q+(0,0)\]", r"\[Q=2(2,3)-(1,2)+\]", r"\[Q=(3,4)+0(1,1/0)\]",
+        r"\(P(2,3)\) and \(P(4,5)\)." + "\n" + r"\[Q=P+(1,1)\]",
+        r"\[Q=P+(1,1)\]" + "\n" + r"\[P=(2,3)\]",
+        r"\[Q=(2,3)+(1,1)\]" + "\n" + r"\[Q=(0,0)\]",
+        r"\(Q\) = (1,2)." + "\n" + proof,
+        r"\(Q\ne(3,4)\)." + "\n" + proof,
+        r"If x is positive." + "\n" + proof,
+        "(i) Find the line.\n(ii) Translate.\n" + proof,
+        r"Do not submit the following." + "\n" + proof,
+        r"\[R=2(2,3)-(1,2)\]", r"\[Q=(3,4)+(0,0)\] or (2,3).",
+        r"\[Q=(3,4)+(0,0)\] + (1,1).",
+    ):
+        assert ref.verify(work + end).equivalent is None, work
+    small = Verifier(answer_type="tuple", completion=True, tokens=20)
+    result = small.verify("Q(3,4)", proof + end)
+    assert result.status == "resource_limit_exceeded" and result.side == "actual"
+    assert result.offset == proof.index("2")
+
+
 def test_collection_literal_path_keeps_exact_limits_and_expressions():
     for answer_type, left, right in (("tuple", "(", ")"), ("set", "{", "}")):
         for n in (0, 1, 10**19-1, 10**19, 2**80+3):

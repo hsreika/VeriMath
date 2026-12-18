@@ -1230,13 +1230,19 @@ impl Verifier {
         }
     }
 
-    fn parse_candidate(&self, actual: &str, budget: &mut Budget<'_>) -> Result<Value, Fault> {
-        parser::parse(
+    fn parse_candidate(
+        &self,
+        actual: &str,
+        budget: &mut Budget<'_>,
+    ) -> Result<(Value, Option<char>), Fault> {
+        let mut label = None;
+        let value = parser::parse(
             actual,
-            parser::Operand::Candidate(self.0.config.extraction),
+            parser::Operand::Candidate(self.0.config.extraction, &mut label),
             &self.0.domain,
             budget,
-        )
+        )?;
+        Ok((value, label))
     }
 
     /// Grade one submission against prepared alternatives from this verifier.
@@ -1266,7 +1272,7 @@ impl Verifier {
             return Err("all references must have been prepared by this verifier");
         }
         let mut budget = Budget::new(self.limits(), None);
-        let value = match self.parse_candidate(actual, &mut budget) {
+        let (value, label) = match self.parse_candidate(actual, &mut budget) {
             Ok(value) => value,
             Err(fault) => return Ok((0, fault.on("actual"))),
         };
@@ -1274,7 +1280,7 @@ impl Verifier {
         let mut fallback: Option<(usize, Verdict)> = None;
         for (index, reference) in references.iter().enumerate() {
             let result = reference
-                .compare_candidate(&value, &mut comparison_budget())
+                .compare_candidate(&value, label, &mut comparison_budget())
                 .unwrap_or_else(|e| e.on("actual"));
             match result.status {
                 Status::NotEquivalent => {
@@ -1411,8 +1417,8 @@ impl Prepared {
         let result = self
             .verifier
             .parse_candidate(actual, &mut b)
-            .and_then(|value| {
-                let verdict = self.compare_candidate(&value, &mut b)?;
+            .and_then(|(value, label)| {
+                let verdict = self.compare_candidate(&value, label, &mut b)?;
                 if verdict.status == Status::NotEquivalent
                     && let Some(slot) = witness
                     && let (
@@ -1430,7 +1436,34 @@ impl Prepared {
         result.unwrap_or_else(|e| e.on("actual"))
     }
 
-    fn compare_candidate(&self, value: &Value, budget: &mut Budget<'_>) -> Result<Verdict, Fault> {
+    fn compare_candidate(
+        &self,
+        value: &Value,
+        label: Option<char>,
+        budget: &mut Budget<'_>,
+    ) -> Result<Verdict, Fault> {
+        if let Some(label) = label
+            && let Value::NamedTuple(fields) = self.reference.as_ref()
+            && let [(name, expected)] = fields.as_slice()
+            && *name == label
+        {
+            budget.charge(1)?;
+            let equal = match value {
+                Value::Scalar(p) if p.0.len() <= 1 => expected
+                    .clone()
+                    .into_rational()
+                    .is_ok_and(|q| q == p.0.first().cloned().unwrap_or_default()),
+                Value::Constant(c) => c == expected,
+                _ => false,
+            };
+            if equal {
+                budget.charge(0)?;
+                return Ok(Verdict::new(
+                    Status::Equivalent,
+                    "the parameter and its exact value agree",
+                ));
+            }
+        }
         let verdict = compare(&self.reference, value, &self.verifier.0.domain, budget);
         budget.charge(0)?;
         Ok(verdict)

@@ -8,6 +8,7 @@ mod logarithm;
 pub(crate) mod matrix;
 mod named_tuple;
 pub(crate) mod periodic;
+mod point;
 pub(crate) mod power;
 
 use crate::algebra::{Poly, Q, binomial, checked, decimal, factorial};
@@ -40,6 +41,7 @@ const TEX_INFIX: &[(&str, Kind<'static>)] = &[
 enum Kind<'a> {
     Number(&'a str),
     Field(usize),
+    PointName(char),
     Boxed,
     And,
     InlineOpen,
@@ -319,6 +321,12 @@ fn lex_expression<'a>(
                             Variable(name.as_bytes()[0] as char)
                         }
                         "and" if tuple_set => And,
+                        name if answer_type == AnswerType::Tuple
+                            && name.len() == 1
+                            && bytes[0].is_ascii_uppercase() =>
+                        {
+                            PointName(bytes[0] as char)
+                        }
                         r"\text" if tuple_set => {
                             let body = s[len..].strip_prefix('{').and_then(|v| v.split_once('}'));
                             let Some((_, tail)) = body.filter(|(v, _)| v.trim() == "and") else {
@@ -1677,9 +1685,9 @@ impl<'a> Parser<'a, '_, '_> {
     }
 }
 
-pub(crate) enum Operand {
+pub(crate) enum Operand<'a> {
     Reference(Extraction),
-    Candidate(Extraction),
+    Candidate(Extraction, &'a mut Option<char>),
 }
 
 fn listed_set_text(s: &str) -> bool {
@@ -1699,7 +1707,7 @@ fn listed_set_text(s: &str) -> bool {
 
 pub(crate) fn parse(
     input: &str,
-    operand: Operand,
+    operand: Operand<'_>,
     domain: &Domain,
     budget: &mut Budget,
 ) -> Result<Value, Fault> {
@@ -1710,7 +1718,7 @@ pub(crate) fn parse(
     let mode = match operand {
         Operand::Reference(Extraction::Gsm8k) => Extraction::Gsm8k,
         Operand::Reference(_) => Extraction::Strict,
-        Operand::Candidate(mode) => mode,
+        Operand::Candidate(mode, _) => mode,
     };
     let written = if matches!(domain, Domain::Math('x', AnswerType::Auto))
         && mode != Extraction::Gsm8k
@@ -1754,21 +1762,43 @@ pub(crate) fn parse(
         Domain::Numeric { .. } => (None, AnswerType::Auto),
     };
     let offset = s.as_ptr() as usize - input.as_ptr() as usize;
+    // Single solved parameters use the same closed-value grammar as
+    // multi-field assignments. Extract first so an intermediate equation
+    // cannot set the schema of a later scalar answer.
+    let single = if matches!(domain, Domain::Math('x', AnswerType::Auto))
+        && mode != Extraction::Gsm8k
+        && suffix.found.is_none()
+        && s.starts_with(crate::assignments::parameter)
+        && let Some(rhs) = s[1..].trim_start().strip_prefix('=')
+        && !rhs.contains('=')
+    {
+        let name = s.as_bytes()[0] as char;
+        if mode != Extraction::Strict {
+            crate::extraction::check_single(input, s, name, rhs.trim(), domain)?;
+        }
+        Some(Domain::Assignments(std::sync::Arc::new(
+            crate::assignments::Fields::parse(&s[..1]).map_err(Fault::unsupported)?,
+        )))
+    } else {
+        None
+    };
+    let domain = single.as_ref().unwrap_or(domain);
     if suffix.found.is_none() {
         if answer_type == AnswerType::Tuple
-            && let Some(point) = named_tuple::point(input, s, domain, mode, budget)?
+            && let Some(point) = point::point(input, s, domain, mode, budget)?
         {
             return Ok(point);
         }
         if let Domain::Assignments(fields) = domain
             && written.is_none()
+            && single.is_none()
             && linear_system::starts(s, fields)
         {
             return linear_system::read(
                 input,
                 s,
                 fields,
-                matches!(operand, Operand::Candidate(_)),
+                matches!(operand, Operand::Candidate(..)),
                 budget,
             );
         }
@@ -2030,7 +2060,7 @@ pub(crate) fn parse(
         }
         value
     } else if let Domain::Assignments(fields) = domain {
-        parser.assignments(fields, written.is_some())?
+        parser.assignments(fields, written.is_some() || single.is_some())?
     } else if answer_type == AnswerType::MixedNumber {
         let q = if let Some(value) = parser.mixed_literal(text.trim(), None)? {
             value
@@ -2046,6 +2076,15 @@ pub(crate) fn parse(
     };
     if matches!(value, Value::OpenRange(_)) && mode != Extraction::Strict {
         crate::extraction::check_open_range(input, s, domain)?;
+    }
+    if let Operand::Candidate(Extraction::Completion, label) = operand
+        && matches!(domain, Domain::Math('x', AnswerType::Auto))
+        && matches!(value, Value::Scalar(_) | Value::Constant(_))
+        && parser.tokens.len() <= parser.budget.limits.tokens
+    {
+        // The end sentinel leaves room for one heading token. Preserve the
+        // scalar itself for unlabelled alternatives in the same comparison.
+        *label = crate::extraction::scalar_label(input, s, domain);
     }
     parser.budget.charge(0)?;
     if let Domain::Numeric { unit, .. } = domain {

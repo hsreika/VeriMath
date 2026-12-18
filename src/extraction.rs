@@ -15,9 +15,11 @@ mod operand;
 mod option_review;
 pub(crate) use listed_set::check_listed_set;
 pub(crate) use marked_quantity::{check_measurement, check_percentage};
+mod binding;
 mod named_tuple;
 mod tuple_set;
-pub(crate) use named_tuple::{check_named_tuple, point_label, tuple_heading_names};
+pub(crate) use binding::{check_single, point_claims, point_label, scalar_label};
+pub(crate) use named_tuple::{check_named_tuple, tuple_heading_names};
 
 use crate::units::Suffix;
 use crate::{AnswerType, Domain, Extraction, Fault, Status};

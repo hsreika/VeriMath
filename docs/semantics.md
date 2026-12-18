@@ -215,6 +215,22 @@ Automatic grading can confirm complete records with two to sixteen distinct, low
 
 With `answer_type="tuple"`, `P(1,2)` and `P=(1,2)` identify the same point. The two or three coordinates are ordered, so `P(2,1)` is different. The label must be a single uppercase ASCII letter. A standalone completion such as `The coordinates of point P are \boxed{(1,2)}.` supplies the label explicitly. A missing or conflicting name, a dimension change or an unsupported coordinate requires review. Automatic grading leaves a bare finite pair ambiguous between a point and an interval.
 
+In completion mode, a boxed coordinate conclusion can follow a vector calculation. For example, a reflection through the midpoint M can be written as
+
+```text
+Given \(P(1,4)\) and \(M(3,3)\).
+\[Q=2M-P=(6,6)-(1,4)=(5,2)\]
+The coordinates of point \(Q\) are \boxed{(5,2)}.
+```
+
+Each equality for Q must evaluate exactly to the boxed coordinates. The calculation supports componentwise addition and subtraction, negation and scalar multiplication. Named operands need earlier, consistent coordinate literals. Missing definitions, incompatible dimensions and contradictory steps require review. A consistent calculation that gives different coordinates from the reference for the same point is a mismatch. The verifier checks the calculation for the named point and does not prove the surrounding geometry. The calculation and its bindings share the answer's token and work limits.
+
+### Single solved parameters
+
+Automatic grading can confirm the same explicit binding on both sides, such as `a=2/3` and `a=4/6`. In completion mode, `The value of \(a\) is \boxed{4/6}.` supplies both the name and the exact value. A bare number, a different name or value, competing assignments or a numbered multipart response requires review against this key. Use an explicit assignment rubric when the task supplies a schema and a wrong value should receive a definitive rejection.
+
+This rule covers single lowercase ASCII letters except `e`, `i`, `j`, `x` and `y`. The usual expression and equation rules still apply to the default variable and the Cartesian output coordinate. The verifier never takes a missing label from the reference.
+
 ## Absolute error
 
 `Verifier(abs_tol="0.01")` selects numerical grading with an explicit error bound. The question supplies a reference $r$ and a nonnegative tolerance $t$ in the same units as the submitted value $v$. The result is `equivalent` exactly when $|v-r| \le t$. In this mode that status means the answer met the rubric. For positive tolerances the acceptance relation need not be transitive. Both endpoints count, including when the reference is negative or zero. A zero tolerance requires exact equality.

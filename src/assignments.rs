@@ -138,3 +138,8 @@ impl Fields {
         })
     }
 }
+/// Avoid taking over the default variable, the Cartesian output
+/// coordinate or symbols commonly used for mathematical constants.
+pub(crate) fn parameter(name: char) -> bool {
+    name.is_ascii_lowercase() && !matches!(name, 'e' | 'i' | 'j' | 'x' | 'y')
+}

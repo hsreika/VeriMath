@@ -7,6 +7,43 @@ from verimath import Verifier
 from verimath.trl import make_reward, make_reward_from_columns
 
 
+@settings(max_examples=35, derandomize=True, deadline=None)
+@given(st.sampled_from("abcdfghklmnopqrstuvwz"),
+       st.fractions(min_value=-20, max_value=20, max_denominator=16))
+def test_single_parameter_needs_independent_name_and_value(name, q):
+    v = Verifier(completion=True)
+    ref = v.prepare(f"{name}={q}")
+    exact = rf"\frac{{{3*q.numerator}}}{{{3*q.denominator}}}"
+    assert ref.verify(rf"Final answer: \boxed{{{name}={exact}}}").equivalent is True
+    assert ref.verify(rf"The value of \({name}\) is \boxed{{{exact}}}.").equivalent is True
+    assert ref.verify(rf"The parameter \({name}\) is \boxed{{{q+1}}}.").equivalent is None
+    assert ref.verify(rf"The value of \({name.upper()}\) is \boxed{{{exact}}}.").equivalent is None
+    assert ref.verify(str(q)).equivalent is None
+
+
+def test_parameter_conclusions_do_not_borrow_names_or_override_claims():
+    v = Verifier(completion=True)
+    ref = v.prepare("a=3")
+    end = r"Thus, the value of \(a\) is \(\boxed{3}\)."
+    assert ref.verify(r"\[2a=6 \implies a=3\]" + "\n" + end).equivalent is True
+    assert ref.verify("<think>a=4</think>\n" + end).equivalent is True
+    assert v.verify("3", end).equivalent is True
+    assert v.verify("a=sqrt(2)", r"The parameter $a$ is \boxed{\sqrt{8}/2}.").equivalent is True
+    for text in ("a=2", "b=3", "a=3,b=1", "a=3=3", "a=3 cm", r"\boxed{3}",
+                 r"The value of \(b\) is \boxed{3}.", r"The value of \(a+b\) is \boxed{3}.",
+                 r"The value of \(a\) is \boxed{3} or 4.", r"Possibly, " + end,
+                 r"\[a=4\]" + "\n" + end, r"\[a=30\]" + "\n" + end,
+                 r"\(a\) is 4." + "\n" + end, "If t is zero.\n" + end,
+                 "Do not use the following.\n" + end, "Part 1.\n" + end,
+                 "(I) Convert the equation.\n(II) Solve.\n" + end,
+                 "**(1)** Find the line.\n**(2)** Find the slope.\n" + end,
+                 "Final answer: a=4.\n" + end, r"An example is \boxed{a=3}."):
+        assert ref.verify(text).equivalent is None, text
+    assert Verifier(tokens=2).verify("a=3", "a=3").status == "resource_limit_exceeded"
+    for name in "eij":
+        assert v.verify(f"{name}=3", f"{name}=3").equivalent is None
+
+
 @settings(max_examples=20, derandomize=True, deadline=None)
 @given(st.tuples(*(st.fractions(min_value=-5, max_value=5, max_denominator=12) for _ in range(3))))
 def test_permutations_and_perturbed_values(values):

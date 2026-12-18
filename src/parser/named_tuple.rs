@@ -2,51 +2,6 @@ use super::{Parser, lex};
 use crate::{AnswerType, Budget, Domain, Extraction, Fault, Status, Value};
 use num_traits::Signed;
 
-pub(super) fn point(
-    input: &str,
-    answer: &str,
-    domain: &Domain,
-    mode: Extraction,
-    budget: &mut Budget,
-) -> Result<Option<Value>, Fault> {
-    let attached = answer.chars().next().filter(char::is_ascii_uppercase);
-    let label = if mode == Extraction::Strict {
-        attached
-    } else {
-        crate::extraction::point_label(input, answer, attached, domain)?
-    };
-    let Some(label) = label else { return Ok(None) };
-    let mut rhs = answer;
-    let mut header_tokens = 1;
-    if attached.is_some() {
-        rhs = answer[1..].trim_start();
-        if let Some(tail) = rhs.strip_prefix('=') {
-            header_tokens += 1;
-            rhs = tail.trim_start();
-        }
-    }
-    let offset = rhs.as_ptr() as usize - input.as_ptr() as usize;
-    let tokens = lex(rhs, offset, None, AnswerType::Tuple, domain, budget)?;
-    if header_tokens + tokens.len() - 1 > budget.limits.tokens {
-        return Err(Fault::limit("syntax token limit exceeded by point label").at(offset));
-    }
-    budget.charge(header_tokens as u64)?;
-    let mut parser = Parser {
-        input,
-        domain,
-        tokens,
-        cursor: 0,
-        variable_in_scope: false,
-        budget,
-    };
-    let coordinates = parser.tuple_values()?;
-    if !matches!(coordinates.len(), 2 | 3) {
-        return Err(Fault::unsupported("expected two or three point coordinates").at(offset));
-    }
-    budget.charge(0)?;
-    Ok(Some(Value::NamedPoint(label, coordinates)))
-}
-
 pub(super) struct Binding<'a> {
     names: &'a str,
     rhs: &'a str,

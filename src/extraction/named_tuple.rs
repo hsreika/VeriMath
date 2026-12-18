@@ -4,54 +4,6 @@ use super::{
 };
 use crate::{Domain, Fault};
 
-/// A point label is part of the answer. It can be attached to the tuple
-/// itself or supplied by a complete coordinate heading, never guessed.
-pub(crate) fn point_label(
-    input: &str,
-    answer: &str,
-    attached: Option<char>,
-    domain: &Domain,
-) -> Result<Option<char>, Fault> {
-    let lead = record_prefix(input, answer)?.trim();
-    let (prior, line) = lead.rsplit_once('\n').unwrap_or(("", lead));
-    let heading = without_connector(line.trim())
-        .trim_end_matches(':')
-        .trim_end();
-    let name = after_lead(heading, &["the coordinates of point", "the coordinates of"]);
-    if attached.is_none() && name.is_none() {
-        return Ok(None);
-    }
-    let at = pos(input, answer);
-    let review = || ambiguous("expected a single unqualified point label").at(at);
-    check_field_history(prior, domain, at)?;
-    if !prior.trim().is_empty() {
-        return Err(review());
-    }
-    if let Some(tail) = name {
-        let (label, verb) = tail.rsplit_once(char::is_whitespace).ok_or_else(review)?;
-        let label = label.trim();
-        let label = label
-            .strip_prefix(r"\(")
-            .and_then(|s| s.strip_suffix(r"\)"))
-            .or_else(|| label.strip_prefix('$').and_then(|s| s.strip_suffix('$')))
-            .unwrap_or(label)
-            .trim()
-            .parse::<char>()
-            .map_err(|_| review())?;
-        if !label.is_ascii_uppercase()
-            || !verb.eq_ignore_ascii_case("are")
-            || attached.is_some_and(|c| c != label)
-        {
-            return Err(review());
-        }
-        return Ok(Some(label));
-    }
-    if !heading.is_empty() && declaration(line, domain) != Some("") {
-        return Err(review());
-    }
-    Ok(attached)
-}
-
 fn tuple_names_in_heading(line: &str) -> Option<&str> {
     let heading = without_connector(line.trim())
         .trim_end_matches(':')

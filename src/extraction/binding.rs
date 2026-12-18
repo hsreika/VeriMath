@@ -1,0 +1,368 @@
+use super::{
+    after_lead, ambiguous, check_field_history, declaration, may_introduce_record, pos,
+    record_prefix, without_connector,
+};
+use crate::{Domain, Fault};
+
+/// A complete calculation may be typeset on one line or between two
+/// delimiter lines. This exception is local to checked bindings.
+fn check_binding_history(prior: &str, domain: &Domain, at: usize) -> Result<(), Fault> {
+    // A key for one parameter cannot grade a whole multipart answer.
+    // Treat parenthesized section labels as scope boundaries, even when
+    // the last section is the only one with a box.
+    if prior.lines().any(part_heading)
+        || prior.contains(['~', '\u{60}', '≈', '≠'])
+        || prior
+            .to_ascii_lowercase()
+            .split(|c: char| !c.is_alphabetic())
+            .any(|word| {
+                super::disclaims_answer(word)
+                    || matches!(
+                        word,
+                        "alternatively"
+                            | "examples"
+                            | "quote"
+                            | "quoted"
+                            | "discard"
+                            | "ignore"
+                            | "instead"
+                            | "possible"
+                            | "case"
+                            | "cases"
+                            | "part"
+                            | "parts"
+                            | "hypothetical"
+                            | "suppose"
+                            | "assume"
+                            | "approximately"
+                            | "approx"
+                            | "answer"
+                            | "answers"
+                    )
+            })
+    {
+        return Err(ambiguous("competing or qualified bindings").at(at));
+    }
+    let last = prior.trim_end().lines().next_back().unwrap_or("").trim();
+    if let Some(display) = last.strip_prefix(r"\[").and_then(|s| s.strip_suffix(r"\]"))
+        && display.contains('=')
+        && !display.contains(r"\]")
+        && !display.contains(r"\[")
+        && !display.contains(r"\text")
+        && !prior.contains(r"\boxed{")
+    {
+        return super::check_answer_history(prior, domain, at);
+    }
+    check_field_history(prior, domain, at)?;
+    if !may_introduce_record(prior, domain, true) {
+        return Err(ambiguous("expected an unconditional binding").at(at));
+    }
+    Ok(())
+}
+
+fn part_heading(line: &str) -> bool {
+    let line =
+        line.trim_start_matches(|c: char| c.is_whitespace() || matches!(c, '*' | '#' | '-' | '>'));
+    let Some((tag, _)) = line.strip_prefix('(').and_then(|s| s.split_once(')')) else {
+        return false;
+    };
+    let tag = tag.trim();
+    (1..=4).contains(&tag.len())
+        && (tag.bytes().all(|b| b.is_ascii_digit())
+            || tag
+                .bytes()
+                .all(|b| matches!(b.to_ascii_lowercase(), b'i' | b'v' | b'x'))
+            || tag.len() == 1 && tag.as_bytes()[0].is_ascii_alphabetic())
+}
+
+/// Only a complete, independently named conclusion supplies a field.
+/// Never infer the name of a boxed number from the reference answer.
+pub(crate) fn scalar_label(input: &str, answer: &str, domain: &Domain) -> Option<char> {
+    let at = pos(input, answer);
+    let prefix = input[..at].trim_end().strip_suffix(r"\boxed{")?.trim_end();
+    let head = prefix
+        .strip_suffix(r"\(")
+        .or_else(|| prefix.strip_suffix(r"\["))
+        .unwrap_or_else(|| prefix.trim_end_matches('$'))
+        .trim_end()
+        .trim_end_matches(':')
+        .trim_end();
+    if !head.ends_with(" is") {
+        return None;
+    }
+    let lead = record_prefix(input, answer).ok()?.trim();
+    let (prior, line) = lead.rsplit_once('\n').unwrap_or(("", lead));
+    let heading = without_connector(line.trim())
+        .trim_end_matches(':')
+        .trim_end();
+    let subject = after_lead(
+        heading.strip_suffix(" is")?,
+        &[
+            "the value of the real number",
+            "the value of the parameter",
+            "the value of",
+            "the real number",
+            "the parameter",
+            "the coefficient",
+        ],
+    )?
+    .trim();
+    let name = subject
+        .strip_prefix(r"\(")
+        .and_then(|s| s.strip_suffix(r"\)"))
+        .or_else(|| subject.strip_prefix('$').and_then(|s| s.strip_suffix('$')))?
+        .trim()
+        .parse::<char>()
+        .ok()?;
+    if !crate::assignments::parameter(name) {
+        return None;
+    }
+    check_scalar_history(prior, name, answer, domain, at).ok()?;
+    Some(name)
+}
+
+pub(crate) fn check_single(
+    input: &str,
+    answer: &str,
+    name: char,
+    rhs: &str,
+    domain: &Domain,
+) -> Result<(), Fault> {
+    let lead = record_prefix(input, answer)?.trim();
+    let (prior, line) = lead.rsplit_once('\n').unwrap_or(("", lead));
+    let at = pos(input, answer);
+    if !line.is_empty() && declaration(line, domain) != Some("") {
+        return Err(ambiguous("expected a single unconditional assignment").at(at));
+    }
+    check_scalar_history(prior, name, rhs, domain, at)
+}
+
+fn check_scalar_history(
+    prior: &str,
+    name: char,
+    rhs: &str,
+    domain: &Domain,
+    at: usize,
+) -> Result<(), Fault> {
+    check_binding_history(prior, domain, at)?;
+    let review = || ambiguous("competing or qualified parameter assignments").at(at);
+    if super::domain_intro::uses_conditional_language(prior, |_| false) {
+        return Err(review());
+    }
+    let mut unsolved = false;
+    for (i, _) in prior.match_indices(name) {
+        if prior[..i].ends_with(char::is_alphabetic) {
+            continue;
+        }
+        let tail = prior[i + 1..].trim_start();
+        let tail = tail
+            .strip_prefix(r"\)")
+            .or_else(|| tail.strip_prefix('$'))
+            .unwrap_or(tail)
+            .trim_start();
+        // "Solve for \(a\):" introduces the calculation, whereas
+        // "a: 4" is a separate claim about the value.
+        let solving = tail.starts_with(':') && {
+            let open = prior[..i].trim_end();
+            let prompt = open
+                .strip_suffix(r"\(")
+                .or_else(|| open.strip_suffix('$'))
+                .unwrap_or(open)
+                .trim_end();
+            ["solve for", "solving for"].iter().any(|phrase| {
+                prompt
+                    .get(prompt.len().saturating_sub(phrase.len())..)
+                    .is_some_and(|s| s.eq_ignore_ascii_case(phrase))
+            }) && tail.lines().next().is_some_and(|line| line.trim() == ":")
+        };
+        if after_lead(tail, &["is", "equals", "was", "must be", "could be"]).is_some()
+            || (tail.starts_with(':') && !solving)
+            || tail.starts_with(['≠', '≈'])
+            || tail.starts_with(r"\ne")
+            || tail.starts_with(r"\approx")
+        {
+            return Err(review());
+        }
+        // An earlier solved form must repeat the complete value. Do not
+        // match a prefix of a longer expression or a different assignment.
+        if let Some(value) = tail.strip_prefix('=') {
+            // A coefficient or a sign makes this a term on the left of
+            // an equation, not a solved binding. Require a subsequent
+            // explicit solved form before relying on the conclusion.
+            let before = &prior[..i];
+            if before.ends_with(|c: char| {
+                c.is_ascii_digit() || matches!(c, '+' | '-' | '−' | '*' | '/' | '×')
+            }) {
+                unsolved = true;
+                continue;
+            }
+            let rest = value
+                .trim_start()
+                .strip_prefix(rhs)
+                .ok_or_else(review)?
+                .trim_start();
+            let rest = rest.strip_prefix('.').unwrap_or(rest).trim_start();
+            if !rest.is_empty()
+                && !rest.starts_with(r"\)")
+                && !rest.starts_with(r"\]")
+                && !rest.starts_with('$')
+            {
+                return Err(review());
+            }
+            unsolved = false;
+        }
+    }
+    if unsolved { Err(review()) } else { Ok(()) }
+}
+
+/// A point label is part of the answer. It can be attached to the tuple
+/// itself or supplied by a complete coordinate heading, never guessed.
+pub(crate) fn point_label<'a>(
+    input: &'a str,
+    answer: &str,
+    attached: Option<char>,
+    domain: &Domain,
+) -> Result<Option<(char, &'a str)>, Fault> {
+    let lead = record_prefix(input, answer)?.trim();
+    let (prior, line) = lead.rsplit_once('\n').unwrap_or(("", lead));
+    let heading = without_connector(line.trim())
+        .trim_end_matches(':')
+        .trim_end();
+    let name = after_lead(heading, &["the coordinates of point", "the coordinates of"]);
+    if attached.is_none() && name.is_none() {
+        return Ok(None);
+    }
+    let at = pos(input, answer);
+    let review = || ambiguous("expected a single unqualified point label").at(at);
+    check_binding_history(prior, domain, at)?;
+    if let Some(tail) = name {
+        let (label, verb) = tail.rsplit_once(char::is_whitespace).ok_or_else(review)?;
+        let label = label.trim();
+        let label = label
+            .strip_prefix(r"\(")
+            .and_then(|s| s.strip_suffix(r"\)"))
+            .or_else(|| label.strip_prefix('$').and_then(|s| s.strip_suffix('$')))
+            .unwrap_or(label)
+            .trim()
+            .parse::<char>()
+            .map_err(|_| review())?;
+        if !label.is_ascii_uppercase()
+            || !verb.eq_ignore_ascii_case("are")
+            || attached.is_some_and(|c| c != label)
+        {
+            return Err(review());
+        }
+        if !prior.is_empty()
+            && (!input[..at].trim_end().ends_with(r"\boxed{")
+                || prior.lines().any(qualified_point_line)
+                || super::domain_intro::has_domain_relation(prior))
+        {
+            return Err(review());
+        }
+        return Ok(Some((label, prior)));
+    }
+    if !prior.is_empty() || (!heading.is_empty() && declaration(line, domain) != Some("")) {
+        return Err(review());
+    }
+    Ok(attached.map(|label| (label, "")))
+}
+
+/// Collect every explicit occurrence of the requested point as a definition.
+/// A name in a vector such as PQ is not a definition of Q. Never choose
+/// between multiple definitions, even if one of them is in the final display.
+pub(crate) fn point_claims<'a>(
+    text: &'a str,
+    name: char,
+    calculations: &[&str],
+) -> Result<Vec<&'a str>, Fault> {
+    let target = calculations.is_empty();
+    let mut claims = Vec::new();
+    let review = || ambiguous("expected complete, consistent point calculations");
+    for (i, _) in text.match_indices(name) {
+        // The B in Q=A+B=(...) is an operand, not a new definition.
+        // Only skip spans that the vector parser consumes in full.
+        if calculations.iter().any(|claim| {
+            let start = pos(text, claim);
+            (start..start + claim.len()).contains(&i)
+        }) {
+            continue;
+        }
+        let before = &text[..i];
+        let after = &text[i + name.len_utf8()..];
+        if before.ends_with(char::is_alphabetic) || after.starts_with(char::is_alphabetic) {
+            continue;
+        }
+        let tail = after.trim_start();
+        let intro = tail
+            .strip_prefix(r"\)")
+            .or_else(|| tail.strip_prefix('$'))
+            .unwrap_or(tail)
+            .trim_start();
+        if intro.starts_with(['≠', '≈'])
+            || intro.starts_with(r"\ne")
+            || intro.starts_with(r"\approx")
+            || (intro.starts_with('=') && !tail.starts_with('='))
+            || (target
+                || !(intro.starts_with("is the midpoint of ")
+                    || intro.starts_with("are found by ")))
+                && ["is", "are", "has coordinates", "equals", "was", "or"]
+                    .iter()
+                    .any(|s| after_lead(intro, &[*s]).is_some())
+        {
+            return Err(review());
+        }
+        if !tail.starts_with(['=', '(']) && !tail.starts_with(r"\left(") {
+            continue;
+        }
+        let before = before.trim_end();
+        let close = if before.ends_with(r"\[") {
+            r"\]"
+        } else if before.ends_with(r"\(") {
+            r"\)"
+        } else if before.ends_with("$$") {
+            "$$"
+        } else if before.ends_with('$') {
+            "$"
+        } else {
+            return Err(review());
+        };
+        let (claim, rest) = tail.split_once(close).ok_or_else(review)?;
+        if rest
+            .trim_start()
+            .starts_with(['=', '+', '-', '*', '/', '≠', '≈'])
+            || (target && !claim.starts_with('='))
+        {
+            return Err(review());
+        }
+        if claims.len() >= 4 || claim.trim().contains(['\r', '\n']) {
+            return Err(review());
+        }
+        claims.push(claim.strip_prefix('=').unwrap_or(claim).trim());
+    }
+    Ok(claims)
+}
+
+// "where A(...) and B(...)" can introduce the two given endpoints
+// of a line. Keep all other restrictions, including a trailing condition.
+fn qualified_point_line(line: &str) -> bool {
+    fn given(text: &str) -> Option<char> {
+        let body = text.trim().strip_prefix(r"\(")?.strip_suffix(r"\)")?.trim();
+        let (name, entries) = body.strip_suffix(')')?.split_once('(')?;
+        let name = name.trim().parse::<char>().ok()?;
+        let count = entries.split(',').count();
+        (name.is_ascii_uppercase()
+            && matches!(count, 2 | 3)
+            && entries.split(',').all(|s| s.trim().parse::<i64>().is_ok()))
+        .then_some(name)
+    }
+    let line = if let Some((lead, rest)) = line.split_once(" where ")
+        && let Some((a, b)) = rest.trim_end_matches([':', '.']).split_once(" and ")
+        && let (Some(p), Some(q)) = (given(a), given(b))
+        && p != q
+    {
+        lead
+    } else {
+        line
+    };
+    super::domain_intro::uses_conditional_language(line, |_| false)
+}

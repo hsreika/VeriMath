@@ -10,6 +10,36 @@ struct Case {
 }
 
 #[test]
+fn named_parameter_and_scalar_alternatives_share_one_submission() {
+    let v = Verifier::new(Config {
+        extraction: Extraction::Completion,
+        ..Config::default()
+    })
+    .unwrap();
+    let keys = ["b=3", "a=3", "3"].map(|s| v.prepare(s).unwrap());
+    let answer = r"The value of \(a\) is \boxed{3}.";
+    let (index, result) = v.verify_prepared_any(&keys, answer).unwrap();
+    assert_eq!((index, result.equivalent()), (1, Some(true)));
+    let (index, result) = v.verify_prepared_any(&keys, r"\boxed{3}").unwrap();
+    assert_eq!((index, result.equivalent()), (2, Some(true)));
+    assert_eq!(
+        keys[1].compare(&v.prepare("a=6/2").unwrap()).equivalent(),
+        Some(true)
+    );
+    assert_eq!(keys[1].compare(&keys[0]).equivalent(), None);
+    assert_eq!(
+        keys[1]
+            .verify(&format!("Solving for \\(a\\):\n\\[a=3\\]\n{answer}"))
+            .equivalent(),
+        Some(true)
+    );
+    assert_eq!(
+        keys[1].verify(&format!("a: 4.\n{answer}")).equivalent(),
+        None
+    );
+}
+
+#[test]
 fn tuple_set_prepared_and_diagnostics() {
     let grade = Verifier::with_rubric(
         Config::default(),

@@ -131,7 +131,11 @@ impl Parser<'_, '_, '_> {
         Ok(tuple)
     }
 
-    fn tuple(&mut self, depth: usize, remaining: &mut usize) -> Result<Vec<Constant>, Fault> {
+    pub(super) fn tuple(
+        &mut self,
+        depth: usize,
+        remaining: &mut usize,
+    ) -> Result<Vec<Constant>, Fault> {
         let mut tuple = Vec::new();
         self.collection_entries(AnswerType::Tuple, depth, remaining, |entry, _| {
             tuple.push(entry);
