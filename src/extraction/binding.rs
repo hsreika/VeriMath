@@ -138,7 +138,27 @@ pub(super) fn disowns_calculation(lower: &str, word: &str) -> bool {
         "unconvinced" | "unreliable" | "incomplete" | "revoke" | "revoked" | "misleading"
         | "mistaken" | "mistake" | "forget" | "unverified" | "untrusted" | "disavow"
         | "retracted" | "invalid" | "ignore" | "untrue" | "correction" | "error"
-        | "speculative" | "unconfirmed" => true,
+        | "speculative" | "unconfirmed" | "skip" | "skipped" | "withdrawn" | "abandon"
+        | "abandoned" | "draft" | "disown" | "disowned" | "superseded" | "unrelated"
+        | "estimate" | "estimated" => true,
+        "comparison" => lower[pos(lower, word)..].starts_with("comparison only"),
+        // Discarding an extraneous root can be part of a valid calculation.
+        "discarded" => {
+            let lead = &lower[..pos(lower, word)];
+            [
+                "this was ",
+                "i ",
+                "calculation was ",
+                "work was ",
+                "solution was ",
+            ]
+            .iter()
+            .any(|phrase| lead.ends_with(phrase))
+        }
+        "mind" => {
+            let lead = &lower[..pos(lower, word)];
+            lead.ends_with("change of ") || lead.ends_with("changed my ")
+        }
         "question" | "problem" | "subproblem" => {
             let tail = &lower[pos(lower, word) + word.len()..];
             let next = tail.trim_start_matches([' ', '\t', '#', '(']);

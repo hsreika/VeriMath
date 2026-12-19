@@ -27,6 +27,10 @@ def test_boxed_choice_after_an_independently_named_numeric_result(subject, calcu
                    "Under this assumption.", "Here is an example.", "Do not submit.",
                    "Possibly.", "If we suppose:", "Part II.", "This is invalid.",
                    "Answer: A.", "(ii) First step.", "I retract the calculation.",
+                   "Skip this calculation.", "My work was withdrawn.", "A draft.",
+                   "For comparison only.", "I changed my mind.", "Estimated result.",
+                   "This calculation was discarded.",
+                   rf"\({subject}\) has value 87.", rf"\({subject}\) has the value 81.",
                    "Consider the following.", "My guess:", rf"\[{subject}=7\]"]:
         assert v.verify("C", prefix + "\n" + text).equivalent is None, prefix
     for replacement in ["Z", "c", "C or D", "C,D", "3", "2C"]:

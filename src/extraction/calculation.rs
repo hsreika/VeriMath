@@ -137,11 +137,19 @@ pub(super) fn numeric_predicate(rest: &str, delimited: bool) -> bool {
     } else if rest.len() != verb.len()
         && matches!(
             verb.as_bytes().first(),
-            Some(b'i' | b'e' | b'w' | b'm' | b't')
+            Some(b'i' | b'e' | b'w' | b'm' | b't' | b'h')
         )
-        && let Some(value) = ["is", "equals", "was", "must be", "takes the value"]
-            .iter()
-            .find_map(|s| verb.strip_prefix(s))
+        && let Some(value) = [
+            "is",
+            "equals",
+            "was",
+            "must be",
+            "takes the value",
+            "has value",
+            "has the value",
+        ]
+        .iter()
+        .find_map(|s| verb.strip_prefix(s))
         && value.starts_with(char::is_whitespace)
     {
         value

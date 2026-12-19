@@ -54,6 +54,10 @@ fn competing_line(line: &str) -> bool {
         || binding::part_heading(s)
         || [
             "solution is ",
+            "solution was ",
+            "solution equals ",
+            "selection is ",
+            "choice was ",
             "result is ",
             "value is ",
             "i got ",

@@ -75,6 +75,8 @@ def test_empty_box_instruction_never_consumes_an_answer():
                   "Problem 2.", "Question 3.", "This is incomplete.", "This attempt is mistaken.",
                   "Revoke this solution.", "I am unconvinced.", "This is misleading.",
                   "I got 17.", "I withdraw this.",
+                  "My selection is 7.", "The solution equals 17.", "I abandon this.",
+                  "My choice was 7.", "Below is a draft.", "Skip this solution.",
                   r"The value of \(x\) is \(3\).", "The angle in degrees.", "1. First.",
                   "Do not submit this.", "Assume it holds.", "If x is positive.",
                   "I am unsure.", "The result is 7.", "An example.", r"\boxed{12}"]:
