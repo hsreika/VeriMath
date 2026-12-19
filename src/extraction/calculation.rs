@@ -171,6 +171,15 @@ pub(super) fn possible_binding(left: &str, right: &str) -> bool {
     {
         return false;
     }
+    fn significant(c: &char) -> bool {
+        !c.is_whitespace() && !matches!(c, '(' | ')' | '{' | '}' | '[' | ']')
+    }
+    if !left.contains('\\') && !right.contains('\\') {
+        return left
+            .chars()
+            .filter(significant)
+            .eq(right.chars().filter(significant));
+    }
     fn symbols(text: &str) -> impl Iterator<Item = char> {
         text.split('\\')
             .enumerate()
@@ -185,7 +194,7 @@ pub(super) fn possible_binding(left: &str, right: &str) -> bool {
                 }
                 .chars()
             })
-            .filter(|c| !c.is_whitespace() && !matches!(c, '(' | ')' | '{' | '}' | '[' | ']'))
+            .filter(significant)
     }
     symbols(left).eq(symbols(right))
 }
@@ -296,16 +305,26 @@ pub(super) fn numeric_predicate(rest: &str, delimited: bool) -> bool {
 
 fn left_field(lhs: &str) -> &str {
     let lhs = &lhs[lhs.ceil_char_boundary(lhs.len().saturating_sub(512))..];
-    let left = lhs.rsplit(['\n', '$', '=', '⇒']).next().unwrap_or("");
-    let left = left.rsplit(r"\[").next().unwrap_or(left);
-    left.rsplit(r"\(").next().unwrap_or(left).trim()
+    // Stop at the nearest boundary in one pass. There can be many
+    // short equations inside the same window.
+    for (i, c) in lhs.char_indices().rev() {
+        if matches!(c, '\n' | '$' | '=' | '⇒')
+            || (matches!(c, '[' | '(') && lhs[..i].ends_with('\\'))
+        {
+            return lhs[i + c.len_utf8()..].trim();
+        }
+    }
+    lhs.trim()
 }
 
 fn right_field(rhs: &str) -> &str {
     let rhs = &rhs[..rhs.floor_char_boundary(rhs.len().min(512))];
-    let right = rhs.split(['\n', '$', '⇒']).next().unwrap_or("");
-    let right = right.split(r"\]").next().unwrap_or(right);
-    let right = right.split(r"\)").next().unwrap_or(right).trim();
+    let end = rhs.char_indices().find_map(|(i, c)| match c {
+        '\n' | '$' | '⇒' => Some(i),
+        '\\' if rhs[i + 1..].starts_with([']', ')']) => Some(i),
+        _ => None,
+    });
+    let right = rhs[..end.unwrap_or(rhs.len())].trim();
     right.strip_suffix('.').unwrap_or(right)
 }
 

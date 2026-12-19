@@ -297,8 +297,8 @@ fn choice_declaration_history(text: &str) -> Option<&str> {
         (b"pick", 2),
         (b"choice", 2),
         (b"option", 1),
-        (b"false", 0),
-        (b"true", 1),
+        (b"the false ", 4),
+        (b"the true ", 5),
         (b" is given by ", 10),
     ];
     // ASCII upper and lower case have the same low five bits. Other
@@ -333,7 +333,14 @@ fn choice_declaration_history(text: &str) -> Option<&str> {
             // Only a claimed selection ("my choice was A") needs a
             // standalone noun cue. "Option A" in an enumeration need
             // not start a full scan. Other forms have their own cues.
-            if matches!(cue, b"choice" | b"option") {
+            if cue == b"correct" {
+                // Both a labelled record and an assertion about the
+                // correct/incorrect statement require a following noun.
+                let rest = &text[i - at + cue.len()..];
+                if !rest.starts_with(char::is_whitespace) {
+                    continue;
+                }
+            } else if matches!(cue, b"choice" | b"option") {
                 let rest = text[i - at + cue.len()..].trim_start();
                 let verb = rest.strip_prefix(':').unwrap_or(rest).trim_start();
                 if choices::selection_verb(verb).is_none() {
