@@ -53,7 +53,7 @@ fn check_history(prior: &str, domain: &Domain, at: usize, kind: History) -> Resu
     if prior.lines().any(part_heading)
         || super::has_code_mark(prior)
         || (!prior.is_ascii() && prior.contains(['≈', '≠']))
-        || lower.split(|c: char| !c.is_alphabetic()).any(|word| {
+        || super::any_word(&lower, false, |word| {
             if kind == History::ClosedValue {
                 if mathematical_part(&lower, word) {
                     return false;

@@ -124,41 +124,34 @@ pub(super) fn uses_conditional_language(
     sentence: &str,
     is_variable: impl Fn(&str) -> bool,
 ) -> bool {
-    let mut words = sentence
-        .split(|c: char| !c.is_alphabetic())
-        .filter(|s| !s.is_empty())
-        .peekable();
-    while let Some(word) = words.next() {
-        if word.eq_ignore_ascii_case("for")
-            && words.peek().is_some_and(|next| {
-                is_variable(next)
-                    || [
-                        "positive",
-                        "negative",
-                        "all",
-                        "any",
-                        "every",
-                        "real",
-                        "nonnegative",
-                        "nonpositive",
-                    ]
-                    .iter()
-                    .any(|marker| next.eq_ignore_ascii_case(marker))
-            })
+    // "For" qualifies the following word, even across punctuation.
+    let mut after_for = false;
+    super::any_word(sentence, false, |word| {
+        if after_for
+            && (is_variable(word)
+                || [
+                    "positive",
+                    "negative",
+                    "all",
+                    "any",
+                    "every",
+                    "real",
+                    "nonnegative",
+                    "nonpositive",
+                ]
+                .iter()
+                .any(|marker| word.eq_ignore_ascii_case(marker)))
         {
             return true;
         }
         // Most words are already lowercase. Avoid comparing each word
         // against the entire list of conditional markers.
-        if conditional_marker(word)
+        after_for = word.eq_ignore_ascii_case("for");
+        conditional_marker(word)
             || (word.len() <= 10
                 && word.bytes().any(|c| c.is_ascii_uppercase())
                 && conditional_marker(&word.to_ascii_lowercase()))
-        {
-            return true;
-        }
-    }
-    false
+    })
 }
 
 pub(super) fn conditional_marker(word: &str) -> bool {
