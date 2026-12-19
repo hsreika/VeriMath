@@ -129,6 +129,8 @@ A description can also refer back to an explicitly named symbol. For example, �
 
 Some words have a specific role in a calculation. For example, “The imaginary part must be zero” can introduce a numerical result. A complete statement like “Two vectors are perpendicular if their dot product is zero.” ends its own condition. An open condition like “If two vectors are perpendicular,” or a subproblem heading like “Part II” still requires review.
 
+“Add the next coefficient” can introduce a calculation in synthetic division. A transition such as “leading to” can connect a closed math span to the final equation. Both forms still need a complete calculation of the quantity named in the choice sentence.
+
 The calculation can repeat the same literal value while reducing a fraction. For example, `x = \frac{12}{-18} = -\frac{2}{3}` gives one value. A sign mismatch, a literal zero denominator or a rounded equality such as `x = \frac{1}{3} = 0.333` requires review. The check uses exact cross multiplication with up to 18 digits per integer or decimal, or per numerator and denominator.
 
 The result can also be a rational multiple of π or a single square root, such as `\frac{\pi}{2}` or `-2\sqrt{3}`. These forms use positive integers of at most nine digits for the radicand, coefficient magnitude and denominator. The signs must agree before the verifier compares squared magnitudes. A sign change, an ambiguous ± or a comparison that exceeds the arithmetic bound requires review.

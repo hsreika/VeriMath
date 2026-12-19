@@ -62,6 +62,16 @@ pub(super) fn confirms(prior: &str, line: &str, answer: &str, domain: &Domain) -
 // directives about the next line, answer or example out of this grammar.
 fn calculation_step(lower: &str, next: &str) -> bool {
     let (before, rest) = lower.split_at(super::pos(lower, next));
+    // In synthetic division "next" can refer to a coefficient. Require
+    // the operation, the object, and the start of a calculation.
+    if before
+        .strip_suffix("add the ")
+        .is_some_and(|s| !s.ends_with(char::is_alphabetic))
+        && let Some(after) = rest.strip_prefix("next coefficient:")
+    {
+        let math = after.trim_start();
+        return math.is_empty() || math.starts_with(r"\(") || math.starts_with(r"\[");
+    }
     let before = before.trim_end_matches([' ', '\t']);
     if !before.is_empty() && !before.ends_with('\n') {
         return false;
@@ -96,6 +106,9 @@ fn calculation_step(lower: &str, next: &str) -> bool {
         && [
             "calculate",
             "compute",
+            "compare",
+            "distribute",
+            "cross-multiply",
             "find",
             "solve",
             "evaluate",
@@ -201,10 +214,12 @@ fn calculation_phrase(lower: &str, word: &str) -> bool {
             .is_some_and(|tail| vector_rule(before, tail)),
         "part" | "parts" => {
             binding::mathematical_part(lower, word)
-                && (after.starts_with(['.', ','])
+                && (after.starts_with(['.', ',', ':'])
+                    || after.starts_with("**:")
                     || [
                         " of ",
                         " and ",
+                        " equal to ",
                         " is ",
                         " are ",
                         " equation:",
@@ -244,7 +259,11 @@ fn calculation_phrase(lower: &str, word: &str) -> bool {
                 .any(|s| after.starts_with(s))
         }
         "result" => {
-            (before.ends_with("substituting this ") && after.starts_with(" into "))
+            ((before.ends_with("substituting this ") || before.ends_with("substitute this "))
+                && after.starts_with(" into "))
+                || (before.ends_with("the ") && after.starts_with(" of the scalar multiplication"))
+                || (before.ends_with("for the ")
+                    && after.starts_with(" to be a real number, the imaginary part must be zero:"))
                 || (matches!(before.strip_suffix("as a "),Some(s) if s.is_empty() || s.ends_with(['\n',' ']))
                     && after.starts_with(", "))
         }
@@ -278,6 +297,12 @@ fn clear_work(work: &str, labels: u32, subject: &str, result: &str) -> bool {
     if (!intro.is_empty()
         && !end.ends_with([':', ',', '.', ']'])
         && !end.ends_with(":**")
+        && ![", leading to", " leading to", ", so", ", and thus"]
+            .iter()
+            .any(|lead| {
+                end.strip_suffix(lead)
+                    .is_some_and(|s| s.ends_with(r"\)") || s.ends_with(r"\]") || s.ends_with('$'))
+            })
         && intro != "-"
         && ![
             " find",
