@@ -1,3 +1,6 @@
+{"id":"named-coordinate-option","choices":"ABCD","extraction":"completion","expected":"C","actual":"We start at \\(A(1,3)\\).\nThe distance is 5. The correct answer is \\(\\boxed{C}\\).","expected_decision":"equivalent"}
+{"id":"named-discriminant-option","choices":"ABCD","extraction":"completion","expected":"A","actual":"The discriminant \\(D\\) is positive.\nThe equation has two roots. The answer is \\boxed{C}.","expected_decision":"not_equivalent"}
+{"id":"competing-point-selection","choices":"ABCD","extraction":"completion","expected":"C","actual":"Point A is correct.\nWe start at \\(A(1,3)\\).\nThe distance is 5. The answer is \\boxed{C}.","expected_decision":"review"}
 {"id":"expression-option","choices":"ABCD","extraction":"completion","expected":"B","actual":"The simplified expression is \\(x+2\\), which corresponds to option \\(\\boxed{B}\\).","expected_decision":"equivalent"}
 {"id":"range-option","choices":"ABCD","extraction":"completion","expected":"C","actual":"The range of the function is \\([1,2)\\). Therefore, the correct answer is \\(\\boxed{A}\\).","expected_decision":"not_equivalent"}
 {"id":"unfinished-result","choices":"ABCD","extraction":"completion","expected":"B","actual":"The sum is \\(3+\\). The answer is \\boxed{B}.","expected_decision":"review"}

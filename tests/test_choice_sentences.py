@@ -131,6 +131,28 @@ def test_prior_option_cannot_enable_a_different_extraction_path():
     assert v.verify("C", "When \\(x=2\\).\n" + line).equivalent is None
 
 
+def test_explicit_selection_can_follow_named_mathematical_letters():
+    v = Verifier(choices="ABCD", completion=True)
+    end = r"The perimeter is 16. The correct answer is \(\boxed{C}\)."
+    for work in [r"Start at point \(A\).", r"The discriminant \(D\) is positive.",
+                 r"Draw \(A(2,3)\) and \(B(6,3)\).", "A triangle has three sides.",
+                 r"The angle is \(\angle A\)."]:
+        x = work + "\n" + end
+        assert [v.verify(key, x).equivalent for key in "ABCD"] == [False, False, True, False]
+        assert v.verify("C", x.replace("{C}", "{D}")).equivalent is False
+        for conflict in [r"Use \(B\).", "Point A is correct.", "A.", "Set B.",
+                         r"\(A\) and \(B\)", "A or C.", "My preference is point B.",
+                         "Actually, the answer is D.", "Option B is correct.", "Only if it holds.",
+                         "If true:", "Do not select this.", "Part II.", "I withdraw this.",
+                         "Example:", r"\[2A=4\]", r"\[C=2\]", "Assume this is right."]:
+            assert v.verify("C", conflict + "\n" + x).equivalent is None, conflict
+        assert v.verify("C", x + " unless x=0.").equivalent is None
+        assert v.verify("C", x + r" or \boxed{B}").equivalent is None
+    for lead in [r"\(B\)", r"Point \(B", r"\(A(1,)\)", r"Point \(B+\)", "B(2, 3)"]:
+        assert v.verify("C", lead + "\n" + end).equivalent is None
+    assert v.verify("C", r"The location of point \(B\) is \(\boxed{C}\).").equivalent is None
+
+
 @pytest.mark.parametrize("options,key,wrong", [({}, "12", "13"), ({"choices": "ABC"}, "B", "C")])
 def test_restatement_requires_one_complete_declaration_and_one_exact_copy(options, key, wrong):
     grade = Verifier(completion=True, **options)

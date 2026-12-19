@@ -310,10 +310,165 @@ pub(super) fn conclusion(prior: &str, line: &str, answer: &str, domain: &crate::
         rest = tail;
     }
     !rest.contains('\\')
-        && unambiguous_history(prior, *labels)
-        && unambiguous_history(&line.trim()[..claim.len()], *labels)
+        && explicit_history(prior, &line.trim()[..claim.len()], *labels)
         && !qualified_history(prior, domain)
-        && clear_introduction(prior, *labels)
+        && unqualified_intro(prior)
+}
+
+// For an explicit selection, a letter with a mathematical role may occur in
+// the preceding calculation. Do not apply this exception to a bare box.
+fn explicit_history(prior: &str, claim: &str, labels: u32) -> bool {
+    if mentions_label(prior, labels) || mentions_label(claim, labels) {
+        for text in [prior, claim] {
+            if text.len() > 16_384 || !mathematical_letters(text, labels) {
+                return false;
+            }
+            let lower = text.to_ascii_lowercase();
+            if lower.contains("only if")
+                || lower.contains("do not")
+                || lower.contains("is right")
+                || lower.lines().any(|s| {
+                    s.trim_end().ends_with(':')
+                        && s.split_whitespace()
+                            .any(|w| matches!(w, "if" | "when" | "unless"))
+                })
+                || lower.contains("not my")
+                || lower.contains("is correct")
+                || lower
+                    .split(|c: char| !(c.is_alphabetic() || matches!(c, '\'' | '’')))
+                    .any(|w| {
+                        [
+                            "wrong",
+                            "incorrect",
+                            "invalid",
+                            "options",
+                            "choices",
+                            "pick",
+                            "letter",
+                            "chosen",
+                            "proposed",
+                            "reject",
+                            "withhold",
+                            "prefer",
+                            "preference",
+                            "assume",
+                            "might",
+                            "probably",
+                            "likely",
+                            "don't",
+                            "don’t",
+                            "guess",
+                            "rejected",
+                        ]
+                        .contains(&w)
+                    })
+            {
+                return false;
+            }
+        }
+    }
+    unambiguous_prose(prior) && unambiguous_prose(claim)
+}
+
+fn mathematical_letters(text: &str, labels: u32) -> bool {
+    for word in text.split(|c: char| !c.is_alphabetic()) {
+        let [letter @ b'A'..=b'Z'] = *word.as_bytes() else {
+            continue;
+        };
+        if labels & (1 << (letter - b'A')) == 0 {
+            continue;
+        }
+        let (left, right) = text.split_at(super::pos(text, word));
+        let before = left.trim_end();
+        let after = &right[1..];
+        if letter == b'A'
+            && (before.is_empty() || before.ends_with(['.', ':']))
+            && after
+                .strip_prefix(' ')
+                .and_then(|r| r.split_ascii_whitespace().next())
+                .is_some_and(|noun| {
+                    [
+                        "line",
+                        "point",
+                        "triangle",
+                        "function",
+                        "number",
+                        "circle",
+                        "quadrilateral",
+                        "plane",
+                        "parallelogram",
+                        "polygon",
+                        "sequence",
+                        "square",
+                        "subset",
+                    ]
+                    .contains(&noun)
+                })
+        {
+            continue;
+        }
+        if [r"\sin", r"\cos", r"\tan", r"\angle", r"\vec{", r"\widehat{"]
+            .iter()
+            .any(|tag| before.ends_with(tag))
+        {
+            continue;
+        }
+        // A single inline symbol must be introduced by its role, e.g.
+        // "point \(A\)" or "discriminant \(D\)". A labelled coordinate
+        // already supplies that role. Never treat just "\(A\)" as a point.
+        let (intro, close) = if let Some(prefix) = before.strip_suffix(r"\(") {
+            (prefix, r"\)")
+        } else if let Some(prefix) = before.strip_suffix('$') {
+            (prefix, "$")
+        } else {
+            return false;
+        };
+        let field = &right[..right.floor_char_boundary(right.len().min(512))];
+        let Some((math, _)) = field.split_once(close) else {
+            return false;
+        };
+        if math.contains(r"\(") || !complete_boundaries(math) {
+            return false;
+        }
+        let noun = intro
+            .trim_end()
+            .rsplit(|c: char| !c.is_alphabetic())
+            .next()
+            .unwrap_or("");
+        if [
+            "point",
+            "circle",
+            "ellipse",
+            "center",
+            "angle",
+            "line",
+            "vertex",
+            "plane",
+            "parabola",
+            "discriminant",
+            "matrix",
+            "vector",
+            "coefficient",
+            "set",
+        ]
+        .iter()
+        .any(|name| noun.eq_ignore_ascii_case(name))
+        {
+            continue;
+        }
+        if let Some(pair) = math[1..]
+            .trim()
+            .strip_prefix('(')
+            .and_then(|s| s.strip_suffix(')'))
+            && let Some((a, b)) = pair.split_once(',')
+            && super::computed_choice::literal(a.trim())
+            && super::computed_choice::literal(b.trim())
+        {
+            continue;
+        }
+        return false;
+    }
+    true
 }
 
 // These modifiers belong to the mathematical subject, never to the
@@ -411,6 +566,15 @@ fn conclusion_claim(lower: &str) -> Option<&str> {
 // Adding a sentence stop to a competing selection must not turn it into
 // a calculation that can introduce another answer.
 pub(super) fn clear_introduction(prior: &str, labels: u32) -> bool {
+    !prior
+        .trim_end()
+        .lines()
+        .next_back()
+        .is_some_and(|s| mentions_label(s, labels))
+        && unqualified_intro(prior)
+}
+
+fn unqualified_intro(prior: &str) -> bool {
     !prior.trim_end().lines().next_back().is_some_and(|last| {
         let lower = last.to_ascii_lowercase();
         // "Equality holds when \(x=2\)." is completed mathematical work,
@@ -422,7 +586,6 @@ pub(super) fn clear_introduction(prior: &str, labels: u32) -> bool {
                 before.contains(char::is_alphabetic) || after.contains(", ")
             });
         super::binding::part_heading(last)
-            || mentions_label(last, labels)
             || lower.contains("do not")
             || lower.contains("don't")
             || lower.contains("don’t")
@@ -450,10 +613,11 @@ fn mentions_label(text: &str, labels: u32) -> bool {
 // The visible reasoning may discuss cases, but it must not already
 // specify an option, introduce an illustration, or declare another part.
 pub(super) fn unambiguous_history(text: &str, labels: u32) -> bool {
+    !mentions_label(text, labels) && unambiguous_prose(text)
+}
+
+fn unambiguous_prose(text: &str) -> bool {
     if text.lines().any(super::binding::part_heading) || text.contains(['\x60', '~']) {
-        return false;
-    }
-    if mentions_label(text, labels) {
         return false;
     }
     let lower = text.to_ascii_lowercase();
