@@ -119,6 +119,8 @@ An earlier equation such as `\(3 + x = 9\)` assigns 9 to the entire expression. 
 
 The calculation and conclusion may repeat a product like `xy`, a derivative value like `f'(2)`, or a logarithm like `\lg 100`. The two names must match. The verifier can read a choice after `f'(2)=4` without differentiating the function or treating `f(2)` as the same quantity. A tangent calculation can start with the quotient of sine and cosine of the same angle, provided the calculation ends with a numerical result.
 
+A modulus, magnitude or absolute value needs a calculation with matching bars. For example, `\[|z|=5\]` can support “The modulus of `\(z\)` is `\(\boxed{A}\)`.” A calculation of `z` alone or a negative magnitude leaves the comparison in review.
+
 Sequence conclusions can identify the calculated quantity by its index. For example, `\[a_3=7\]` followed by “Thus, the third term is `\(\boxed{B}\)`.” selects B. “The sum of the first three terms” needs a partial sum such as `S_3`. A different index, a conflicting earlier value or a mismatch between a term and a sum requires review.
 
 A description can also refer back to an explicitly named symbol. For example, “Find the volume `\(V\)` of the cone.” and `\[V=4\pi\]` establish what “the volume of the cone” refers to. Switching the conclusion to the volume of a cylinder requires review. The symbol alone cannot tell the verifier which object the author meant.

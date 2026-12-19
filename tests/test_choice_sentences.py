@@ -342,6 +342,26 @@ def test_unendorsed_work_cannot_confirm_a_selection(intro):
         assert grader.verify("C", intro + "\n" + text).equivalent is None
 
 
+@pytest.mark.parametrize("phrase,variable", [
+    ("modulus of", "z"), ("magnitude of", r"\overrightarrow{a}+\overrightarrow{b}"),
+    ("absolute value of", "t"), ("magnitude of the vector", r"\vec{u}"),
+])
+def test_the_bars_belong_to_the_calculated_magnitude(phrase, variable):
+    v = Verifier(choices="ABCD", completion=True)
+    end = "\n" + rf"The {phrase} \({variable}\) is \(\boxed{{D}}\)."
+    plain = rf"\[|{variable}|=5\]"
+    sized = rf"\[\left|{variable}\right|=5\]"
+    for work, other in [(plain, sized), (sized, plain)]:
+        assert v.verify("D", work + end).equivalent is True
+        assert v.verify("C", work + end).equivalent is False
+        for bad in [work.replace("=5", "=-5"), work.replace("=5", r"=\frac{1}{-2}"),
+                    work.replace(variable, "q"), work.replace("|", ""), work.replace("|", "||"),
+                    other.replace("=5", "=3") + "\n" + work,
+                    "The magnitude is 6.\n" + work, "Example:\n" + work, "Part II.\n" + work]:
+            assert v.verify("D", bad + end).equivalent is None, bad
+    assert v.verify("D", plain + end.replace(variable, "a")).equivalent is None
+
+
 def test_a_tangent_ratio_must_repeat_the_argument_before_substitution():
     v = Verifier(choices="ABCD", completion=True)
     for angle in ["t", r"\theta", r"\alpha"]:

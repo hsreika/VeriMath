@@ -21,13 +21,14 @@ pub(super) fn confirms(prior: &str, line: &str, answer: &str, domain: &Domain) -
         return false;
     }
     let named = choice_subject::named(line);
-    if named.is_none() && !line.contains("term") && !line.contains(" of the ") {
+    if named.is_none() && !line.contains("term") && !line.contains(" of ") {
         return false;
     }
     let Some((work, equation)) = terminal_math(prior) else {
         return false;
     };
     let Some(subject) = named
+        .or_else(|| choice_subject::magnitude(line, equation, work))
         .or_else(|| choice_subject::indexed(line, equation, work))
         .or_else(|| choice_subject::described(line, equation, work))
     else {

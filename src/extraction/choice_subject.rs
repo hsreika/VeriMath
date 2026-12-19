@@ -4,6 +4,59 @@ use super::{
     without_connector,
 };
 
+// The bars belong to the computed quantity. A value of z alone cannot
+// establish a modulus. Preserve the contents of the bars, including vector
+// accents, and check earlier assignments in both delimiter styles.
+pub(super) fn magnitude<'a>(line: &str, equation: &'a str, work: &str) -> Option<&'a str> {
+    let (lhs, rhs) = equation.split_once('=')?;
+    let lhs = lhs.trim();
+    let inner = lhs
+        .strip_prefix('|')
+        .and_then(|s| s.strip_suffix('|'))
+        .or_else(|| lhs.strip_prefix(r"\left|")?.strip_suffix(r"\right|"))?
+        .trim();
+    if inner.contains('|') || rhs.rsplit('=').next()?.contains('-') {
+        return None;
+    }
+    let phrase = without_connector(line.trim()).strip_suffix(" is")?;
+    let name = super::after_lead(
+        phrase,
+        &[
+            "the magnitude of",
+            "the modulus of",
+            "the absolute value of",
+        ],
+    )?;
+    let name = name
+        .strip_prefix("the complex number ")
+        .or_else(|| name.strip_prefix("the vector "))
+        .or_else(|| name.strip_prefix("vector "))
+        .unwrap_or(name);
+    if !same_subject(inline_subject(name)?, inner) {
+        return None;
+    }
+    let lower = work.to_ascii_lowercase();
+    if lower.lines().any(|row| {
+        ["modulus", "magnitude", "absolute value"]
+            .iter()
+            .any(|s| row.contains(s))
+            && (row.contains(" is ") || row.contains(" equals "))
+    }) {
+        return None;
+    }
+    if work.contains('|') {
+        let other = if lhs.starts_with('|') {
+            format!(r"\left|{inner}\right|")
+        } else {
+            format!("|{inner}|")
+        };
+        if earlier_value(work, &lower, &other) {
+            return None;
+        }
+    }
+    Some(lhs)
+}
+
 // A prose description needs two independent links in the work. The writer
 // must explicitly name the quantity's symbol and identify the same object.
 // Neither a conventional variable name nor the boxed letter supplies a link.
@@ -271,6 +324,11 @@ pub(super) fn named(line: &str) -> Option<&str> {
     {
         return None;
     }
+    inline_subject(body)
+}
+
+// Callers check the entire matching calculation with calculation::field.
+fn inline_subject(body: &str) -> Option<&str> {
     body.strip_prefix(r"\(")
         .and_then(|s| s.strip_suffix(r"\)"))
         .or_else(|| body.strip_prefix('$')?.strip_suffix('$'))

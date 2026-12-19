@@ -233,6 +233,14 @@ pub(super) fn field(text: &str) -> bool {
                 return variables(word);
             }
             match word {
+                "vec" | "overrightarrow" => {
+                    (text.starts_with('|') || text.starts_with(r"\left|"))
+                        && text.ends_with('|')
+                        && matches!(
+                            &text.as_bytes()[at + word.len()..],
+                            [b'{', b'a'..=b'z', b'}', ..]
+                        )
+                }
                 "lg" | "ln" | "log" | "arcsin" | "arccos" | "arctan" | "sin" | "cos" | "tan" => {
                     !text[at + word.len()..].trim().is_empty()
                 }

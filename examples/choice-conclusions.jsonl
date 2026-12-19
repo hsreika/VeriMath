@@ -1,3 +1,6 @@
+{"id":"computed-modulus","choices":"ABC","extraction":"completion","expected":"B","actual":"\\[|z|=5\\]\nThe modulus of \\(z\\) is \\(\\boxed{B}\\).","expected_decision":"equivalent"}
+{"id":"different-magnitude-choice","choices":"ABC","extraction":"completion","expected":"B","actual":"\\[|z|=5\\]\nThe modulus of \\(z\\) is \\(\\boxed{C}\\).","expected_decision":"not_equivalent"}
+{"id":"missing-modulus-bars","choices":"ABC","extraction":"completion","expected":"B","actual":"\\[z=5\\]\nThe modulus of \\(z\\) is \\(\\boxed{B}\\).","expected_decision":"review"}
 {"id":"tangent-quotient","choices":"ABC","extraction":"completion","expected":"B","actual":"\\[\\tan t = \\frac{\\sin t}{\\cos t} = \\frac{3}{4}\\]\nThe value of \\(\\tan t\\) is \\(\\boxed{B}\\).","expected_decision":"equivalent"}
 {"id":"different-tangent-choice","choices":"ABC","extraction":"completion","expected":"B","actual":"\\[\\tan t = \\frac{\\sin t}{\\cos t} = \\frac{3}{4}\\]\nThe value of \\(\\tan t\\) is \\(\\boxed{C}\\).","expected_decision":"not_equivalent"}
 {"id":"different-angle","choices":"ABC","extraction":"completion","expected":"B","actual":"\\[\\tan t = \\frac{\\sin t}{\\cos u} = \\frac{3}{4}\\]\nThe value of \\(\\tan t\\) is \\(\\boxed{B}\\).","expected_decision":"review"}
