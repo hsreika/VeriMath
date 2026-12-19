@@ -98,12 +98,48 @@ pub(super) fn standalone(
     {
         return false;
     }
-    declared_scalar(body, domain)
+    scalar_declaration(body, domain, true)
 }
 
 // A leading empty template and a separate duplicate display both require
 // a complete declaration, free of competing claims or qualifications.
 pub(super) fn declared_scalar(body: &str, domain: &Domain) -> bool {
+    scalar_declaration(body, domain, false)
+}
+
+// A formatting prompt can be followed by a numbered fill-in question.
+// Only the initial "if" of a complete "if ..., then the ... is [blank]"
+// belongs to that question. Keep the givens in the answer history.
+fn fill_in(line: &str) -> Option<(&str, &str)> {
+    if line.len() > 1024 || !line.contains(['$', '\\']) || line.contains(['?', '!', ':']) {
+        return None;
+    }
+    let (number, problem) = line.trim().split_once(". ")?;
+    if !(1..=4).contains(&number.len()) || !number.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    let (given, goal) = problem.split_once(" then ")?;
+    let given = given.strip_suffix([',', '.'])?;
+    if !["if ", "given ", "let "]
+        .iter()
+        .any(|p| given.starts_with(p))
+        || competing_line(given)
+        || given.contains(" then ")
+        || !given.matches('$').count().is_multiple_of(2)
+        || !super::choices::complete_boundaries(given)
+    {
+        return None;
+    }
+    let goal = goal.strip_suffix('.').unwrap_or(goal).trim_end();
+    let heading = [r"\(\qquad\)", r"$\qquad$", r"\(\quad\)", r"$\quad$"]
+        .iter()
+        .find_map(|blank| goal.strip_suffix(blank))
+        .unwrap_or(goal)
+        .trim_end();
+    quantity_heading(heading).then_some((given, heading))
+}
+
+fn scalar_declaration(body: &str, domain: &Domain, template: bool) -> bool {
     if body.len() > 16_384
         || body.contains(r"\boxed")
         || body.contains(['~', '\x60', '“', '”', '"', '≈', '°', '%'])
@@ -132,11 +168,37 @@ pub(super) fn declared_scalar(body: &str, domain: &Domain) -> bool {
     } else {
         prior
     };
+    let mut subject = choice_subject::named(heading);
+    let mut initial_if = None;
+    let mut first_step = 0;
+    if template
+        && let Some(line) = lower[..work.len()].lines().next()
+        && let Some((given, goal)) = fill_in(line)
+    {
+        let start = super::pos(&lower, given);
+        initial_if = given.starts_with("if ").then_some(start);
+        let at = super::pos(&lower, goal);
+        if let Some(requested) = choice_subject::named(&work[at..at + goal.len()]) {
+            if subject.is_some_and(|s| !calculation::same_subject(s, requested)) {
+                return false;
+            }
+            subject = Some(requested);
+        }
+        // Check the givens and all subsequent work independently. The
+        // empty space after the requested quantity supplies no value.
+        if subject.is_some_and(|s| {
+            calculation::earlier_value(&work[start..start + given.len()], given, s)
+        }) {
+            return false;
+        }
+        first_step = line.len();
+    }
     if lower[..history.len()].contains("answer")
-        || lower[..work.len()].lines().any(competing_line)
+        || lower[first_step..work.len()].lines().any(competing_line)
         || work.contains(['Ⅰ', 'Ⅱ', 'Ⅲ', 'Ⅳ'])
-        || choice_subject::named(heading)
-            .is_some_and(|subject| calculation::earlier_value(work, &lower[..work.len()], subject))
+        || subject.is_some_and(|s| {
+            calculation::earlier_value(&work[first_step..], &lower[first_step..work.len()], s)
+        })
         || super::domain_intro::has_domain_relation(previous)
     {
         return false;
@@ -147,7 +209,7 @@ pub(super) fn declared_scalar(body: &str, domain: &Domain) -> bool {
             disclaims_answer(w)
                 || binding::uncertain_result(w)
                 || (binding::disowns_calculation(&lower, w) && !initial_question(&lower, w))
-                || option_review::qualified(w)
+                || (option_review::qualified(w) && initial_if != Some(super::pos(&lower, w)))
                 || matches!(
                     w,
                     "part"

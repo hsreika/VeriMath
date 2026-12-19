@@ -34,6 +34,26 @@ def test_repeated_exact_constants_keep_the_original_claim_and_all_guards():
     assert grade.verify(r"\sqrt{12}", first + "\n(ii) " + box).equivalent is None
 
 
+def test_empty_box_instruction_can_precede_a_numbered_fill_in():
+    grade = Verifier(completion=True)
+    prefix = r"Please put your final answer in \boxed{}:" + "\n"
+    task = r"3. If \(x=4\), then the value of \(2x\) is \(\qquad\)"
+    end = "\n" + r"Thus, the value of \(2x\) is \(\boxed{8}\)."
+    for question in [task, task.removesuffix(r" \(\qquad\)"), task.replace("If", "Given")]:
+        assert grade.verify("8", prefix + question + end).equivalent is True
+        assert grade.verify("9", prefix + question + end).equivalent is False
+    for bad in [task.replace("If", "Only if"), task.replace("then", "submit"),
+                task.replace("If", "If this is an example and"),
+                task.replace(r"\qquad", "7"), task.replace("then", "then if true,"),
+                task.replace("x=4", "2x=7"), task + "\nIf true:", task + "\n" + task,
+                task + "\nThe answer is 7.", task + "\nPart II:", task + " unless x=0."]:
+        assert grade.verify("8", prefix + bad + end).equivalent is None, bad
+    assert grade.verify("8", prefix.replace("{}", "{8}") + task + end).equivalent is None
+    assert grade.verify("8", prefix + task.replace("2x", "3x") + end).equivalent is None
+    assert grade.verify("8", prefix + task.replace("x=4", "2x=7") + "\n" + r"Answer: \boxed{8}").equivalent is None
+    assert grade.verify("8", prefix + task + end + " cm.").equivalent is None
+
+
 def test_empty_box_instruction_never_consumes_an_answer():
     grade = Verifier(completion=True)
     result = r"Thus, the result is \(\boxed{12}\)."
