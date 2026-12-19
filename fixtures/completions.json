@@ -1,4 +1,8 @@
 [
+  {"id":"format-instruction","expected":"3","actual":"Write your final answer in \\boxed{}.\nThe sum is \\boxed{3}.","completion":true,"final_line":null},
+  {"id":"format-instruction-different","expected":"3","actual":"Put your answer inside \\boxed{}:\nThe sum is \\boxed{2}.","completion":false,"final_line":null},
+  {"id":"format-example-filled","expected":"3","actual":"Write your final answer in \\boxed{4}.\nThe sum is \\boxed{3}.","completion":null,"final_line":null},
+  {"id":"format-instruction-competing","expected":"3","actual":"Write your answer in \\boxed{}.\nThe result is 4.\nThe sum is \\boxed{3}.","completion":null,"final_line":null},
   {"id":"marked-unfinished-example","expected":"7","actual":"Example output:\n```text\nFinal answer: 7","completion":null,"final_line":null},
   {"id":"marked-short-closer","expected":"B","actual":"~~~~\n~~~\nFinal answer: A","completion":null,"final_line":null,"choices":"ABCD"},
   {"id":"marked-after-closed-example","expected":"7","actual":"Worked example:\n```text\n2 + 2 = 4\n```\nFinal answer: 7","completion":true,"final_line":true},

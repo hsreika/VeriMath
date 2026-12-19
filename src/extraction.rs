@@ -23,6 +23,7 @@ pub(crate) use shape::{
     check_ratio_heading, check_shape, parameter_heading, standalone_constraint,
 };
 mod binding;
+mod box_instruction;
 mod named_tuple;
 mod tuple_set;
 pub(crate) use binding::{check_single, point_claims, point_label, scalar_label};
@@ -1121,25 +1122,27 @@ fn boxed_completion<'a>(
 ) -> Result<&'a str, Fault> {
     // Check the closing brace even when earlier boxes are present.
     let (answer, tail) = unbox(input, &s[i..])?;
-    let (i, answer, tail) =
-        if let Some(first) = memchr::memmem::find(&s.as_bytes()[..i], br"\boxed{") {
-            let Some((record, first)) = restated_box(s, first, i, domain, answer, tail) else {
-                if matches!(domain, Domain::Math('x', AnswerType::Auto))
-                    && let Some(items) = listed_set::boxed_list(s, first, i, domain)
-                {
-                    return Ok(items);
-                }
-                return Err(Fault::new(
-                    Status::Inconclusive,
-                    "multiple boxed answers in the final text",
-                )
-                .at(pos(input, s) + i));
-            };
-            let (value, end) = unbox(input, &record[first..])?;
-            (first, value, end)
-        } else {
-            (i, answer, tail)
+    let (i, answer, tail) = if let Some(first) =
+        memchr::memmem::find(&s.as_bytes()[..i], br"\boxed{")
+        && !box_instruction::standalone(s, first, i, answer, tail, domain)
+    {
+        let Some((record, first)) = restated_box(s, first, i, domain, answer, tail) else {
+            if matches!(domain, Domain::Math('x', AnswerType::Auto))
+                && let Some(items) = listed_set::boxed_list(s, first, i, domain)
+            {
+                return Ok(items);
+            }
+            return Err(Fault::new(
+                Status::Inconclusive,
+                "multiple boxed answers in the final text",
+            )
+            .at(pos(input, s) + i));
         };
+        let (value, end) = unbox(input, &record[first..])?;
+        (first, value, end)
+    } else {
+        (i, answer, tail)
+    };
     let box_offset = pos(input, s) + i;
     let leading = &s[..i];
     let prefix = leading.trim_end();

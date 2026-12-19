@@ -1,0 +1,181 @@
+//! A leading formatting instruction may illustrate the required syntax with
+//! an empty box. It must occupy its own line and precede one explicit result.
+//! Keep the whole input for every ordinary history, operand and suffix check.
+use super::{
+    binding, computed_choice, declaration, disclaims_answer, option_review, without_connector,
+};
+use crate::{AnswerType, Domain};
+
+fn format_request(line: &str) -> bool {
+    if !line.ends_with([' ', '\t']) {
+        return false;
+    }
+    let text = line.trim().to_ascii_lowercase();
+    let mut words = text.split_ascii_whitespace().rev();
+    if !matches!(words.next(), Some("in" | "inside" | "within")) || words.next() != Some("answer") {
+        return false;
+    }
+    let mut words = words.peekable();
+    words.next_if_eq(&"final");
+    if words.next() != Some("your")
+        || !matches!(words.next(), Some("put" | "place" | "enclose" | "write"))
+    {
+        return false;
+    }
+    if words.next_if_eq(&"and").is_some()
+        && !(matches!(words.next(), Some("step," | "step"))
+            && words.next() == Some("by")
+            && words.next() == Some("step")
+            && matches!(words.next(), Some("reason" | "think" | "work")))
+    {
+        return false;
+    }
+    words.next_if_eq(&"please");
+    // No arbitrary quotation, example, or preceding claim.
+    words.peek().is_none()
+        || (matches!(words.next(), Some("problem." | "question."))
+            && words.eq(["a", "given", "be", "will", "you"]))
+}
+
+fn competing_line(line: &str) -> bool {
+    let s = line.trim_start_matches([' ', '\t', '#', '*', '-']);
+    let rest = s.trim_start_matches(|c: char| c.is_ascii_digit());
+    // Numbered problem statements and step headings can occur in the work.
+    // A separate short numbered answer or a subpart is ambiguous.
+    if rest.len() != s.len()
+        && let Some(tail) = rest.strip_prefix(['.', ')'])
+        && tail.starts_with(char::is_whitespace)
+        && !tail.contains(['=', ':', '?', '\\', '$'])
+    {
+        return true;
+    }
+    matches!(s.as_bytes(), [b'a'..=b'z', b')' | b'.', b' ', ..])
+        || binding::part_heading(s)
+        || [
+            "solution is ",
+            "result is ",
+            "value is ",
+            "i got ",
+            "i get ",
+            "result:",
+            "write:",
+            "only for ",
+            "final:",
+        ]
+        .iter()
+        .any(|claim| s.contains(claim))
+        || (s.contains("value of ") && s.trim_end().contains(" is "))
+}
+
+pub(super) fn standalone(
+    text: &str,
+    first: usize,
+    last: usize,
+    answer: &str,
+    tail: &str,
+    domain: &Domain,
+) -> bool {
+    if first > 192
+        || last > 16_384
+        || !matches!(domain, Domain::Math('x', AnswerType::Auto))
+        || !text[first..last].starts_with(r"\boxed{}")
+        || !matches!(
+            tail.strip_suffix('.').unwrap_or(tail).trim_end(),
+            "" | "$" | "$$" | r"\)" | r"\]"
+        )
+        || !computed_choice::literal(answer.trim())
+    {
+        return false;
+    }
+    let Some((stop, body)) = text[first + r"\boxed{}".len()..last].split_once('\n') else {
+        return false;
+    };
+    let request = text[..first].trim_start();
+    if !matches!(stop.trim(), "" | ":" | ".")
+        || request.contains(['\n', '\r'])
+        || !format_request(request)
+        || body.contains(r"\boxed")
+        || body.contains(['~', '\x60', '“', '”', '"', '≈', '°', '%'])
+    {
+        return false;
+    }
+    let body = body.trim_end();
+    let context = [r"\(", r"\[", "$$", "$"]
+        .iter()
+        .find_map(|d| body.strip_suffix(d))
+        .unwrap_or(body)
+        .trim_end();
+    let (work, heading) = context.rsplit_once('\n').unwrap_or(("", context));
+    let heading = heading.trim();
+    let named = without_connector(heading).trim_end_matches(':').trim_end();
+    if !(declaration(heading, domain) == Some("")
+        || super::boxed_subject(named) && named.ends_with(" is"))
+    {
+        return false;
+    }
+    let lower = context.to_ascii_lowercase();
+    // The only earlier answer marker allowed is a pending heading immediately
+    // before the named result. Even mid-sentence claims are competing answers.
+    let prior = work.trim_end();
+    let (before, previous) = prior.rsplit_once('\n').unwrap_or(("", prior));
+    let history = if declaration(previous, domain) == Some("") {
+        before
+    } else {
+        prior
+    };
+    if lower[..history.len()].contains("answer")
+        || lower[..work.len()].lines().any(competing_line)
+        || work.contains(['Ⅰ', 'Ⅱ', 'Ⅲ', 'Ⅳ'])
+        || computed_choice::quantity(heading).is_some_and(|subject| {
+            computed_choice::earlier_value(work, &lower[..work.len()], subject)
+        })
+        || super::domain_intro::has_domain_relation(previous)
+    {
+        return false;
+    }
+    !lower
+        .split(|c: char| !(c.is_alphabetic() || matches!(c, '\'' | '’')))
+        .any(|w| {
+            disclaims_answer(w)
+                || binding::uncertain_result(w)
+                || option_review::qualified(w)
+                || matches!(
+                    w,
+                    "part"
+                        | "parts"
+                        | "answers"
+                        | "previous"
+                        | "earlier"
+                        | "case"
+                        | "cases"
+                        | "otherwise"
+                        | "alternatively"
+                        | "demonstration"
+                        | "sample"
+                        | "respectively"
+                        | "degree"
+                        | "degrees"
+                        | "radians"
+                        | "radian"
+                        | "angle"
+                        | "angles"
+                        | "circ"
+                        | "approximately"
+                        | "approx"
+                        | "approximation"
+                        | "rounded"
+                        | "partial"
+                        | "response"
+                        | "proposed"
+                        | "invalid"
+                        | "next"
+                        | "later"
+                        | "no"
+                        | "tentatively"
+                        | "hesitant"
+                        | "submit"
+                        | "avoid"
+                        | "conditional"
+                )
+        })
+}

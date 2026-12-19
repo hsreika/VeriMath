@@ -38,7 +38,7 @@ pub(super) fn confirms(prior: &str, line: &str, answer: &str, domain: &Domain) -
         && clear_work(work, *labels, subject)
 }
 
-fn quantity(line: &str) -> Option<&str> {
+pub(super) fn quantity(line: &str) -> Option<&str> {
     let line = without_connector(line.trim())
         .strip_suffix(" is")?
         .trim_end();
@@ -118,7 +118,7 @@ fn same_subject(left: &str, right: &str) -> bool {
 
 // An earlier closed assignment to the same quantity can be a competing
 // result. Do not choose between them, even if the last result looks simpler.
-fn earlier_value(work: &str, lower: &str, subject: &str) -> bool {
+pub(super) fn earlier_value(work: &str, lower: &str, subject: &str) -> bool {
     for (at, _) in lower.match_indices("value of ") {
         let start = at + "value of ".len();
         let tail = &lower[start..];
@@ -214,7 +214,7 @@ fn field(text: &str) -> bool {
         })
 }
 
-fn literal(value: &str) -> bool {
+pub(super) fn literal(value: &str) -> bool {
     let value = value.strip_prefix(['-', '+']).unwrap_or(value);
     let digits = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
     if let Some((n, d)) = [r"\frac{", r"\dfrac{", r"\tfrac{"]

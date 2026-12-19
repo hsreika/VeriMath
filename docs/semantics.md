@@ -75,6 +75,15 @@ The final answer is \(\boxed{12}\).
 
 The copy must stand alone, optionally with an answer heading or display delimiters. Different values, separate part labels, two unlabelled boxes, operations between boxes and a third box require review. This rule checks the repeated text before comparing with the reference. It does not collapse two independently requested components that happen to have equal values.
 
+On the 0.4 development branch, completion mode can also recognize an empty box in a first-line formatting instruction. For example, the following submission gives the sum as 12.
+
+```text
+Write your final answer in \boxed{}.
+The sum is \boxed{12}.
+```
+
+The instruction must use a literal empty box on its own line of prose. Automatic scalar grading requires a single later box with a signed integer, decimal or simple TeX fraction and an explicit answer or quantity heading. An example with a filled box, earlier competing claims, an operation on the submitted box or another box still requires review. Both the history checks and byte offsets use the original submission.
+
 Since v0.1.1, the spacing commands `\,`, `\:`, `\;` and `\!` before a terminal box or its opening delimiter preserve the preceding mathematical context. In `2 \cdot\, \boxed{3}` the box marks only the second factor, so completion mode abstains. The same rule applies to a middle dot or fraction slash before the box. [Controls and recording](https://github.com/hsreika/VeriMath/blob/43603f8f095f6f89624083c78cb4a98267036953/benchmarks/extraction.md#when-a-box-marks-only-one-factor)
 
 Bold Markdown headings support `**Answer:**`, `**Final answer:**` and `**Correct answer:**`, case-insensitively. The colon can appear inside or directly after the bold text. A heading can also end without a colon. Put a single answer after the heading or on the next nonempty line. A box on the heading line must occupy the answer payload. An earlier filled heading counts as a declaration, including when the next declaration uses plain text. [Labelled cases and coverage](https://github.com/hsreika/VeriMath/blob/43603f8f095f6f89624083c78cb4a98267036953/benchmarks/markdown-answers.md)

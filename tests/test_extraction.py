@@ -16,6 +16,40 @@ CASES = json.loads((FIXTURES / "completions.json").read_bytes()) + json.loads(
 )
 
 
+def test_empty_box_instruction_never_consumes_an_answer():
+    grade = Verifier(completion=True)
+    result = r"Thus, the result is \(\boxed{12}\)."
+    prompt = r"Please write your final answer inside \boxed{}:" + "\n"
+    for lead in [prompt, "Put your answer in \\boxed{}.\r\n",
+                 "Work step by step and place your answer within \\boxed{}\n",
+                 "<think>a hidden \\boxed{9}</think>\n" + prompt]:
+        assert grade.verify("12", lead + result).equivalent is True
+        assert grade.verify("13", lead + result).equivalent is False
+        assert grade.verify("1/3", lead + r"Final answer: \boxed{\frac{1}{3}}").equivalent is True
+        assert Verifier().verify("12", lead + result).equivalent is None
+    for invalid in ["", "Earlier: 12.\n", "Do not ", "Example: ", "If possible, "]:
+        text = invalid + prompt + result if invalid else prompt.replace("{}", "{12}") + result
+        assert grade.verify("12", text).equivalent is None
+    for prior in ["Answer: 7.", "Actually, the answer is 7.", "(ii) Work.", "Part B.",
+                  "I got 17.", "I withdraw this.",
+                  r"The value of \(x\) is \(3\).", "The angle in degrees.", "1. First.",
+                  "Do not submit this.", "Assume it holds.", "If x is positive.",
+                  "I am unsure.", "The result is 7.", "An example.", r"\boxed{12}"]:
+        assert grade.verify("12", prompt + prior + "\n" + result).equivalent is None
+    for bad in [r"\boxed{12}", prompt + result, r"Final answer: 2 \times \boxed{12}",
+                r"\[x=3\]" + "\n" + r"The value of \(x\) is \boxed{12}.",
+                result + " unless x=0", result + r" or \boxed{9}", result + " cm",
+                result.replace("12", "12} + 1{"), result.replace("12", "x")]:
+        assert grade.verify("12", prompt + bad).equivalent is None
+    text = prompt + "解答.\n" + result
+    error = Verifier(completion=True, bits=2).verify("1", text)
+    assert (error.status, error.side, error.offset) == (
+        "resource_limit_exceeded", "actual", text.encode().rindex(b"12"))
+    for limit in [dict(input_bytes=32), dict(work=10)]:
+        z = Verifier(completion=True, **limit).verify("1", text)
+        assert (z.status, z.side) == ("resource_limit_exceeded", "actual")
+
+
 @pytest.mark.parametrize("spacing", [r"\,", r"\:", r"\;", r"\!", r"\, \;\!"])
 def test_spacing_before_a_box_preserves_the_operator_and_offset(spacing):
     grade = Verifier(unit="cm", completion=True, require_unit=True)
