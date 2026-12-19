@@ -113,6 +113,8 @@ The preceding calculation must name the same quantity and end with a numeric lit
 
 An earlier equation such as `\(3 + x = 9\)` assigns 9 to the entire expression. It can precede `\[x = 6\]`. An earlier `\(x = 9\)` conflicts with that calculation and requires review.
 
+Sequence conclusions can identify the calculated quantity by its index. For example, `\[a_3=7\]` followed by “Thus, the third term is `\(\boxed{B}\)`.” selects B. “The sum of the first three terms” needs a partial sum such as `S_3`. A different index, a conflicting earlier value or a mismatch between a term and a sum requires review.
+
 The calculation can repeat the same literal value while reducing a fraction. For example, `x = \frac{12}{18} = \frac{2}{3}` gives one value. A rounded equality such as `x = \frac{1}{3} = 0.333` requires review. The check uses exact cross multiplication with up to 18 digits per integer or decimal, or per numerator and denominator.
 
 The guard against a competing choice is conservative. An uppercase letter in the preceding line may be a point name, a coefficient or the article “A”. In those cases the verifier can request review even if the final choice is clear to a reader. For structured results, pass the selected label directly with the declared choice alphabet.

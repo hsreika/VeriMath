@@ -1,5 +1,8 @@
 {"id":"option-judgment-sentences","choices":"ABC","extraction":"completion","expected":"B","actual":"A: This statement is true.\nB: This statement is false.\nC: This is correct.\nThe false statement is \\boxed{B}.","expected_decision":"equivalent"}
 {"id":"option-judgment-conflict","choices":"ABC","extraction":"completion","expected":"B","actual":"A: This statement is true.\nB: This is incorrect. This is true.\nC: This is correct.\nThe false statement is \\boxed{B}.","expected_decision":"review"}
+{"id":"choice-indexed-sum","choices":"ABCD","extraction":"completion","expected":"B","actual":"\\[S_{12}=6\\times 3=18\\]\nThe sum of the first 12 terms is \\boxed{B}.","expected_decision":"equivalent"}
+{"id":"choice-indexed-term","choices":"ABCD","extraction":"completion","expected":"C","actual":"\\[a_4=12\\]\nThe fourth term is \\boxed{B}.","expected_decision":"not_equivalent"}
+{"id":"choice-wrong-index","choices":"ABCD","extraction":"completion","expected":"B","actual":"\\[S_{11}=18\\]\nThe sum of the first 12 terms is \\boxed{B}.","expected_decision":"review"}
 {"id":"choice-earlier-expression","choices":"ABCD","extraction":"completion","expected":"A","actual":"\\(3+x=9\\).\n\\[x=6\\]\nThe value of \\(x\\) is \\boxed{A}.","expected_decision":"equivalent"}
 {"id":"choice-earlier-assignment","choices":"ABCD","extraction":"completion","expected":"A","actual":"\\(x=9\\)\n\\[x=6\\]\nThe value of \\(x\\) is \\boxed{A}.","expected_decision":"review"}
 {"id":"choice-exact-fraction-reduction","choices":"ABCD","extraction":"completion","expected":"A","actual":"\\[x=\\frac{12}{18}=\\frac{2}{3}\\]\nThe value of \\(x\\) is \\boxed{A}.","expected_decision":"equivalent"}

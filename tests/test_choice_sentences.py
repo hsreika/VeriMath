@@ -48,6 +48,26 @@ def test_quantity_alone_or_an_ambiguous_calculation_is_not_a_selection(calculati
     assert v.verify("B", text).equivalent is None
 
 
+@pytest.mark.parametrize(("symbol", "description"), [
+    ("S_{10}", "sum of the first 10 terms"), ("S_4", r"sum of the first four terms \(S_4\)"),
+    ("a_2", "second term"), ("a_{13}", "13th term of the sequence"),
+    ("u_3", r"third term \(u_3\)"), ("a_{21}", r"21st term, \(a_{21}\),"),
+])
+def test_choice_after_an_indexed_term_requires_the_matching_index(symbol, description):
+    v = Verifier(choices="ABCD", completion=True)
+    text = rf"\[{symbol}=2+6=8\]" + "\n" + rf"Thus, the {description} is \(\boxed{{B}}\)."
+    assert [v.verify(k, text).equivalent for k in "ABCD"] == [False, True, False, False]
+    for other in ["other term", "13rd term", "0th term", "first term", "sum of the first 1 terms",
+                  r"second term \(b_2\)", r"third term \(b_3\)", r"sum of the first four terms \(S_5\)"]:
+        assert v.verify("B", text.replace(description, other)).equivalent is None
+    for replacement in ["a_0", "b_2", "S_10", "S_{010}", "a_{10000}", "a_2 + 0", "a_{-2}"]:
+        assert v.verify("B", text.replace(symbol + "=", replacement + "=")).equivalent is None
+    for lead in ["Earlier answer: C.", "Part 2.", "Do not use this.", rf"\[{symbol}=11\]"]:
+        assert v.verify("B", lead + "\n" + text).equivalent is None
+    if symbol == "a_2":
+        assert v.verify("B", r"\[a_{2}=7\]" + "\n" + text).equivalent is None
+
+
 @pytest.mark.parametrize("value", [
     r"\frac{8}{8} = 1", r"-\frac{3}{6} = -0.5", r"\frac{-6}{9} = -\dfrac{2}{3}",
     r"\frac{999999999999999999}{999999999999999999} = 1.000",

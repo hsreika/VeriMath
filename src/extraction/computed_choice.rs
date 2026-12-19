@@ -14,10 +14,14 @@ pub(super) fn confirms(prior: &str, line: &str, answer: &str, domain: &Domain) -
     if labels & (1 << (b - b'A')) == 0 || line.len() > 256 || prior.len() > 16_384 {
         return false;
     }
-    let Some(subject) = quantity(line) else {
+    let named = quantity(line);
+    if named.is_none() && !line.contains("term") {
+        return false;
+    }
+    let Some((work, equation)) = terminal_math(prior) else {
         return false;
     };
-    let Some((work, equation)) = terminal_math(prior) else {
+    let Some(subject) = named.or_else(|| indexed_subject(line, equation, work)) else {
         return false;
     };
     let Some((lhs, rhs)) = derived_equation(equation, subject) else {
@@ -36,6 +40,92 @@ pub(super) fn confirms(prior: &str, line: &str, answer: &str, domain: &Domain) -
         .bytes()
         .any(|c| c.is_ascii_uppercase() && labels & (1 << (c - b'A')) != 0)
         && clear_work(work, *labels, subject)
+}
+
+// The index is evidence supplied by the writer, independently of the label.
+// S_n denotes a partial sum, while a_n denotes a single term. A different
+// letter for a term must be repeated explicitly in the conclusion.
+fn indexed_subject<'a>(line: &str, equation: &'a str, work: &str) -> Option<&'a str> {
+    let symbol = equation.split_once('=')?.0.trim();
+    let (name, subscript) = symbol.split_once('_')?;
+    let digits = match subscript.as_bytes() {
+        [b'1'..=b'9'] => subscript,
+        _ => subscript.strip_prefix('{')?.strip_suffix('}')?,
+    };
+    if digits.len() > 4 || digits.starts_with('0') || !digits.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    let n = digits.parse::<usize>().ok()?;
+    let line = without_connector(line.trim()).strip_suffix(" is")?;
+    let stem = super::after_lead(line, &["the"])?;
+    let (count, tail) = if name == "S" {
+        let (count, words) = stem.strip_prefix("sum of the first ")?.split_once(' ')?;
+        (count, words.strip_prefix("terms")?)
+    } else if matches!(name, "a" | "b" | "u" | "t") {
+        let (count, words) = stem.split_once(' ')?;
+        (count, words.strip_prefix("term")?)
+    } else {
+        return None;
+    };
+    if !index_agrees(count, digits, n, name == "S") {
+        return None;
+    }
+    if matches!(tail, "" | " of the sequence") {
+        if !matches!(name, "a" | "S") {
+            return None;
+        }
+    } else {
+        let field = tail
+            .strip_prefix(", ")
+            .and_then(|s| s.strip_suffix(','))
+            .or_else(|| tail.strip_prefix(' '))?;
+        if !same_subject(super::approximation::inline_math(field)?, symbol) {
+            return None;
+        }
+    }
+    // A one-digit TeX subscript can also be written with braces.
+    if n < 10 && work.contains('_') {
+        let other = if subscript == digits {
+            format!("{name}_{{{digits}}}")
+        } else {
+            format!("{name}_{digits}")
+        };
+        if earlier_value(work, &work.to_ascii_lowercase(), &other) {
+            return None;
+        }
+    }
+    Some(symbol)
+}
+
+fn index_agrees(word: &str, digits: &str, n: usize, sum: bool) -> bool {
+    let small = [
+        ("one", "first"),
+        ("two", "second"),
+        ("three", "third"),
+        ("four", "fourth"),
+        ("five", "fifth"),
+        ("six", "sixth"),
+        ("seven", "seventh"),
+        ("eight", "eighth"),
+        ("nine", "ninth"),
+        ("ten", "tenth"),
+        ("eleven", "eleventh"),
+        ("twelve", "twelfth"),
+    ];
+    if let Some(&(cardinal, ordinal)) = small.get(n - 1)
+        && word == if sum { cardinal } else { ordinal }
+    {
+        return true;
+    }
+    let suffix = match (sum, n % 100, n % 10) {
+        (true, _, _) => "",
+        (_, 11..=13, _) => "th",
+        (_, _, 1) => "st",
+        (_, _, 2) => "nd",
+        (_, _, 3) => "rd",
+        _ => "th",
+    };
+    word.strip_prefix(digits) == Some(suffix)
 }
 
 pub(super) fn quantity(line: &str) -> Option<&str> {
