@@ -84,6 +84,34 @@ def test_exact_reductions_may_confirm_but_never_select_a_choice(value):
         assert v.verify("D", x.replace(value, mismatch)).equivalent is None
 
 
+@pytest.mark.parametrize("result", [
+    r"\sqrt{27}=3\sqrt{3}", r"-\sqrt{8}=-2\sqrt{2}",
+    r"\frac{\sqrt{20}}{2}=\sqrt{5}", r"\frac{-\sqrt{3}}{2}",
+    r"\frac{3\pi}{6}=\dfrac{\pi}{2}", r"\sqrt{4}=2", r"\pi",
+])
+def test_closed_constants_in_calculations_leave_the_selected_letter_unchanged(result):
+    v = Verifier(choices="ABCD", completion=True)
+    sentence = r"Thus, the value of \(x\) is \(\boxed{B}\)."
+    text = rf"\[x={result}\]" + "\n" + sentence
+    assert [v.verify(k, text).equivalent for k in "ABCD"] == [False, True, False, False]
+    assert v.verify("B", text.replace("{B}", "{C}")).equivalent is False
+    assert v.verify("B", r"\[x=\sqrt{11}\]" + "\n" + text).equivalent is None
+    assert v.verify("B", text.replace("x=", "y=")).equivalent is None
+    assert v.verify("B", text + " if y>0").equivalent is None
+
+
+@pytest.mark.parametrize("result", [
+    r"\sqrt{-2}", r"\sqrt{a}", r"2\sqrt{}", r"\pm\sqrt{2}", r"\sqrt{3}+",
+    r"\frac{\pi}{0}", r"\frac{\sqrt{3}}{00}", r"-\sqrt{8}=2\sqrt{2}",
+    r"\sqrt{8}=2\sqrt{3}", r"\frac{\pi}{2}=\pi", r"\pi=3.14",
+    r"\sqrt{4}=-2", r"--\sqrt{3}", r"3\pin", r"\pi D", r"\sqrt{1000000000}",
+    r"\frac{999999999\sqrt{999999999}}{999999999}=999999999.999999999",
+])
+def test_unclear_or_conflicting_constants_do_not_establish_a_choice(result):
+    text = rf"\[x={result}\]" + "\n" + r"The value of \(x\) is \(\boxed{B}\)."
+    assert Verifier(choices="ABC", completion=True).verify("B", text).equivalent is None
+
+
 @pytest.mark.parametrize(("subject", "before", "value"), [
     ("x", r"\(3 + x = 9\).", "6"), ("n", r"\[2^n = 128\]", "7"),
     ("n", r"$a_n=4$.", "3"), ("x", r"\[9 - x = 5\]", "4"),

@@ -1,3 +1,6 @@
+{"id":"choice-after-exact-root","choices":"ABC","extraction":"completion","expected":"B","actual":"\\[x=\\sqrt{20}=2\\sqrt{5}\\]\nThe value of \\(x\\) is \\(\\boxed{B}\\).","expected_decision":"equivalent"}
+{"id":"choice-after-uncertain-root","choices":"ABC","extraction":"completion","expected":"B","actual":"\\[x=-\\sqrt{20}=2\\sqrt{5}\\]\nThe value of \\(x\\) is \\(\\boxed{B}\\).","expected_decision":"review"}
+{"id":"choice-pi-is-not-a-label","choices":"ABC","extraction":"completion","expected":"C","actual":"\\[x=\\frac{\\pi}{2}\\]\nThe value of \\(x\\) is \\(\\boxed{B}\\).","expected_decision":"not_equivalent"}
 {"id":"option-judgment-sentences","choices":"ABC","extraction":"completion","expected":"B","actual":"A: This statement is true.\nB: This statement is false.\nC: This is correct.\nThe false statement is \\boxed{B}.","expected_decision":"equivalent"}
 {"id":"option-judgment-conflict","choices":"ABC","extraction":"completion","expected":"B","actual":"A: This statement is true.\nB: This is incorrect. This is true.\nC: This is correct.\nThe false statement is \\boxed{B}.","expected_decision":"review"}
 {"id":"choice-indexed-sum","choices":"ABCD","extraction":"completion","expected":"B","actual":"\\[S_{12}=6\\times 3=18\\]\nThe sum of the first 12 terms is \\boxed{B}.","expected_decision":"equivalent"}

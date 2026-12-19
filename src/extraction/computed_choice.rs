@@ -276,7 +276,8 @@ pub(super) fn earlier_value(work: &str, lower: &str, subject: &str) -> bool {
         let rhs = rhs.split(['=', ',', ';', '\n', '$']).next().unwrap_or("");
         let end = rhs.split_once(r"\)").map_or(rhs, |(n, _)| n);
         let end = end.split_once(r"\]").map_or(end, |(n, _)| n).trim();
-        if literal(end.strip_suffix('.').unwrap_or(end).trim()) {
+        let end = end.strip_suffix('.').unwrap_or(end).trim();
+        if literal(end) || monomial(end).is_some() {
             return true;
         }
     }
@@ -376,18 +377,74 @@ fn small_ratio(literal: &str) -> Option<(i128, i128)> {
     Some((sign * n, scale))
 }
 
+// An explicit coefficient times one positive square root or pi can also
+// be a closed result. There are no variables or arbitrary TeX macros here.
+// Store a signed numerator, positive denominator, radicand and pi flag.
+fn monomial(value: &str) -> Option<(i128, i128, i128, bool)> {
+    let unsigned = |s: &str| {
+        if s.is_empty() || s.len() > 9 || !s.bytes().all(|b| b.is_ascii_digit()) {
+            return None;
+        }
+        s.parse::<i128>().ok().filter(|&n| n > 0)
+    };
+    let sign = if value.starts_with('-') { -1 } else { 1 };
+    let body = value.strip_prefix(['-', '+']).unwrap_or(value);
+    let (body, denominator) = fraction(body).unwrap_or((body, "1"));
+    let (coefficient, atom) = body.split_at(body.find('\\')?);
+    let negative = coefficient.starts_with('-');
+    if negative && !value.starts_with('\\') {
+        return None;
+    }
+    let digits = coefficient.strip_prefix('-').unwrap_or(coefficient);
+    let coefficient = if digits.is_empty() {
+        1
+    } else {
+        unsigned(digits)?
+    };
+    let pi = atom == r"\pi";
+    let radicand = if pi {
+        1
+    } else {
+        unsigned(atom.strip_prefix(r"\sqrt{")?.strip_suffix('}')?)?
+    };
+    Some((
+        if negative { -sign } else { sign } * coefficient,
+        unsigned(denominator)?,
+        radicand,
+        pi,
+    ))
+}
+
 fn same_literal(first: &str, last: &str) -> bool {
-    matches!((small_ratio(first), small_ratio(last)),
-        (Some((a,b)), Some((c,d))) if a*d == b*c)
+    let parts = |s| {
+        if literal(s) {
+            small_ratio(s).map(|(n, d)| (n, d, 1, false))
+        } else {
+            monomial(s)
+        }
+    };
+    let (Some((a, b, r, p)), Some((c, d, s, q))) = (parts(first), parts(last)) else {
+        return false;
+    };
+    if p != q || a.signum() != c.signum() {
+        return false;
+    }
+    if r == s {
+        return a * d == b * c;
+    }
+    // Compare squared magnitudes only after checking the signs. An
+    // overflow cannot confirm that two displayed values agree.
+    let square = |x: i128, y| x.checked_mul(x)?.checked_mul(y);
+    matches!((square(a*d,r),square(b*c,s)),(Some(x),Some(y)) if x==y)
 }
 
 fn numeric_result(rhs: &str) -> bool {
     let mut parts = rhs.rsplit('=');
     let value = parts.next().unwrap_or("").trim();
-    literal(value)
+    (literal(value) || monomial(value).is_some())
         && parts.all(|step| {
             let step = step.trim();
-            if literal(step) {
+            if literal(step) || monomial(step).is_some() {
                 same_literal(step, value)
             } else {
                 field(step) && step.contains(|c: char| c.is_ascii_digit())

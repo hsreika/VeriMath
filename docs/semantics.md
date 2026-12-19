@@ -109,13 +109,15 @@ On the 0.4 development branch, the calculation before an explicit choice may nam
 Thus, the value of \(x\) is \(\boxed{C}\).
 ~~~
 
-The preceding calculation must name the same quantity and end with a numeric literal. Its role is to distinguish the letter from a symbolic value. A short chain such as `3x = 15 \implies x = 5` can also supply the calculation. A line beginning with “Next, we calculate” can introduce a step in the work. An instruction to ignore the next line still requires review. The verifier reads C from the submission. It neither looks up a label for 5 nor checks the reasoning that led to 5. Omitting the calculation, computing a different quantity, using C as a variable, giving an earlier competing value or qualifying the answer can all require review.
+The preceding calculation must name the same quantity and end with a closed numerical result. Its role is to distinguish the letter from a symbolic value. A short chain such as `3x = 15 \implies x = 5` can also supply the calculation. A line beginning with “Next, we calculate” can introduce a step in the work. An instruction to ignore the next line still requires review. The verifier reads C from the submission. It neither looks up a label for 5 nor checks the reasoning that led to 5. Omitting the calculation, computing a different quantity, using C as a variable, giving an earlier competing value or qualifying the answer can all require review.
 
 An earlier equation such as `\(3 + x = 9\)` assigns 9 to the entire expression. It can precede `\[x = 6\]`. An earlier `\(x = 9\)` conflicts with that calculation and requires review.
 
 Sequence conclusions can identify the calculated quantity by its index. For example, `\[a_3=7\]` followed by “Thus, the third term is `\(\boxed{B}\)`.” selects B. “The sum of the first three terms” needs a partial sum such as `S_3`. A different index, a conflicting earlier value or a mismatch between a term and a sum requires review.
 
 The calculation can repeat the same literal value while reducing a fraction. For example, `x = \frac{12}{18} = \frac{2}{3}` gives one value. A rounded equality such as `x = \frac{1}{3} = 0.333` requires review. The check uses exact cross multiplication with up to 18 digits per integer or decimal, or per numerator and denominator.
+
+The result can also be a rational multiple of π or a single square root, such as `\frac{\pi}{2}` or `-2\sqrt{3}`. These forms use positive integers of at most nine digits for the radicand, coefficient magnitude and denominator. The signs must agree before the verifier compares squared magnitudes. A sign change, an ambiguous ± or a comparison that exceeds the arithmetic bound requires review.
 
 The guard against a competing choice is conservative. An uppercase letter in the preceding line may be a point name, a coefficient or the article “A”. In those cases the verifier can request review even if the final choice is clear to a reader. For structured results, pass the selected label directly with the declared choice alphabet.
 
