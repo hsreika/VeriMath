@@ -242,9 +242,15 @@ pub(super) fn competing_value(
         if end.len() > 512
             || end.split('=').enumerate().any(|(i, item)| {
                 let item = item.trim();
-                invalid_divisor(item)
-                    || ((closed_constant(item) || slash_ratio(item).is_some())
-                        && (i == 0 || result.is_none_or(|value| !same_literal(item, value))))
+                if invalid_divisor(item) {
+                    return true;
+                }
+                let operation = binary_step(item);
+                // A bare literal binding must fill its own display (above).
+                // Check a reduction even if a later link repeats the result.
+                (closed_constant(item) || operation.is_some())
+                    && ((i == 0 && operation.is_none_or(|(_, op, _)| op == '/'))
+                        || result.is_none_or(|value| !same_literal(item, value)))
             })
         {
             return true;
@@ -407,13 +413,29 @@ fn fraction(value: &str) -> Option<(&str, &str)> {
         .and_then(|(n, d)| Some((n.trim_end().strip_suffix('}')?.trim(), d.trim())))
 }
 
-// Compare an intermediate slash fraction exactly, including decimal
-// components. Bound the combined digit count before forming the products.
-// A slash alone cannot introduce a new class of final answers.
-fn slash_ratio(value: &str) -> Option<(&str, &str)> {
-    let (n, d) = value.split_once('/')?;
-    let (n, d) = (n.trim(), d.trim());
-    (!value.contains('\\') && literal(n) && literal(d)).then_some((n, d))
+// One operation on two written decimals is a checkable reduction, never
+// a new class of final answers. Do not interpret a sign as an operator.
+fn binary_step(value: &str) -> Option<(&str, char, &str)> {
+    let digits = value.strip_prefix(['+', '-']).unwrap_or(value).trim_start();
+    let rest = digits.trim_start_matches(|c: char| c.is_ascii_digit() || c == '.');
+    if rest.len() == digits.len() {
+        return None;
+    }
+    let left = &value[..value.len() - rest.len()];
+    let rest = rest.trim_start();
+    let (op, right) = if let Some(body) = rest
+        .strip_prefix(r"\times")
+        .or_else(|| rest.strip_prefix(r"\cdot"))
+    {
+        ('*', body)
+    } else {
+        let op @ ('+' | '-' | '*' | '/') = rest.chars().next()? else {
+            return None;
+        };
+        (op, &rest[1..])
+    };
+    let right = right.trim_start();
+    (!right.contains('\\') && literal(left) && literal(right)).then_some((left, op, right))
 }
 
 pub(super) fn literal(value: &str) -> bool {
@@ -507,13 +529,22 @@ fn same_literal(first: &str, last: &str) -> bool {
     let parts = |s| {
         if literal(s) {
             small_ratio(s).map(|(n, d)| (n, d, 1, false))
-        } else if let Some((n, d)) = slash_ratio(s) {
+        } else if let Some((n, op, d)) = binary_step(s) {
+            // At most 18 input digits across both operands. Even the sum
+            // of two cross products stays below 2 * 10^18 here.
             if s.bytes().filter(u8::is_ascii_digit).count() > 18 {
                 return None;
             }
             let (a, b) = small_ratio(n)?;
             let (c, d) = small_ratio(d)?;
-            (c != 0).then_some((a * d * c.signum(), b * c.abs(), 1, false))
+            let (n, d) = match op {
+                '+' => (a * d + b * c, b * d),
+                '-' => (a * d - b * c, b * d),
+                '*' => (a * c, b * d),
+                '/' if c != 0 => (a * d * c.signum(), b * c.abs()),
+                _ => return None,
+            };
+            Some((n, d, 1, false))
         } else {
             monomial(s)
         }
@@ -560,7 +591,7 @@ fn numeric_result(rhs: &str) -> bool {
     closed_constant(value)
         && parts.all(|step| {
             let step = step.trim();
-            if closed_constant(step) || slash_ratio(step).is_some() {
+            if closed_constant(step) || binary_step(step).is_some() {
                 same_literal(step, value)
             } else {
                 field(step) && step.contains(|c: char| c.is_ascii_digit())

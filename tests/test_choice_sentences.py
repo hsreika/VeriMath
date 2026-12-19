@@ -212,6 +212,24 @@ def test_intermediate_ratios_and_competing_claims_must_not_disagree():
         assert v.verify("C", prefix + "\n" + r"\[x=5\]" + head).equivalent is None
 
 
+@pytest.mark.parametrize(("step", "value"), [
+    ("-1+3", "2"), ("1.25 - 0.5", "0.75"), ("3*-4", "-12"),
+    (r"12 \times 0.5", "6"), (r"-0.9 \cdot -0.3", r"\frac{27}{100}"),
+])
+def test_one_numeric_operation_cannot_contradict_the_calculated_choice(step, value):
+    grade = Verifier(choices="ABCD", completion=True)
+    end = "\n" + r"The value of \(x\) is \(\boxed{C}\)."
+    work = rf"\[x={step}={value}\]"
+    assert grade.verify("C", work + end).equivalent is True
+    assert grade.verify("A", work + end).equivalent is False
+    conflict = work.replace("=" + value, "=7")
+    assert grade.verify("C", conflict + end).equivalent is None
+    assert grade.verify("C", conflict + "\n" + r"\[x=7\]" + end).equivalent is None
+    assert grade.verify("C", rf"\[x={step}\]" + "\n" + r"\[x=7\]" + end).equivalent is None
+    huge = r"\[x=123456789123456789+1=123456789123456790\]"
+    assert grade.verify("C", huge + end).equivalent is None
+
+
 def test_calculated_names_require_complete_fields_and_no_prose_reassignment():
     v = Verifier(choices="ABC", completion=True)
 
