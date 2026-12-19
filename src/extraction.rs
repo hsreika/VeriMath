@@ -1170,36 +1170,61 @@ fn restated_box<'a>(
     (suffix == if display { r"\]" } else { "" }).then_some((&s[..end], first))
 }
 
+// Scan the visible submission once. A spaced or alternative TeX box can
+// carry a competing answer even though we cannot grade that syntax.
+// Keep both ends of an ordinary group for the list and copy checks.
+fn completion_boxes(input: &str, text: &str) -> Result<Option<(usize, usize)>, Fault> {
+    let mut bounds = None;
+    let bytes = text.as_bytes();
+    for at in memchr::memmem::find_iter(bytes, b"box") {
+        let (prefix, tail) = bytes.split_at(at);
+        if prefix.ends_with(br"\") && tail.starts_with(b"boxed{") {
+            bounds.get_or_insert((at - 1, at - 1)).1 = at - 1;
+            continue;
+        }
+        // A longer control word such as \boxedt is a different command.
+        for (lead, name) in [(r"\", "boxed"), (r"\f", "box"), (r"\frame", "box")] {
+            if prefix.ends_with(lead.as_bytes())
+                && tail.starts_with(name.as_bytes())
+                && !tail.get(name.len()).is_some_and(u8::is_ascii_alphabetic)
+            {
+                return Err(ambiguous("unsupported box command in the final text")
+                    .at(pos(input, text) + at - lead.len()));
+            }
+        }
+    }
+    Ok(bounds)
+}
+
 fn boxed_completion<'a>(
     input: &str,
     s: &'a str,
+    first: usize,
     i: usize,
     domain: &Domain,
     units: &mut Suffix<'a>,
 ) -> Result<&'a str, Fault> {
     // Check the closing brace even when earlier boxes are present.
     let (answer, tail) = unbox(input, &s[i..])?;
-    let (i, answer, tail) = if let Some(first) =
-        memchr::memmem::find(&s.as_bytes()[..i], br"\boxed{")
-        && !box_instruction::standalone(s, first, i, answer, tail, domain)
-    {
-        let Some((record, first)) = restated_box(s, first, i, domain, answer, tail) else {
-            if matches!(domain, Domain::Math('x', AnswerType::Auto))
-                && let Some(items) = listed_set::boxed_list(s, first, i, domain)
-            {
-                return Ok(items);
-            }
-            return Err(Fault::new(
-                Status::Inconclusive,
-                "multiple boxed answers in the final text",
-            )
-            .at(pos(input, s) + i));
+    let (i, answer, tail) =
+        if first != i && !box_instruction::standalone(s, first, i, answer, tail, domain) {
+            let Some((record, first)) = restated_box(s, first, i, domain, answer, tail) else {
+                if matches!(domain, Domain::Math('x', AnswerType::Auto))
+                    && let Some(items) = listed_set::boxed_list(s, first, i, domain)
+                {
+                    return Ok(items);
+                }
+                return Err(Fault::new(
+                    Status::Inconclusive,
+                    "multiple boxed answers in the final text",
+                )
+                .at(pos(input, s) + i));
+            };
+            let (value, end) = unbox(input, &record[first..])?;
+            (first, value, end)
+        } else {
+            (i, answer, tail)
         };
-        let (value, end) = unbox(input, &record[first..])?;
-        (first, value, end)
-    } else {
-        (i, answer, tail)
-    };
     let box_offset = pos(input, s) + i;
     let leading = &s[..i];
     let prefix = leading.trim_end();
@@ -1585,6 +1610,7 @@ pub(crate) fn extract<'a>(
         return Ok(value);
     }
     check_code_fences(input, s)?;
+    let boxes = completion_boxes(input, s)?;
     if let Domain::Assignments(fields) = domain
         && let Some((prefix, record)) = assignment_display(s)
         && fields.starts_boxed_field(record)
@@ -1634,14 +1660,14 @@ pub(crate) fn extract<'a>(
     // Member boxes belong to a single parsed list. Selecting the last box
     // would discard other tuples and could give a partial answer full credit.
     if !matches!(domain, Domain::TupleSet)
-        && let Some(i) = s.rfind(r"\boxed{")
+        && let Some((first, i)) = boxes
     {
         let s = if last.trim_start().starts_with('#') && declaration(last, domain).is_some() {
             without_closing_hashes(s)
         } else {
             s
         };
-        return boxed_completion(input, s, i, domain, units);
+        return boxed_completion(input, s, first, i, domain, units);
     }
     // A display introduced by a declaration may span several physical lines.
     let opening = match last.trim() {

@@ -1,4 +1,6 @@
 [
+  {"id":"separated-box-conflict","expected":"3","actual":"\\boxed {7}\nThe answer is \\boxed{3}.","completion":null,"final_line":null},
+  {"id":"alternate-box-conflict","expected":"3","actual":"\\fbox{7}\nFinal answer: 3","completion":null,"final_line":true},
   {"id":"format-instruction","expected":"3","actual":"Write your final answer in \\boxed{}.\nThe sum is \\boxed{3}.","completion":true,"final_line":null},
   {"id":"format-instruction-different","expected":"3","actual":"Put your answer inside \\boxed{}:\nThe sum is \\boxed{2}.","completion":false,"final_line":null},
   {"id":"format-example-filled","expected":"3","actual":"Write your final answer in \\boxed{4}.\nThe sum is \\boxed{3}.","completion":null,"final_line":null},

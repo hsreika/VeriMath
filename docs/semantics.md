@@ -64,6 +64,8 @@ Strict mode accepts a complete raw answer, an entire math-delimited answer, or a
 
 Completion mode recognizes a leading `<think>…</think>` block and reads the final text following it. An unfinished leading block is inconclusive. The final text may be a strict answer, an explicitly declared answer on the last line, or prose containing one terminal box. A declaration or Markdown answer heading can also introduce the value on the following line. Multiple boxes normally require review. For declared named fields, VeriMath v0.2.0 also supports individually boxed values, as described below. The suffix after the box may contain whitespace, one closing math delimiter and a sentence period. With a closing delimiter, the box must fill the math span. A recognized arithmetic or comparison operator directly before the box or its opening delimiter makes the answer inconclusive. For example, `Final: $2 \times \boxed{3}$.` abstains, while `Final: $\boxed{2 \times 3}$.` evaluates to 6. A trailing operation fails parsing. The extractor abstains on a prior answer declaration and on recognized English phrases that introduce the boxed value as rejected, uncertain, approximate or a bound. This heuristic relies on the producer using a terminal box to submit an answer. Arbitrarily worded or non-English prose can still be misread.
 
+In completion mode, write `\boxed{…}` with the opening brace next to the command. A visible `\boxed {…}`, `\fbox` or `\framebox` can contain another answer and sends the submission to review, even before a standard box.
+
 **Restated answers.** A complete declaration of a number or a declared choice can be followed on a new line by one exact copy in a box. For example, the following submits 12.
 
 ```text

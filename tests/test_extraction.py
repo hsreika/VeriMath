@@ -207,6 +207,27 @@ def test_math_history_keeps_mixed_case_and_multibyte_conflicts():
         assert result.message == "multiple final answer declarations"
 
 
+@pytest.mark.parametrize("other", [
+    r"\boxed {A}", "\\boxed\t{4}", "\\boxed\n{3}", "\\boxed\u2009{1}",
+    r"\boxed A", r"\fbox{3}", r"\framebox[2em]{A}",
+])
+def test_a_second_box_cannot_hide_behind_spacing_or_an_alternative_command(other):
+    prefix = "<think>hidden</think>\nπ verified.\n"
+    for choices, key in [(None, "3"), ("ABC", "B")]:
+        grade = Verifier(completion=True, choices=choices)
+        for last in [key, rf"\boxed{{{key}}}"]:
+            text = prefix + other + "\nThe answer is " + last
+            result = grade.verify(key, text)
+            assert (result.status, result.side) == ("inconclusive", "actual")
+            assert result.offset == len(prefix.encode())
+            assert "box" in result.message
+        box = rf"\boxed{{{key}}}"
+        assert grade.verify(key, "<think>" + other + "</think>\n" + box).equivalent is True
+        assert grade.verify(key, "Three boxes.\nThe answer is " + box).equivalent is True
+    marked = Verifier(extraction="final_line")
+    assert marked.verify("3", other + "\nFinal answer: 3").equivalent is True
+
+
 def test_period_inside_boxed_math_span_preserves_offsets_and_conflicts():
     grade = Verifier(completion=True)
     for opening, closing in [(r"\[", r"\]"), (r"\(", r"\)"), ("$$", "$$"), ("$", "$")]:
