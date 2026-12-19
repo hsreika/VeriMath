@@ -215,7 +215,14 @@ pub(super) fn confirms(prior: &str, line: &str, answer: &str, domain: &Domain) -
     if alphabet & selected == 0 || prior.is_empty() {
         return false;
     }
-    let Some((wants_true, "")) = selection(line) else {
+    // A framed statement identifies the requested polarity only when
+    // the complete set of rows below supplies that unique judgment.
+    let criterion = selection(line).or_else(|| {
+        let field = after_lead(line.trim(), &["**conclusion**:", "**conclusion:**"])?;
+        field.get(..4)?.eq_ignore_ascii_case("the ").then_some(())?;
+        selection(field)
+    });
+    let Some((wants_true, "")) = criterion else {
         return false;
     };
     let mut reviewed = 0;
@@ -265,8 +272,10 @@ pub(super) fn confirms(prior: &str, line: &str, answer: &str, domain: &Domain) -
                     });
                 let introduction = (analyzes
                     && (lower.starts_with("let's analyze each ")
+                        || lower.starts_with("let's evaluate each ")
                         || (lower.starts_with("to determine ")
-                            && lower.contains(" analyze each option"))))
+                            && (lower.contains(" analyze each option")
+                                || lower.contains(" evaluate each option")))))
                     || (lower.starts_with("given ")
                         && lower.contains(", we need to determine ")
                         && (request
@@ -325,17 +334,24 @@ pub(super) fn confirms(prior: &str, line: &str, answer: &str, domain: &Domain) -
         } else {
             &lower
         };
-        if scope.split(|c: char| !c.is_alphabetic()).any(qualified)
-            || [
-                "do not use",
-                "do not choose",
-                "do not select",
-                "do not submit",
-                "don't ",
-                "don’t ",
-            ]
-            .iter()
-            .any(|phrase| scope.contains(phrase))
+        if scope.split(|c: char| !c.is_alphabetic()).any(|word| {
+            qualified(word)
+                || super::binding::disowns_calculation(&lower, word)
+                || (matches!(word, "part" | "parts")
+                    && !super::binding::mathematical_part(&lower, word))
+        }) || [
+            "do not read",
+            "not sure",
+            "not certain",
+            "do not use",
+            "do not choose",
+            "do not select",
+            "do not submit",
+            "don't ",
+            "don’t ",
+        ]
+        .iter()
+        .any(|phrase| scope.contains(phrase))
         {
             return false;
         }
@@ -379,6 +395,19 @@ pub(super) fn confirms(prior: &str, line: &str, answer: &str, domain: &Domain) -
             }) {
                 return false;
             } else if pending.is_some() {
+                let claim = sentence.trim().trim_end_matches('.');
+                if [
+                    "no",
+                    "not true",
+                    "not false",
+                    "not correct",
+                    "not incorrect",
+                ]
+                .iter()
+                .any(|word| claim.eq_ignore_ascii_case(word))
+                {
+                    return false;
+                }
                 // "Sometimes true and sometimes false" is an explanation.
                 // A later verdict must name its subject independently.
                 for word in sentence.split(|c: char| !c.is_alphabetic()) {

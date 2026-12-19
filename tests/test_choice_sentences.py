@@ -669,6 +669,21 @@ def test_verdict_sentences_need_one_open_option_and_a_unique_selection():
         assert v.verify("B", bad).equivalent is None, bad
     explained = text.replace("Therefore, this statement is false.", "Sometimes true and sometimes false. B is false.")
     assert v.verify("B", explained).equivalent is True
+    heading = "To determine which statement is false, we evaluate each option step by step:"
+    for framing in ["**Conclusion:**", "**Conclusion**:"]:
+        conclusion = framing + r" The false statement is \(\boxed{B}\)."
+        entire = "\n".join([heading, *rows, conclusion])
+        assert v.verify("B", entire).equivalent is True
+        assert v.verify("C", entire).equivalent is False
+        for invalid in [entire.replace("false statement", "true statement"),
+                        entire.replace("statement is false,", "statement is true,"),
+                        entire.replace(rows[0], ""), entire.replace("{B}", "{C}"),
+                        entire.replace("The false", "Maybe the false")]:
+            assert v.verify("B", invalid).equivalent is None
+        for edit in ["No.", "Not true.", "Forget this.", "I am not sure.", "Part II.",
+                     "This is speculative.", "Question 3.", "I withdraw this.", "Correction:"]:
+            altered = entire.replace("Option C**: ", "Option C**: " + edit + " ")
+            assert v.verify("B", altered).equivalent is None, edit
 
 
 @settings(max_examples=48, derandomize=True, deadline=None)
