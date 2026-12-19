@@ -194,6 +194,47 @@ pub(super) fn numeric_predicate(rest: &str, delimited: bool) -> bool {
     !relation.starts_with(" terms after ") && !relation.starts_with(" terms before ")
 }
 
+// Look at the whole nearby field for a disguised or reversed assignment.
+// This may veto a submission, but it never supplies a value or a label.
+fn competing_layout(lhs: &str, rhs: &str, subject: &str, result: &str) -> bool {
+    let last = lhs.as_bytes().last();
+    let grouped = (matches!(last, Some(b')' | b'}' | b']' | b',' | b';' | b'!' | b':'))
+        || lhs.ends_with(r"\quad")
+        || (subject.ends_with('}') && last.is_some_and(u8::is_ascii_digit))
+        || (last == subject.as_bytes().last() && subject.contains(['_', '^', '{'])))
+        && !lhs.ends_with(subject);
+    let reverse = (last.is_some_and(u8::is_ascii_digit)
+        || lhs.ends_with(['}', ')'])
+        || lhs.ends_with(r"\pi"))
+        && (rhs.as_bytes().first() == subject.as_bytes().first()
+            || rhs.starts_with(['(', '{', '[', '\\']));
+    if !grouped && !reverse {
+        return false;
+    }
+    let lhs = &lhs[lhs.ceil_char_boundary(lhs.len().saturating_sub(512))..];
+    let left = lhs.rsplit(['\n', '$', '=', '⇒']).next().unwrap_or("");
+    let left = left.rsplit(r"\[").next().unwrap_or(left);
+    let left = left.rsplit(r"\(").next().unwrap_or(left).trim();
+    let grouped = grouped && possible_binding(left, subject) && !same_subject(left, subject);
+    let numeric = |s: &str| closed_constant(s) || binary_step(s).is_some();
+    if !grouped && (!reverse || !numeric(left)) {
+        return false;
+    }
+    let rhs = &rhs[..rhs.floor_char_boundary(rhs.len().min(512))];
+    let right = rhs.split(['\n', '$', '⇒']).next().unwrap_or("");
+    let right = right.split(r"\]").next().unwrap_or(right);
+    let right = right.split(r"\)").next().unwrap_or(right).trim();
+    let right = right.strip_suffix('.').unwrap_or(right);
+    if grouped {
+        return right
+            .split('=')
+            .map(str::trim)
+            .any(|step| numeric(step) && !same_literal(step, result));
+    }
+    possible_binding(right.split('=').next().unwrap_or(right), subject)
+        && !same_literal(left, result)
+}
+
 pub(super) fn competing_value(
     work: &str,
     lower: &str,
@@ -229,7 +270,7 @@ pub(super) fn competing_value(
         }
         if let Some((intro, name)) =
             head[head.ceil_char_boundary(head.len().saturating_sub(512))..].rsplit_once(open)
-            && same_subject(name, subject)
+            && possible_binding(name, subject)
             && !intro.ends_with("denominator of ")
             && !intro.ends_with("numerator of ")
         {
@@ -248,7 +289,7 @@ pub(super) fn competing_value(
             .and_then(|s| s.strip_suffix(r"\)"))
             .or_else(|| name.strip_prefix('$')?.strip_suffix('$'))
             .unwrap_or(name);
-        if same_subject(math, subject) {
+        if possible_binding(math, subject) {
             return true;
         }
     }
@@ -260,6 +301,12 @@ pub(super) fn competing_value(
             return true;
         }
         let lhs = work[..at].trim_end();
+        let rhs = work[at + 1..].trim_start();
+        if let Some(result) = result
+            && competing_layout(lhs, rhs, subject, result)
+        {
+            return true;
+        }
         if last.is_some() && lhs.as_bytes().last() != last {
             continue;
         }
@@ -277,7 +324,6 @@ pub(super) fn competing_value(
         }
         // A coefficient next to a variable is part of the left hand
         // side. For example 3x = 12 does not assign the value 12 to x.
-        let rhs = work[at + 1..].trim_start();
         if let Some(prefix) = prefix
             && ((!subject.starts_with(|ch: char| ch.is_ascii_digit())
                 && prefix.ends_with(|ch: char| ch.is_ascii_digit()))

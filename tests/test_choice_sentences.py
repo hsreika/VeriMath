@@ -49,6 +49,28 @@ def test_choice_after_two_math_givens(facts):
         assert v.verify("B", bad + facts + suffix + end).equivalent is None
 
 
+@pytest.mark.parametrize("subject,spelling", [
+    ("x", "(x)"), ("x", r"\left(x\right)"), ("x", r"x\,"),
+    ("x+y", "{x+y}"), ("x+y", r"\quad x + y \quad"),
+    ("a_3", "a_{3}"), ("a_{2}", "a_2"), ("f(2)", "(f(2))"),
+])
+def test_earlier_assignment_cannot_hide_behind_layout_or_reversal(subject, spelling):
+    v = Verifier(choices="ABC", completion=True)
+    claim = rf"The value of \({subject}\) is \(\boxed{{C}}\)."
+    text = rf"\[{subject}=5\]" + "\n" + claim
+    assert v.verify("C", text).equivalent is True
+    assert v.verify("B", text).equivalent is False
+    for early in [rf"\[{spelling}=7\]", rf"\(7={spelling}\)", rf"$ {spelling} = 7 $",
+                  rf"\(3+4={subject}\)", rf"\({spelling}\) equals 7."]:
+        assert v.verify("C", early + "\n" + text).equivalent is None
+    # Ambiguity can veto a claim, but layout cannot supply the positive
+    # evidence that the two expressions have exactly the same structure.
+    assert v.verify("C", rf"\[{spelling}=5\]" + "\n" + claim).equivalent is None
+    assert v.verify("C", rf"\[2+3={subject}\]" + "\n" + text).equivalent is True
+    assert v.verify("C", rf"\[{spelling}=4+1=5\]" + "\n" + text).equivalent is True
+    assert v.verify("C", rf"\[{spelling}=4+2=5\]" + "\n" + text).equivalent is None
+
+
 @pytest.mark.parametrize("subject,calculation", [
     ("x", r"\[x = 2+3 = 5\]"),
     ("a_3", r"Thus, \(a_3 = 2 \times 4 = 8\)."),
