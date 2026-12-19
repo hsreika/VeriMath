@@ -243,6 +243,47 @@ fn numeric_result(rhs: &str) -> bool {
         })
 }
 
+// "Next, we calculate ..." can open a step in the derivation. Keep
+// directives about the next line, answer or example out of this grammar.
+fn calculation_step(lower: &str, next: &str) -> bool {
+    let (before, rest) = lower.split_at(super::pos(lower, next));
+    let before = before.trim_end_matches([' ', '\t']);
+    if !before.is_empty() && !before.ends_with('\n') {
+        return false;
+    }
+    let Some(step) = rest.strip_prefix("next, ") else {
+        return false;
+    };
+    let step = step
+        .strip_prefix("we need to ")
+        .or_else(|| step.strip_prefix("we "))
+        .unwrap_or(step);
+    let Some((verb, object)) = step.split_once(' ') else {
+        return false;
+    };
+    !object.is_empty()
+        && !object.starts_with(char::is_whitespace)
+        && [
+            "calculate",
+            "compute",
+            "find",
+            "solve",
+            "evaluate",
+            "expand",
+            "simplify",
+            "determine",
+            "use",
+            "substitute",
+            "multiply",
+            "divide",
+            "express",
+            "apply",
+            "consider",
+            "check",
+        ]
+        .contains(&verb)
+}
+
 fn clear_work(work: &str, labels: u32, subject: &str) -> bool {
     let end = work.trim_end();
     let intro = end.lines().next_back().unwrap_or("").trim();
@@ -282,7 +323,7 @@ fn clear_work(work: &str, labels: u32, subject: &str) -> bool {
         && !lower
             .split(|c: char| !(c.is_alphabetic() || matches!(c, '\'' | '’')))
             .any(|word| {
-                if word.is_empty() {
+                if word.is_empty() || (word == "next" && calculation_step(&lower, word)) {
                     return false;
                 }
                 let source = &work.as_bytes()[super::pos(&lower, word)..][..word.len()];

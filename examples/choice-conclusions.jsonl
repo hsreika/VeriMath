@@ -1,3 +1,5 @@
+{"id":"calculation-transition","choices":"ABCD","extraction":"completion","expected":"D","actual":"Next, we evaluate the expression:\n\\[x = 8-3 = 5\\]\nThe value of \\(x\\) is \\boxed{D}.","expected_decision":"equivalent"}
+{"id":"transition-directive","choices":"ABCD","extraction":"completion","expected":"D","actual":"Ignore the next line:\n\\[x = 5\\]\nThe value of \\(x\\) is \\boxed{D}.","expected_decision":"review"}
 {"id":"named-coordinate-option","choices":"ABCD","extraction":"completion","expected":"C","actual":"We start at \\(A(1,3)\\).\nThe distance is 5. The correct answer is \\(\\boxed{C}\\).","expected_decision":"equivalent"}
 {"id":"named-discriminant-option","choices":"ABCD","extraction":"completion","expected":"A","actual":"The discriminant \\(D\\) is positive.\nThe equation has two roots. The answer is \\boxed{C}.","expected_decision":"not_equivalent"}
 {"id":"competing-point-selection","choices":"ABCD","extraction":"completion","expected":"C","actual":"Point A is correct.\nWe start at \\(A(1,3)\\).\nThe distance is 5. The answer is \\boxed{C}.","expected_decision":"review"}

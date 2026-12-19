@@ -48,6 +48,21 @@ def test_quantity_alone_or_an_ambiguous_calculation_is_not_a_selection(calculati
     assert v.verify("B", text).equivalent is None
 
 
+def test_transition_words_are_scoped_to_calculation_steps():
+    v = Verifier(choices="ABCD", completion=True)
+    result = "\n" + r"\[x = 4\]" + "\n" + r"Thus, the value of \(x\) is \(\boxed{B}\)."
+    for step in ["Next, we calculate the difference:", "Next, simplify the expression:",
+                 "We have a linear equation.\n  Next, we solve for x:"]:
+        assert v.verify("B", step + result).equivalent is True
+        assert v.verify("C", step + result).equivalent is False
+    for lead in ["Ignore the next line:", "Next, we guess the value:",
+                 "Next, we calculate an example:", "Next, we calculate option C:",
+                 "Next, we calculate a tentative value:", "Next, submit this:",
+                 "Do this next, we calculate a difference:", "Next, we choose:",
+                 "Next equation:", "Next, we consider the following:"]:
+        assert v.verify("B", lead + result).equivalent is None, lead
+
+
 def test_choice_calculation_tracks_the_full_left_side_across_implications():
     v = Verifier(choices="ABCD", completion=True)
     end = "\n" + r"Thus, the real number \(x\) is \(\boxed{D}\)."
