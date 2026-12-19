@@ -291,7 +291,9 @@ fn clear_work(work: &str, labels: u32, subject: &str, result: &str) -> bool {
         ]
         .iter()
         .any(|s| end.ends_with(s)))
-        || work.contains(['~', '?', '"', '“', '”', '≈', '\u{60}'])
+        || memchr::memchr3(b'~', b'?', b'"', work.as_bytes()).is_some()
+        || work.contains('\u{60}')
+        || (!work.is_ascii() && work.contains(['“', '”', '≈']))
         || work.lines().any(binding::part_heading)
     {
         return false;
@@ -311,16 +313,21 @@ fn clear_work(work: &str, labels: u32, subject: &str, result: &str) -> bool {
         && !lower
             .split(|c: char| !(c.is_alphabetic() || matches!(c, '\'' | '’')))
             .any(|word| {
-                if word.is_empty()
-                    || (word == "next" && calculation_step(&lower, word))
-                    || calculation_phrase(&lower, word)
-                {
+                if word.is_empty() {
                     return false;
                 }
                 let at = super::pos(&lower, word);
                 let end = at + word.len();
                 let source = &work.as_bytes()[at..end];
                 let first = source[0];
+                if source.len() == 1 && !first.is_ascii_uppercase() {
+                    return false;
+                }
+                if (word == "next" && calculation_step(&lower, word))
+                    || calculation_phrase(&lower, word)
+                {
+                    return false;
+                }
                 let label = first.is_ascii_uppercase()
                     && labels & (1 << (first - b'A')) != 0
                     && (source.len() <= 2 || !source[1..].iter().all(u8::is_ascii_lowercase))

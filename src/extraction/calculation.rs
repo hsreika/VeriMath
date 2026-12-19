@@ -105,18 +105,36 @@ pub(super) fn competing_value(
 ) -> bool {
     // The name may end at a delimiter before the assignment itself, as in
     // "\(x\) equals 7." Check the written subject without the delimiters.
-    for (at, word) in lower.match_indices([' ', '=']) {
-        let tail = if word == "=" {
-            &lower[at + 1..]
-        } else if let Some(rest) = lower[at..]
-            .strip_prefix(" is ")
-            .or_else(|| lower[at..].strip_prefix(" equals "))
+    for at in memchr::memchr3_iter(b')', b']', b'$', work.as_bytes()) {
+        let (head, open) = match work.as_bytes()[at] {
+            b'$' => (&work[..at], "$"),
+            b')' | b']' if work[..at].ends_with('\\') => (
+                &work[..at - 1],
+                if work.as_bytes()[at] == b')' {
+                    r"\("
+                } else {
+                    r"\["
+                },
+            ),
+            _ => continue,
+        };
+        let rest = &lower[at + 1..];
+        let verb = rest.trim_start();
+        let tail = if let Some(value) = verb.strip_prefix('=') {
+            value
+        } else if rest.len() != verb.len()
+            && let Some(value) = verb
+                .strip_prefix("is")
+                .or_else(|| verb.strip_prefix("equals"))
+            && value.starts_with(char::is_whitespace)
         {
-            rest
+            value
         } else {
             continue;
         };
-        let lead = tail.trim_start_matches([' ', '\t', '$', '\\', '(', '[', '-', '+']);
+        let lead = tail.trim_start_matches(|c: char| {
+            c.is_whitespace() || matches!(c, '$' | '\\' | '(' | '[' | '-' | '−' | '+')
+        });
         if !lead.starts_with(|c: char| c.is_ascii_digit())
             && !["frac", "tfrac", "dfrac", "sqrt", "pi"]
                 .iter()
@@ -124,26 +142,17 @@ pub(super) fn competing_value(
         {
             continue;
         }
-        let before = work[..at].trim_end();
         // A distance in a sequence describes a position. It does not
         // assign a numerical value to the term.
         let relation = lead.trim_start_matches(|c: char| c.is_ascii_digit());
         if relation.starts_with(" terms after ") || relation.starts_with(" terms before ") {
             continue;
         }
-        if [(r"\(", r"\)"), (r"\[", r"\]"), ("$", "$")]
-            .into_iter()
-            .any(|(open, close)| {
-                before.strip_suffix(close).is_some_and(|head| {
-                    head[head.ceil_char_boundary(head.len().saturating_sub(512))..]
-                        .rsplit_once(open)
-                        .is_some_and(|(intro, name)| {
-                            same_subject(name, subject)
-                                && !intro.ends_with("denominator of ")
-                                && !intro.ends_with("numerator of ")
-                        })
-                })
-            })
+        if let Some((intro, name)) =
+            head[head.ceil_char_boundary(head.len().saturating_sub(512))..].rsplit_once(open)
+            && same_subject(name, subject)
+            && !intro.ends_with("denominator of ")
+            && !intro.ends_with("numerator of ")
         {
             return true;
         }

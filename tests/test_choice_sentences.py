@@ -206,6 +206,10 @@ def test_intermediate_ratios_and_competing_claims_must_not_disagree():
         assert v.verify("C", work + "\n" + r"\[x=5\]" + head).equivalent is True
     for work in [r"\[x=2+3=12\]", r"\[7+x=1/3=0.33\]", r"\[x=2+3=6=5\]"]:
         assert v.verify("C", work + "\n" + r"\[x=5\]" + head).equivalent is None
+    for prefix in ["“", "”", "≈", "~", '"', "?", "\x60", "π checked. $x$\u2009is 8.",
+                   "π checked. " + r"\(x\)" + "\u202f=\u20097.", "$x$ is\u2009−7.",
+                   "$x$\u2009equals\u00a0$7$."]:
+        assert v.verify("C", prefix + "\n" + r"\[x=5\]" + head).equivalent is None
 
 
 def test_reducing_a_signed_fraction_keeps_the_whole_assigned_quantity():
