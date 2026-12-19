@@ -30,7 +30,7 @@ impl Op {
         }
     }
 
-    fn holds(self, sign: i8) -> bool {
+    pub(crate) fn holds(self, sign: i8) -> bool {
         match self {
             Self::Eq => sign == 0,
             Self::Ne => sign != 0,

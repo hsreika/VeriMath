@@ -137,10 +137,10 @@ pub(super) fn disowns_calculation(lower: &str, word: &str) -> bool {
     match word {
         "unconvinced" | "unreliable" | "incomplete" | "revoke" | "revoked" | "misleading"
         | "mistaken" | "mistake" | "forget" | "unverified" | "untrusted" | "disavow"
-        | "retracted" | "invalid" | "ignore" | "untrue" | "correction" | "error"
-        | "speculative" | "unconfirmed" | "skip" | "skipped" | "withdrawn" | "abandon"
-        | "abandoned" | "draft" | "disown" | "disowned" | "superseded" | "unrelated"
-        | "estimate" | "estimated" => true,
+        | "retracted" | "invalid" | "ignore" | "untrue" | "correction" | "error" | "failed"
+        | "disputed" | "doubtful" | "provisional" | "cancelled" | "canceled" | "speculative"
+        | "unconfirmed" | "skip" | "skipped" | "withdrawn" | "abandon" | "abandoned" | "draft"
+        | "disown" | "disowned" | "superseded" | "unrelated" | "estimate" | "estimated" => true,
         "comparison" => lower[pos(lower, word)..].starts_with("comparison only"),
         // Discarding an extraneous root can be part of a valid calculation.
         "discarded" => {

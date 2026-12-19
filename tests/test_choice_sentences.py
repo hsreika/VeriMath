@@ -113,6 +113,25 @@ def test_each_linear_row_must_determine_the_same_value(symbol):
     assert v.verify("B", text([first]*16 + [last])).equivalent is None
 
 
+@pytest.mark.parametrize("value,admits,excludes", [
+    ("5", "x > 4", "x != 5"),
+    ("5", r"x\ne 6", r"x\neq 5"),
+    ("-4", "x ≤ -4", "-4 < x"),
+    (r"\frac{5}{3}", r"1.66 < x", "x >= 1.67"),
+    (r"\sqrt{8}", r"x\leq 2\sqrt{2}", r"(x)<2\sqrt{2}"),
+    (r"-\sqrt{7}", r"-3 \lt x", r"-\sqrt{5} \lt x"),
+    (r"\pi", "x > 0", r"x < \pi"),
+])
+def test_computed_choice_must_respect_earlier_literal_restrictions(value, admits, excludes):
+    v = Verifier(choices="ABC", completion=True)
+    end = "\n" + rf"\[x={value}\]" + "\n" + r"The value of \(x\) is \(\boxed{C}\)."
+    assert v.verify("C", rf"Given \({admits}\)." + end).equivalent is True
+    assert v.verify("B", rf"Given \({admits}\)." + end).equivalent is False
+    assert v.verify("C", rf"Given \({excludes}\)." + end).equivalent is None
+    assert v.verify("C", rf"\[{admits}\]" + "\n" + rf"\[{excludes}\]" + end).equivalent is None
+    assert v.verify("C", "The calculation failed." + end).equivalent is None
+
+
 @pytest.mark.parametrize("subject,calculation", [
     ("x", r"\[x = 2+3 = 5\]"),
     ("a_3", r"Thus, \(a_3 = 2 \times 4 = 8\)."),

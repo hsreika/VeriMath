@@ -282,6 +282,21 @@ pub(super) fn numeric_predicate(rest: &str, delimited: bool) -> bool {
     !relation.starts_with(" terms after ") && !relation.starts_with(" terms before ")
 }
 
+fn left_field(lhs: &str) -> &str {
+    let lhs = &lhs[lhs.ceil_char_boundary(lhs.len().saturating_sub(512))..];
+    let left = lhs.rsplit(['\n', '$', '=', '⇒']).next().unwrap_or("");
+    let left = left.rsplit(r"\[").next().unwrap_or(left);
+    left.rsplit(r"\(").next().unwrap_or(left).trim()
+}
+
+fn right_field(rhs: &str) -> &str {
+    let rhs = &rhs[..rhs.floor_char_boundary(rhs.len().min(512))];
+    let right = rhs.split(['\n', '$', '⇒']).next().unwrap_or("");
+    let right = right.split(r"\]").next().unwrap_or(right);
+    let right = right.split(r"\)").next().unwrap_or(right).trim();
+    right.strip_suffix('.').unwrap_or(right)
+}
+
 // Look at the whole nearby field for a disguised or reversed assignment.
 // This may veto a submission, but it never supplies a value or a label.
 fn competing_layout(lhs: &str, rhs: &str, subject: &str, result: &str) -> bool {
@@ -299,20 +314,13 @@ fn competing_layout(lhs: &str, rhs: &str, subject: &str, result: &str) -> bool {
     if !grouped && !reverse {
         return false;
     }
-    let lhs = &lhs[lhs.ceil_char_boundary(lhs.len().saturating_sub(512))..];
-    let left = lhs.rsplit(['\n', '$', '=', '⇒']).next().unwrap_or("");
-    let left = left.rsplit(r"\[").next().unwrap_or(left);
-    let left = left.rsplit(r"\(").next().unwrap_or(left).trim();
+    let left = left_field(lhs);
     let grouped = grouped && possible_binding(left, subject) && !same_subject(left, subject);
     let numeric = |s: &str| closed_constant(s) || binary_step(s).is_some();
     if !grouped && (!reverse || !numeric(left)) {
         return false;
     }
-    let rhs = &rhs[..rhs.floor_char_boundary(rhs.len().min(512))];
-    let right = rhs.split(['\n', '$', '⇒']).next().unwrap_or("");
-    let right = right.split(r"\]").next().unwrap_or(right);
-    let right = right.split(r"\)").next().unwrap_or(right).trim();
-    let right = right.strip_suffix('.').unwrap_or(right);
+    let right = right_field(rhs);
     if grouped {
         return right
             .split('=')
@@ -323,12 +331,64 @@ fn competing_layout(lhs: &str, rhs: &str, subject: &str, result: &str) -> bool {
         && !same_literal(left, result)
 }
 
+fn inequality(text: &str) -> Option<(crate::relation::Op, &str)> {
+    use crate::relation::Op;
+    let op = if let Some(command) = text.strip_prefix('\\') {
+        let n = command
+            .find(|c: char| !c.is_ascii_alphabetic())
+            .unwrap_or(command.len());
+        &text[..1 + n]
+    } else if text.as_bytes().get(1) == Some(&b'=') {
+        &text[..2]
+    } else {
+        &text[..text.chars().next()?.len_utf8()]
+    };
+    let relation = match op {
+        "<" | r"\lt" => Op::Lt,
+        ">" | r"\gt" => Op::Gt,
+        "<=" | "≤" | "⩽" | r"\le" | r"\leq" | r"\leqslant" => Op::Le,
+        ">=" | "≥" | "⩾" | r"\ge" | r"\geq" | r"\geqslant" => Op::Ge,
+        "!=" | "≠" | r"\ne" | r"\neq" => Op::Ne,
+        _ => return None,
+    };
+    Some((relation, &text[op.len()..]))
+}
+
+// A literal restriction on the same quantity must admit the value given
+// in the closing calculation. Never approximate an undecidable ordering.
+fn conflicting_bound(work: &str, subject: &str, value: &str) -> bool {
+    let bounds = work
+        .match_indices(['<', '>', '!', '≠', '≤', '≥', '⩽', '⩾', '\\'])
+        .filter_map(|(at, _)| inequality(&work[at..]).map(|(op, tail)| (at, op, tail)));
+    for (i, (at, op, tail)) in bounds.enumerate() {
+        if i >= 128 {
+            return true;
+        }
+        let lhs = left_field(&work[..at]);
+        let rhs = right_field(tail);
+        let order = if possible_binding(lhs, subject) && closed_constant(rhs) {
+            literal_order(value, rhs, false)
+        } else if possible_binding(rhs, subject) && closed_constant(lhs) {
+            literal_order(lhs, value, false)
+        } else {
+            continue;
+        };
+        if !order.is_some_and(|ord| op.holds(ord as i8)) {
+            return true;
+        }
+    }
+    false
+}
+
 pub(super) fn competing_value(
     work: &str,
     lower: &str,
     subject: &str,
     result: Option<&str>,
 ) -> bool {
+    if result.is_some_and(|value| conflicting_bound(work, subject, value)) {
+        return true;
+    }
     if !subject.is_empty()
         && memchr::memmem::find_iter(work.as_bytes(), subject.as_bytes()).any(|at| {
             let left = &work[..at];
@@ -783,6 +843,10 @@ fn same_literal(first: &str, last: &str) -> bool {
 }
 
 fn compare_literals(first: &str, last: &str, negate_first: bool) -> bool {
+    literal_order(first, last, negate_first) == Some(std::cmp::Ordering::Equal)
+}
+
+fn literal_order(first: &str, last: &str, negate_first: bool) -> Option<std::cmp::Ordering> {
     let parts = |s| {
         if literal(s) {
             small_ratio(s).map(|(n, d)| (n, d, 1, false))
@@ -806,20 +870,23 @@ fn compare_literals(first: &str, last: &str, negate_first: bool) -> bool {
             monomial(s)
         }
     };
-    let (Some((a, b, r, p)), Some((c, d, s, q))) = (parts(first), parts(last)) else {
-        return false;
-    };
+    let (a, b, r, p) = parts(first)?;
+    let (c, d, s, q) = parts(last)?;
     let a = if negate_first { -a } else { a };
-    if p != q || a.signum() != c.signum() {
-        return false;
+    if a.signum() != c.signum() {
+        return Some(a.signum().cmp(&c.signum()));
+    }
+    if p != q {
+        return None;
     }
     if r == s {
-        return a * d == b * c;
+        return Some((a * d).cmp(&(b * c)));
     }
     // Compare squared magnitudes only after checking the signs. An
     // overflow cannot confirm that two displayed values agree.
     let square = |x: i128, y| x.checked_mul(x)?.checked_mul(y);
-    matches!((square(a*d,r),square(b*c,s)),(Some(x),Some(y)) if x==y)
+    let order = square(a * d, r)?.cmp(&square(b * c, s)?);
+    Some(if a < 0 { order.reverse() } else { order })
 }
 
 pub(super) fn closed_constant(value: &str) -> bool {
