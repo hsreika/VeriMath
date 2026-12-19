@@ -196,6 +196,59 @@ fn vector_rule(before: &str, after: &str) -> bool {
     .any(|(a, b)| condition(a) == Some(*b))
 }
 
+// A domain condition on f(x) can precede a separate request for f(n).
+// Close the formula and the request before allowing more work. A condition
+// on the requested result itself still prevents a decision.
+fn local_definition(before: &str, after: &str, subject: &str) -> Option<bool> {
+    if !before.ends_with(". ") && !before.ends_with(", and ") {
+        return None;
+    }
+    let (name, arg) = subject.split_once('(')?;
+    let n = arg.strip_suffix(')')?;
+    let n = n.strip_prefix('-').unwrap_or(n);
+    if !matches!(name.as_bytes(), [b'a'..=b'z'])
+        || n.is_empty()
+        || !n.bytes().all(|b| b.is_ascii_digit())
+    {
+        return None;
+    }
+    let tail = &after[..after.floor_char_boundary(after.len().min(512))];
+    let (domain, tail) = tail.strip_prefix(r" \(")?.split_once(r"\), \(")?;
+    let (formula, tail) = tail.split_once(r"\)")?;
+    let (lhs, rhs) = formula.split_once('=')?;
+    let variable = lhs
+        .trim()
+        .strip_prefix(name)?
+        .strip_prefix('(')?
+        .strip_suffix(')')?;
+    let sign = domain
+        .trim()
+        .strip_prefix(variable)?
+        .trim()
+        .strip_suffix('0')?
+        .trim_end();
+    if !matches!(variable.as_bytes(), [b'a'..=b'z'])
+        || variable == name
+        || !matches!(
+            sign,
+            ">" | "<" | "≥" | "≤" | r"\ge" | r"\le" | r"\geq" | r"\leq"
+        )
+        || !field(rhs.trim())
+        || !rhs.contains(variable)
+    {
+        return None;
+    }
+    let request = tail
+        .strip_prefix(". We need to find ")
+        .or_else(|| tail.strip_prefix(", we need to find "))?;
+    let (query, rest) = request
+        .strip_prefix("the value of ")
+        .unwrap_or(request)
+        .strip_prefix(r"\(")?
+        .split_once(r"\).")?;
+    Some(same_subject(query, subject) && rest.starts_with(char::is_whitespace))
+}
+
 // A pair of equations in the givens is distinct from a pair of proposed
 // answers. Both sides must be complete. Never admit a direct assignment
 // to the submitted quantity here, even on the second row of a display.
@@ -297,6 +350,25 @@ fn calculation_phrase(lower: &str, word: &str, subject: &str) -> bool {
             .strip_prefix(' ')
             .is_some_and(|tail| vector_rule(before, tail)),
         "part" | "parts" => {
+            if word == "part"
+                && (before.ends_with("we use the first ") || before.ends_with("we use the second "))
+                && let Some(expression) = after
+                    .strip_prefix(r" of the piecewise function: \(")
+                    .or_else(|| after.strip_prefix(r" of the function: \("))
+                && let Some((formula, _)) = expression
+                    [..expression.floor_char_boundary(expression.len().min(256))]
+                    .split_once(r"\).")
+            {
+                return match formula.split_once('=') {
+                    Some((lhs, rhs)) => {
+                        matches!(
+                            lhs.trim().as_bytes(),
+                            [b'a'..=b'z', b'(', b'a'..=b'z', b')']
+                        ) && field(rhs.trim())
+                    }
+                    None => field(formula.trim()),
+                };
+            }
             binding::mathematical_part(lower, word)
                 && (after.starts_with(['.', ',', ':'])
                     || after.starts_with("**:")
@@ -307,6 +379,8 @@ fn calculation_phrase(lower: &str, word: &str, subject: &str) -> bool {
                         " is ",
                         " are ",
                         " equation:",
+                        " on the left side ",
+                        " on the right side ",
                         " must be ",
                         " equals ",
                         r" \(",
@@ -436,6 +510,8 @@ fn clear_work(work: &str, labels: u32, subject: &str, result: &str) -> bool {
             }
             if (word == "next" && calculation_step(&lower, word))
                 || calculation_phrase(&lower, word, subject)
+                || (word == "when"
+                    && local_definition(&work[..at], &work[end..], subject) == Some(true))
             {
                 return false;
             }

@@ -71,6 +71,25 @@ def test_earlier_assignment_cannot_hide_behind_layout_or_reversal(subject, spell
     assert v.verify("C", rf"\[{spelling}=4+2=5\]" + "\n" + text).equivalent is None
 
 
+def test_condition_on_a_function_definition_must_end_before_the_requested_value():
+    v = Verifier(choices="ABCD", completion=True)
+    lead = r"Given an odd function, and when \(x>0\), \(f(x)=2x\), we need to find \(f(-3)\)."
+    end = "\n" + r"\[f(-3)=-6\]" + "\n" + r"The value of \(f(-3)\) is \(\boxed{C}\)."
+    assert v.verify("C", lead + end).equivalent is True
+    assert v.verify("D", lead + end).equivalent is False
+    for a, b in [("when", "only when"), ("when", "if"), ("x>0", "y>0"), ("x>0", "x=1"),
+                 ("f(x)", "g(x)"), ("f(-3)", "f(-4)"), ("2x", "2x+"), ("we need to find", "suppose"),
+                 ("2x", "2x=7"), ("2x", "3"), ("2x", "2X"), ("x>0", "x>0 or x<0")]:
+        assert v.verify("C", lead.replace(a, b) + end).equivalent is None
+    for edit in ["When x is negative:", "Only if this is correct.", "Case 3:", "Part II:"]:
+        assert v.verify("C", lead + "\n" + edit + end).equivalent is None
+    phrase = r"We use the first part of the piecewise function: \(f(x)=2x\)."
+    assert v.verify("C", phrase + end).equivalent is True
+    for invalid in ("first part of the problem", "second part of the answer", "part II"):
+        assert v.verify("C", phrase.replace("first part of the piecewise function", invalid) + end).equivalent is None
+    assert v.verify("C", phrase.replace("2x", "2x+") + end).equivalent is None
+
+
 @pytest.mark.parametrize("subject,calculation", [
     ("x", r"\[x = 2+3 = 5\]"),
     ("a_3", r"Thus, \(a_3 = 2 \times 4 = 8\)."),

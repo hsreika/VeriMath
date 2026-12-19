@@ -133,7 +133,7 @@ Sequence conclusions can identify the calculated quantity by its index. For exam
 
 A description can also refer back to an explicitly named symbol. For example, “Find the volume `\(V\)` of the cone.” and `\[V=4\pi\]` establish what “the volume of the cone” refers to. Switching the conclusion to the volume of a cylinder requires review. The symbol alone cannot tell the verifier which object the author meant.
 
-Some words have a specific role in a calculation. For example, “The imaginary part must be zero” can introduce a numerical result. A complete statement like “Two vectors are perpendicular if their dot product is zero.” ends its own condition. An open condition like “If two vectors are perpendicular,” or a subproblem heading like “Part II” still requires review.
+Some words have a specific role in a calculation. For example, “The imaginary part must be zero” can introduce a numerical result. A complete statement like “Two vectors are perpendicular if their dot product is zero.” ends its own condition. An open condition like “If two vectors are perpendicular,” or a subproblem heading like “Part II” still requires review. A condition on a function definition can precede a separate request for a value, as in “The function is odd. When `\(x>0\)`, `\(f(x)=2x\)`. We need to find `\(f(-3)\)`.” The same argument and function must appear in the subsequent calculation and conclusion. Conditions on the choice still require review.
 
 “Add the next coefficient” can introduce a calculation in synthetic division. A transition such as “leading to” can connect a closed math span to the final equation. Both forms still need a complete calculation of the quantity named in the choice sentence.
 
