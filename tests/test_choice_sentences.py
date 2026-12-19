@@ -212,6 +212,29 @@ def test_intermediate_ratios_and_competing_claims_must_not_disagree():
         assert v.verify("C", prefix + "\n" + r"\[x=5\]" + head).equivalent is None
 
 
+def test_calculated_names_require_complete_fields_and_no_prose_reassignment():
+    v = Verifier(choices="ABC", completion=True)
+
+    def submission(name, rhs):
+        return rf"\[{name}={rhs}\]" + "\n" + rf"The value of \({name}\) is \boxed{{B}}."
+
+    text = submission("x", r"\frac{4}{2}=2")
+    assert v.verify("B", "x is real.\n" + text).equivalent is True
+    assert v.verify("A", text).equivalent is False
+    for earlier in ["x is 8.", "We find x equals 8.", "x was 8.", r"\(x\) must be 8.",
+                    "x takes the value 8.", "x: 8.", "The final value is 8.", "A bad solution."]:
+        assert v.verify("B", earlier + "\n" + text).equivalent is None, earlier
+    for name in ["|z", "z|", r"\left|z|", r"|z\right|", "||z||", "x//y", r"\frac{x}"]:
+        assert v.verify("B", submission(name, "2")).equivalent is None, name
+    for name in ["|z|", r"\left|z\right|"]:
+        assert v.verify("B", submission(name, "2")).equivalent is True
+        assert v.verify("B", submission(name, "-2")).equivalent is None
+        for earlier in [r"\[|z|=3\]", r"\[\left|z\right|=3\]", "The modulus is 3."]:
+            assert v.verify("B", earlier + "\n" + submission(name, "2")).equivalent is None
+    for step in [r"\frac{4}", r"\frac{\frac{4}{2}}", r"\sqrt{ -4}", "4//2", "2 / / 1", "|2"]:
+        assert v.verify("B", submission("x", step + "=2")).equivalent is None, step
+
+
 def test_reducing_a_signed_fraction_keeps_the_whole_assigned_quantity():
     v = Verifier(choices="ABC", completion=True)
     final = "\n" + r"\[a=-9\]" + "\n" + r"The value of \(a\) is \(\boxed{B}\)."
@@ -398,6 +421,18 @@ def test_the_bars_belong_to_the_calculated_magnitude(phrase, variable):
                     "The magnitude is 6.\n" + work, "Example:\n" + work, "Part II.\n" + work]:
             assert v.verify("D", bad + end).equivalent is None, bad
     assert v.verify("D", plain + end.replace(variable, "a")).equivalent is None
+
+
+def test_moduli_in_a_quotient_are_separate_from_its_magnitude():
+    v = Verifier(choices="ABC", completion=True)
+    quotient = r"\[|z| = \frac{|5+12i|}{|8+6i|} = \frac{13}{10}\]"
+    end = "\n" + r"The modulus of \(z\) is \boxed{B}."
+    work = "The modulus of \\(z\\) is calculated as:\n" + quotient
+    assert v.verify("B", work + end).equivalent is True
+    assert v.verify("A", work + end).equivalent is False
+    for prefix in [r"The modulus of \(z\) is 5.", r"The modulus of \(z\) equals \(8\)."]:
+        assert v.verify("B", prefix + "\n" + work + end).equivalent is None
+    assert v.verify("B", quotient.replace("|}{|", "}{") + end).equivalent is None
 
 
 def test_a_tangent_ratio_must_repeat_the_argument_before_substitution():

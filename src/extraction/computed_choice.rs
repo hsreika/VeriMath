@@ -28,7 +28,7 @@ pub(super) fn confirms(prior: &str, line: &str, answer: &str, domain: &Domain) -
         return false;
     };
     let Some(subject) = named
-        .or_else(|| choice_subject::magnitude(line, equation, work))
+        .or_else(|| choice_subject::magnitude(line, equation))
         .or_else(|| choice_subject::indexed(line, equation, work))
         .or_else(|| choice_subject::described(line, equation, work))
     else {
@@ -42,6 +42,7 @@ pub(super) fn confirms(prior: &str, line: &str, answer: &str, domain: &Domain) -
         || (lhs.trim() != subject && !field(lhs.trim()))
         || !subject.contains(|c: char| c.is_ascii_alphabetic())
         || !computed_result(subject, rhs)
+        || (subject.contains('|') && !choice_subject::consistent_magnitude(subject, rhs, work))
     {
         return false;
     }
@@ -327,6 +328,8 @@ fn clear_work(work: &str, labels: u32, subject: &str, result: &str) -> bool {
     !competing_value(work, &lower, subject, Some(result))
         && ![
             "the value is",
+            "the final value is",
+            "the final result is",
             "the correct",
             "is correct",
             "is right",
@@ -377,6 +380,9 @@ fn clear_work(work: &str, labels: u32, subject: &str, result: &str) -> bool {
                             | "sample"
                             | "think"
                             | "error"
+                            | "bad"
+                            | "unrelated"
+                            | "incorrectly"
                             | "denied"
                             | "dismiss"
                             | "alternatively"

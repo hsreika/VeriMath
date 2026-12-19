@@ -97,12 +97,60 @@ pub(super) fn earlier_value(work: &str, lower: &str, subject: &str) -> bool {
     competing_value(work, lower, subject, None)
 }
 
+// A prose assertion can use a plain name or a math-delimited name. Only
+// match a numeric predicate, so "x is real" remains a description.
+pub(super) fn numeric_predicate(rest: &str, delimited: bool) -> bool {
+    let verb = rest.trim_start();
+    let tail = if delimited && let Some(value) = verb.strip_prefix('=') {
+        value
+    } else if let Some(value) = verb.strip_prefix(':') {
+        if value
+            .trim_start_matches([' ', '\t'])
+            .starts_with(['\r', '\n'])
+        {
+            return false;
+        }
+        value
+    } else if rest.len() != verb.len()
+        && let Some(value) = ["is", "equals", "was", "must be", "takes the value"]
+            .iter()
+            .find_map(|s| verb.strip_prefix(s))
+        && value.starts_with(char::is_whitespace)
+    {
+        value
+    } else {
+        return false;
+    };
+    let lead = tail.trim_start_matches(|c: char| {
+        c.is_whitespace() || matches!(c, '$' | '\\' | '(' | '[' | '-' | '−' | '+')
+    });
+    if !lead.starts_with(|c: char| c.is_ascii_digit())
+        && !["frac", "tfrac", "dfrac", "sqrt", "pi"]
+            .iter()
+            .any(|s| lead.starts_with(s))
+    {
+        return false;
+    }
+    // A distance in a sequence describes a position, not a value.
+    let relation = lead.trim_start_matches(|c: char| c.is_ascii_digit());
+    !relation.starts_with(" terms after ") && !relation.starts_with(" terms before ")
+}
+
 pub(super) fn competing_value(
     work: &str,
     lower: &str,
     subject: &str,
     result: Option<&str>,
 ) -> bool {
+    if !subject.is_empty()
+        && work.match_indices(subject).any(|(at, _)| {
+            let left = &work[..at];
+            (left.is_empty() || left.ends_with(|c: char| c.is_whitespace() || c == ':'))
+                && numeric_predicate(&lower[at + subject.len()..], false)
+        })
+    {
+        return true;
+    }
     // The name may end at a delimiter before the assignment itself, as in
     // "\(x\) equals 7." Check the written subject without the delimiters.
     for at in memchr::memchr3_iter(b')', b']', b'$', work.as_bytes()) {
@@ -118,34 +166,7 @@ pub(super) fn competing_value(
             ),
             _ => continue,
         };
-        let rest = &lower[at + 1..];
-        let verb = rest.trim_start();
-        let tail = if let Some(value) = verb.strip_prefix('=') {
-            value
-        } else if rest.len() != verb.len()
-            && let Some(value) = verb
-                .strip_prefix("is")
-                .or_else(|| verb.strip_prefix("equals"))
-            && value.starts_with(char::is_whitespace)
-        {
-            value
-        } else {
-            continue;
-        };
-        let lead = tail.trim_start_matches(|c: char| {
-            c.is_whitespace() || matches!(c, '$' | '\\' | '(' | '[' | '-' | '−' | '+')
-        });
-        if !lead.starts_with(|c: char| c.is_ascii_digit())
-            && !["frac", "tfrac", "dfrac", "sqrt", "pi"]
-                .iter()
-                .any(|s| lead.starts_with(s))
-        {
-            continue;
-        }
-        // A distance in a sequence describes a position. It does not
-        // assign a numerical value to the term.
-        let relation = lead.trim_start_matches(|c: char| c.is_ascii_digit());
-        if relation.starts_with(" terms after ") || relation.starts_with(" terms before ") {
+        if !numeric_predicate(&lower[at + 1..], true) {
             continue;
         }
         if let Some((intro, name)) =
@@ -280,6 +301,45 @@ fn invalid_divisor(text: &str) -> bool {
         })
 }
 
+// The caller has already checked balanced braces. A numerator on its
+// own is still incomplete, even if the next equality supplies a number.
+fn fraction_arguments(tail: &str) -> bool {
+    let Some(body) = tail.trim_start().strip_prefix('{') else {
+        return false;
+    };
+    let mut depth = 0;
+    for i in memchr::memchr2_iter(b'{', b'}', body.as_bytes()) {
+        if body.as_bytes()[i] == b'{' {
+            depth += 1;
+        } else if depth == 0 {
+            return body[i + 1..].trim_start().starts_with('{');
+        } else {
+            depth -= 1;
+        }
+    }
+    false
+}
+
+// A fraction may have two distinct moduli, one per argument. Bars cannot
+// straddle an argument boundary or mix sized and plain delimiters.
+fn paired_bars(mut text: &str) -> bool {
+    while let Some((before, tail)) = text.split_once('|') {
+        let Some((inner, rest)) = tail.split_once('|') else {
+            return false;
+        };
+        let sized = inner.trim_end().strip_suffix(r"\right");
+        let math = sized.unwrap_or(inner).trim();
+        if before.trim_end().ends_with(r"\left") != sized.is_some()
+            || math.is_empty()
+            || !choices::complete_boundaries(math)
+        {
+            return false;
+        }
+        text = rest;
+    }
+    true
+}
+
 // Recognize the boundary of a calculation, without evaluating the derivation
 // or mapping its numeric result to any option. No TeX prose or relation.
 pub(super) fn field(text: &str) -> bool {
@@ -290,7 +350,15 @@ pub(super) fn field(text: &str) -> bool {
         && !text.contains("{}")
         && !text.ends_with('\\')
         && choices::complete_boundaries(text)
+        && (!text.contains('|') || paired_bars(text))
+        && (!text.contains('\\')
+            || text.matches(r"\left").count() == text.matches(r"\right").count())
         && text.bytes().enumerate().all(|(i, c)| {
+            if matches!(c, b'*' | b'/' | b'^' | b'_') {
+                return !text[..i]
+                    .trim_end()
+                    .ends_with(['(', '{', '+', '-', '*', '/', '^', '_']);
+            }
             c.is_ascii_alphanumeric()
                 || c.is_ascii_whitespace()
                 || br"+-*/^_(){}\|.".contains(&c)
@@ -316,9 +384,15 @@ pub(super) fn field(text: &str) -> bool {
                 "lg" | "ln" | "log" | "arcsin" | "arccos" | "arctan" | "sin" | "cos" | "tan" => {
                     !text[at + word.len()..].trim().is_empty()
                 }
-                "frac" | "dfrac" | "tfrac" | "sqrt" | "pi" | "cdot" | "times" | "left"
-                | "right" | "alpha" | "beta" | "gamma" | "delta" | "theta" | "lambda" | "mu"
-                | "omega" | "phi" | "varphi" | "sigma" => true,
+                "frac" | "dfrac" | "tfrac" => fraction_arguments(&text[at + word.len()..]),
+                "sqrt" => text[at + word.len()..]
+                    .trim_start()
+                    .strip_prefix('{')
+                    .is_some_and(|s| !s.trim_start().starts_with('-')),
+                "pi" | "cdot" | "times" | "left" | "right" | "alpha" | "beta" | "gamma"
+                | "delta" | "theta" | "lambda" | "mu" | "omega" | "phi" | "varphi" | "sigma" => {
+                    true
+                }
                 _ => false,
             }
         })

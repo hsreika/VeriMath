@@ -7,17 +7,18 @@ use super::{
 // The bars belong to the computed quantity. A value of z alone cannot
 // establish a modulus. Preserve the contents of the bars, including vector
 // accents, and check earlier assignments in both delimiter styles.
-pub(super) fn magnitude<'a>(line: &str, equation: &'a str, work: &str) -> Option<&'a str> {
-    let (lhs, rhs) = equation.split_once('=')?;
-    let lhs = lhs.trim();
+fn magnitude_inner(lhs: &str) -> Option<&str> {
     let inner = lhs
         .strip_prefix('|')
         .and_then(|s| s.strip_suffix('|'))
         .or_else(|| lhs.strip_prefix(r"\left|")?.strip_suffix(r"\right|"))?
         .trim();
-    if inner.contains('|') || rhs.rsplit('=').next()?.contains('-') {
-        return None;
-    }
+    (!inner.is_empty() && !inner.contains('|') && !inner.ends_with(r"\right")).then_some(inner)
+}
+
+pub(super) fn magnitude<'a>(line: &str, equation: &'a str) -> Option<&'a str> {
+    let lhs = equation.split_once('=')?.0.trim();
+    let inner = magnitude_inner(lhs)?;
     let phrase = without_connector(line.trim()).strip_suffix(" is")?;
     let name = super::after_lead(
         phrase,
@@ -32,17 +33,48 @@ pub(super) fn magnitude<'a>(line: &str, equation: &'a str, work: &str) -> Option
         .or_else(|| name.strip_prefix("the vector "))
         .or_else(|| name.strip_prefix("vector "))
         .unwrap_or(name);
-    if !same_subject(inline_subject(name)?, inner) {
-        return None;
+    same_subject(inline_subject(name)?, inner).then_some(lhs)
+}
+
+// Use the same checks for "the value of |z|" and "the modulus of z".
+pub(super) fn consistent_magnitude(lhs: &str, rhs: &str, work: &str) -> bool {
+    let Some(inner) = magnitude_inner(lhs) else {
+        return false;
+    };
+    if rhs.rsplit('=').next().is_none_or(|n| n.contains('-')) {
+        return false;
     }
     let lower = work.to_ascii_lowercase();
-    if lower.lines().any(|row| {
-        ["modulus", "magnitude", "absolute value"]
-            .iter()
-            .any(|s| row.contains(s))
-            && (row.contains(" is ") || row.contains(" equals "))
-    }) {
-        return None;
+    // An explanation of the formula and separate magnitudes of the
+    // operands can occur before computing a magnitude of their sum.
+    if ["modulus", "magnitude", "absolute value"]
+        .iter()
+        .any(|word| {
+            lower.match_indices(word).any(|(i, _)| {
+                let start = i + word.len();
+                let tail = &lower[start..];
+                if super::calculation::numeric_predicate(tail, true) {
+                    return true;
+                }
+                let Some(object) = tail.strip_prefix(" of ") else {
+                    return false;
+                };
+                let object = &object[..object.floor_char_boundary(object.len().min(512))];
+                let object = object.split(['.', '\n']).next().unwrap_or("");
+                [" is ", " equals "].iter().any(|verb| {
+                    let Some((name, _)) = object.split_once(verb) else {
+                        return false;
+                    };
+                    if !super::calculation::numeric_predicate(&object[name.len()..], true) {
+                        return false;
+                    }
+                    let raw = &work[start + 4..start + 4 + name.len()];
+                    inline_subject(raw).is_none_or(|s| same_subject(s, inner))
+                })
+            })
+        })
+    {
+        return false;
     }
     if work.contains('|') {
         let other = if lhs.starts_with('|') {
@@ -51,10 +83,10 @@ pub(super) fn magnitude<'a>(line: &str, equation: &'a str, work: &str) -> Option
             format!("|{inner}|")
         };
         if earlier_value(work, &lower, &other) {
-            return None;
+            return false;
         }
     }
-    Some(lhs)
+    true
 }
 
 // A prose description needs two independent links in the work. The writer
