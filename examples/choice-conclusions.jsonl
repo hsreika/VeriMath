@@ -1,3 +1,6 @@
+{"id":"two-linear-rows","choices":"ABC","extraction":"completion","expected":"B","actual":"\\[7a=14\\\\a=2\\]\nThe value of \\(a\\) is \\(\\boxed{B}\\).","expected_decision":"equivalent"}
+{"id":"two-linear-rows-miss","choices":"ABC","extraction":"completion","expected":"B","actual":"\\[7a=14\\\\a=2\\]\nThe value of \\(a\\) is \\(\\boxed{A}\\).","expected_decision":"not_equivalent"}
+{"id":"competing-linear-rows","choices":"ABC","extraction":"completion","expected":"B","actual":"\\[7a=15\\\\a=2\\]\nThe value of \\(a\\) is \\(\\boxed{B}\\).","expected_decision":"review"}
 {"id":"quantity-product","choices":"ABC","extraction":"completion","expected":"B","actual":"\\[ab=6\\]\nThe product \\(ab\\) is \\(\\boxed{B}\\).","expected_decision":"equivalent"}
 {"id":"quantity-sum","choices":"ABC","extraction":"completion","expected":"B","actual":"\\[a+b=6\\]\nThe sum of \\(a+b\\) is \\(\\boxed{C}\\).","expected_decision":"not_equivalent"}
 {"id":"quantity-sum-conflict","choices":"ABC","extraction":"completion","expected":"B","actual":"The sum is 4.\n\\[a+b=6\\]\nThe sum of \\(a+b\\) is \\(\\boxed{B}\\).","expected_decision":"review"}

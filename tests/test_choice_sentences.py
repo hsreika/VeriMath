@@ -90,6 +90,29 @@ def test_condition_on_a_function_definition_must_end_before_the_requested_value(
     assert v.verify("C", phrase.replace("2x", "2x+") + end).equivalent is None
 
 
+@pytest.mark.parametrize("symbol", ["x", "k", r"\lambda"])
+def test_each_linear_row_must_determine_the_same_value(symbol):
+    v = Verifier(choices="ABC", completion=True)
+    end = "\n" + rf"The value of \({symbol}\) is \(\boxed{{B}}\)."
+    first = f"5{symbol} - 2 = 2{symbol} + 8"
+    second = f"3{symbol} = 10"
+    last = symbol + r" = \frac{10}{3}"
+    def text(rows):
+        return r"\[" + r"\\".join(rows) + r"\]" + end
+    answer = text([first, second, last])
+    assert v.verify("B", answer).equivalent is True
+    assert v.verify("A", answer).equivalent is False
+    for row in [f"{symbol}=7", "u=10", "2 = 2", "", f"{symbol}={symbol}",
+                f"3{symbol}=11", f"3{symbol}=10=11", f"0{symbol}=0", f"{symbol}^2=4",
+                f"1000000000{symbol}=8", "+".join([symbol]*9) + "=30"]:
+        assert v.verify("B", text([first, row, last])).equivalent is None
+        assert v.verify("B", text([row, second, last])).equivalent is None
+    for arrow in [r"\implies", r"\Rightarrow", "⇒"]:
+        assert v.verify("B", text([f"3{symbol}=9 {arrow} {last}"])).equivalent is None
+    assert v.verify("B", text([first]*15 + [last])).equivalent is True
+    assert v.verify("B", text([first]*16 + [last])).equivalent is None
+
+
 @pytest.mark.parametrize("subject,calculation", [
     ("x", r"\[x = 2+3 = 5\]"),
     ("a_3", r"Thus, \(a_3 = 2 \times 4 = 8\)."),

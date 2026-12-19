@@ -7,7 +7,94 @@ use super::choices;
 // value for the requested subject is not a single deduction.
 pub(super) fn derived_equation<'a>(text: &'a str, subject: &str) -> Option<(&'a str, &'a str)> {
     let (_, value) = text.rsplit_once('=')?;
+    // Match from the left so a row break followed by a TeX command
+    // (for example "\\\lambda") retains the command's own backslash.
+    if let Some((end, separator)) = text.match_indices(r"\\").last() {
+        let rows = &text[..end];
+        let last = &text[end + separator.len()..];
+        // A line break alone implies no relationship. A change of left
+        // side needs a linear equation with the same unique solution.
+        let (lhs, rhs) = last.trim().split_once('=')?;
+        let value = value.trim();
+        if !same_subject(lhs, subject)
+            || !literal(value)
+            || !rhs.split('=').all(|s| same_literal(s.trim(), value))
+            || !rows.split(r"\\").enumerate().all(|(i, row)| {
+                i < 15
+                    && row.split_once('=').is_some_and(|(a, b)| {
+                        if subject.contains('_') && same_subject(a, subject) {
+                            // Repeated indexed formulas retain the same
+                            // checks as single-line reductions.
+                            reduction_step(b.trim(), value)
+                        } else {
+                            linear_step(a.trim(), b.trim(), subject, value) == Some(true)
+                        }
+                    })
+            })
+        {
+            return None;
+        }
+        return Some((lhs, rhs));
+    }
     derivation_tail(text, subject, value.trim())?.split_once('=')
+}
+
+// Recognize up to eight signed integer terms, each constant or a multiple
+// of one symbol. The 9-digit coefficient cap and small_ratio's 18-digit
+// bound keep both cross products within i128.
+fn linear_side(mut text: &str, symbol: &str) -> Option<(i128, i128)> {
+    let (mut slope, mut constant) = (0, 0);
+    for i in 0..8 {
+        let sign = match text.as_bytes().first()? {
+            b'-' => -1,
+            b'+' => 1,
+            _ if i == 0 => 1,
+            _ => return None,
+        };
+        let term = text.strip_prefix(['+', '-']).unwrap_or(text).trim_start();
+        let tail = term.trim_start_matches(|c: char| c.is_ascii_digit());
+        let digits = &term[..term.len() - tail.len()];
+        if digits.len() > 9 {
+            return None;
+        }
+        text = tail.trim_start();
+        if let Some(rest) = text.strip_prefix(symbol) {
+            slope += sign
+                * if digits.is_empty() {
+                    1
+                } else {
+                    digits.parse::<i128>().ok()?
+                };
+            text = rest.trim_start();
+        } else {
+            constant += sign * digits.parse::<i128>().ok()?;
+        }
+        if text.is_empty() {
+            return Some((slope, constant));
+        }
+    }
+    None
+}
+
+// Unsupported algebra supplies no proof. A recognized row must have a
+// nonzero net coefficient and satisfy the exact value from the submission.
+fn linear_step(lhs: &str, rhs: &str, symbol: &str, value: &str) -> Option<bool> {
+    if !literal(value)
+        || !(matches!(symbol.as_bytes(), [b'a'..=b'z'])
+            || matches!(
+                symbol,
+                r"\alpha" | r"\beta" | r"\gamma" | r"\delta" | r"\lambda" | r"\theta"
+            ))
+    {
+        return None;
+    }
+    if lhs == symbol && literal(rhs) {
+        return Some(same_literal(rhs, value));
+    }
+    let (a, b) = linear_side(lhs, symbol)?;
+    let (c, d) = linear_side(rhs, symbol)?;
+    let (n, q) = small_ratio(value)?;
+    Some(a != c && (a - c) * n == (d - b) * q)
 }
 
 // Consume a bounded sequence of complete equations. When a previous
@@ -28,6 +115,7 @@ fn derivation_tail<'a>(text: &'a str, subject: &str, value: &str) -> Option<&'a 
                 || !field(lhs.trim())
                 || !field(rhs.trim())
                 || same_subject(lhs, subject)
+                || linear_step(lhs.trim(), rhs.trim(), subject, value) == Some(false)
             {
                 return None;
             }
@@ -758,13 +846,13 @@ pub(super) fn computed_result(subject: &str, rhs: &str) -> bool {
 fn numeric_result(rhs: &str) -> bool {
     let mut parts = rhs.rsplit('=');
     let value = parts.next().unwrap_or("").trim();
-    closed_constant(value)
-        && parts.all(|step| {
-            let step = step.trim();
-            if closed_constant(step) || binary_step(step).is_some() {
-                same_literal(step, value)
-            } else {
-                field(step) && step.contains(|c: char| c.is_ascii_digit())
-            }
-        })
+    closed_constant(value) && parts.all(|step| reduction_step(step.trim(), value))
+}
+
+fn reduction_step(step: &str, value: &str) -> bool {
+    if closed_constant(step) || binary_step(step).is_some() {
+        same_literal(step, value)
+    } else {
+        field(step) && step.contains(|c: char| c.is_ascii_digit())
+    }
 }
