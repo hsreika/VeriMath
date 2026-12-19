@@ -292,26 +292,6 @@ fn calculation_word(before: &str, word: &str, after: &str) -> bool {
         .any(|phrase| tail.starts_with(phrase))
 }
 
-// Use byte boundaries only when every character is ASCII. In particular,
-// a typographic apostrophe inside a contraction belongs to the word.
-fn any_word(text: &str, mut test: impl FnMut(&str) -> bool) -> bool {
-    if !text.is_ascii() {
-        return text
-            .split(|c: char| !(c.is_alphabetic() || matches!(c, '\'' | '’')))
-            .any(|word| !word.is_empty() && test(word));
-    }
-    let mut start = 0;
-    for (i, b) in text.bytes().enumerate() {
-        if !b.is_ascii_alphabetic() && b != b'\'' {
-            if i > start && test(&text[start..i]) {
-                return true;
-            }
-            start = i + 1;
-        }
-    }
-    start < text.len() && test(&text[start..])
-}
-
 fn clear_work(work: &str, labels: u32, subject: &str, result: &str) -> bool {
     let end = work.trim_end();
     let intro = end.lines().next_back().unwrap_or("").trim();
@@ -345,20 +325,19 @@ fn clear_work(work: &str, labels: u32, subject: &str, result: &str) -> bool {
         return false;
     }
     let lower = work.to_ascii_lowercase();
-    !competing_value(work, &lower, subject, Some(result))
-        && ![
-            "the value is",
-            "the final value is",
-            "the final result is",
-            "the correct",
-            "is correct",
-            "is right",
-            "the solution is",
-            "given that:",
-        ]
-        .iter()
-        .any(|s| lower.contains(s))
-        && !any_word(&lower, |word| {
+    ![
+        "the value is",
+        "the final value is",
+        "the final result is",
+        "the correct",
+        "is correct",
+        "is right",
+        "the solution is",
+        "given that:",
+    ]
+    .iter()
+    .any(|s| lower.contains(s))
+        && !super::any_word(&lower, true, |word| {
             let at = super::pos(&lower, word);
             let end = at + word.len();
             let source = &work.as_bytes()[at..end];
@@ -439,4 +418,5 @@ fn clear_work(work: &str, labels: u32, subject: &str, result: &str) -> bool {
                         | "possible"
                 )
         })
+        && !competing_value(work, &lower, subject, Some(result))
 }

@@ -170,7 +170,7 @@ pub(super) fn competing_value(
     result: Option<&str>,
 ) -> bool {
     if !subject.is_empty()
-        && work.match_indices(subject).any(|(at, _)| {
+        && memchr::memmem::find_iter(work.as_bytes(), subject.as_bytes()).any(|at| {
             let left = &work[..at];
             (left.is_empty() || left.ends_with(|c: char| c.is_whitespace() || c == ':'))
                 && numeric_predicate(&lower[at + subject.len()..], false)
@@ -221,23 +221,33 @@ pub(super) fn competing_value(
             return true;
         }
     }
-    for (count, (at, _)) in work.match_indices('=').enumerate() {
+    // An ordinary binding ends in the same token bytes. Only the less
+    // common spaced variant needs two reverse Unicode iterators.
+    let last = subject.trim_end().as_bytes().last();
+    for (count, at) in memchr::memchr_iter(b'=', work.as_bytes()).enumerate() {
         if count >= 128 {
             return true;
         }
-        let mut left = work[..at].chars().rev().filter(|c| !c.is_whitespace());
-        if !subject
-            .chars()
-            .rev()
-            .filter(|c| !c.is_whitespace())
-            .all(|c| left.next() == Some(c))
-        {
+        let lhs = work[..at].trim_end();
+        if last.is_some() && lhs.as_bytes().last() != last {
             continue;
+        }
+        let prefix = lhs.strip_suffix(subject);
+        if prefix.is_none() {
+            let mut left = lhs.chars().rev().filter(|c| !c.is_whitespace());
+            if !subject
+                .chars()
+                .rev()
+                .filter(|c| !c.is_whitespace())
+                .all(|c| left.next() == Some(c))
+            {
+                continue;
+            }
         }
         // A coefficient next to a variable is part of the left hand
         // side. For example 3x = 12 does not assign the value 12 to x.
         let rhs = work[at + 1..].trim_start();
-        if let Some(prefix) = work[..at].trim_end().strip_suffix(subject)
+        if let Some(prefix) = prefix
             && ((!subject.starts_with(|ch: char| ch.is_ascii_digit())
                 && prefix.ends_with(|ch: char| ch.is_ascii_digit()))
                 || compound_left(prefix, rhs))
@@ -248,7 +258,7 @@ pub(super) fn competing_value(
         // Only a complete math span can corroborate it. A numeric prefix,
         // another equality or a different value remains a competing claim.
         if let Some(value) = result
-            && let Some(before) = work[..at].trim_end().strip_suffix(subject)
+            && let Some(before) = prefix
             && repeated_value(before, subject, rhs, value)
         {
             continue;

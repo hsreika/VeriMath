@@ -253,6 +253,7 @@ pub(super) fn confirms(prior: &str, line: &str, answer: &str, domain: &Domain) -
             text = body;
             requires_label = false;
         }
+        let original = text;
         let lower = text.to_ascii_lowercase();
         // Outside a labelled row, prose can scope or retract the ballot.
         // Accept one opening line announcing the speaker's own evaluation.
@@ -338,7 +339,7 @@ pub(super) fn confirms(prior: &str, line: &str, answer: &str, domain: &Domain) -
         } else {
             &lower
         };
-        if scope.split(|c: char| !c.is_alphabetic()).any(|word| {
+        if super::any_word(scope, false, |word| {
             qualified(word)
                 || super::binding::disowns_calculation(&lower, word)
                 || (matches!(word, "part" | "parts")
@@ -394,9 +395,7 @@ pub(super) fn confirms(prior: &str, line: &str, answer: &str, domain: &Domain) -
                 {
                     return false;
                 }
-            } else if sentence.split(|c: char| !c.is_alphanumeric()).any(|word| {
-                label(word).is_some_and(|(bit, rest)| rest.is_empty() && alphabet & bit != 0)
-            }) {
+            } else if super::choices::mentions_label(sentence, *alphabet) {
                 return false;
             } else if pending.is_some() {
                 let claim = sentence.trim().trim_end_matches('.');
@@ -414,32 +413,32 @@ pub(super) fn confirms(prior: &str, line: &str, answer: &str, domain: &Domain) -
                 }
                 // "Sometimes true and sometimes false" is an explanation.
                 // A later verdict must name its subject independently.
-                for word in sentence.split(|c: char| !c.is_alphabetic()) {
-                    if verdict_word(word).is_some() {
+                let at = super::pos(original, sentence);
+                let words = &lower[at..at + sentence.len()];
+                if super::any_word(words, false, |word| {
+                    if matches!(word, "correct" | "incorrect" | "true" | "false") {
                         requires_label = true;
                     }
-                    if [
-                        "wrong",
-                        "answer",
-                        "retract",
-                        "withdraw",
-                        "choose",
-                        "select",
-                        "reject",
-                        "unsure",
-                        "uncertain",
-                        "submit",
-                        "presume",
-                        "assuming",
-                        "rejected",
-                        "withdrawn",
-                        "doubt",
-                    ]
-                    .iter()
-                    .any(|w| word.eq_ignore_ascii_case(w))
-                    {
-                        return false;
-                    }
+                    matches!(
+                        word,
+                        "wrong"
+                            | "answer"
+                            | "retract"
+                            | "withdraw"
+                            | "choose"
+                            | "select"
+                            | "reject"
+                            | "unsure"
+                            | "uncertain"
+                            | "submit"
+                            | "presume"
+                            | "assuming"
+                            | "rejected"
+                            | "withdrawn"
+                            | "doubt"
+                    )
+                }) {
+                    return false;
                 }
             }
             text = rest;

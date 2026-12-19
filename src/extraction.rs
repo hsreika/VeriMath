@@ -414,6 +414,43 @@ fn scan_declarations(
     false
 }
 
+// Use byte boundaries only when every character is ASCII. In particular,
+// a typographic apostrophe inside a contraction belongs to the word.
+fn any_word(text: &str, contractions: bool, mut test: impl FnMut(&str) -> bool) -> bool {
+    if !text.is_ascii() {
+        return text
+            .split(|c: char| !(c.is_alphabetic() || contractions && matches!(c, '\'' | '’')))
+            .any(|word| !word.is_empty() && test(word));
+    }
+    let mut start = 0;
+    for (i, b) in text.bytes().enumerate() {
+        if !b.is_ascii_alphabetic() && !(contractions && b == b'\'') {
+            if i > start && test(&text[start..i]) {
+                return true;
+            }
+            start = i + 1;
+        }
+    }
+    start < text.len() && test(&text[start..])
+}
+
+#[test]
+fn word_scan_keeps_contractions_and_multilingual_boundaries() {
+    for text in [
+        "Don't take A's value.",
+        "Don’t. 前面的。a\u{301} A₁ :π",
+        "A'\nB",
+    ] {
+        for contractions in [false, true] {
+            let mut expected = text
+                .split(|c: char| !(c.is_alphabetic() || contractions && matches!(c, '\'' | '’')))
+                .filter(|word| !word.is_empty());
+            assert!(!any_word(text, contractions, |word| expected.next() != Some(word)));
+            assert!(expected.next().is_none());
+        }
+    }
+}
+
 fn disclaims_answer(word: &str) -> bool {
     matches!(
         word,

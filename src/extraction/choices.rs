@@ -428,47 +428,45 @@ fn explicit_history(prior: &str, claim: &str, labels: u32, comparison: bool) -> 
                 })
                 || lower.contains("not my")
                 || lower.contains("is correct")
-                || lower
-                    .split(|c: char| !(c.is_alphabetic() || matches!(c, '\'' | '’')))
-                    .any(|w| {
-                        super::binding::disowns_calculation(&lower, w)
-                            || (comparison
-                                && (super::disclaims_answer(w)
-                                    || super::option_review::qualified(w)
-                                    || matches!(
-                                        w,
-                                        "conditional"
-                                            | "specimen"
-                                            | "scope"
-                                            | "next"
-                                            | "unconfirmed"
-                                            | "no"
-                                    )))
-                            || [
-                                "wrong",
-                                "incorrect",
-                                "invalid",
-                                "options",
-                                "choices",
-                                "pick",
-                                "letter",
-                                "chosen",
-                                "proposed",
-                                "reject",
-                                "withhold",
-                                "prefer",
-                                "preference",
-                                "assume",
-                                "might",
-                                "probably",
-                                "likely",
-                                "don't",
-                                "don’t",
-                                "guess",
-                                "rejected",
-                            ]
-                            .contains(&w)
-                    })
+                || super::any_word(&lower, true, |w| {
+                    super::binding::disowns_calculation(&lower, w)
+                        || (comparison
+                            && (super::disclaims_answer(w)
+                                || super::option_review::qualified(w)
+                                || matches!(
+                                    w,
+                                    "conditional"
+                                        | "specimen"
+                                        | "scope"
+                                        | "next"
+                                        | "unconfirmed"
+                                        | "no"
+                                )))
+                        || [
+                            "wrong",
+                            "incorrect",
+                            "invalid",
+                            "options",
+                            "choices",
+                            "pick",
+                            "letter",
+                            "chosen",
+                            "proposed",
+                            "reject",
+                            "withhold",
+                            "prefer",
+                            "preference",
+                            "assume",
+                            "might",
+                            "probably",
+                            "likely",
+                            "don't",
+                            "don’t",
+                            "guess",
+                            "rejected",
+                        ]
+                        .contains(&w)
+                })
             {
                 return false;
             }
@@ -534,15 +532,11 @@ fn mathematical_letters(text: &str, labels: u32) -> bool {
     let mut scalars = 0u32;
     let mut points = 0u32;
     let mut paired_point = None;
-    for word in text.split(|c: char| !c.is_alphabetic()) {
-        let [letter @ b'A'..=b'Z'] = *word.as_bytes() else {
-            continue;
-        };
+    for at in label_positions(text, labels, char::is_alphabetic) {
+        let (left, right) = text.split_at(at);
+        let word = &right[..1];
+        let letter = right.as_bytes()[0];
         let bit = 1 << (letter - b'A');
-        if labels & bit == 0 {
-            continue;
-        }
-        let (left, right) = text.split_at(super::pos(text, word));
         let before = left.trim_end();
         let after = &right[1..];
         if article(before, word, after) {
@@ -831,9 +825,44 @@ fn unqualified_intro(prior: &str) -> bool {
     })
 }
 
-fn mentions_label(text: &str, labels: u32) -> bool {
-    text.split(|c: char| !c.is_alphanumeric())
-        .any(|w| matches!(w.as_bytes(), [b @ b'A'..=b'Z'] if labels & (1 << (b - b'A')) != 0))
+// A label is a single ASCII capital. Decode the Unicode word boundaries
+// only at candidate positions. In prose a digit joins the preceding word,
+// while in a formula it can be a coefficient or a subscript.
+fn label_positions(
+    text: &str,
+    labels: u32,
+    joins: impl Fn(char) -> bool + Copy,
+) -> impl Iterator<Item = usize> {
+    text.bytes().enumerate().filter_map(move |(at, b)| {
+        (b.is_ascii_uppercase()
+            && labels & (1 << (b - b'A')) != 0
+            && !text[..at].ends_with(joins)
+            && !text[at + 1..].starts_with(joins))
+        .then_some(at)
+    })
+}
+
+pub(super) fn mentions_label(text: &str, labels: u32) -> bool {
+    label_positions(text, labels, char::is_alphanumeric)
+        .next()
+        .is_some()
+}
+
+#[test]
+fn label_boundaries_match_unicode_word_splitting() {
+    let neighbors = ["", " ", "π", "前", "2", "٧", "!", "。", "A", "’", "🟠"];
+    for before in neighbors {
+        for after in neighbors {
+            let text = format!("β. {before}B{after} A, 2B, {before}B{after}");
+            for joins in [char::is_alphabetic, char::is_alphanumeric] {
+                let expected = text
+                    .split(|c| !joins(c))
+                    .filter(|word| *word == "B")
+                    .map(|word| super::pos(&text, word));
+                assert!(label_positions(&text, 1 << 1, joins).eq(expected), "{text}");
+            }
+        }
+    }
 }
 
 // The visible reasoning may discuss cases, but it must not already
@@ -847,7 +876,7 @@ fn unambiguous_prose(text: &str) -> bool {
         return false;
     }
     let lower = text.to_ascii_lowercase();
-    !lower.split(|c: char| !c.is_alphabetic()).any(|w| {
+    !super::any_word(&lower, false, |w| {
         if super::binding::mathematical_part(&lower, w) {
             return false;
         }
