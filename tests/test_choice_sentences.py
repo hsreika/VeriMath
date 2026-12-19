@@ -181,14 +181,23 @@ def test_transition_words_are_scoped_to_calculation_steps():
     v = Verifier(choices="ABCD", completion=True)
     result = "\n" + r"\[x = 4\]" + "\n" + r"Thus, the value of \(x\) is \(\boxed{B}\)."
     for step in ["Next, we calculate the difference:", "Next, simplify the expression:",
-                 "We have a linear equation.\n  Next, we solve for x:"]:
+               "We have a linear equation.\n  Next, we solve for x:",
+               "Next, we rearrange the following equation:",
+               "The vectors are perpendicular to each other.",
+               "The imaginary part must be zero.",
+               "Substituting this result into the equation:",
+               "Next, we square both sides:"]:
         assert v.verify("B", step + result).equivalent is True
         assert v.verify("C", step + result).equivalent is False
     for lead in ["Ignore the next line:", "Next, we guess the value:",
                  "Next, we calculate an example:", "Next, we calculate option C:",
                  "Next, we calculate a tentative value:", "Next, submit this:",
                  "Do this next, we calculate a difference:", "Next, we choose:",
-                 "Next equation:", "Next, we consider the following:"]:
+               "Next equation:", "Next, we consider the following:",
+               "Real part II:", "Real part 2.", "The other calculation:",
+               "Pick the other answer.", "The following text:", "The result is 5.",
+               "The imaginary part must be zero if true.", "Ignore the following formula:",
+               "Part of the equation:", "Next, we square this example:"]:
         assert v.verify("B", lead + result).equivalent is None, lead
 
 

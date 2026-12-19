@@ -677,8 +677,82 @@ fn calculation_step(lower: &str, next: &str) -> bool {
             "apply",
             "consider",
             "check",
+            "convert",
+            "square",
+            "differentiate",
+            "integrate",
+            "factor",
+            "combine",
+            "subtract",
+            "add",
+            "equate",
+            "rewrite",
+            "rearrange",
+            "recall",
+            "isolate",
         ]
         .contains(&verb)
+}
+
+// A method or the name of a mathematical object can contain a word that
+// otherwise marks a different answer or subproblem. Match both sides of the
+// phrase. In particular, "part II" and "the following answer" stay ambiguous.
+fn calculation_phrase(lower: &str, word: &str) -> bool {
+    if !matches!(word, "part" | "parts" | "other" | "following" | "result") {
+        return false;
+    }
+    let (before, tail) = lower.split_at(super::pos(lower, word));
+    let after = &tail[word.len()..];
+    match word {
+        "part" | "parts" => {
+            binding::mathematical_part(lower, word)
+                && (after.starts_with(['.', ','])
+                    || [
+                        " of ",
+                        " and ",
+                        " is ",
+                        " are ",
+                        " must be ",
+                        " equals ",
+                        r" \(",
+                        " $",
+                    ]
+                    .iter()
+                    .any(|s| after.starts_with(s)))
+        }
+        "other" => {
+            [
+                "perpendicular to each ",
+                "parallel to each ",
+                "equal to each ",
+                "multiples of each ",
+                "multiple of the ",
+            ]
+            .iter()
+            .any(|s| before.ends_with(s))
+                && after.starts_with(['.', ',', ':', ';'])
+        }
+        "following" => {
+            before.ends_with("the ")
+                && [
+                    " equation:",
+                    " equations:",
+                    " system of equations:",
+                    " properties:",
+                    " formula:",
+                    " relation:",
+                    " identity:",
+                ]
+                .iter()
+                .any(|s| after.starts_with(s))
+        }
+        "result" => {
+            (before.ends_with("substituting this ") && after.starts_with(" into "))
+                || (matches!(before.strip_suffix("as a "),Some(s) if s.is_empty() || s.ends_with(['\n',' ']))
+                    && after.starts_with(", "))
+        }
+        _ => false,
+    }
 }
 
 fn clear_work(work: &str, labels: u32, subject: &str, result: &str) -> bool {
@@ -720,7 +794,10 @@ fn clear_work(work: &str, labels: u32, subject: &str, result: &str) -> bool {
         && !lower
             .split(|c: char| !(c.is_alphabetic() || matches!(c, '\'' | '’')))
             .any(|word| {
-                if word.is_empty() || (word == "next" && calculation_step(&lower, word)) {
+                if word.is_empty()
+                    || (word == "next" && calculation_step(&lower, word))
+                    || calculation_phrase(&lower, word)
+                {
                     return false;
                 }
                 let source = &work.as_bytes()[super::pos(&lower, word)..][..word.len()];
