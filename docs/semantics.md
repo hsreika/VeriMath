@@ -121,7 +121,7 @@ Sequence conclusions can identify the calculated quantity by its index. For exam
 
 A description can also refer back to an explicitly named symbol. For example, “Find the volume `\(V\)` of the cone.” and `\[V=4\pi\]` establish what “the volume of the cone” refers to. Switching the conclusion to the volume of a cylinder requires review. The symbol alone cannot tell the verifier which object the author meant.
 
-Some words have a specific role in a calculation. For example, “The imaginary part must be zero” can introduce a numerical result. “Part II” can introduce another subproblem, so a single boxed choice after that heading still requires review.
+Some words have a specific role in a calculation. For example, “The imaginary part must be zero” can introduce a numerical result. A complete statement like “Two vectors are perpendicular if their dot product is zero.” ends its own condition. An open condition like “If two vectors are perpendicular,” or a subproblem heading like “Part II” still requires review.
 
 The calculation can repeat the same literal value while reducing a fraction. For example, `x = \frac{12}{18} = \frac{2}{3}` gives one value. A rounded equality such as `x = \frac{1}{3} = 0.333` requires review. The check uses exact cross multiplication with up to 18 digits per integer or decimal, or per numerator and denominator.
 

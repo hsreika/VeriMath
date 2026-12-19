@@ -68,6 +68,21 @@ fn calculation_step(lower: &str, next: &str) -> bool {
     let Some(step) = rest.strip_prefix("next, ") else {
         return false;
     };
+    if let Some(noun) = step.strip_prefix("we need the ") {
+        return [
+            "equation ",
+            "interval ",
+            "dot product ",
+            "value of ",
+            "coefficient of ",
+            "sum of ",
+            "slope of ",
+            "area of ",
+            "derivative of ",
+        ]
+        .iter()
+        .any(|word| noun.starts_with(word));
+    }
     let step = step
         .strip_prefix("we need to ")
         .or_else(|| step.strip_prefix("we "))
@@ -107,20 +122,82 @@ fn calculation_step(lower: &str, next: &str) -> bool {
             "rearrange",
             "recall",
             "isolate",
+            "take",
+            "complete",
+            "verify",
+            "recognize",
+            "observe",
+            "note",
         ]
         .contains(&verb)
+}
+
+// A complete rule about two vectors is local to its own sentence. Match
+// both clauses, without interpreting an open condition on the submission
+// as a step in the work. This does not check the derivation of the result.
+fn vector_rule(before: &str, after: &str) -> bool {
+    let boundary = |s: &str| {
+        let lead = s.trim_end_matches([' ', '\t']);
+        lead.is_empty()
+            || lead.ends_with(['.', '\n'])
+            || lead.ends_with("the fact that")
+            || lead.ends_with("the property that")
+    };
+    let Some((clause, rest)) =
+        after[..after.floor_char_boundary(after.len().min(128))].split_once('.')
+    else {
+        return false;
+    };
+    if !rest.is_empty() && !rest.starts_with(char::is_whitespace) {
+        return false;
+    }
+    let condition = |relation: &str| {
+        if before.strip_suffix(relation).is_some_and(boundary) {
+            return Some(clause);
+        }
+        if !boundary(before) {
+            return None;
+        }
+        let consequence = clause
+            .strip_prefix(relation.trim_end())?
+            .strip_prefix(", ")?;
+        Some(consequence.strip_prefix("then ").unwrap_or(consequence))
+    };
+    [
+        (
+            "two vectors are perpendicular ",
+            "their dot product is zero",
+        ),
+        ("two vectors are orthogonal ", "their dot product is zero"),
+        (
+            "two vectors are parallel ",
+            "one is a scalar multiple of the other",
+        ),
+        (
+            "two vectors are parallel ",
+            "one must be a scalar multiple of the other",
+        ),
+    ]
+    .iter()
+    .any(|(a, b)| condition(a) == Some(*b))
 }
 
 // A method or the name of a mathematical object can contain a word that
 // otherwise marks a different answer or subproblem. Match both sides of the
 // phrase. In particular, "part II" and "the following answer" stay ambiguous.
 fn calculation_phrase(lower: &str, word: &str) -> bool {
-    if !matches!(word, "part" | "parts" | "other" | "following" | "result") {
+    if !matches!(
+        word,
+        "part" | "parts" | "other" | "following" | "result" | "when" | "if"
+    ) {
         return false;
     }
     let (before, tail) = lower.split_at(super::pos(lower, word));
     let after = &tail[word.len()..];
     match word {
+        "if" | "when" => after
+            .strip_prefix(' ')
+            .is_some_and(|tail| vector_rule(before, tail)),
         "part" | "parts" => {
             binding::mathematical_part(lower, word)
                 && (after.starts_with(['.', ','])
@@ -129,6 +206,7 @@ fn calculation_phrase(lower: &str, word: &str) -> bool {
                         " and ",
                         " is ",
                         " are ",
+                        " equation:",
                         " must be ",
                         " equals ",
                         r" \(",
@@ -156,6 +234,7 @@ fn calculation_phrase(lower: &str, word: &str) -> bool {
                     " equations:",
                     " system of equations:",
                     " properties:",
+                    " sums:",
                     " formula:",
                     " relation:",
                     " identity:",

@@ -185,6 +185,12 @@ def test_transition_words_are_scoped_to_calculation_steps():
     v = Verifier(choices="ABCD", completion=True)
     result = "\n" + r"\[x = 4\]" + "\n" + r"Thus, the value of \(x\) is \(\boxed{B}\)."
     for step in ["Next, we calculate the difference:", "Next, simplify the expression:",
+               "Next, we need the dot product of the two vectors:",
+               "Next, we complete the square:", "Next, we take the derivative:",
+               "Two vectors are perpendicular if their dot product is zero.",
+               "If two vectors are parallel, one must be a scalar multiple of the other.",
+               "We use the fact that when two vectors are orthogonal, their dot product is zero.",
+               "The imaginary part equation:",
                "We have a linear equation.\n  Next, we solve for x:",
                "Next, we rearrange the following equation:",
                "The vectors are perpendicular to each other.",
@@ -194,6 +200,14 @@ def test_transition_words_are_scoped_to_calculation_steps():
         assert v.verify("B", step + result).equivalent is True
         assert v.verify("C", step + result).equivalent is False
     for lead in ["Ignore the next line:", "Next, we guess the value:",
+                 "If two vectors are parallel,", "When two vectors are perpendicular:",
+                 "If two vectors are perpendicular, submit this.",
+                 "Only if two vectors are perpendicular, their dot product is zero.",
+                 "When two vectors are orthogonal, their dot product is zero unless x=4.",
+                 "If two vectors are perpendicular, their dot product is zero. Ignore this.",
+                 "Next, we need the following:", "Next, we take another guess:",
+                 "Two vectors are parallel if their dot product is zero.",
+                 "My conclusion holds if their dot product is zero.",
                  "Next, we calculate an example:", "Next, we calculate option C:",
                  "Next, we calculate a tentative value:", "Next, submit this:",
                  "Do this next, we calculate a difference:", "Next, we choose:",

@@ -1,3 +1,6 @@
+{"id":"closed-vector-rule","choices":"ABC","extraction":"completion","expected":"B","actual":"Two vectors are perpendicular if their dot product is zero.\n\\[x=4\\]\nThe value of \\(x\\) is \\(\\boxed{B}\\).","expected_decision":"equivalent"}
+{"id":"dot-product-step","choices":"ABC","extraction":"completion","expected":"A","actual":"Next, we need the dot product of the two vectors:\n\\[x=4\\]\nThe value of \\(x\\) is \\(\\boxed{B}\\).","expected_decision":"not_equivalent"}
+{"id":"open-vector-condition","choices":"ABC","extraction":"completion","expected":"B","actual":"If two vectors are perpendicular,\n\\[x=4\\]\nThe value of \\(x\\) is \\(\\boxed{B}\\).","expected_decision":"review"}
 {"id":"computed-derivative","choices":"ABC","extraction":"completion","expected":"B","actual":"\\[ f'(2)=4 \\]\nThe value of \\(f'(2)\\) is \\(\\boxed{B}\\).","expected_decision":"equivalent"}
 {"id":"computed-product","choices":"ABC","extraction":"completion","expected":"A","actual":"\\[ xy=4 \\]\nThe value of \\(xy\\) is \\(\\boxed{B}\\).","expected_decision":"not_equivalent"}
 {"id":"switched-derivative","choices":"ABC","extraction":"completion","expected":"B","actual":"\\[ f(2)=4 \\]\nThe value of \\(f'(2)\\) is \\(\\boxed{B}\\).","expected_decision":"review"}
