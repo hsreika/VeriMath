@@ -642,6 +642,19 @@ def test_boxed_statement_preserves_selection_and_conflict(key, selected, noun):
         assert decision.side == "actual" and decision.offset == len((prior + "\n").encode())
 
 
+@pytest.mark.parametrize("criterion", ["true", "TRUE", "TrUe", "false", "correct", "incorrect"])
+def test_prior_truth_selection_cannot_be_overwritten(criterion):
+    v = Verifier(choices="ABC", completion=True)
+    for noun in ["statement", "inequality", "operation", "proposition", "judgment"]:
+        for payload in ["A", "**A**", "_A_", "option A", r"\(A\)", r"**\(A\)**"]:
+            for prefix in ["", "π. ", "Thus, "]:
+                prior = prefix + f"The {criterion} {noun} is {payload}."
+                for final in ["Final answer: B", r"\boxed{B}", r"Answer: \(\boxed{B}\)."]:
+                    r = v.verify("B", prior + "\n" + final)
+                    assert r.equivalent is None, (prior, final)
+    assert v.verify("B", f"The {criterion} statement is **B**.\nFinal answer: B").equivalent is True
+
+
 def test_verdict_sentences_need_one_open_option_and_a_unique_selection():
     v = Verifier(choices="ABC", completion=True)
     rows = [

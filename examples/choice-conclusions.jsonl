@@ -1,3 +1,5 @@
+{"id":"conflicting-truth-selection","choices":"ABC","extraction":"completion","expected":"B","actual":"The true statement is A.\nFinal answer: B","expected_decision":"review"}
+{"id":"emphasized-choice-conflict","choices":"ABC","extraction":"completion","expected":"B","actual":"The false proposition is **C**.\n\\boxed{B}","expected_decision":"review"}
 {"id":"computed-modulus","choices":"ABC","extraction":"completion","expected":"B","actual":"\\[|z|=5\\]\nThe modulus of \\(z\\) is \\(\\boxed{B}\\).","expected_decision":"equivalent"}
 {"id":"different-magnitude-choice","choices":"ABC","extraction":"completion","expected":"B","actual":"\\[|z|=5\\]\nThe modulus of \\(z\\) is \\(\\boxed{C}\\).","expected_decision":"not_equivalent"}
 {"id":"missing-modulus-bars","choices":"ABC","extraction":"completion","expected":"B","actual":"\\[z=5\\]\nThe modulus of \\(z\\) is \\(\\boxed{B}\\).","expected_decision":"review"}

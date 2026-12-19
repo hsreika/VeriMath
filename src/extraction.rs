@@ -288,8 +288,10 @@ fn already_answered(context: &str, domain: &Domain, selected: Option<&str>) -> b
         match domain {
             Domain::Math(..) | Domain::Multivariate(_) => math_declaration_history(context),
             Domain::Choices(_) => {
-                // All additional choice markers contain c or f. As for math,
-                // scan from the first possible line, including a pending label.
+                // Scan from the first possible line, including a pending label.
+                // Additional markers include correct, choose, select, pick,
+                // false and true. A truth judgment needs a final field to
+                // compare against (choices::conflicting_statement).
                 let mut start =
                     math_declaration_history(context).map_or(context.len(), |s| pos(context, s));
                 let bytes = context.as_bytes();
@@ -314,6 +316,12 @@ fn already_answered(context: &str, domain: &Domain, selected: Option<&str>) -> b
                 }
                 if let Some(i) = memchr::memchr2_iter(b'f', b'F', &bytes[..start])
                     .find(|&i| marked(i, 0, b"false"))
+                {
+                    start = context[..i].rfind('\n').map_or(0, |n| n + 1);
+                }
+                if selected.is_some()
+                    && let Some(i) = memchr::memchr2_iter(b'u', b'U', &bytes[..start])
+                        .find(|&i| marked(i, 2, b"true"))
                 {
                     start = context[..i].rfind('\n').map_or(0, |n| n + 1);
                 }
