@@ -630,6 +630,27 @@ def test_history_search_reads_pending_values_and_all_later_claims(join):
             assert grade.verify("B", text).equivalent is None, text
 
 
+def test_completed_selections_remain_claims_before_a_standalone_box():
+    v = Verifier(choices="ABC", completion=True)
+    for statement in ["I chose", "We selected", "I picked choice",
+                      "The result is 4, corresponding to option",
+                      "Thus, the sum is 4, leading to the answer",
+                      "The result is 4, which corresponds to choice",
+                      "This corresponds to option"]:
+        for field in ["A", "(A)", "**A**", r"\(A\)"]:
+            claim = statement + " " + field + "."
+            for end in [r"\boxed{B}", r"The answer is \boxed{B}."]:
+                assert v.verify("B", claim + "\n" + end).equivalent is None, claim
+    assert v.verify("B", "The true statement is A, so use it.\n" + r"\boxed{B}").equivalent is None
+    controls = "We selected the formula.\n" + r"\boxed{B}."
+    assert v.verify("B", controls).equivalent is True
+    assert v.verify("A", controls).equivalent is False
+    cases = ("In the first case this corresponds to option A.\n"
+             "In the second case this corresponds to option B.\n"
+             "Both cases are possible.\n" + r"The answer is \boxed{C}.")
+    assert v.verify("C", cases).equivalent is True
+
+
 def test_boxed_selection_offsets_and_limits():
     text = r"The sum is \(2π\), which corresponds to option \(\boxed{Z}\)."
     result = Verifier(choices="ABCD", completion=True).verify("A", text)

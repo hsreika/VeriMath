@@ -290,7 +290,7 @@ On the 0.4 development branch, “This statement is false” can close an open l
 
 For a complete review, a heading such as **Conclusion** can introduce “The false statement is B.” The stated criterion must agree with the introduction and all the individual judgments. An instruction to disregard a row or an expression of uncertainty inside it can invalidate the selection.
 
-An earlier choice such as “The true statement is **A**” conflicts with a later selection of B. The verifier returns review even when the first label uses Markdown emphasis.
+An earlier choice such as “I chose A” or “The true statement is **A**” conflicts with a later selection of B, even when the label uses Markdown emphasis. A result that introduces the box directly must also agree with the selection. For example, “The sum is 4, corresponding to option A.” immediately followed by a boxed B requires review. A discussion of how individual cases correspond to different options can precede a separate conclusion.
 
 In v0.2.0, automatic grading also recognizes a finite set written with displayed TeX braces and at least two listed constants. Entries may repeat. For example, `\{1,2\}` equals `\{2,1,2\}`, and `\{\}` equals `∅`. A singleton such as `\{1/2\}` still needs an explicit set rubric because braces around a single value can mean its fractional part. [Completion forms, limits and evidence](https://github.com/hsreika/VeriMath/blob/43603f8f095f6f89624083c78cb4a98267036953/benchmarks/listed-sets.md)
 

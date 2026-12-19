@@ -1,3 +1,5 @@
+{"id":"earlier-past-selection","choices":"ABC","extraction":"completion","expected":"B","actual":"I chose A.\n\\boxed{B}","expected_decision":"review"}
+{"id":"earlier-choice-link","choices":"ABC","extraction":"completion","expected":"B","actual":"The sum is 4, corresponding to option A.\n\\boxed{B}","expected_decision":"review"}
 {"id":"plain-prose-reassignment","choices":"ABC","extraction":"completion","expected":"B","actual":"x is 8.\n\\[x=2\\]\nThe value of \\(x\\) is \\boxed{B}.","expected_decision":"review"}
 {"id":"negative-absolute-value","choices":"ABC","extraction":"completion","expected":"B","actual":"\\[|z|=-2\\]\nThe value of \\(|z|\\) is \\boxed{B}.","expected_decision":"review"}
 {"id":"option-source-range","choices":"ABC","extraction":"completion","expected":"B","actual":"The range of \\(x\\) is given by option \\boxed{B}.","expected_decision":"equivalent"}

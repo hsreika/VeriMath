@@ -81,6 +81,44 @@ fn linked_option(line: &str) -> Option<(&str, &str)> {
     None
 }
 
+// Intermediate steps may match different options in different cases.
+// A correspondence immediately introducing the selection must agree with it.
+pub(super) fn conflicting_link(prior: &str, final_field: &str) -> bool {
+    let Some((claim, field)) = prior.trim_end().rsplit_once(char::is_whitespace) else {
+        return false;
+    };
+    let bytes = claim.trim_end().as_bytes();
+    let tail = &bytes[bytes.len().saturating_sub(24)..];
+    if ![
+        b"corresponds to option".as_slice(),
+        b"corresponds to choice",
+        b"corresponding to option",
+        b"corresponding to choice",
+    ]
+    .iter()
+    .any(|phrase| tail[tail.len().saturating_sub(phrase.len())..].eq_ignore_ascii_case(phrase))
+    {
+        return false;
+    }
+    written_label(field).is_some_and(|label| Some(label) != written_label(final_field))
+}
+
+fn earlier_answer(line: &str) -> Option<&str> {
+    let sentence = super::sentence_starts(line)
+        .next()
+        .map_or(line, |(s, _)| s)
+        .trim_end();
+    let (claim, label) = sentence.rsplit_once(char::is_whitespace)?;
+    if claim.len() > 512
+        || !claim.ends_with(['s', 'S', 'r', 'R'])
+        || !label.as_bytes().iter().any(u8::is_ascii_uppercase)
+        || written_label(label).is_none()
+    {
+        return None;
+    }
+    conclusion_claim(&claim.to_ascii_lowercase()).map(|_| label)
+}
+
 // Inspect the final field only when the history contains an explicit
 // labelled assertion. Other calculations keep the usual single history pass.
 pub(super) fn conflicting_statement(line: &str, final_field: &str) -> bool {
@@ -89,19 +127,24 @@ pub(super) fn conflicting_statement(line: &str, final_field: &str) -> bool {
         .or_else(|| word(intro, "we"))
         .and_then(|s| {
             word(s, "choose")
+                .or_else(|| word(s, "chose"))
                 .or_else(|| word(s, "select"))
+                .or_else(|| word(s, "selected"))
                 .or_else(|| word(s, "pick"))
+                .or_else(|| word(s, "picked"))
         });
     let Some(field) = personal
         .or_else(|| super::option_review::selection(line).map(|(_, f)| f))
         .or_else(|| linked_option(line).map(|(_, f)| f))
+        .or_else(|| earlier_answer(line))
     else {
         return false;
     };
     let sentence = super::sentence_starts(field)
         .next()
         .map_or(field, |(before, _)| before);
-    written_label(sentence).is_some_and(|label| Some(label) != written_label(final_field))
+    let first = sentence.split_once(',').map_or(sentence, |(head, _)| head);
+    written_label(first).is_some_and(|label| Some(label) != written_label(final_field))
 }
 
 pub(super) fn boxed_statement(
