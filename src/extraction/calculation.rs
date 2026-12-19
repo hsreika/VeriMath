@@ -934,3 +934,57 @@ fn reduction_step(step: &str, value: &str) -> bool {
         field(step) && step.contains(|c: char| c.is_ascii_digit())
     }
 }
+
+// The boundary check handles direct literals and single operations.
+// Check the remaining closed arithmetic against the value the response
+// itself gives. Symbolic derivations are not a proof of a choice.
+pub(super) fn check_arithmetic(
+    input: &str,
+    rhs: &str,
+    domain: &crate::Domain,
+    budget: &mut crate::Budget,
+) -> Result<(), crate::Fault> {
+    use crate::Status;
+    let mut steps = rhs.rsplit('=').map(str::trim);
+    let value = steps.next().unwrap_or("");
+    let mut used = 1; // The bare submitted letter consumes one token.
+    let mut parse = |s: &str| {
+        crate::parser::choice_constant(input, s, domain, &mut used, budget).map_err(|e| {
+            match e.status {
+                Status::ResourceLimitExceeded | Status::Timeout | Status::Cancelled => e,
+                _ => super::ambiguous("unable to confirm numeric choice calculation")
+                    .at(super::pos(input, s)),
+            }
+        })
+    };
+    let mut result = None;
+    for step in steps {
+        if closed_constant(step)
+            || binary_step(step).is_some()
+            || step.split(|c: char| !c.is_ascii_alphabetic()).any(|word| {
+                !matches!(
+                    word,
+                    "" | "frac"
+                        | "tfrac"
+                        | "dfrac"
+                        | "sqrt"
+                        | "pi"
+                        | "cdot"
+                        | "times"
+                        | "left"
+                        | "right"
+                )
+            })
+        {
+            continue;
+        }
+        if result.is_none() {
+            result = Some(parse(value)?);
+        }
+        if Some(&parse(step)?) != result.as_ref() {
+            return Err(super::ambiguous("conflicting numeric choice calculation")
+                .at(super::pos(input, step)));
+        }
+    }
+    Ok(())
+}

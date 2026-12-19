@@ -256,6 +256,52 @@ def test_exact_reductions_may_confirm_but_never_select_a_choice(value):
         assert v.verify("D", x.replace(value, mismatch)).equivalent is None
 
 
+@pytest.mark.parametrize("step,value", [
+    ("2^3", "8"), ("1+2*3", "7"), (r"\frac{2+7}{3}", "3"),
+    (r"\sqrt{25}-1", "4"), (r"2^{(5+3)/4}", "4"), (r"4^{1-2}", "0.25"),
+    (r"\sqrt{2} \cdot 2^{3 \cdot \frac{1}{2}}", "4"),
+    (r"4\pi \left(\frac{\sqrt{3}}{2}\right)^2", r"3\pi"),
+    (r"2 \frac{8-1}{2-1}", "14"), ("2(-3)+2", "-4"),
+])
+def test_numeric_choice_reductions_must_agree_before_comparing_labels(step, value):
+    v = Verifier(choices="ABC", completion=True)
+    head = "π.\n" + r"\[x="
+    end = r"\]" + "\n" + r"The value of \(x\) is \(\boxed{C}\)."
+    text = head + step + "=" + value + end
+    assert v.verify("C", text).equivalent is True
+    assert v.verify("B", text).equivalent is False
+    wrong = head + step + "=0" + end
+    for key in "ABC":
+        result = v.verify(key, wrong)
+        assert result.equivalent is None
+        assert (result.side, result.offset) == ("actual", len(head.encode()))
+        assert v.verify(key, head + step + "=2^3+10=" + value + end).equivalent is None
+
+
+def test_numeric_choice_work_keeps_ambiguous_notation_and_resource_limits():
+    v = Verifier(choices="ABC", completion=True)
+    def text(rhs):
+        return rf"\[x={rhs}\]" + "\n" + r"The value of \(x\) is \(\boxed{B}\)."
+    for unclear in ["1/(2-2)=0", "(2-2)^0=1", "0^{3-3}=1", "0.1(6)=0.6", "2/3(6)=4",
+                    r"2\frac{1}{2}=1", r"2\frac{1+2}{4}=1.5", r"2\frac{3}{2}=3",
+                    r"2^{1/0}=8", r"(-1)^{1/2}=1", r"\sqrt{2-5}=1"]:
+        assert v.verify("B", text(unclear)).equivalent is None, unclear
+    expression = "(80-3)*5-9+8^2=440"
+    for limits, calculation in [
+        ({"tokens": 4}, "2^3=8"), ({"tokens": 7}, "2^3=4^(1+0)*2=8"),
+        ({"depth": 1}, "2^{(2+1)}=8"), ({"bits": 4}, "(20-8)/2=6"),
+        ({"work": len(text(expression).encode()) + 8}, expression),
+        ({}, "3^{999999999999}=1")
+    ]:
+        limited = Verifier(choices="ABC", completion=True, **limits)
+        failure, good = limited.verify_batch([("B", text(calculation)), ("A", "A")])
+        assert (failure.status, failure.side) == ("resource_limit_exceeded", "actual"), limits
+        assert good.equivalent is True
+    # The arithmetic grammar for standalone answers stays unchanged.
+    for formula in ["2(3+1)", "2^{2+1}"]:
+        assert Verifier().verify("8", formula).equivalent is None
+
+
 @pytest.mark.parametrize("result", [
     r"\sqrt{27}=3\sqrt{3}", r"-\sqrt{8}=-2\sqrt{2}",
     r"\frac{\sqrt{20}}{2}=\sqrt{5}", r"\frac{-\sqrt{3}}{2}",

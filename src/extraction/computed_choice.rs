@@ -10,32 +10,30 @@ use super::{
 };
 use crate::Domain;
 
-pub(super) fn confirms(prior: &str, line: &str, answer: &str, domain: &Domain) -> bool {
+pub(super) fn calculation<'a>(
+    prior: &'a str,
+    line: &str,
+    answer: &str,
+    domain: &Domain,
+) -> Option<&'a str> {
     let Domain::Choices(labels) = domain else {
-        return false;
+        return None;
     };
     let [b @ b'A'..=b'Z'] = *answer.trim().as_bytes() else {
-        return false;
+        return None;
     };
     if labels & (1 << (b - b'A')) == 0 || line.len() > 256 || prior.len() > 16_384 {
-        return false;
+        return None;
     }
     if !line.contains("term") && !line.contains(" of ") && !line.contains(['\\', '$']) {
-        return false;
+        return None;
     }
-    let Some((work, equation)) = terminal_math(prior) else {
-        return false;
-    };
-    let Some(subject) = choice_subject::calculated(line, work)
+    let (work, equation) = terminal_math(prior)?;
+    let subject = choice_subject::calculated(line, work)
         .or_else(|| choice_subject::magnitude(line, equation))
         .or_else(|| choice_subject::indexed(line, equation, work))
-        .or_else(|| choice_subject::described(line, equation, work))
-    else {
-        return false;
-    };
-    let Some((lhs, rhs)) = derived_equation(equation, subject) else {
-        return false;
-    };
+        .or_else(|| choice_subject::described(line, equation, work))?;
+    let (lhs, rhs) = derived_equation(equation, subject)?;
     if !same_subject(lhs, subject)
         || !field(subject)
         || (lhs.trim() != subject && !field(lhs.trim()))
@@ -43,11 +41,11 @@ pub(super) fn confirms(prior: &str, line: &str, answer: &str, domain: &Domain) -
         || !computed_result(subject, rhs)
         || (subject.contains('|') && !choice_subject::consistent_magnitude(subject, rhs, work))
     {
-        return false;
+        return None;
     }
     // The label must not have a competing use as a variable, a point, a
     // choice discussed in the work or a selection in an earlier answer.
-    !equation
+    (!equation
         .bytes()
         .any(|c| c.is_ascii_uppercase() && labels & (1 << (c - b'A')) != 0)
         && clear_work(
@@ -55,7 +53,8 @@ pub(super) fn confirms(prior: &str, line: &str, answer: &str, domain: &Domain) -
             *labels,
             subject,
             rhs.rsplit('=').next().unwrap_or("").trim(),
-        )
+        ))
+    .then_some(rhs)
 }
 
 // "Next, we calculate ..." can open a step in the derivation. Keep

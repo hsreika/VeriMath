@@ -1376,10 +1376,20 @@ impl<'a> Parser<'a, '_, '_> {
         match primary.next() {
             Some(Kind::LParen | Kind::LeftSize) => true,
             Some(Kind::Imaginary) => primary.next().is_none(),
+            // Only in the working for a declared choice. The label is
+            // parsed separately. Never read a decimal such as 0.1(6)
+            // as the product of two numbers.
+            Some(Kind::Number(n)) if matches!(self.domain, Domain::Choices(_)) => {
+                !n.contains('.') && primary.next().is_none()
+            }
+            Some(Kind::Pi | Kind::TexRoot) if matches!(self.domain, Domain::Choices(_)) => true,
             Some(Kind::Frac)
                 if matches!(
                     self.domain,
-                    Domain::Multivariate(_) | Domain::Complex | Domain::Periodic(_)
+                    Domain::Multivariate(_)
+                        | Domain::Complex
+                        | Domain::Periodic(_)
+                        | Domain::Choices(_)
                 ) =>
             {
                 self.tokens[self.cursor - 1].kind == Kind::RBrace
@@ -1427,6 +1437,29 @@ impl<'a> Parser<'a, '_, '_> {
             } else if self.take(Kind::Div) {
                 saw_slash = true;
                 Arithmetic::Divide
+            } else if self.peek() == Kind::Frac
+                && !saw_slash
+                && matches!(self.domain, Domain::Choices(_))
+                && self.follows_on_same_line()
+                && matches!(&self.tokens[start..self.cursor], [t] if matches!(t.kind, Kind::Number(n) if !n.contains('.')))
+            {
+                // A substituted formula such as 2 \frac{8-1}{2-1} can
+                // corroborate 14. Never use a literal or proper fraction
+                // here, since the juxtaposition can denote a mixed number.
+                start = self.cursor;
+                let rhs = self.signed(depth)?;
+                let numerator = self.tokens.get(start + 2..start + 4);
+                if matches!(numerator, Some([n, end]) if matches!(n.kind, Kind::Number(_)) && end.kind == Kind::RBrace)
+                    || !matches!(&rhs, Term::Polynomial(p) if matches!(&p.0[..], [n] if n >= &Q::one()))
+                {
+                    return Err(
+                        Fault::unsupported("ambiguous fraction after an integer").at(offset)
+                    );
+                }
+                lhs = lhs
+                    .calculate(Arithmetic::Multiply, rhs, self.budget)
+                    .map_err(|e| e.at(offset))?;
+                continue;
             } else if !saw_slash
                 && (grouped && self.may_follow_with_group(start)
                     || matches!(self.domain, Domain::Periodic(_))
@@ -1522,7 +1555,7 @@ impl<'a> Parser<'a, '_, '_> {
             if matches!(op, Arithmetic::Divide) {
                 self.check_divisor(&rhs, offset)?;
             }
-            if grouped {
+            if grouped && !matches!(self.domain, Domain::Choices(_)) {
                 // A declared variable establishes polynomial notation even if it
                 // cancels. Leave numeric spellings such as 0.1(6) undecided.
                 let factors = &self.tokens[previous..self.cursor];
@@ -1728,6 +1761,7 @@ impl<'a> Parser<'a, '_, '_> {
         if !self.take(Kind::Pow) {
             return Ok(base);
         }
+
         let closing = if self.take(Kind::LBrace) {
             Some((Kind::RBrace, "expected closing exponent brace"))
         } else if self.take(Kind::LParen) {
@@ -1735,9 +1769,20 @@ impl<'a> Parser<'a, '_, '_> {
         } else {
             None
         };
-        let mut negative = self.negative_sign();
-        let tex_fraction = closing.is_some() && self.take(Kind::Frac);
-        let (mut n, mut d) = if tex_fraction {
+        // A worked choice can show a substitution before reducing an
+        // exponent, e.g. 2^{(5+3)/4}. Evaluate that group with the same
+        // limits and feed the result to the usual power checks below.
+        let calculated = closing.is_some() && matches!(self.domain, Domain::Choices(_));
+        let mut negative = !calculated && self.negative_sign();
+        let (mut n, mut d) = if calculated {
+            let q = self.sum(depth + 1)?.constant()?;
+            negative = q.is_negative();
+            let limit = |_| Fault::limit("calculation exponent exceeds 32 bits").at(power_offset);
+            (
+                u32::try_from(q.numer().magnitude()).map_err(limit)?,
+                u32::try_from(q.denom()).map_err(limit)?,
+            )
+        } else if closing.is_some() && self.take(Kind::Frac) {
             self.require(Kind::LBrace, "expected a braced exponent numerator")?;
             negative ^= self.negative_sign();
             let n = self.unsigned_exponent()?;
@@ -1776,6 +1821,14 @@ impl<'a> Parser<'a, '_, '_> {
             if d != 1 {
                 base = self.root(base, d).map_err(|e| e.at(power_offset))?;
             }
+        }
+        if n == 0
+            && matches!(self.domain, Domain::Choices(_))
+            && matches!(&base, Term::Polynomial(p) if p.0.is_empty())
+        {
+            return Err(
+                Fault::unsupported("zero to the zeroth power in a calculation").at(power_offset),
+            );
         }
         if n == 0 && matches!(self.domain, Domain::Complex) {
             return base
@@ -1838,6 +1891,35 @@ impl<'a> Parser<'a, '_, '_> {
     }
 }
 
+// Check a numeric link in a worked choice calculation. Operate directly
+// on the original span, never recursively invoke answer extraction.
+pub(crate) fn choice_constant(
+    input: &str,
+    s: &str,
+    domain: &Domain,
+    used: &mut usize,
+    budget: &mut Budget,
+) -> Result<Constant, Fault> {
+    debug_assert!(matches!(domain, Domain::Choices(_)));
+    let at = crate::extraction::pos(input, s);
+    let tokens = lex(s, at, None, AnswerType::Auto, domain, budget)?;
+    *used += tokens.len() - 1;
+    if *used > budget.limits.tokens {
+        return Err(Fault::limit("choice calculation exceeds syntax limits").at(at));
+    }
+    let mut parser = Parser {
+        input,
+        domain,
+        tokens,
+        cursor: 0,
+        variable_in_scope: false,
+        budget,
+    };
+    let value = parser.sum(0)?.into_constant()?;
+    parser.end()?;
+    Ok(value)
+}
+
 pub(crate) enum Operand<'a> {
     Reference(Extraction),
     Candidate(Extraction, &'a mut Option<char>),
@@ -1891,7 +1973,7 @@ pub(crate) fn parse(
     let (s, text) = if mode == Extraction::Gsm8k {
         crate::extraction::gsm8k(input, matches!(operand, Operand::Reference(_)))?
     } else {
-        let s = extract(input, mode, domain, &mut suffix)?;
+        let s = extract(input, mode, domain, &mut suffix, budget)?;
         if matches!(domain, Domain::Math('x', AnswerType::Auto)) {
             if mode == Extraction::Completion && suffix.found.is_none() && s.starts_with(r"\boxed{")
             {

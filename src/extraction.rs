@@ -1252,6 +1252,7 @@ fn boxed_completion<'a>(
     i: usize,
     domain: &Domain,
     units: &mut Suffix<'a>,
+    budget: &mut crate::Budget,
 ) -> Result<&'a str, Fault> {
     // Check the closing brace even when earlier boxes are present.
     let (answer, tail) = unbox(input, &s[i..])?;
@@ -1427,11 +1428,11 @@ fn boxed_completion<'a>(
     if matches!(domain, Domain::Choices(_))
         && inline.is_none()
         && !(line.trim().is_empty() || choice_heading || result_selection)
-        && !computed_choice::confirms(prior, line, answer, domain)
     {
-        return Err(
-            ambiguous("expected a single final choice on its own answer line").at(box_offset),
-        );
+        let steps = computed_choice::calculation(prior, line, answer, domain).ok_or_else(|| {
+            ambiguous("expected a single final choice on its own answer line").at(box_offset)
+        })?;
+        calculation::check_arithmetic(input, steps, domain, budget)?;
     }
     // The closing asterisks of a bold answer heading are Markdown, not multiplication.
     let intro = context
@@ -1630,6 +1631,7 @@ pub(crate) fn extract<'a>(
     mode: Extraction,
     domain: &Domain,
     units: &mut Suffix<'a>,
+    budget: &mut crate::Budget,
 ) -> Result<&'a str, Fault> {
     if mode == Extraction::Strict {
         return strict(input, input.trim(), domain, units);
@@ -1716,7 +1718,7 @@ pub(crate) fn extract<'a>(
         } else {
             s
         };
-        return boxed_completion(input, s, first, i, domain, units);
+        return boxed_completion(input, s, first, i, domain, units, budget);
     }
     // A display introduced by a declaration may span several physical lines.
     let opening = match last.trim() {
