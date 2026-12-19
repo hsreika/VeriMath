@@ -1,0 +1,342 @@
+//! Bounded syntax and literal comparisons for evidence in a derivation.
+//! The verifier reads the submitted conclusion separately.
+use super::choices;
+
+// An implication can finish a calculation in the same display. Consume
+// every link. An arrow starting a new branch or replacing another solved
+// value for the requested subject is not a single deduction.
+pub(super) fn derived_equation<'a>(text: &'a str, subject: &str) -> Option<(&'a str, &'a str)> {
+    for arrow in [r"\implies", r"\Rightarrow", "⇒"] {
+        if !text.contains(arrow) {
+            continue;
+        }
+        let mut steps = text.split(arrow).peekable();
+        for _ in 0..16 {
+            let step = steps.next()?.trim();
+            let (lhs, rhs) = step.split_once('=')?;
+            let Some(next) = steps.peek() else {
+                return Some((lhs, rhs));
+            };
+            if (arrow.starts_with('\\') && next.starts_with(|c: char| c.is_ascii_alphabetic()))
+                || !field(lhs.trim())
+                || !field(rhs.trim())
+                || same_subject(lhs, subject)
+            {
+                return None;
+            }
+        }
+        return None;
+    }
+    text.split_once('=')
+}
+
+pub(super) fn terminal_math(prior: &str) -> Option<(&str, &str)> {
+    let end = prior.trim_end();
+    let end = end.strip_suffix('.').unwrap_or(end).trim_end();
+    for (open, close) in [(r"\[", r"\]"), (r"\(", r"\)"), ("$$", "$$"), ("$", "$")] {
+        if let Some(body) = end.strip_suffix(close) {
+            let (work, math) = body.rsplit_once(open)?;
+            if math.len() > 512 || work.ends_with('$') || math.contains(close) {
+                return None;
+            }
+            let math = math.trim();
+            return Some((work, math.strip_suffix('.').unwrap_or(math).trim_end()));
+        }
+    }
+    None
+}
+
+pub(super) fn same_subject(left: &str, right: &str) -> bool {
+    let unspaced = |c: &char| !c.is_whitespace();
+    left.chars()
+        .filter(unspaced)
+        .eq(right.chars().filter(unspaced))
+}
+
+// A suffix of the left side is not itself the quantity being assigned.
+// Require both a closed math span and a complete operand before the
+// operator. A list bullet or an isolated sign cannot hide an assignment.
+fn compound_left(before: &str, after: &str) -> bool {
+    let before = &before[before.ceil_char_boundary(before.len().saturating_sub(512))..];
+    let after = &after[..after.floor_char_boundary(after.len().min(512))];
+    let Some(prefix) = before
+        .trim_end()
+        .strip_suffix(['+', '-', '*', '/', '^', '_'])
+    else {
+        return false;
+    };
+    [(r"\(", r"\)"), (r"\[", r"\]"), ("$", "$")]
+        .into_iter()
+        .any(|(open, close)| {
+            let Some((_, lhs)) = prefix.rsplit_once(open) else {
+                return false;
+            };
+            let Some((rhs, _)) = after.split_once(close) else {
+                return false;
+            };
+            !lhs.contains(close) && !rhs.contains(open) && field(lhs.trim()) && literal(rhs.trim())
+        })
+}
+
+// An earlier closed assignment to the same quantity can be a competing
+// result. Do not choose between them, even if the last result looks simpler.
+pub(super) fn earlier_value(work: &str, lower: &str, subject: &str) -> bool {
+    competing_value(work, lower, subject, None)
+}
+
+pub(super) fn competing_value(
+    work: &str,
+    lower: &str,
+    subject: &str,
+    result: Option<&str>,
+) -> bool {
+    for (at, _) in lower.match_indices("value of ") {
+        let start = at + "value of ".len();
+        let tail = &lower[start..];
+        let Some(end) = tail[..tail.floor_char_boundary(tail.len().min(256))].find(" is ") else {
+            continue;
+        };
+        let name = work[start..start + end].trim();
+        let math = name
+            .strip_prefix(r"\(")
+            .and_then(|s| s.strip_suffix(r"\)"))
+            .or_else(|| name.strip_prefix('$')?.strip_suffix('$'))
+            .unwrap_or(name);
+        if same_subject(math, subject) {
+            return true;
+        }
+    }
+    for (count, (at, _)) in work.match_indices('=').enumerate() {
+        if count >= 128 {
+            return true;
+        }
+        let mut left = work[..at].chars().rev().filter(|c| !c.is_whitespace());
+        if !subject
+            .chars()
+            .rev()
+            .filter(|c| !c.is_whitespace())
+            .all(|c| left.next() == Some(c))
+        {
+            continue;
+        }
+        // A coefficient next to a variable is part of the left hand
+        // side. For example 3x = 12 does not assign the value 12 to x.
+        let rhs = work[at + 1..].trim_start();
+        if let Some(prefix) = work[..at].trim_end().strip_suffix(subject)
+            && ((!subject.starts_with(|ch: char| ch.is_ascii_digit())
+                && prefix.ends_with(|ch: char| ch.is_ascii_digit()))
+                || compound_left(prefix, rhs))
+        {
+            continue;
+        }
+        // A previously solved quantity can be used in a later calculation.
+        // Only a complete math span can corroborate it. A numeric prefix,
+        // another equality or a different value remains a competing claim.
+        if let Some(value) = result
+            && let Some(before) = work[..at].trim_end().strip_suffix(subject)
+            && let Some(delimiter) = [(r"\(", r"\)"), (r"\[", r"\]"), ("$", "$")]
+                .into_iter()
+                .find_map(|(open, close)| before.trim_end().ends_with(open).then_some(close))
+            && let Some((written, _)) =
+                rhs[..rhs.floor_char_boundary(rhs.len().min(512))].split_once(delimiter)
+        {
+            let written = written.trim();
+            if closed_constant(written) && same_literal(written, value) {
+                continue;
+            }
+        }
+        let rhs = rhs.split(['=', ',', ';', '\n', '$']).next().unwrap_or("");
+        let end = rhs.split_once(r"\)").map_or(rhs, |(n, _)| n);
+        let end = end.split_once(r"\]").map_or(end, |(n, _)| n).trim();
+        let end = end.strip_suffix('.').unwrap_or(end).trim();
+        if closed_constant(end) {
+            return true;
+        }
+    }
+    false
+}
+
+// Keep prime marks attached to a one-letter function call. A quotation,
+// a bare apostrophe and an unfinished call cannot introduce a choice.
+fn function_prime(text: &str, at: usize) -> bool {
+    let Some((i, name)) = text[..at].char_indices().next_back() else {
+        return false;
+    };
+    name.is_ascii_lowercase()
+        && !text[..i].ends_with(|c: char| c.is_alphabetic() || c == '\\')
+        && text[at + 1..]
+            .strip_prefix('(')
+            .is_some_and(|inner| !inner.trim_start().starts_with(')'))
+}
+
+// A short juxtaposition of variables in a conventional family is common
+// in a calculation. Arbitrary pairs of letters would include "or" and "if".
+fn variables(word: &str) -> bool {
+    word.len() == 1
+        || (matches!(word.len(), 2 | 3)
+            && [b"abc", b"xyz", b"uvw"]
+                .iter()
+                .any(|group| word.bytes().all(|b| group.contains(&b))))
+}
+
+// Recognize the boundary of a calculation, without evaluating the derivation
+// or mapping its numeric result to any option. No TeX prose or relation.
+pub(super) fn field(text: &str) -> bool {
+    !text.is_empty()
+        && !text.starts_with(['*', '/', '^', '_'])
+        && !text.contains("/0")
+        && !text.contains("}{0}")
+        && !text.ends_with('\\')
+        && choices::complete_boundaries(text)
+        && text.bytes().enumerate().all(|(i, c)| {
+            c.is_ascii_alphanumeric()
+                || c.is_ascii_whitespace()
+                || br"+-*/^_(){}\|.".contains(&c)
+                || c == b'\'' && function_prime(text, i)
+        })
+        && text.split(|c: char| !c.is_ascii_alphabetic()).all(|word| {
+            if word.is_empty() {
+                return true;
+            }
+            let at = super::pos(text, word);
+            if !text[..at].ends_with('\\') {
+                return variables(word);
+            }
+            match word {
+                "lg" | "ln" | "log" | "arcsin" | "arccos" | "arctan" | "sin" | "cos" | "tan" => {
+                    !text[at + word.len()..].trim().is_empty()
+                }
+                "frac" | "dfrac" | "tfrac" | "sqrt" | "pi" | "cdot" | "times" | "left"
+                | "right" | "alpha" | "beta" | "gamma" | "delta" | "theta" | "lambda" | "mu"
+                | "omega" | "phi" | "varphi" | "sigma" => true,
+                _ => false,
+            }
+        })
+}
+
+fn fraction(value: &str) -> Option<(&str, &str)> {
+    [r"\frac{", r"\dfrac{", r"\tfrac{"]
+        .iter()
+        .find_map(|prefix| value.strip_prefix(prefix))
+        .and_then(|s| s.strip_suffix('}'))
+        .and_then(|s| s.split_once("}{"))
+}
+
+pub(super) fn literal(value: &str) -> bool {
+    let value = value.strip_prefix(['-', '+']).unwrap_or(value);
+    let digits = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
+    if let Some((n, d)) = fraction(value) {
+        return digits(n.strip_prefix('-').unwrap_or(n))
+            && digits(d)
+            && d.bytes().any(|b| b != b'0');
+    }
+    value.split_once('.').map_or_else(
+        || digits(value),
+        |(whole, tail)| digits(whole) && digits(tail),
+    )
+}
+
+// A calculation may repeat its value while reducing a fraction. Compare
+// each literal to the final one. The fixed digit cap bounds each factor
+// by 10^18 and each cross product by 10^36, inside signed 128-bit range.
+fn small_ratio(literal: &str) -> Option<(i128, i128)> {
+    let sign = if literal.starts_with('-') { -1 } else { 1 };
+    let body = literal.strip_prefix(['-', '+']).unwrap_or(literal);
+    if let Some((n, d)) = fraction(body) {
+        if n.trim_start_matches('-').len() > 18 || d.len() > 18 {
+            return None;
+        }
+        return Some((sign * n.parse::<i128>().ok()?, d.parse().ok()?));
+    }
+    let (whole, decimal) = body.split_once('.').unwrap_or((body, ""));
+    if whole.len() + decimal.len() > 18 {
+        return None;
+    }
+    let scale = 10_i128.pow(decimal.len() as u32);
+    let tail = if decimal.is_empty() {
+        0
+    } else {
+        decimal.parse::<i128>().ok()?
+    };
+    let n = whole.parse::<i128>().ok()? * scale + tail;
+    Some((sign * n, scale))
+}
+
+// An explicit coefficient times one positive square root or pi can also
+// be a closed result. There are no variables or arbitrary TeX macros here.
+// Store a signed numerator, positive denominator, radicand and pi flag.
+fn monomial(value: &str) -> Option<(i128, i128, i128, bool)> {
+    let unsigned = |s: &str| {
+        if s.is_empty() || s.len() > 9 || !s.bytes().all(|b| b.is_ascii_digit()) {
+            return None;
+        }
+        s.parse::<i128>().ok().filter(|&n| n > 0)
+    };
+    let sign = if value.starts_with('-') { -1 } else { 1 };
+    let body = value.strip_prefix(['-', '+']).unwrap_or(value);
+    let (body, denominator) = fraction(body).unwrap_or((body, "1"));
+    let (coefficient, atom) = body.split_at(body.find('\\')?);
+    let negative = coefficient.starts_with('-');
+    if negative && !value.starts_with('\\') {
+        return None;
+    }
+    let digits = coefficient.strip_prefix('-').unwrap_or(coefficient);
+    let coefficient = if digits.is_empty() {
+        1
+    } else {
+        unsigned(digits)?
+    };
+    let pi = atom == r"\pi";
+    let radicand = if pi {
+        1
+    } else {
+        unsigned(atom.strip_prefix(r"\sqrt{")?.strip_suffix('}')?)?
+    };
+    Some((
+        if negative { -sign } else { sign } * coefficient,
+        unsigned(denominator)?,
+        radicand,
+        pi,
+    ))
+}
+
+fn same_literal(first: &str, last: &str) -> bool {
+    let parts = |s| {
+        if literal(s) {
+            small_ratio(s).map(|(n, d)| (n, d, 1, false))
+        } else {
+            monomial(s)
+        }
+    };
+    let (Some((a, b, r, p)), Some((c, d, s, q))) = (parts(first), parts(last)) else {
+        return false;
+    };
+    if p != q || a.signum() != c.signum() {
+        return false;
+    }
+    if r == s {
+        return a * d == b * c;
+    }
+    // Compare squared magnitudes only after checking the signs. An
+    // overflow cannot confirm that two displayed values agree.
+    let square = |x: i128, y| x.checked_mul(x)?.checked_mul(y);
+    matches!((square(a*d,r),square(b*c,s)),(Some(x),Some(y)) if x==y)
+}
+
+pub(super) fn closed_constant(value: &str) -> bool {
+    literal(value) || monomial(value).is_some()
+}
+
+pub(super) fn numeric_result(rhs: &str) -> bool {
+    let mut parts = rhs.rsplit('=');
+    let value = parts.next().unwrap_or("").trim();
+    closed_constant(value)
+        && parts.all(|step| {
+            let step = step.trim();
+            if closed_constant(step) {
+                same_literal(step, value)
+            } else {
+                field(step) && step.contains(|c: char| c.is_ascii_digit())
+            }
+        })
+}

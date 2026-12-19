@@ -9,6 +9,8 @@ pub(crate) use polynomial::check_polynomial_expression;
 mod approximation;
 mod cartesian;
 pub(crate) use cartesian::{check_cartesian_line, check_equation, check_graph, worked_equations};
+mod calculation;
+mod choice_subject;
 mod choices;
 mod computed_choice;
 mod domain_intro;
@@ -1062,7 +1064,7 @@ fn restated_box<'a>(
     }
     let scalar = match domain {
         Domain::Math('x', AnswerType::Auto) => {
-            if !computed_choice::closed_constant(value) {
+            if !calculation::closed_constant(value) {
                 return None;
             }
             true

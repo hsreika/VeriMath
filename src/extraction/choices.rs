@@ -538,8 +538,8 @@ fn mathematical_letters(text: &str, labels: u32) -> bool {
             .strip_prefix('(')
             .and_then(|s| s.strip_suffix(')'))
             && let Some((a, b)) = pair.split_once(',')
-            && super::computed_choice::literal(a.trim())
-            && super::computed_choice::literal(b.trim())
+            && super::calculation::literal(a.trim())
+            && super::calculation::literal(b.trim())
         {
             continue;
         }
@@ -555,7 +555,7 @@ fn scalar_relation(suffix: &str) -> bool {
     rhs.split('=').all(|step| {
         step.bytes().any(|b| b.is_ascii_digit())
             && !step.bytes().any(|b| b.is_ascii_uppercase())
-            && super::computed_choice::field(step.trim())
+            && super::calculation::field(step.trim())
     })
 }
 

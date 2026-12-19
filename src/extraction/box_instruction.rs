@@ -2,7 +2,8 @@
 //! an empty box. It must occupy its own line and precede one explicit result.
 //! Keep the whole input for every ordinary history, operand and suffix check.
 use super::{
-    binding, computed_choice, declaration, disclaims_answer, option_review, without_connector,
+    binding, calculation, choice_subject, declaration, disclaims_answer, option_review,
+    without_connector,
 };
 use crate::{AnswerType, Domain};
 
@@ -83,7 +84,7 @@ pub(super) fn standalone(
             tail.strip_suffix('.').unwrap_or(tail).trim_end(),
             "" | "$" | "$$" | r"\)" | r"\]"
         )
-        || !computed_choice::closed_constant(answer.trim())
+        || !calculation::closed_constant(answer.trim())
     {
         return false;
     }
@@ -134,9 +135,8 @@ pub(super) fn declared_scalar(body: &str, domain: &Domain) -> bool {
     if lower[..history.len()].contains("answer")
         || lower[..work.len()].lines().any(competing_line)
         || work.contains(['Ⅰ', 'Ⅱ', 'Ⅲ', 'Ⅳ'])
-        || computed_choice::quantity(heading).is_some_and(|subject| {
-            computed_choice::earlier_value(work, &lower[..work.len()], subject)
-        })
+        || choice_subject::named(heading)
+            .is_some_and(|subject| calculation::earlier_value(work, &lower[..work.len()], subject))
         || super::domain_intro::has_domain_relation(previous)
     {
         return false;
