@@ -1,3 +1,6 @@
+{"id":"computed-derivative","choices":"ABC","extraction":"completion","expected":"B","actual":"\\[ f'(2)=4 \\]\nThe value of \\(f'(2)\\) is \\(\\boxed{B}\\).","expected_decision":"equivalent"}
+{"id":"computed-product","choices":"ABC","extraction":"completion","expected":"A","actual":"\\[ xy=4 \\]\nThe value of \\(xy\\) is \\(\\boxed{B}\\).","expected_decision":"not_equivalent"}
+{"id":"switched-derivative","choices":"ABC","extraction":"completion","expected":"B","actual":"\\[ f(2)=4 \\]\nThe value of \\(f'(2)\\) is \\(\\boxed{B}\\).","expected_decision":"review"}
 {"id":"named-discriminant","choices":"ABCD","extraction":"completion","expected":"D","actual":"We compute the discriminant \\(D\\).\n\\[D=9-5=4\\]\nThe result is 4. The correct answer is \\(\\boxed{D}\\).","expected_decision":"equivalent"}
 {"id":"distinct-point-choice","choices":"ABCD","extraction":"completion","expected":"A","actual":"Consider points \\(A\\) and \\(B\\).\nThe result is 4. The correct answer is \\(\\boxed{D}\\).","expected_decision":"not_equivalent"}
 {"id":"unnamed-choice-pair","choices":"ABCD","extraction":"completion","expected":"D","actual":"Consider \\(A\\) and \\(B\\).\nThe result is 4. The correct answer is \\(\\boxed{D}\\).","expected_decision":"review"}

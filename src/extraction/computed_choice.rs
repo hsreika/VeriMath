@@ -32,6 +32,7 @@ pub(super) fn confirms(prior: &str, line: &str, answer: &str, domain: &Domain) -
     };
     if !same_subject(lhs, subject)
         || !field(subject)
+        || (lhs.trim() != subject && !field(lhs.trim()))
         || !subject.contains(|c: char| c.is_ascii_alphabetic())
         || !numeric_result(rhs)
     {
@@ -472,6 +473,29 @@ fn competing_value(work: &str, lower: &str, subject: &str, result: Option<&str>)
     false
 }
 
+// Keep prime marks attached to a one-letter function call. A quotation,
+// a bare apostrophe and an unfinished call cannot introduce a choice.
+fn function_prime(text: &str, at: usize) -> bool {
+    let Some((i, name)) = text[..at].char_indices().next_back() else {
+        return false;
+    };
+    name.is_ascii_lowercase()
+        && !text[..i].ends_with(|c: char| c.is_alphabetic() || c == '\\')
+        && text[at + 1..]
+            .strip_prefix('(')
+            .is_some_and(|inner| !inner.trim_start().starts_with(')'))
+}
+
+// A short juxtaposition of variables in a conventional family is common
+// in a calculation. Arbitrary pairs of letters would include "or" and "if".
+fn variables(word: &str) -> bool {
+    word.len() == 1
+        || (matches!(word.len(), 2 | 3)
+            && [b"abc", b"xyz", b"uvw"]
+                .iter()
+                .any(|group| word.bytes().all(|b| group.contains(&b))))
+}
+
 // Recognize the boundary of a calculation, without evaluating the derivation
 // or mapping its numeric result to any option. No TeX prose or relation.
 pub(super) fn field(text: &str) -> bool {
@@ -481,39 +505,29 @@ pub(super) fn field(text: &str) -> bool {
         && !text.contains("}{0}")
         && !text.ends_with('\\')
         && choices::complete_boundaries(text)
-        && text.bytes().all(|c| {
-            c.is_ascii_alphanumeric() || c.is_ascii_whitespace() || br"+-*/^_(){}\|.".contains(&c)
+        && text.bytes().enumerate().all(|(i, c)| {
+            c.is_ascii_alphanumeric()
+                || c.is_ascii_whitespace()
+                || br"+-*/^_(){}\|.".contains(&c)
+                || c == b'\'' && function_prime(text, i)
         })
         && text.split(|c: char| !c.is_ascii_alphabetic()).all(|word| {
-            word.is_empty()
-                || (word.len() == 1 && !text[..super::pos(text, word)].ends_with('\\'))
-                || (text[..super::pos(text, word)].ends_with('\\')
-                    && matches!(
-                        word,
-                        "frac"
-                            | "dfrac"
-                            | "tfrac"
-                            | "sqrt"
-                            | "pi"
-                            | "cdot"
-                            | "times"
-                            | "left"
-                            | "right"
-                            | "sin"
-                            | "cos"
-                            | "tan"
-                            | "alpha"
-                            | "beta"
-                            | "gamma"
-                            | "delta"
-                            | "theta"
-                            | "lambda"
-                            | "mu"
-                            | "omega"
-                            | "phi"
-                            | "varphi"
-                            | "sigma"
-                    ))
+            if word.is_empty() {
+                return true;
+            }
+            let at = super::pos(text, word);
+            if !text[..at].ends_with('\\') {
+                return variables(word);
+            }
+            match word {
+                "lg" | "ln" | "log" | "arcsin" | "arccos" | "arctan" | "sin" | "cos" | "tan" => {
+                    !text[at + word.len()..].trim().is_empty()
+                }
+                "frac" | "dfrac" | "tfrac" | "sqrt" | "pi" | "cdot" | "times" | "left"
+                | "right" | "alpha" | "beta" | "gamma" | "delta" | "theta" | "lambda" | "mu"
+                | "omega" | "phi" | "varphi" | "sigma" => true,
+                _ => false,
+            }
         })
 }
 

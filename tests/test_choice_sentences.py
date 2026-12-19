@@ -11,6 +11,10 @@ from verimath.trl import make_reward
     ("a_3", r"Thus, \(a_3 = 2 \times 4 = 8\)."),
     (r"\alpha", r"Solving for \(\alpha\):" + "\n" + r"\[\alpha=-\frac{3}{2}\]"),
     ("f(2)", r"\[ f(2) = 5.25 \]"),
+    ("f'(2)", r"\[ f'(2) = 2\cdot 2 = 4 \]"),
+    ("xy", r"\[12xy=132 \implies xy=\frac{132}{12}=11\]"),
+    (r"\lg 100", r"\[\lg 100 = 2\]"),
+    (r"\alpha", r"\[\alpha=\arccos(0)=\frac{\pi}{2}\]"),
 ])
 def test_boxed_choice_after_an_independently_named_numeric_result(subject, calculation):
     text = calculation + "\n" + rf"Thus, the value of \({subject}\) is \(\boxed{{C}}\)."
@@ -299,6 +303,17 @@ def test_unendorsed_work_cannot_confirm_a_selection(intro):
         text = work + "\n" + end
         assert grader.verify("C", text).equivalent is True
         assert grader.verify("C", intro + "\n" + text).equivalent is None
+
+
+def test_math_names_cannot_contain_prose_or_switch_functions():
+    v = Verifier(choices="ABCD", completion=True)
+    for name in ["or", "if", "not", "by", "go", "ff'(2)", "f'()", "'f(2)'", "f(2)'",
+                 "f'2", "f'(2", "f''(2)", r"\ln", r"\lg", r"\lgx", r"\text{xy}", "xy or ab"]:
+        text = rf"\[{name}=4\]" + "\n" + rf"The value of \({name}\) is \(\boxed{{D}}\)."
+        assert v.verify("D", text).equivalent is None, name
+    for lhs, subject in [("f(1)", "f'(1)"), ("ab", "bc"), (r"\logx", r"\log x")]:
+        text = rf"\[{lhs}=4\]" + "\n" + rf"The value of \({subject}\) is \(\boxed{{D}}\)."
+        assert v.verify("D", text).equivalent is None
 
 
 def test_a_later_mathematical_use_needs_a_preceding_declaration():
