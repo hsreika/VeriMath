@@ -388,6 +388,59 @@ fn explicit_history(prior: &str, claim: &str, labels: u32) -> bool {
     unambiguous_prose(prior) && unambiguous_prose(claim)
 }
 
+// At a sentence boundary the article names a mathematical object. The
+// same word in a list of possible choices has no such grammatical role.
+pub(super) fn article(before: &str, word: &str, after: &str) -> bool {
+    if !before.is_empty() && !before.ends_with(['.', ':']) {
+        return false;
+    }
+    if word == "An" {
+        return [
+            " odd function ",
+            " even function ",
+            " arithmetic sequence ",
+            " ellipse ",
+        ]
+        .iter()
+        .any(|name| after.starts_with(name));
+    }
+    word == "A"
+        && after.strip_prefix(' ').is_some_and(|tail| {
+            let mut words = tail.split_ascii_whitespace();
+            let noun = words.next().unwrap_or("");
+            let next = words.next().unwrap_or("");
+            [
+                "line",
+                "point",
+                "triangle",
+                "function",
+                "number",
+                "circle",
+                "quadrilateral",
+                "plane",
+                "parallelogram",
+                "polygon",
+                "sequence",
+                "square",
+                "subset",
+                "pyramid",
+                "prism",
+                "sphere",
+                "cone",
+                "cylinder",
+            ]
+            .contains(&noun)
+                || matches!(
+                    (noun, next),
+                    (
+                        "linear" | "quadratic" | "cubic" | "power",
+                        "function" | "equation"
+                    ) | ("complex" | "rational" | "real", "number")
+                        | ("arithmetic" | "geometric", "sequence")
+                )
+        })
+}
+
 fn mathematical_letters(text: &str, labels: u32) -> bool {
     let mut scalars = 0u32;
     let mut points = 0u32;
@@ -403,41 +456,7 @@ fn mathematical_letters(text: &str, labels: u32) -> bool {
         let (left, right) = text.split_at(super::pos(text, word));
         let before = left.trim_end();
         let after = &right[1..];
-        if letter == b'A'
-            && (before.is_empty() || before.ends_with(['.', ':']))
-            && after.strip_prefix(' ').is_some_and(|tail| {
-                let mut words = tail.split_ascii_whitespace();
-                let noun = words.next().unwrap_or("");
-                let next = words.next().unwrap_or("");
-                [
-                    "line",
-                    "point",
-                    "triangle",
-                    "function",
-                    "number",
-                    "circle",
-                    "quadrilateral",
-                    "plane",
-                    "parallelogram",
-                    "polygon",
-                    "sequence",
-                    "square",
-                    "subset",
-                    "pyramid",
-                    "prism",
-                    "sphere",
-                    "cone",
-                    "cylinder",
-                ]
-                .contains(&noun)
-                    || matches!(
-                        (noun, next),
-                        ("linear" | "quadratic" | "cubic", "function" | "equation")
-                            | ("complex" | "rational" | "real", "number")
-                            | ("arithmetic" | "geometric", "sequence")
-                    )
-            })
-        {
+        if article(before, word, after) {
             continue;
         }
         if [r"\sin", r"\cos", r"\tan", r"\angle", r"\vec{", r"\widehat{"]

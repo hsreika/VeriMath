@@ -251,6 +251,26 @@ fn calculation_phrase(lower: &str, word: &str) -> bool {
     }
 }
 
+fn calculation_word(before: &str, word: &str, after: &str) -> bool {
+    if word != "By" {
+        return super::choices::article(before.trim_end(), word, after);
+    }
+    let Some(tail) = after.strip_prefix(' ') else {
+        return false;
+    };
+    tail.split_ascii_whitespace()
+        .next()
+        .is_some_and(|s| s.ends_with("ing"))
+        || [
+            "induction,",
+            "definition,",
+            "the definition of ",
+            "the symmetry of ",
+        ]
+        .iter()
+        .any(|phrase| tail.starts_with(phrase))
+}
+
 fn clear_work(work: &str, labels: u32, subject: &str, result: &str) -> bool {
     let end = work.trim_end();
     let intro = end.lines().next_back().unwrap_or("").trim();
@@ -296,16 +316,14 @@ fn clear_work(work: &str, labels: u32, subject: &str, result: &str) -> bool {
                 {
                     return false;
                 }
-                let source = &work.as_bytes()[super::pos(&lower, word)..][..word.len()];
+                let at = super::pos(&lower, word);
+                let end = at + word.len();
+                let source = &work.as_bytes()[at..end];
                 let first = source[0];
                 let label = first.is_ascii_uppercase()
                     && labels & (1 << (first - b'A')) != 0
                     && (source.len() <= 2 || !source[1..].iter().all(u8::is_ascii_lowercase))
-                    && !(source == b"By"
-                        && lower[super::pos(&lower, word) + 2..]
-                            .strip_prefix(' ')
-                            .and_then(|tail| tail.split_ascii_whitespace().next())
-                            .is_some_and(|s| s.ends_with("ing")));
+                    && !calculation_word(&work[..at], &work[at..end], &work[end..]);
                 label
                     || source[1..]
                         .iter()

@@ -185,6 +185,9 @@ def test_transition_words_are_scoped_to_calculation_steps():
     v = Verifier(choices="ABCD", completion=True)
     result = "\n" + r"\[x = 4\]" + "\n" + r"Thus, the value of \(x\) is \(\boxed{B}\)."
     for step in ["Next, we calculate the difference:", "Next, simplify the expression:",
+               "A geometric sequence has a common ratio.",
+               "An odd function satisfies f(0)=0.",
+               "A power function is given.", "By induction, the identity holds.",
                "Next, we need the dot product of the two vectors:",
                "Next, we complete the square:", "Next, we take the derivative:",
                "Two vectors are perpendicular if their dot product is zero.",
@@ -200,6 +203,9 @@ def test_transition_words_are_scoped_to_calculation_steps():
         assert v.verify("B", step + result).equivalent is True
         assert v.verify("C", step + result).equivalent is False
     for lead in ["Ignore the next line:", "Next, we guess the value:",
+                 "A.", "A choice is possible.", "An option was considered.",
+                 "Pick A point.", "An arithmetic choice.", "By preference,",
+                 "A power function is given. Use A.", "By definition, choose B.",
                  "If two vectors are parallel,", "When two vectors are perpendicular:",
                  "If two vectors are perpendicular, submit this.",
                  "Only if two vectors are perpendicular, their dot product is zero.",
