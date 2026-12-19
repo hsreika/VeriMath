@@ -74,7 +74,11 @@ fn compound_left(before: &str, after: &str) -> bool {
             let Some((rhs, _)) = after.split_once(close) else {
                 return false;
             };
-            !lhs.contains(close) && !rhs.contains(open) && field(lhs.trim()) && literal(rhs.trim())
+            !lhs.contains(close)
+                && !rhs.contains(open)
+                && field(lhs.trim())
+                && rhs.split('=').all(|step| closed_constant(step.trim()))
+                && numeric_result(rhs)
         })
 }
 
@@ -149,7 +153,7 @@ pub(super) fn competing_value(
         let end = rhs.split_once(r"\)").map_or(rhs, |(n, _)| n);
         let end = end.split_once(r"\]").map_or(end, |(n, _)| n).trim();
         let end = end.strip_suffix('.').unwrap_or(end).trim();
-        if closed_constant(end) {
+        if closed_constant(end) || invalid_divisor(end) {
             return true;
         }
     }
@@ -162,11 +166,14 @@ fn function_prime(text: &str, at: usize) -> bool {
     let Some((i, name)) = text[..at].char_indices().next_back() else {
         return false;
     };
+    let tail = &text[at + 1..];
+    let call = tail.strip_prefix(r"\left").unwrap_or(tail);
     name.is_ascii_lowercase()
         && !text[..i].ends_with(|c: char| c.is_alphabetic() || c == '\\')
-        && text[at + 1..]
-            .strip_prefix('(')
-            .is_some_and(|inner| !inner.trim_start().starts_with(')'))
+        && (call.len() == tail.len() || call.contains(r"\right)"))
+        && call.strip_prefix('(').is_some_and(|inner| {
+            !inner.trim_start().starts_with(')') && !inner.trim_start().starts_with(r"\right)")
+        })
 }
 
 // A short juxtaposition of variables in a conventional family is common
@@ -174,9 +181,31 @@ fn function_prime(text: &str, at: usize) -> bool {
 fn variables(word: &str) -> bool {
     word.len() == 1
         || (matches!(word.len(), 2 | 3)
-            && [b"abc", b"xyz", b"uvw"]
+            && [b"abc", b"xyz", b"uvw", b"lmn"]
                 .iter()
                 .any(|group| word.bytes().all(|b| group.contains(&b))))
+}
+
+// Whitespace and signs must not hide a literal zero divisor in an
+// intermediate expression. This is a syntactic guard, not a domain proof.
+fn invalid_divisor(text: &str) -> bool {
+    let zero = |s: &str| {
+        let s = s.trim_start_matches(|c: char| {
+            c.is_ascii_whitespace() || matches!(c, '(' | '{' | '-' | '+')
+        });
+        if !s.starts_with('0') {
+            return false;
+        }
+        let digits = s.trim_start_matches(['0', '.']);
+        !digits.starts_with(|c: char| c.is_ascii_digit())
+    };
+    text.match_indices('/').any(|(i, _)| zero(&text[i + 1..]))
+        || text.match_indices('}').any(|(i, _)| {
+            text[i + 1..]
+                .trim_start()
+                .strip_prefix('{')
+                .is_some_and(zero)
+        })
 }
 
 // Recognize the boundary of a calculation, without evaluating the derivation
@@ -184,8 +213,9 @@ fn variables(word: &str) -> bool {
 pub(super) fn field(text: &str) -> bool {
     !text.is_empty()
         && !text.starts_with(['*', '/', '^', '_'])
-        && !text.contains("/0")
-        && !text.contains("}{0}")
+        && !invalid_divisor(text)
+        && !text.contains(r"\sqrt{-")
+        && !text.contains("{}")
         && !text.ends_with('\\')
         && choices::complete_boundaries(text)
         && text.bytes().enumerate().all(|(i, c)| {
@@ -219,13 +249,15 @@ fn fraction(value: &str) -> Option<(&str, &str)> {
         .iter()
         .find_map(|prefix| value.strip_prefix(prefix))
         .and_then(|s| s.strip_suffix('}'))
-        .and_then(|s| s.split_once("}{"))
+        .and_then(|s| s.rsplit_once('{'))
+        .and_then(|(n, d)| Some((n.trim_end().strip_suffix('}')?.trim(), d.trim())))
 }
 
 pub(super) fn literal(value: &str) -> bool {
-    let value = value.strip_prefix(['-', '+']).unwrap_or(value);
+    let value = value.strip_prefix(['-', '+']).unwrap_or(value).trim_start();
     let digits = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
     if let Some((n, d)) = fraction(value) {
+        let d = d.strip_prefix('-').unwrap_or(d);
         return digits(n.strip_prefix('-').unwrap_or(n))
             && digits(d)
             && d.bytes().any(|b| b != b'0');
@@ -241,12 +273,16 @@ pub(super) fn literal(value: &str) -> bool {
 // by 10^18 and each cross product by 10^36, inside signed 128-bit range.
 fn small_ratio(literal: &str) -> Option<(i128, i128)> {
     let sign = if literal.starts_with('-') { -1 } else { 1 };
-    let body = literal.strip_prefix(['-', '+']).unwrap_or(literal);
+    let body = literal
+        .strip_prefix(['-', '+'])
+        .unwrap_or(literal)
+        .trim_start();
     if let Some((n, d)) = fraction(body) {
-        if n.trim_start_matches('-').len() > 18 || d.len() > 18 {
+        if n.trim_start_matches('-').len() > 18 || d.trim_start_matches('-').len() > 18 {
             return None;
         }
-        return Some((sign * n.parse::<i128>().ok()?, d.parse().ok()?));
+        let d = d.parse::<i128>().ok()?;
+        return Some((sign * n.parse::<i128>().ok()? * d.signum(), d.abs()));
     }
     let (whole, decimal) = body.split_once('.').unwrap_or((body, ""));
     if whole.len() + decimal.len() > 18 {
@@ -273,9 +309,13 @@ fn monomial(value: &str) -> Option<(i128, i128, i128, bool)> {
         s.parse::<i128>().ok().filter(|&n| n > 0)
     };
     let sign = if value.starts_with('-') { -1 } else { 1 };
-    let body = value.strip_prefix(['-', '+']).unwrap_or(value);
+    let body = value.strip_prefix(['-', '+']).unwrap_or(value).trim_start();
     let (body, denominator) = fraction(body).unwrap_or((body, "1"));
+    let (sign, denominator) = denominator
+        .strip_prefix('-')
+        .map_or((sign, denominator), |d| (-sign, d));
     let (coefficient, atom) = body.split_at(body.find('\\')?);
+    let coefficient = coefficient.trim_end();
     let negative = coefficient.starts_with('-');
     if negative && !value.starts_with('\\') {
         return None;

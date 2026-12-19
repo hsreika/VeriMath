@@ -12,6 +12,7 @@ from verimath.trl import make_reward
     (r"\alpha", r"Solving for \(\alpha\):" + "\n" + r"\[\alpha=-\frac{3}{2}\]"),
     ("f(2)", r"\[ f(2) = 5.25 \]"),
     ("f'(2)", r"\[ f'(2) = 2\cdot 2 = 4 \]"),
+    (r"f'\left(2\right)", r"\[f'\left(2\right)=4\]"),
     ("xy", r"\[12xy=132 \implies xy=\frac{132}{12}=11\]"),
     (r"\lg 100", r"\[\lg 100 = 2\]"),
     (r"\alpha", r"\[\alpha=\arccos(0)=\frac{\pi}{2}\]"),
@@ -110,6 +111,7 @@ def test_choice_after_an_indexed_term_requires_the_matching_index(symbol, descri
     r"\frac{8}{8} = 1", r"-\frac{3}{6} = -0.5", r"\frac{-6}{9} = -\dfrac{2}{3}",
     r"\frac{999999999999999999}{999999999999999999} = 1.000",
     r"\frac{2}{4} = \frac{1}{2} = 0.5", r"0 = -0.00",
+    r"\frac{4}{-8} = - \frac{1}{2}", r"\frac{ -1 } { -2 } = 0.5",
 ])
 def test_exact_reductions_may_confirm_but_never_select_a_choice(value):
     v = Verifier(completion=True, choices="ABCD")
@@ -118,7 +120,9 @@ def test_exact_reductions_may_confirm_but_never_select_a_choice(value):
     assert v.verify("D", x.replace("{D}", "{C}")).equivalent is False
     for mismatch in [r"1 = 1.00000000000000001", r"0.333333 = \frac{1}{3}",
                      r"-\frac{1}{2} = 0.5", r"\frac{2}{3} = 0.5 = \frac{2}{3}",
-                     r"\frac{7}{0} = 7", "1" * 19 + " = " + "1" * 19]:
+                     r"\frac{7}{0} = 7", r"\frac{7}{ -00 }=7", r"7 / (0) = 7",
+                     r"7 / -0.0 = 7", r"\frac{2}{-4}=0.5", r"\sqrt{-1}=1",
+                     r"\frac{4} {8} = 0.6", "1" * 19 + " = " + "1" * 19]:
         assert v.verify("D", x.replace(value, mismatch)).equivalent is None
 
 
@@ -126,6 +130,7 @@ def test_exact_reductions_may_confirm_but_never_select_a_choice(value):
     r"\sqrt{27}=3\sqrt{3}", r"-\sqrt{8}=-2\sqrt{2}",
     r"\frac{\sqrt{20}}{2}=\sqrt{5}", r"\frac{-\sqrt{3}}{2}",
     r"\frac{3\pi}{6}=\dfrac{\pi}{2}", r"\sqrt{4}=2", r"\pi",
+    r"- 2 \sqrt{3}=\frac{6\sqrt{3}}{-3}", r"\frac{-3 \pi}{-9}=\frac{\pi}{3}",
 ])
 def test_closed_constants_in_calculations_leave_the_selected_letter_unchanged(result):
     v = Verifier(choices="ABCD", completion=True)
@@ -142,6 +147,7 @@ def test_closed_constants_in_calculations_leave_the_selected_letter_unchanged(re
     r"\sqrt{-2}", r"\sqrt{a}", r"2\sqrt{}", r"\pm\sqrt{2}", r"\sqrt{3}+",
     r"\frac{\pi}{0}", r"\frac{\sqrt{3}}{00}", r"-\sqrt{8}=2\sqrt{2}",
     r"\sqrt{8}=2\sqrt{3}", r"\frac{\pi}{2}=\pi", r"\pi=3.14",
+    r"\frac{\pi}{-2}=\frac{\pi}{2}", r"\frac{2 \sqrt{2}}{4}=\sqrt{2}",
     r"\sqrt{4}=-2", r"--\sqrt{3}", r"3\pin", r"\pi D", r"\sqrt{1000000000}",
     r"\frac{999999999\sqrt{999999999}}{999999999}=999999999.999999999",
 ])
@@ -179,6 +185,17 @@ def test_assignment_history_checks_the_complete_left_side(subject, before, value
     for previous in [rf"\[{subject}=11\]", rf"\(- {subject}=11\)", rf"\[+{subject}=11\]",
                      rf"1 + {subject}=11.", rf"\({subject}=11\)", rf"\(1 + {subject}=11"]:
         assert v.verify("B", previous + "\n" + before + end).equivalent is None
+
+
+def test_reducing_a_signed_fraction_keeps_the_whole_assigned_quantity():
+    v = Verifier(choices="ABC", completion=True)
+    final = "\n" + r"\[a=-9\]" + "\n" + r"The value of \(a\) is \(\boxed{B}\)."
+    reduced = r"\[7+a=\frac{8}{-4}=-2\]"
+    assert v.verify("B", reduced + final).equivalent is True
+    assert v.verify("C", reduced + final).equivalent is False
+    for bad in [reduced.replace("7+", ""), reduced.replace("7+", "+"),
+                reduced.replace("=-2", "=2"), reduced.replace("-4", "-0")]:
+        assert v.verify("B", bad + final).equivalent is None, bad
 
 
 def test_transition_words_are_scoped_to_calculation_steps():
