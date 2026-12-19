@@ -357,9 +357,20 @@ fn inequality(text: &str) -> Option<(crate::relation::Op, &str)> {
 // A literal restriction on the same quantity must admit the value given
 // in the closing calculation. Never approximate an undecidable ordering.
 fn conflicting_bound(work: &str, subject: &str, value: &str) -> bool {
-    let bounds = work
-        .match_indices(['<', '>', '!', '≠', '≤', '≥', '⩽', '⩾', '\\'])
-        .filter_map(|(at, _)| inequality(&work[at..]).map(|(op, tail)| (at, op, tail)));
+    // Each restriction is independent. Search ASCII markers in bulk and
+    // decode Unicode operators only when there is non-ASCII text.
+    let bytes = work.as_bytes();
+    let signs = memchr::memchr3_iter(b'<', b'>', b'!', bytes);
+    let commands = memchr::memchr_iter(b'\\', bytes)
+        .filter(|&at| matches!(bytes.get(at + 1), Some(b'l' | b'g' | b'n')));
+    let wide = if work.is_ascii() { "" } else { work };
+    let symbols = wide
+        .match_indices(['≠', '≤', '≥', '⩽', '⩾'])
+        .map(|(at, _)| at);
+    let bounds = signs
+        .chain(commands)
+        .chain(symbols)
+        .filter_map(|at| inequality(&work[at..]).map(|(op, tail)| (at, op, tail)));
     for (i, (at, op, tail)) in bounds.enumerate() {
         if i >= 128 {
             return true;

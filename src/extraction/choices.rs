@@ -98,12 +98,15 @@ pub(super) fn conflicting_link(prior: &str, final_field: &str, domain: &crate::D
     // wrappers such as \( A \), but require the entire field to parse.
     let text = text.trim_end_matches([':', '：', '.', '。']).trim_end();
     let tail = &text[text.ceil_char_boundary(text.len().saturating_sub(128))..];
-    let Some(at) = tail.as_bytes().iter().rposition(u8::is_ascii_uppercase) else {
+    let start = tail.len().saturating_sub(32);
+    let Some(offset) = tail.as_bytes()[start..]
+        .iter()
+        .rposition(u8::is_ascii_uppercase)
+    else {
         return false;
     };
-    if tail.len() - at > 32 {
-        return false;
-    }
+    // An uppercase ASCII byte always starts a character.
+    let at = start + offset;
     let prefix = tail[..at].trim_end_matches(|ch: char| {
         ch.is_whitespace() || matches!(ch, '(' | '[' | '$' | '*' | '_' | '\\')
     });
@@ -158,6 +161,10 @@ fn claimed_selection(intro: &str) -> Option<&str> {
     let phrase = super::after_lead(lead, &["only", "unique", "final"]).unwrap_or(lead);
     let phrase = super::after_lead(phrase, &["right", "correct"]).unwrap_or(phrase);
     let verb = super::after_lead(phrase, &["choice", "pick", "selection", "answer", "option"])?;
+    selection_verb(verb)
+}
+
+pub(super) fn selection_verb(verb: &str) -> Option<&str> {
     super::after_lead(verb, &["is", "was"])
 }
 

@@ -330,6 +330,16 @@ fn choice_declaration_history(text: &str) -> Option<&str> {
                 .get(..cue.len())
                 .is_some_and(|s| s.eq_ignore_ascii_case(cue))
         {
+            // Only a claimed selection ("my choice was A") needs a
+            // standalone noun cue. "Option A" in an enumeration need
+            // not start a full scan. Other forms have their own cues.
+            if matches!(cue, b"choice" | b"option") {
+                let rest = text[i - at + cue.len()..].trim_start();
+                let verb = rest.strip_prefix(':').unwrap_or(rest).trim_start();
+                if choices::selection_verb(verb).is_none() {
+                    continue;
+                }
+            }
             return Some(&text[text[..i].rfind('\n').map_or(0, |j| j + 1)..]);
         }
     }
