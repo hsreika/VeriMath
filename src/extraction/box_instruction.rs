@@ -98,13 +98,13 @@ pub(super) fn standalone(
     {
         return false;
     }
-    scalar_declaration(body, domain, true)
+    scalar_declaration(body, domain, Some(answer.trim()))
 }
 
 // A leading empty template and a separate duplicate display both require
 // a complete declaration, free of competing claims or qualifications.
 pub(super) fn declared_scalar(body: &str, domain: &Domain) -> bool {
-    scalar_declaration(body, domain, false)
+    scalar_declaration(body, domain, None)
 }
 
 // A formatting prompt can be followed by a numbered fill-in question.
@@ -139,7 +139,8 @@ fn fill_in(line: &str) -> Option<(&str, &str)> {
     quantity_heading(heading).then_some((given, heading))
 }
 
-fn scalar_declaration(body: &str, domain: &Domain, template: bool) -> bool {
+fn scalar_declaration(body: &str, domain: &Domain, template_answer: Option<&str>) -> bool {
+    let template = template_answer.is_some();
     if body.len() > 16_384
         || body.contains(r"\boxed")
         || body.contains(['~', '\x60', '“', '”', '"', '≈', '°', '%'])
@@ -197,7 +198,12 @@ fn scalar_declaration(body: &str, domain: &Domain, template: bool) -> bool {
         || lower[first_step..work.len()].lines().any(competing_line)
         || work.contains(['Ⅰ', 'Ⅱ', 'Ⅲ', 'Ⅳ'])
         || subject.is_some_and(|s| {
-            calculation::earlier_value(&work[first_step..], &lower[first_step..work.len()], s)
+            calculation::competing_value(
+                &work[first_step..],
+                &lower[first_step..work.len()],
+                s,
+                template_answer,
+            )
         })
         || super::domain_intro::has_domain_relation(previous)
     {

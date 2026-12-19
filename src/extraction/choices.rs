@@ -692,6 +692,9 @@ fn unqualified_intro(prior: &str) -> bool {
             && lower.split_once("when ").is_some_and(|(before, after)| {
                 before.contains(char::is_alphabetic) || after.contains(", ")
             });
+        // A stand-alone retraction can qualify the next answer. A line
+        // discussing why a numerical case is invalid can be ordinary work.
+        let prose = !last.contains(['\\', '$']) && !last.contains(char::is_numeric);
         super::binding::part_heading(last)
             || lower.contains("do not")
             || lower.contains("don't")
@@ -699,6 +702,7 @@ fn unqualified_intro(prior: &str) -> bool {
             || lower.split(|c: char| !c.is_alphabetic()).any(|w| {
                 (super::option_review::qualified(w) && !(calculation && w == "when"))
                     || super::binding::uncertain_result(w)
+                    || (prose && super::binding::disowns_calculation(&lower, w))
                     || (matches!(w, "part" | "parts")
                         && !super::binding::mathematical_part(&lower, w))
                     || matches!(

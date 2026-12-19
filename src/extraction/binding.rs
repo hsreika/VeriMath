@@ -136,11 +136,13 @@ pub(super) fn disowns_calculation(lower: &str, word: &str) -> bool {
     match word {
         "unconvinced" | "unreliable" | "incomplete" | "revoke" | "revoked" | "misleading"
         | "mistaken" | "mistake" | "forget" | "unverified" | "untrusted" | "disavow"
-        | "retracted" | "invalid" | "ignore" | "untrue" => true,
+        | "retracted" | "invalid" | "ignore" | "untrue" | "correction" | "error"
+        | "speculative" | "unconfirmed" => true,
         "question" | "problem" | "subproblem" => {
             let tail = &lower[pos(lower, word) + word.len()..];
             let next = tail.trim_start_matches([' ', '\t', '#', '(']);
-            next.starts_with(|c: char| c.is_ascii_digit())
+            lower[..pos(lower, word)].ends_with("different ")
+                || next.starts_with(|c: char| c.is_ascii_digit())
                 || matches!(
                     next.split(|c: char| !c.is_alphabetic()).next(),
                     Some("i" | "ii" | "iii" | "iv" | "a" | "b" | "c" | "d")

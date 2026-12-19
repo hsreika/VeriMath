@@ -59,12 +59,7 @@ pub(super) fn same_subject(left: &str, right: &str) -> bool {
 fn compound_left(before: &str, after: &str) -> bool {
     let before = &before[before.ceil_char_boundary(before.len().saturating_sub(512))..];
     let after = &after[..after.floor_char_boundary(after.len().min(512))];
-    let Some(prefix) = before
-        .trim_end()
-        .strip_suffix(['+', '-', '*', '/', '^', '_'])
-    else {
-        return false;
-    };
+    let prefix = before.trim_end();
     [(r"\(", r"\)"), (r"\[", r"\]"), ("$", "$")]
         .into_iter()
         .any(|(open, close)| {
@@ -74,11 +69,25 @@ fn compound_left(before: &str, after: &str) -> bool {
             let Some((rhs, _)) = after.split_once(close) else {
                 return false;
             };
-            !lhs.contains(close)
-                && !rhs.contains(open)
-                && field(lhs.trim())
-                && rhs.split('=').all(|step| closed_constant(step.trim()))
-                && numeric_result(rhs)
+            if lhs.contains(close) || rhs.contains(open) {
+                return false;
+            }
+            let lhs = lhs.trim();
+            // An argument of a function or an index isn't assigned the
+            // result of the entire expression. Require a closed math span.
+            if lhs.strip_suffix('_').is_some_and(|base| {
+                base.ends_with(|c: char| c.is_ascii_alphabetic())
+                    && !base.contains(['=', ',', ';', ':'])
+            }) {
+                return choices::complete_boundaries(rhs);
+            }
+            if matches!(lhs, r"\cos" | r"\sin" | r"\tan")
+                || (!lhs.is_empty() && lhs.bytes().all(|b| b.is_ascii_digit()))
+            {
+                return numeric_result(rhs);
+            }
+            lhs.strip_suffix(['+', '-', '*', '/', '^', '_'])
+                .is_some_and(|operand| field(operand.trim()) && numeric_result(rhs))
         })
 }
 
@@ -94,6 +103,51 @@ pub(super) fn competing_value(
     subject: &str,
     result: Option<&str>,
 ) -> bool {
+    // The name may end at a delimiter before the assignment itself, as in
+    // "\(x\) equals 7." Check the written subject without the delimiters.
+    for (at, word) in lower.match_indices([' ', '=']) {
+        let tail = if word == "=" {
+            &lower[at + 1..]
+        } else if let Some(rest) = lower[at..]
+            .strip_prefix(" is ")
+            .or_else(|| lower[at..].strip_prefix(" equals "))
+        {
+            rest
+        } else {
+            continue;
+        };
+        let lead = tail.trim_start_matches([' ', '\t', '$', '\\', '(', '[', '-', '+']);
+        if !lead.starts_with(|c: char| c.is_ascii_digit())
+            && !["frac", "tfrac", "dfrac", "sqrt", "pi"]
+                .iter()
+                .any(|s| lead.starts_with(s))
+        {
+            continue;
+        }
+        let before = work[..at].trim_end();
+        // A distance in a sequence describes a position. It does not
+        // assign a numerical value to the term.
+        let relation = lead.trim_start_matches(|c: char| c.is_ascii_digit());
+        if relation.starts_with(" terms after ") || relation.starts_with(" terms before ") {
+            continue;
+        }
+        if [(r"\(", r"\)"), (r"\[", r"\]"), ("$", "$")]
+            .into_iter()
+            .any(|(open, close)| {
+                before.strip_suffix(close).is_some_and(|head| {
+                    head[head.ceil_char_boundary(head.len().saturating_sub(512))..]
+                        .rsplit_once(open)
+                        .is_some_and(|(intro, name)| {
+                            same_subject(name, subject)
+                                && !intro.ends_with("denominator of ")
+                                && !intro.ends_with("numerator of ")
+                        })
+                })
+            })
+        {
+            return true;
+        }
+    }
     for (at, _) in lower.match_indices("value of ") {
         let start = at + "value of ".len();
         let tail = &lower[start..];
@@ -149,11 +203,20 @@ pub(super) fn competing_value(
                 continue;
             }
         }
-        let rhs = rhs.split(['=', ',', ';', '\n', '$']).next().unwrap_or("");
+        let rhs = rhs.split([',', ';', '\n', '$']).next().unwrap_or("");
         let end = rhs.split_once(r"\)").map_or(rhs, |(n, _)| n);
         let end = end.split_once(r"\]").map_or(end, |(n, _)| n).trim();
         let end = end.strip_suffix('.').unwrap_or(end).trim();
-        if closed_constant(end) || invalid_divisor(end) {
+        // Work such as x = 2+3 = 5 assigns a value even though its first
+        // link is an expression. A later reduction must not conceal it.
+        if end.len() > 512
+            || end.split('=').enumerate().any(|(i, item)| {
+                let item = item.trim();
+                invalid_divisor(item)
+                    || ((closed_constant(item) || slash_ratio(item).is_some())
+                        && (i == 0 || result.is_none_or(|value| !same_literal(item, value))))
+            })
+        {
             return true;
         }
     }
@@ -261,6 +324,15 @@ fn fraction(value: &str) -> Option<(&str, &str)> {
         .and_then(|(n, d)| Some((n.trim_end().strip_suffix('}')?.trim(), d.trim())))
 }
 
+// Compare an intermediate slash fraction exactly, including decimal
+// components. Bound the combined digit count before forming the products.
+// A slash alone cannot introduce a new class of final answers.
+fn slash_ratio(value: &str) -> Option<(&str, &str)> {
+    let (n, d) = value.split_once('/')?;
+    let (n, d) = (n.trim(), d.trim());
+    (!value.contains('\\') && literal(n) && literal(d)).then_some((n, d))
+}
+
 pub(super) fn literal(value: &str) -> bool {
     let value = value.strip_prefix(['-', '+']).unwrap_or(value).trim_start();
     let digits = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
@@ -352,6 +424,13 @@ fn same_literal(first: &str, last: &str) -> bool {
     let parts = |s| {
         if literal(s) {
             small_ratio(s).map(|(n, d)| (n, d, 1, false))
+        } else if let Some((n, d)) = slash_ratio(s) {
+            if s.bytes().filter(u8::is_ascii_digit).count() > 18 {
+                return None;
+            }
+            let (a, b) = small_ratio(n)?;
+            let (c, d) = small_ratio(d)?;
+            (c != 0).then_some((a * d * c.signum(), b * c.abs(), 1, false))
         } else {
             monomial(s)
         }
@@ -398,7 +477,7 @@ fn numeric_result(rhs: &str) -> bool {
     closed_constant(value)
         && parts.all(|step| {
             let step = step.trim();
-            if closed_constant(step) {
+            if closed_constant(step) || slash_ratio(step).is_some() {
                 same_literal(step, value)
             } else {
                 field(step) && step.contains(|c: char| c.is_ascii_digit())

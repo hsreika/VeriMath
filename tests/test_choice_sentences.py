@@ -187,6 +187,27 @@ def test_assignment_history_checks_the_complete_left_side(subject, before, value
         assert v.verify("B", previous + "\n" + before + end).equivalent is None
 
 
+def test_intermediate_ratios_and_competing_claims_must_not_disagree():
+    v = Verifier(choices="ABCD", completion=True)
+    head = "\n" + r"The value of \(x\) is \(\boxed{C}\)."
+    for step, result in [("1/2", "0.5"), ("1.5 / -0.5", "-3"), ("-2/6", r"-\frac{1}{3}")]:
+        x = rf"\[x={step}={result}\]" + head
+        assert v.verify("C", x).equivalent is True
+        assert v.verify("D", x).equivalent is False
+        for previous in [r"\(x\) is 7.", r"$x$ equals 5.", r"We find \(x\) = 8.",
+                         r"\[x=1/3\]", r"\[x = 7+2 = 9\]", r"\(x = 1+2 = 3 = 123\)",
+                         "Correction:", "For a different question:", "Unconfirmed."]:
+            assert v.verify("C", previous + "\n" + x).equivalent is None, previous
+    for ratio in ["1/3=0.33", "1/0=4", "0/0=0", "-3/0.0=1", "4/5=-0.8", "1.2/0.2=0.6",
+                  "10000000000000000001/10000000000000000000=1"]:
+        assert v.verify("C", rf"\[x={ratio}\]" + head).equivalent is None, ratio
+    for work in [r"\[x=2+3=5\]", r"\[7+x=3+9=12\]", r"\[2 x = 2+8 = 10\]",
+                 r"\[\cos x = 1-2 = -1\]", r"\[S_x = 2+7 = 9\]"]:
+        assert v.verify("C", work + "\n" + r"\[x=5\]" + head).equivalent is True
+    for work in [r"\[x=2+3=12\]", r"\[7+x=1/3=0.33\]", r"\[x=2+3=6=5\]"]:
+        assert v.verify("C", work + "\n" + r"\[x=5\]" + head).equivalent is None
+
+
 def test_reducing_a_signed_fraction_keeps_the_whole_assigned_quantity():
     v = Verifier(choices="ABC", completion=True)
     final = "\n" + r"\[a=-9\]" + "\n" + r"The value of \(a\) is \(\boxed{B}\)."

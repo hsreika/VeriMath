@@ -117,6 +117,8 @@ The preceding calculation must name the same quantity and end with a closed nume
 
 An earlier equation such as `\(3 + x = 9\)` assigns 9 to the entire expression. It can precede `\[x = 6\]`. An earlier `\(x = 9\)` conflicts with that calculation and requires review. A separate, complete `\(x = 6.0\)` repeats the result and can precede the calculation.
 
+The history check also recognizes assignments such as “\(x\) equals 9” and `x = 4 + 5 = 9`. A slash fraction used as an intermediate value must agree exactly with the last value. For example, `x = 1/2 = 0.5` can establish a result. The rounded step `x = 1/3 = 0.33` requires review.
+
 The calculation and conclusion may repeat a product like `xy`, a derivative value like `f'(2)`, or a logarithm like `\lg 100`. The two names must match. The verifier can read a choice after `f'(2)=4` without differentiating the function or treating `f(2)` as the same quantity. A tangent calculation can start with the quotient of sine and cosine of the same angle, provided the calculation ends with a numerical result.
 
 A modulus, magnitude or absolute value needs a calculation with matching bars. For example, `\[|z|=5\]` can support “The modulus of `\(z\)` is `\(\boxed{A}\)`.” A calculation of `z` alone or a negative magnitude leaves the comparison in review.
