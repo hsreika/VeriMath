@@ -262,6 +262,8 @@ def test_exact_reductions_may_confirm_but_never_select_a_choice(value):
     (r"\sqrt{2} \cdot 2^{3 \cdot \frac{1}{2}}", "4"),
     (r"4\pi \left(\frac{\sqrt{3}}{2}\right)^2", r"3\pi"),
     (r"2 \frac{8-1}{2-1}", "14"), ("2(-3)+2", "-4"),
+    ("3[5+25]", "90"), (r"\frac{7}{2}\left[2+6(-1)\right]", "-14"),
+    (r"5\times [2(1)+9(2)]", "100"),
 ])
 def test_numeric_choice_reductions_must_agree_before_comparing_labels(step, value):
     v = Verifier(choices="ABC", completion=True)
@@ -276,6 +278,23 @@ def test_numeric_choice_reductions_must_agree_before_comparing_labels(step, valu
         assert result.equivalent is None
         assert (result.side, result.offset) == ("actual", len(head.encode()))
         assert v.verify(key, head + step + "=2^3+10=" + value + end).equivalent is None
+
+
+def test_bracketed_subtotals_must_be_unambiguous_and_respect_the_same_budget():
+    v = Verifier(choices="ABC", completion=True)
+    end = "\n" + r"The value of \(x\) is \(\boxed{B}\)."
+    for equation in [
+        "3[2.5+0]=7.5", "3[2.5+0]=6", "2[5]=10", "2[2,3]=10",
+        "3[x+1]=6", r"3\left[1+1]=6", "3[1+1]^2=12", "3\n[1+1]=6",
+        "2[1+1][2+2]=16", "2/1[2+1]=6", r"\sqrt[3]{8}=2",
+    ]:
+        assert v.verify("B", rf"\[x={equation}\]" + end).equivalent is None
+    answer = r"\[x=3[5+25]=90\]" + end
+    assert v.verify("B", r"\[x=3[30]\]" + "\n" + answer).equivalent is True
+    assert v.verify("B", r"\[3[5+26]=x\]" + "\n" + answer).equivalent is None
+    limited = Verifier(choices="ABC", completion=True, tokens=6)
+    assert limited.verify("B", answer).status == "resource_limit_exceeded"
+    assert Verifier().verify("90", "3[5+25]").equivalent is None
 
 
 def test_earlier_numeric_assignments_must_agree_in_both_directions():

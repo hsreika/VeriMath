@@ -1425,6 +1425,45 @@ impl<'a> Parser<'a, '_, '_> {
         Ok(())
     }
 
+    // Only the arithmetic supporting an explicit choice may use this
+    // notation. Require one whole product, such as 3[5 + 25], and an
+    // integer subtotal so reading the brackets as a floor agrees.
+    fn choice_reduction(&mut self) -> Result<Term, Fault> {
+        if !self.tokens.iter().any(|t| t.kind == Kind::LBracket) {
+            return self.sum(0);
+        }
+        let factor = self.signed(0)?;
+        let at = self.offset();
+        let ambiguous = || Fault::unsupported("ambiguous bracketed product").at(at);
+        let integer = |k| matches!(k, Kind::Number(n) if !n.contains('.'));
+        let prefix = &self.tokens[..self.cursor];
+        if !(matches!(prefix, [x] if integer(x.kind))
+            || matches!(prefix, [f, _, n, _, _, d, _]
+                if f.kind == Kind::Frac && integer(n.kind) && integer(d.kind)))
+            || !self.follows_on_same_line()
+        {
+            return Err(ambiguous());
+        }
+        if self.take(Kind::Mul) && !self.follows_on_same_line() {
+            return Err(ambiguous());
+        }
+        let sized = self.take(Kind::LeftSize);
+        self.require(Kind::LBracket, "expected an opening bracket")?;
+        let subtotal = self.sum(1)?;
+        if !matches!(&subtotal, Term::Polynomial(p) if p.0.is_empty()
+                || matches!(&p.0[..], [n] if n.is_integer()))
+        {
+            return Err(ambiguous());
+        }
+        if sized {
+            self.require(Kind::RightSize, "missing right delimiter")?;
+        }
+        self.require(Kind::RBracket, "expected a closing bracket")?;
+        factor
+            .calculate(Arithmetic::Multiply, subtotal, self.budget)
+            .map_err(|e| e.at(at))
+    }
+
     fn product(&mut self, depth: usize) -> Result<Term, Fault> {
         let mut start = self.cursor;
         let mut saw_slash = false;
@@ -1915,7 +1954,7 @@ pub(crate) fn choice_constant(
         variable_in_scope: false,
         budget,
     };
-    let value = parser.sum(0)?.into_constant()?;
+    let value = parser.choice_reduction()?.into_constant()?;
     parser.end()?;
     Ok(value)
 }

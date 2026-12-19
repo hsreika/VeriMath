@@ -938,6 +938,21 @@ pub(super) fn closed_constant(value: &str) -> bool {
 // A named tangent can first be written as a quotient. Require the
 // same argument on all three functions and a later numerical result.
 pub(super) fn computed_result(subject: &str, rhs: &str) -> bool {
+    if rhs.contains('[') {
+        let mut steps = rhs.rsplit('=').map(str::trim);
+        let value = steps.next().unwrap_or("");
+        return closed_constant(value)
+            && steps.all(|step| {
+                arithmetic_words(step)
+                    && (reduction_step(step, value)
+                        || bracketed_step(step)
+                            && step.split_once('[').is_some_and(|(_, body)| {
+                                body.trim_start()
+                                    .trim_start_matches(['+', '-'])
+                                    .contains(['+', '-'])
+                            }))
+            });
+    }
     if let Some(arg) = subject.strip_prefix(r"\tan").map(str::trim)
         && let Some((ratio, rest)) = rhs.split_once('=')
         && let Some((n, d)) = fraction(ratio.trim())
@@ -966,6 +981,24 @@ fn reduction_step(step: &str, value: &str) -> bool {
     }
 }
 
+fn arithmetic_words(step: &str) -> bool {
+    step.split(|c: char| !c.is_ascii_alphabetic()).all(|word| {
+        matches!(
+            word,
+            "" | "frac" | "tfrac" | "dfrac" | "sqrt" | "pi" | "cdot" | "times" | "left" | "right"
+        )
+    })
+}
+
+// Leave the interpretation of the brackets to the arithmetic parser.
+// This never admits a bracket as part of a name or a symbolic operand.
+fn bracketed_step(step: &str) -> bool {
+    step.ends_with(']')
+        && step.contains('[')
+        && !step.contains(',')
+        && choices::complete_boundaries(step)
+}
+
 // The boundary check handles direct literals and single operations.
 // Check the remaining closed arithmetic against the value the response
 // itself gives. Symbolic derivations are not a proof of a choice.
@@ -990,23 +1023,7 @@ pub(super) fn check_arithmetic(
     };
     let mut result = None;
     let mut check = |step: &str| -> Result<(), crate::Fault> {
-        if closed_constant(step)
-            || binary_step(step).is_some()
-            || step.split(|c: char| !c.is_ascii_alphabetic()).any(|word| {
-                !matches!(
-                    word,
-                    "" | "frac"
-                        | "tfrac"
-                        | "dfrac"
-                        | "sqrt"
-                        | "pi"
-                        | "cdot"
-                        | "times"
-                        | "left"
-                        | "right"
-                )
-            })
-        {
+        if closed_constant(step) || binary_step(step).is_some() || !arithmetic_words(step) {
             return Ok(());
         }
         if result.is_none() {
@@ -1029,13 +1046,17 @@ pub(super) fn check_arithmetic(
         let left = left_field(&work[..at]);
         if possible_binding(left, evidence.subject) {
             let right = right_field(&work[at + 1..]);
-            for step in right.split('=').map(str::trim).filter(|s| field(s)) {
+            for step in right
+                .split('=')
+                .map(str::trim)
+                .filter(|s| field(s) || bracketed_step(s))
+            {
                 check(step)?;
             }
         } else if left.as_bytes().iter().any(u8::is_ascii_digit) {
             let right = right_field(&work[at + 1..]);
             if possible_binding(right.split('=').next().unwrap_or(right), evidence.subject)
-                && field(left)
+                && (field(left) || bracketed_step(left))
             {
                 check(left)?;
             }
