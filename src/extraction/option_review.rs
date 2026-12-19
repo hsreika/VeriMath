@@ -49,7 +49,9 @@ pub(super) fn selection(line: &str) -> Option<(bool, &str)> {
         return None;
     }
     let (word, rest) = adjective.split_once(' ')?;
-    let wants_true = if word.eq_ignore_ascii_case("correct") {
+    let wants_true = if word.eq_ignore_ascii_case("correct")
+        || (framed.is_none() && word.eq_ignore_ascii_case("true"))
+    {
         true
     } else if framed.is_none()
         && (word.eq_ignore_ascii_case("incorrect") || word.eq_ignore_ascii_case("false"))
@@ -66,6 +68,8 @@ pub(super) fn selection(line: &str) -> Option<(bool, &str)> {
             "operation is",
             "calculation is",
             "equation is",
+            "expression is",
+            "comparison is",
             "inequality is",
             "factorization is",
             "transformation is",
@@ -97,7 +101,13 @@ fn label(text: &str) -> Option<(u32, &str)> {
 
 fn row_heading(line: &str) -> Option<(u32, &str)> {
     let bold = line.strip_prefix("**");
-    let (bit, rest) = label(named_field(bold.unwrap_or(line)))?;
+    let field = named_field(bold.unwrap_or(line));
+    let (bit, rest) = if let Some(parenthesized) = field.strip_prefix('(') {
+        let (bit, tail) = label(parenthesized)?;
+        (bit, tail.strip_prefix(')')?)
+    } else {
+        label(field)?
+    };
     let body = if bold.is_some() {
         rest.strip_prefix("**:")
             .or_else(|| rest.strip_prefix(":**"))
@@ -128,6 +138,38 @@ fn assertion(sentence: &str) -> Option<(u32, bool)> {
     let (verb, value) = rest.split_at_checked(4)?;
     verb.eq_ignore_ascii_case(" is ").then_some(())?;
     Some((bit, verdict_word(value)?))
+}
+
+// A verdict without a letter can close exactly one open, labelled row.
+// Do not search an explanation for a convenient positive or negative word.
+fn row_verdict(sentence: &str) -> Option<bool> {
+    let line = without_connector(sentence.trim());
+    let line = line
+        .strip_suffix('.')
+        .unwrap_or(line)
+        .strip_prefix("**")
+        .and_then(|s| s.strip_suffix("**"))
+        .unwrap_or(line);
+    let field = after_lead(
+        line,
+        &[
+            "this is",
+            "this statement is",
+            "this proposition is",
+            "this conclusion is",
+            "this option is",
+            "this operation is",
+            "this equation is",
+            "this inequality is",
+            "this calculation is",
+            "the statement is",
+            "the proposition is",
+            "the inequality is",
+            "conclusion:",
+        ],
+    )
+    .unwrap_or(line);
+    verdict_word(field)
 }
 
 pub(super) fn qualified(word: &str) -> bool {
@@ -178,6 +220,7 @@ pub(super) fn confirms(prior: &str, line: &str, answer: &str, domain: &Domain) -
     };
     let mut reviewed = 0;
     let mut pending = None;
+    let mut requires_label = false;
     for (index, line) in prior
         .lines()
         .map(str::trim)
@@ -197,6 +240,7 @@ pub(super) fn confirms(prior: &str, line: &str, answer: &str, domain: &Domain) -
                 return false;
             }
             text = body;
+            requires_label = false;
         }
         let lower = text.to_ascii_lowercase();
         // Outside a labelled row, prose can scope or retract the ballot.
@@ -206,36 +250,56 @@ pub(super) fn confirms(prior: &str, line: &str, answer: &str, domain: &Domain) -
                 .next()
                 .map_or(text, |(first, _)| first);
             if assertion(first.trim()).is_none() {
-                let analyzes = [
-                    "each option:",
-                    "each statement:",
-                    "each option step by step:",
-                    "each statement step by step:",
-                    "each statement one by one:",
-                    "each option one by one:",
-                ]
-                .iter()
-                .any(|end| lower.ends_with(end));
+                let analyzes = lower.rsplit_once("each ").is_some_and(|(_, tail)| {
+                    let noun = [" step by step:", " one by one:", ":"]
+                        .iter()
+                        .find_map(|end| tail.strip_suffix(end));
+                    matches!(noun, Some("option" | "statement" | "proposition"))
+                });
+                let request = lower
+                    .rsplit_once(", we need to determine which ")
+                    .is_some_and(|(_, target)| {
+                        [" is incorrect.", " is false.", " is true."]
+                            .iter()
+                            .any(|suffix| target.ends_with(suffix))
+                    });
                 let introduction = (analyzes
                     && (lower.starts_with("let's analyze each ")
                         || (lower.starts_with("to determine ")
                             && lower.contains(" analyze each option"))))
                     || (lower.starts_with("given ")
                         && lower.contains(", we need to determine ")
-                        && (lower.ends_with(" is correct.")
+                        && (request
+                            || lower.ends_with(" is correct.")
                             || lower.ends_with(" among the options provided.")));
                 if index != 0 || !introduction || sentence_starts(text).next().is_some() {
+                    return false;
+                }
+                let opposite = if wants_true {
+                    ["incorrect", "false"]
+                } else {
+                    ["correct", "true"]
+                };
+                if lower
+                    .split(|c: char| !c.is_alphabetic())
+                    .any(|word| opposite.contains(&word))
+                {
                     return false;
                 }
             }
         }
         // An implication can itself be the alternative being judged. Its
-        // condition must terminate on that same labelled line.
+        // condition must terminate on that same labelled line, before
+        // any sentence judging the implication.
+        let first = sentence_starts(&lower)
+            .next()
+            .map_or(lower.as_str(), |(s, _)| s);
         let scope = if heading.is_some()
-            && lower.ends_with('.')
-            && lower.contains(" then ")
-            && (lower.contains(r"\(") || lower.contains('$'))
-            && !lower.split(|c: char| !c.is_alphabetic()).any(|w| {
+            && first.starts_with("if ")
+            && first.ends_with('.')
+            && first.contains(" then ")
+            && (first.contains(r"\(") || first.contains('$'))
+            && !first.split(|c: char| !c.is_alphabetic()).any(|w| {
                 matches!(
                     w,
                     "following"
@@ -250,11 +314,14 @@ pub(super) fn confirms(prior: &str, line: &str, answer: &str, domain: &Domain) -
                         | "submit"
                         | "select"
                         | "choose"
+                        | "pick"
+                        | "mark"
+                        | "submission"
+                        | "correct"
+                        | "incorrect"
                 )
-            })
-            && sentence_starts(&lower).next().is_none()
-        {
-            lower.strip_prefix("if ").unwrap_or(&lower)
+            }) {
+            &lower[3..]
         } else {
             &lower
         };
@@ -274,8 +341,16 @@ pub(super) fn confirms(prior: &str, line: &str, answer: &str, domain: &Domain) -
         }
         while !text.is_empty() {
             let (sentence, rest) = sentence_starts(text).next().unwrap_or((text, ""));
-            let result =
-                assertion(sentence.trim()).or_else(|| Some((pending?, verdict_word(sentence)?)));
+            let mut result = assertion(sentence.trim());
+            if result.is_none()
+                && let Some(bit) = pending
+                && let Some(judgment) = row_verdict(sentence)
+            {
+                if requires_label {
+                    return false;
+                }
+                result = Some((bit, judgment));
+            }
             if let Some((bit, positive)) = result {
                 let meets_criterion = positive == wants_true;
                 if alphabet & bit == 0
@@ -286,13 +361,53 @@ pub(super) fn confirms(prior: &str, line: &str, answer: &str, domain: &Domain) -
                     return false;
                 }
                 reviewed |= bit;
-                if reviewed == *alphabet && !rest.is_empty() {
+                // After a verdict only another explicit labelled assertion
+                // can follow on the same line. Never skip a retraction.
+                if !rest.is_empty()
+                    && (reviewed == *alphabet
+                        || assertion(
+                            sentence_starts(rest)
+                                .next()
+                                .map_or(rest, |(first, _)| first),
+                        )
+                        .is_none())
+                {
                     return false;
                 }
             } else if sentence.split(|c: char| !c.is_alphanumeric()).any(|word| {
                 label(word).is_some_and(|(bit, rest)| rest.is_empty() && alphabet & bit != 0)
             }) {
                 return false;
+            } else if pending.is_some() {
+                // "Sometimes true and sometimes false" is an explanation.
+                // A later verdict must name its subject independently.
+                for word in sentence.split(|c: char| !c.is_alphabetic()) {
+                    if verdict_word(word).is_some() {
+                        requires_label = true;
+                    }
+                    if [
+                        "wrong",
+                        "answer",
+                        "retract",
+                        "withdraw",
+                        "choose",
+                        "select",
+                        "reject",
+                        "unsure",
+                        "uncertain",
+                        "submit",
+                        "presume",
+                        "assuming",
+                        "rejected",
+                        "withdrawn",
+                        "doubt",
+                    ]
+                    .iter()
+                    .any(|w| word.eq_ignore_ascii_case(w))
+                    {
+                        return false;
+                    }
+                }
             }
             text = rest;
         }

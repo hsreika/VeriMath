@@ -378,6 +378,39 @@ def test_boxed_statement_preserves_selection_and_conflict(key, selected, noun):
         assert decision.side == "actual" and decision.offset == len((prior + "\n").encode())
 
 
+def test_verdict_sentences_need_one_open_option_and_a_unique_selection():
+    v = Verifier(choices="ABC", completion=True)
+    rows = [
+        r"**Option A**: If \(x=2\), then \(x^2=4\). This statement is true.",
+        r"**Option B**: \(2+2=5\). Therefore, this statement is false.",
+        r"**Option C**: \(3-1=2\). This is correct.",
+    ]
+    end = r"Thus, the false proposition is \(\boxed{B}\)."
+    text = "\n".join([*rows, end])
+    assert [v.verify(k, text).equivalent for k in "ABC"] == [False, True, False]
+    assert v.verify("B", "\n".join([rows[2], rows[0], rows[1], end])).equivalent is True
+    assert v.verify("B", text.replace("This is correct.", "**Correct**.")).equivalent is True
+    for bad in [
+        text.replace("Option B", "Option A"), text.replace(rows[1], ""),
+        text.replace("{B}", "{C}"), text.replace("false proposition", "true proposition"),
+        text.replace("is true.", "is true. I withdraw this."),
+        text.replace("is false.", "is correct. This is false."),
+        text.replace("is true.", "is false. This is true."),
+        text.replace("is true.", "is probably true."),
+        text.replace("is false.", "is false. This is also false."),
+        text.replace("is correct.", "is wrong. Correct."),
+        text.replace("is true.", "is true if it rains."),
+        text.replace("is true.", "is true. I choose C."),
+        text.replace("then", "then choose this unless"),
+        text.replace("This is correct.", "Sometimes true and sometimes false. Correct."),
+        "To determine which statement is correct, we analyze each option:\n" + text,
+        "Maybe.\n" + text, "Part II.\n" + text, text + " or A.",
+    ]:
+        assert v.verify("B", bad).equivalent is None, bad
+    explained = text.replace("Therefore, this statement is false.", "Sometimes true and sometimes false. B is false.")
+    assert v.verify("B", explained).equivalent is True
+
+
 @settings(max_examples=48, derandomize=True, deadline=None)
 @given(st.permutations("ABCDE"), st.sampled_from("ABCDE"), st.sampled_from("ABCDE"), st.booleans())
 def test_complete_option_review_requires_exactly_one_matching_judgment(order, selected, key, affirmative):

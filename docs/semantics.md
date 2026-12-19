@@ -264,6 +264,8 @@ In v0.2.0, a declared choice may also follow a calculation with an explicit sele
 
 A complete option review can also support a final selection. The response must judge every supplied label exactly once. If it selects the correct statement, exactly one judgment must be affirmative. If it explicitly selects the incorrect or false statement, exactly one judgment must be negative. The boxed label must match that unique judgment. A missing judgment, a tie or disagreement with the final box sends the response to review. A choice verdict compares the submitted label to the supplied key. [Examples and source-question checks](https://github.com/hsreika/VeriMath/blob/43603f8f095f6f89624083c78cb4a98267036953/benchmarks/option-reviews.md)
 
+On the 0.4 development branch, “This statement is false” can close an open labelled row. A mathematical implication in the option itself may precede the verdict. A conditional instruction about the submission, a second verdict or a retraction requires review. If an explanation discusses truth and falsity, the judgment must name its label explicitly.
+
 In v0.2.0, automatic grading also recognizes a finite set written with displayed TeX braces and at least two listed constants. Entries may repeat. For example, `\{1,2\}` equals `\{2,1,2\}`, and `\{\}` equals `∅`. A singleton such as `\{1/2\}` still needs an explicit set rubric because braces around a single value can mean its fractional part. [Completion forms, limits and evidence](https://github.com/hsreika/VeriMath/blob/43603f8f095f6f89624083c78cb4a98267036953/benchmarks/listed-sets.md)
 
 ### Finite sets of ordered solutions
