@@ -6,6 +6,28 @@ from verimath import Verifier
 from verimath.trl import make_reward
 
 
+@pytest.mark.parametrize("name,subject", [
+    ("value of the algebraic expression", "x+1"),
+    ("value of the real number", "x"),
+    ("value of the parameter", "t"),
+    ("value of the constant", "k"),
+    ("index", "n"), ("sum", "S_3"), ("sum of", "a+b"),
+    ("product", "ab"), ("result of", "x-y"),
+])
+def test_named_calculation_requires_the_whole_field(name, subject):
+    v = Verifier(choices="ABC", completion=True)
+    work = rf"\[{subject}=5\]" + "\n"
+    end = rf"Thus, the {name} \({subject}\) is \(\boxed{{C}}\)."
+    assert v.verify("C", work + end).equivalent is True
+    assert v.verify("A", work + end).equivalent is False
+    for changed in [end, work.replace(subject, "q") + end, work + end.replace(name, "possible " + name),
+                    rf"\[{subject}=4\]" + "\n" + work + end, work + end + " or B."]:
+        assert v.verify("C", changed).equivalent is None
+    noun = name.removeprefix("value of the ").removesuffix(" of")
+    for subject_name in [noun, noun + " of the terms"]:
+        assert v.verify("C", f"The {subject_name} is 3.\n" + work + end).equivalent is None
+
+
 @pytest.mark.parametrize("subject,calculation", [
     ("x", r"\[x = 2+3 = 5\]"),
     ("a_3", r"Thus, \(a_3 = 2 \times 4 = 8\)."),

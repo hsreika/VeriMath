@@ -20,14 +20,13 @@ pub(super) fn confirms(prior: &str, line: &str, answer: &str, domain: &Domain) -
     if labels & (1 << (b - b'A')) == 0 || line.len() > 256 || prior.len() > 16_384 {
         return false;
     }
-    let named = choice_subject::named(line);
-    if named.is_none() && !line.contains("term") && !line.contains(" of ") {
+    if !line.contains("term") && !line.contains(" of ") && !line.contains(['\\', '$']) {
         return false;
     }
     let Some((work, equation)) = terminal_math(prior) else {
         return false;
     };
-    let Some(subject) = named
+    let Some(subject) = choice_subject::calculated(line, work)
         .or_else(|| choice_subject::magnitude(line, equation))
         .or_else(|| choice_subject::indexed(line, equation, work))
         .or_else(|| choice_subject::described(line, equation, work))

@@ -1,3 +1,6 @@
+{"id":"quantity-product","choices":"ABC","extraction":"completion","expected":"B","actual":"\\[ab=6\\]\nThe product \\(ab\\) is \\(\\boxed{B}\\).","expected_decision":"equivalent"}
+{"id":"quantity-sum","choices":"ABC","extraction":"completion","expected":"B","actual":"\\[a+b=6\\]\nThe sum of \\(a+b\\) is \\(\\boxed{C}\\).","expected_decision":"not_equivalent"}
+{"id":"quantity-sum-conflict","choices":"ABC","extraction":"completion","expected":"B","actual":"The sum is 4.\n\\[a+b=6\\]\nThe sum of \\(a+b\\) is \\(\\boxed{B}\\).","expected_decision":"review"}
 {"id":"deduction-repeated","choices":"ABC","extraction":"completion","expected":"B","actual":"\\[2x=8 \\Rightarrow x=4\\]\n\\[x=4\\]\nThe value of \\(x\\) is \\boxed{B}.","expected_decision":"equivalent"}
 {"id":"deduction-changed","choices":"ABC","extraction":"completion","expected":"B","actual":"\\[2x=8 \\Rightarrow x=4\\]\n\\[x=5\\]\nThe value of \\(x\\) is \\boxed{B}.","expected_decision":"review"}
 {"id":"scaled-function","choices":"ABC","extraction":"completion","expected":"B","actual":"\\[2 \\cdot f(3) = 12\\]\n\\[f(3) = 6\\]\nThe value of \\(f(3)\\) is \\boxed{B}.","expected_decision":"equivalent"}

@@ -336,27 +336,75 @@ fn index_agrees(word: &str, digits: &str, n: usize, sum: bool) -> bool {
 }
 
 pub(super) fn named(line: &str) -> Option<&str> {
+    named_quantity(line).map(|(subject, _)| subject)
+}
+
+fn named_quantity(line: &str) -> Option<(&str, &'static str)> {
     let line = without_connector(line.trim())
         .strip_suffix(" is")?
         .trim_end();
-    let at = line.find(['\\', '$'])?;
-    let (name, body) = line.split_at(at);
-    if ![
-        "the value of ",
-        "the real number ",
-        "the parameter ",
-        "the coefficient ",
-        "the common difference ",
-        "the common ratio ",
-        "the constant ",
-        "the value of the expression ",
-    ]
-    .iter()
-    .any(|heading| name.eq_ignore_ascii_case(heading))
-    {
+    let (name, body) = line.split_at(line.find(['\\', '$'])?);
+    if !name.ends_with(' ') || name.contains(':') {
         return None;
     }
-    inline_subject(body)
+    let subject = inline_subject(body)?;
+    let name = super::after_lead(name, &["the"])?;
+    if name.eq_ignore_ascii_case("value of") {
+        return Some((subject, ""));
+    }
+    let property = super::after_lead(name, &["value of the"]).unwrap_or(name);
+    let noun = match name {
+        "sum of" if subject.contains('+') => "sum",
+        "result of" => "result",
+        _ => [
+            "real number",
+            "parameter",
+            "coefficient",
+            "common difference",
+            "common ratio",
+            "constant",
+            "expression",
+            "algebraic expression",
+            "sum",
+            "product",
+            "index",
+        ]
+        .into_iter()
+        .find(|item| property.eq_ignore_ascii_case(item))?,
+    };
+    Some((subject, noun))
+}
+
+// For "the product \(ab\)" require the entire expression on the left,
+// and check for earlier values even if they give only the noun.
+pub(super) fn calculated<'a>(line: &'a str, work: &str) -> Option<&'a str> {
+    let (subject, noun) = named_quantity(line)?;
+    if noun.is_empty() {
+        return Some(subject);
+    }
+    let lower = work.to_ascii_lowercase();
+    let noun = noun.strip_prefix("algebraic ").unwrap_or(noun);
+    for (n, (at, _)) in lower.match_indices(noun).enumerate() {
+        let tail = &lower[at + noun.len()..];
+        let context = &tail[..tail.floor_char_boundary(tail.len().min(256))];
+        let phrase = context.split(['.', '\n']).next().unwrap_or("");
+        if n >= 32
+            || super::calculation::numeric_predicate(context, true)
+            || (phrase.starts_with(" of ")
+                && [
+                    " is ",
+                    " was ",
+                    " equals ",
+                    " has value ",
+                    " has the value ",
+                ]
+                .iter()
+                .any(|verb| phrase.contains(verb)))
+        {
+            return None;
+        }
+    }
+    Some(subject)
 }
 
 // Callers check the entire matching calculation with calculation::field.
