@@ -48,6 +48,22 @@ def test_quantity_alone_or_an_ambiguous_calculation_is_not_a_selection(calculati
     assert v.verify("B", text).equivalent is None
 
 
+@pytest.mark.parametrize("value", [
+    r"\frac{8}{8} = 1", r"-\frac{3}{6} = -0.5", r"\frac{-6}{9} = -\dfrac{2}{3}",
+    r"\frac{999999999999999999}{999999999999999999} = 1.000",
+    r"\frac{2}{4} = \frac{1}{2} = 0.5", r"0 = -0.00",
+])
+def test_exact_reductions_may_confirm_but_never_select_a_choice(value):
+    v = Verifier(completion=True, choices="ABCD")
+    x = r"\[x = " + value + r"\]" + "\n" + r"Thus, the value of \(x\) is \(\boxed{D}\)."
+    assert [v.verify(k, x).equivalent for k in "ABCD"] == [False, False, False, True]
+    assert v.verify("D", x.replace("{D}", "{C}")).equivalent is False
+    for mismatch in [r"1 = 1.00000000000000001", r"0.333333 = \frac{1}{3}",
+                     r"-\frac{1}{2} = 0.5", r"\frac{2}{3} = 0.5 = \frac{2}{3}",
+                     r"\frac{7}{0} = 7", "1" * 19 + " = " + "1" * 19]:
+        assert v.verify("D", x.replace(value, mismatch)).equivalent is None
+
+
 def test_transition_words_are_scoped_to_calculation_steps():
     v = Verifier(choices="ABCD", completion=True)
     result = "\n" + r"\[x = 4\]" + "\n" + r"Thus, the value of \(x\) is \(\boxed{B}\)."

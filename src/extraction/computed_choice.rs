@@ -214,15 +214,18 @@ fn field(text: &str) -> bool {
         })
 }
 
-pub(super) fn literal(value: &str) -> bool {
-    let value = value.strip_prefix(['-', '+']).unwrap_or(value);
-    let digits = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
-    if let Some((n, d)) = [r"\frac{", r"\dfrac{", r"\tfrac{"]
+fn fraction(value: &str) -> Option<(&str, &str)> {
+    [r"\frac{", r"\dfrac{", r"\tfrac{"]
         .iter()
         .find_map(|prefix| value.strip_prefix(prefix))
         .and_then(|s| s.strip_suffix('}'))
         .and_then(|s| s.split_once("}{"))
-    {
+}
+
+pub(super) fn literal(value: &str) -> bool {
+    let value = value.strip_prefix(['-', '+']).unwrap_or(value);
+    let digits = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
+    if let Some((n, d)) = fraction(value) {
         return digits(n.strip_prefix('-').unwrap_or(n))
             && digits(d)
             && d.bytes().any(|b| b != b'0');
@@ -233,13 +236,48 @@ pub(super) fn literal(value: &str) -> bool {
     )
 }
 
+// A calculation may repeat its value while reducing a fraction. Compare
+// each literal to the final one. The fixed digit cap bounds each factor
+// by 10^18 and each cross product by 10^36, inside signed 128-bit range.
+fn small_ratio(literal: &str) -> Option<(i128, i128)> {
+    let sign = if literal.starts_with('-') { -1 } else { 1 };
+    let body = literal.strip_prefix(['-', '+']).unwrap_or(literal);
+    if let Some((n, d)) = fraction(body) {
+        if n.trim_start_matches('-').len() > 18 || d.len() > 18 {
+            return None;
+        }
+        return Some((sign * n.parse::<i128>().ok()?, d.parse().ok()?));
+    }
+    let (whole, decimal) = body.split_once('.').unwrap_or((body, ""));
+    if whole.len() + decimal.len() > 18 {
+        return None;
+    }
+    let scale = 10_i128.pow(decimal.len() as u32);
+    let tail = if decimal.is_empty() {
+        0
+    } else {
+        decimal.parse::<i128>().ok()?
+    };
+    let n = whole.parse::<i128>().ok()? * scale + tail;
+    Some((sign * n, scale))
+}
+
+fn same_literal(first: &str, last: &str) -> bool {
+    matches!((small_ratio(first), small_ratio(last)),
+        (Some((a,b)), Some((c,d))) if a*d == b*c)
+}
+
 fn numeric_result(rhs: &str) -> bool {
     let mut parts = rhs.rsplit('=');
     let value = parts.next().unwrap_or("").trim();
     literal(value)
         && parts.all(|step| {
             let step = step.trim();
-            !literal(step) && field(step) && step.contains(|c: char| c.is_ascii_digit())
+            if literal(step) {
+                same_literal(step, value)
+            } else {
+                field(step) && step.contains(|c: char| c.is_ascii_digit())
+            }
         })
 }
 
