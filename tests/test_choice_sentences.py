@@ -112,6 +112,22 @@ def test_unclear_or_conflicting_constants_do_not_establish_a_choice(result):
     assert Verifier(choices="ABC", completion=True).verify("B", text).equivalent is None
 
 
+@pytest.mark.parametrize(("earlier", "final"), [
+    (r"\(x=7\)", "7"), (r"\[x=\frac{-3}{6}\]", "-0.5"),
+    (r"$x=2\sqrt{3}$", r"\sqrt{12}"), (r"\(x=\frac{\pi}{2}\)", r"\frac{2\pi}{4}"),
+])
+def test_a_complete_earlier_binding_can_repeat_an_exact_choice_result(earlier, final):
+    v = Verifier(choices="ABCD", completion=True)
+    text = rf"\[x={final}\]" + "\n" + r"The value of \(x\) is \(\boxed{D}\)."
+    repeated = earlier + ".\n" + text
+    assert v.verify("D", repeated).equivalent is True
+    assert v.verify("B", repeated).equivalent is False
+    for extra in [r"\(x=70\)", r"\(x=7=3\)", r"\[x=-2\sqrt{3}\]",
+                  r"\[x=\frac{\pi}{3}\]", "Answer: D.", "Only if this holds.", "Part 2."]:
+        assert v.verify("D", extra + ".\n" + repeated).equivalent is None
+    assert v.verify("D", repeated.replace("x=", "x=87=", 1)).equivalent is None
+
+
 @pytest.mark.parametrize(("subject", "before", "value"), [
     ("x", r"\(3 + x = 9\).", "6"), ("n", r"\[2^n = 128\]", "7"),
     ("n", r"$a_n=4$.", "3"), ("x", r"\[9 - x = 5\]", "4"),

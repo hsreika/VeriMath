@@ -1,3 +1,5 @@
+{"id":"reused-choice-value","choices":"ABC","extraction":"completion","expected":"B","actual":"\\(x=\\frac{1}{2}\\).\n\\[x=0.5\\]\nThe value of \\(x\\) is \\(\\boxed{B}\\).","expected_decision":"equivalent"}
+{"id":"reused-choice-conflict","choices":"ABC","extraction":"completion","expected":"B","actual":"\\(x=5\\).\n\\(x=\\frac{1}{2}\\).\n\\[x=0.5\\]\nThe value of \\(x\\) is \\(\\boxed{B}\\).","expected_decision":"review"}
 {"id":"choice-after-exact-root","choices":"ABC","extraction":"completion","expected":"B","actual":"\\[x=\\sqrt{20}=2\\sqrt{5}\\]\nThe value of \\(x\\) is \\(\\boxed{B}\\).","expected_decision":"equivalent"}
 {"id":"choice-after-uncertain-root","choices":"ABC","extraction":"completion","expected":"B","actual":"\\[x=-\\sqrt{20}=2\\sqrt{5}\\]\nThe value of \\(x\\) is \\(\\boxed{B}\\).","expected_decision":"review"}
 {"id":"choice-pi-is-not-a-label","choices":"ABC","extraction":"completion","expected":"C","actual":"\\[x=\\frac{\\pi}{2}\\]\nThe value of \\(x\\) is \\(\\boxed{B}\\).","expected_decision":"not_equivalent"}

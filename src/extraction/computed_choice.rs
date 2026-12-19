@@ -39,7 +39,12 @@ pub(super) fn confirms(prior: &str, line: &str, answer: &str, domain: &Domain) -
     !equation
         .bytes()
         .any(|c| c.is_ascii_uppercase() && labels & (1 << (c - b'A')) != 0)
-        && clear_work(work, *labels, subject)
+        && clear_work(
+            work,
+            *labels,
+            subject,
+            rhs.rsplit('=').next().unwrap_or("").trim(),
+        )
 }
 
 // The index is evidence supplied by the writer, independently of the label.
@@ -234,6 +239,10 @@ fn compound_left(before: &str, after: &str) -> bool {
 // An earlier closed assignment to the same quantity can be a competing
 // result. Do not choose between them, even if the last result looks simpler.
 pub(super) fn earlier_value(work: &str, lower: &str, subject: &str) -> bool {
+    competing_value(work, lower, subject, None)
+}
+
+fn competing_value(work: &str, lower: &str, subject: &str, result: Option<&str>) -> bool {
     for (at, _) in lower.match_indices("value of ") {
         let start = at + "value of ".len();
         let tail = &lower[start..];
@@ -272,6 +281,22 @@ pub(super) fn earlier_value(work: &str, lower: &str, subject: &str) -> bool {
                 || compound_left(prefix, rhs))
         {
             continue;
+        }
+        // A previously solved quantity can be used in a later calculation.
+        // Only a complete math span can corroborate it. A numeric prefix,
+        // another equality or a different value remains a competing claim.
+        if let Some(value) = result
+            && let Some(before) = work[..at].trim_end().strip_suffix(subject)
+            && let Some(delimiter) = [(r"\(", r"\)"), (r"\[", r"\]"), ("$", "$")]
+                .into_iter()
+                .find_map(|(open, close)| before.trim_end().ends_with(open).then_some(close))
+            && let Some((written, _)) =
+                rhs[..rhs.floor_char_boundary(rhs.len().min(512))].split_once(delimiter)
+        {
+            let written = written.trim();
+            if (literal(written) || monomial(written).is_some()) && same_literal(written, value) {
+                continue;
+            }
         }
         let rhs = rhs.split(['=', ',', ';', '\n', '$']).next().unwrap_or("");
         let end = rhs.split_once(r"\)").map_or(rhs, |(n, _)| n);
@@ -493,7 +518,7 @@ fn calculation_step(lower: &str, next: &str) -> bool {
         .contains(&verb)
 }
 
-fn clear_work(work: &str, labels: u32, subject: &str) -> bool {
+fn clear_work(work: &str, labels: u32, subject: &str, result: &str) -> bool {
     let end = work.trim_end();
     let intro = end.lines().next_back().unwrap_or("").trim();
     if (!intro.is_empty()
@@ -518,7 +543,7 @@ fn clear_work(work: &str, labels: u32, subject: &str) -> bool {
         return false;
     }
     let lower = work.to_ascii_lowercase();
-    !earlier_value(work, &lower, subject)
+    !competing_value(work, &lower, subject, Some(result))
         && ![
             "the value is",
             "the correct",
