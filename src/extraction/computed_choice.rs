@@ -821,6 +821,7 @@ fn clear_work(work: &str, labels: u32, subject: &str, result: &str) -> bool {
                     || disclaims_answer(word)
                     || option_review::qualified(word)
                     || binding::uncertain_result(word)
+                    || binding::disowns_calculation(&lower, word)
                     || matches!(
                         word,
                         "case"
@@ -832,11 +833,9 @@ fn clear_work(work: &str, labels: u32, subject: &str, result: &str) -> bool {
                             | "question"
                             | "sample"
                             | "think"
-                            | "invalid"
                             | "error"
                             | "denied"
                             | "dismiss"
-                            | "mistake"
                             | "alternatively"
                             | "neither"
                             | "no"

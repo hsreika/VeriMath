@@ -284,6 +284,23 @@ def test_prior_option_cannot_enable_a_different_extraction_path():
     assert v.verify("C", "When \\(x=2\\).\n" + line).equivalent is None
 
 
+@pytest.mark.parametrize("intro", [
+    "Problem 2.", "Question #3", "This attempt is mistaken.", "This is incomplete.",
+    "The response is unreliable.", "I am unconvinced.", "This is misleading.",
+    "Revoke this solution.", "Forget the next line.", "What follows is false.",
+    "Under the assumption x=1.", "Only consider this if x=4.", "No.", "Mistake.",
+])
+def test_unendorsed_work_cannot_confirm_a_selection(intro):
+    grader = Verifier(choices="ABCD", completion=True)
+    for work, end in [
+        (r"\[x=7\]", r"The value of \(x\) is \(\boxed{C}\)."),
+        (r"Point \(A\) is fixed.", r"The perimeter is 16. The correct answer is \(\boxed{C}\)."),
+    ]:
+        text = work + "\n" + end
+        assert grader.verify("C", text).equivalent is True
+        assert grader.verify("C", intro + "\n" + text).equivalent is None
+
+
 def test_explicit_selection_can_follow_named_mathematical_letters():
     v = Verifier(choices="ABCD", completion=True)
     end = r"The perimeter is 16. The correct answer is \(\boxed{C}\)."

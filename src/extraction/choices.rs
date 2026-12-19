@@ -325,42 +325,60 @@ fn explicit_history(prior: &str, claim: &str, labels: u32) -> bool {
             }
             let lower = text.to_ascii_lowercase();
             if lower.contains("only if")
+                || lower.contains("under the assumption")
+                || lower.contains("not certain")
+                || lower.contains("not sure")
+                || [
+                    "what follows is false",
+                    "this is false",
+                    "the following is false",
+                    "the response is false",
+                    "the next line is false",
+                ]
+                .iter()
+                .any(|phrase| lower.contains(phrase))
                 || lower.contains("do not")
                 || lower.contains("is right")
                 || lower.lines().any(|s| {
-                    s.trim_end().ends_with(':')
-                        && s.split_whitespace()
-                            .any(|w| matches!(w, "if" | "when" | "unless"))
+                    let line = s.trim();
+                    line.trim_end_matches(['.', '!']) == "no"
+                        || ((line.ends_with(':')
+                            || line.starts_with("only ")
+                            || line.contains(" only if "))
+                            && line
+                                .split_whitespace()
+                                .any(|w| matches!(w, "if" | "when" | "unless")))
                 })
                 || lower.contains("not my")
                 || lower.contains("is correct")
                 || lower
                     .split(|c: char| !(c.is_alphabetic() || matches!(c, '\'' | '’')))
                     .any(|w| {
-                        [
-                            "wrong",
-                            "incorrect",
-                            "invalid",
-                            "options",
-                            "choices",
-                            "pick",
-                            "letter",
-                            "chosen",
-                            "proposed",
-                            "reject",
-                            "withhold",
-                            "prefer",
-                            "preference",
-                            "assume",
-                            "might",
-                            "probably",
-                            "likely",
-                            "don't",
-                            "don’t",
-                            "guess",
-                            "rejected",
-                        ]
-                        .contains(&w)
+                        super::binding::disowns_calculation(&lower, w)
+                            || [
+                                "wrong",
+                                "incorrect",
+                                "invalid",
+                                "options",
+                                "choices",
+                                "pick",
+                                "letter",
+                                "chosen",
+                                "proposed",
+                                "reject",
+                                "withhold",
+                                "prefer",
+                                "preference",
+                                "assume",
+                                "might",
+                                "probably",
+                                "likely",
+                                "don't",
+                                "don’t",
+                                "guess",
+                                "rejected",
+                            ]
+                            .contains(&w)
                     })
             {
                 return false;

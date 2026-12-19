@@ -130,6 +130,26 @@ pub(super) fn uncertain_result(word: &str) -> bool {
     )
 }
 
+// A short instruction can apply to all the work that follows it. This
+// check is shared by the prose rules that use the visible derivation.
+pub(super) fn disowns_calculation(lower: &str, word: &str) -> bool {
+    match word {
+        "unconvinced" | "unreliable" | "incomplete" | "revoke" | "revoked" | "misleading"
+        | "mistaken" | "mistake" | "forget" | "unverified" | "untrusted" | "disavow"
+        | "retracted" | "invalid" | "ignore" | "untrue" => true,
+        "question" | "problem" | "subproblem" => {
+            let tail = &lower[pos(lower, word) + word.len()..];
+            let next = tail.trim_start_matches([' ', '\t', '#', '(']);
+            next.starts_with(|c: char| c.is_ascii_digit())
+                || matches!(
+                    next.split(|c: char| !c.is_alphabetic()).next(),
+                    Some("i" | "ii" | "iii" | "iv" | "a" | "b" | "c" | "d")
+                )
+        }
+        _ => false,
+    }
+}
+
 // A definition in earlier work ("where n = ...") need not qualify a
 // closed literal. Check the introduction and reject competing results.
 pub(super) fn check_result_history(prior: &str, domain: &Domain, at: usize) -> Result<(), Fault> {

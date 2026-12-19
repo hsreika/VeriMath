@@ -146,6 +146,7 @@ pub(super) fn declared_scalar(body: &str, domain: &Domain) -> bool {
         .any(|w| {
             disclaims_answer(w)
                 || binding::uncertain_result(w)
+                || (binding::disowns_calculation(&lower, w) && !initial_question(&lower, w))
                 || option_review::qualified(w)
                 || matches!(
                     w,
@@ -186,6 +187,25 @@ pub(super) fn declared_scalar(body: &str, domain: &Domain) -> bool {
                         | "conditional"
                 )
         })
+}
+
+// A single leading question identifier can belong to the echoed prompt.
+// Keep any later numbered heading and any freestanding part in review.
+fn initial_question(lower: &str, word: &str) -> bool {
+    if word != "question" {
+        return false;
+    }
+    let i = super::pos(lower, word);
+    let rest = lower[i + word.len()..].trim_start_matches(' ');
+    let after = rest.trim_start_matches(|c: char| c.is_ascii_digit());
+    let prefix = lower[..i].trim_start();
+    let suffix = match prefix {
+        "" => after.strip_prefix(", "),
+        "【" => after.strip_prefix('】'),
+        _ => None,
+    };
+    rest.len() > after.len()
+        && suffix.is_some_and(|s| s.trim_start_matches(' ').starts_with(char::is_alphabetic))
 }
 
 fn quantity_heading(heading: &str) -> bool {

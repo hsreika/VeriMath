@@ -48,7 +48,12 @@ def test_empty_box_instruction_never_consumes_an_answer():
     for invalid in ["", "Earlier: 12.\n", "Do not ", "Example: ", "If possible, "]:
         text = invalid + prompt + result if invalid else prompt.replace("{}", "{12}") + result
         assert grade.verify("12", text).equivalent is None
+    for question in ["Question 8, Compute six plus six.", "【Question 8】Compute six plus six."]:
+        assert grade.verify("12", prompt + question + "\n" + result).equivalent is True
+        assert grade.verify("12", prompt + question + "\n" + question + "\n" + result).equivalent is None
     for prior in ["Answer: 7.", "Actually, the answer is 7.", "(ii) Work.", "Part B.",
+                  "Problem 2.", "Question 3.", "This is incomplete.", "This attempt is mistaken.",
+                  "Revoke this solution.", "I am unconvinced.", "This is misleading.",
                   "I got 17.", "I withdraw this.",
                   r"The value of \(x\) is \(3\).", "The angle in degrees.", "1. First.",
                   "Do not submit this.", "Assume it holds.", "If x is positive.",
