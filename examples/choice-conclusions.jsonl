@@ -7,6 +7,10 @@
 {"id":"negative","choices":"ABCD","extraction":"completion","expected":"A","actual":"The slope is -2, so the correct option is \\boxed{D}.","expected_decision":"not_equivalent"}
 {"id":"math-form","choices":"ABCD","extraction":"completion","expected":"D","actual":"Therefore, the range of \\(x\\) is \\([3,4)\\), corresponding to choice \\boxed{\\text{D}}.","expected_decision":"equivalent"}
 {"id":"numeric-subject-only","choices":"ABCD","extraction":"completion","expected":"A","actual":"Thus, the value of \\(x\\) is \\(\\boxed{A}\\).","expected_decision":"review"}
+{"id":"computed-subject","choices":"ABCD","extraction":"completion","expected":"C","actual":"\\[x=2+3=5\\]\nThus, the value of \\(x\\) is \\(\\boxed{C}\\).","expected_decision":"equivalent"}
+{"id":"computed-subject-other-key","choices":"ABCD","extraction":"completion","expected":"B","actual":"\\[x=2+3=5\\]\nThus, the value of \\(x\\) is \\(\\boxed{C}\\).","expected_decision":"not_equivalent"}
+{"id":"different-subject","choices":"ABCD","extraction":"completion","expected":"C","actual":"\\[y=2+3=5\\]\nThus, the value of \\(x\\) is \\(\\boxed{C}\\).","expected_decision":"review"}
+{"id":"computed-letter-variable","choices":"ABCD","extraction":"completion","expected":"C","actual":"Let C be 5.\n\\[x=2+3=5\\]\nThus, the value of \\(x\\) is \\(\\boxed{C}\\).","expected_decision":"review"}
 {"id":"conclusion-heading","choices":"ABCD","extraction":"completion","expected":"B","actual":"**Conclusion:** The correct answer is \\boxed{B}.","expected_decision":"equivalent"}
 {"id":"checked-options","choices":"ABCD","extraction":"completion","expected":"B","actual":"After checking all options, the correct choice is \\boxed{C}.","expected_decision":"not_equivalent"}
 {"id":"conflicting-conclusion","choices":"ABCD","extraction":"completion","expected":"B","actual":"I choose C.\n**Conclusion**: The correct answer is \\boxed{B}.","expected_decision":"review"}

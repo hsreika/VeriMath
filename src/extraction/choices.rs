@@ -745,6 +745,14 @@ fn unfinished(text: &str) -> bool {
 // A quoted example or an instruction to reject the next line can have a
 // perfectly formed answer field. Inspect the sentence introducing that field.
 pub(super) fn qualified_history(history: &str, domain: &crate::Domain) -> bool {
+    // Type-only closing delimiters commonly end displayed calculations.
+    // Neither an answer heading nor a qualifying phrase can be one of them.
+    if matches!(
+        history.trim_end().rsplit('\n').next().map(str::trim),
+        Some(r"\]" | r"\)" | "$$")
+    ) {
+        return false;
+    }
     let Some(line) = history
         .lines()
         .rev()

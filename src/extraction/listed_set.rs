@@ -6,8 +6,12 @@ use crate::{Domain, Fault};
 
 /// Preserve the entire list. The parser must consume every box and separator
 /// before any comparison with a reference. Separate conclusions cannot be joined.
-pub(super) fn boxed_list<'a>(s: &'a str, last: usize, domain: &Domain) -> Option<&'a str> {
-    let first = s[..last].find(r"\boxed{")?;
+pub(super) fn boxed_list<'a>(
+    s: &'a str,
+    first: usize,
+    last: usize,
+    domain: &Domain,
+) -> Option<&'a str> {
     let (value, gap) = super::unbox(s, &s[first..last]).ok()?;
     if !value
         .trim()

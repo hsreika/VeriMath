@@ -91,6 +91,15 @@ With declared choices, a single boxed option can follow a completed mathematical
 
 The 0.4 development branch also recognizes explicit selections such as `**Conclusion:** The correct answer is \boxed{B}.` and `After checking all options, the correct answer is \boxed{C}.` The heading alone cannot settle conflicting choices. For a numerical key and a submission written as a letter, see [exact option mapping in the OpenR1 importer](openr1.md#match-a-numeric-key-to-an-option).
 
+**Computed quantities in choice questions.** Consider a question with the declared labels A through D. This completion selects C.
+
+~~~text
+\[x = 2 + 3 = 5\]
+Thus, the value of \(x\) is \(\boxed{C}\).
+~~~
+
+The preceding calculation must name the same quantity and end with a numeric literal. Its role is to distinguish the letter from a symbolic value. The verifier reads C from the submission. It never uses 5 to look up a label or checks the reasoning that led to 5. Omitting the calculation, computing a different quantity, using C as a variable, giving an earlier competing value or qualifying the answer can all require review.
+
 The guard against a competing choice is conservative. An uppercase letter in the preceding line may be a point name, a coefficient or the article “A”. In those cases the verifier can request review even if the final choice is clear to a reader. For structured results, pass the selected label directly with the declared choice alphabet.
 
 A final answer may put one sentence period between the closing box brace and its matching math delimiter. Completion mode accepts this spelling when the math span is the entire visible submission or has an explicit, unconditional answer heading. An extra digit, another sentence stop or a conflicting declaration sends the answer to review. [Source checks and rounding counterexamples](https://github.com/hsreika/VeriMath/blob/43603f8f095f6f89624083c78cb4a98267036953/benchmarks/display-period.md)

@@ -10,6 +10,7 @@ mod approximation;
 mod cartesian;
 pub(crate) use cartesian::{check_cartesian_line, check_equation, check_graph, worked_equations};
 mod choices;
+mod computed_choice;
 mod domain_intro;
 mod listed_set;
 mod marked_quantity;
@@ -280,40 +281,43 @@ fn math_declaration_history(text: &str) -> Option<&str> {
 }
 
 fn already_answered(context: &str, domain: &Domain, selected: Option<&str>) -> bool {
-    let history = match domain {
-        Domain::Math(..) | Domain::Multivariate(_) => math_declaration_history(context),
-        Domain::Choices(_) => {
-            // All additional choice markers contain c or f. As for math,
-            // scan from the first possible line, including a pending label.
-            let mut start =
-                math_declaration_history(context).map_or(context.len(), |s| pos(context, s));
-            let bytes = context.as_bytes();
-            for (letter, words) in [
-                (
-                    b'c',
-                    &[("correct", 0), ("choose", 0), ("select", 4), ("pick", 2)][..],
-                ),
-                (b'f', &[("false", 0)][..]),
-            ] {
-                if let Some(i) =
-                    memchr::memchr2_iter(letter, letter.to_ascii_uppercase(), &bytes[..start]).find(
-                        |&i| {
-                            words.iter().any(|&(word, offset)| {
-                                i >= offset
-                                    && bytes
-                                        .get(i - offset..i - offset + word.len())
-                                        .is_some_and(|s| s.eq_ignore_ascii_case(word.as_bytes()))
-                            })
-                        },
-                    )
+    let history =
+        match domain {
+            Domain::Math(..) | Domain::Multivariate(_) => math_declaration_history(context),
+            Domain::Choices(_) => {
+                // All additional choice markers contain c or f. As for math,
+                // scan from the first possible line, including a pending label.
+                let mut start =
+                    math_declaration_history(context).map_or(context.len(), |s| pos(context, s));
+                let bytes = context.as_bytes();
+                // The byte after 'c' identifies which word can match. In
+                // particular, TeX commands such as \frac and \cdot are common.
+                let marked = |i: usize, offset: usize, word: &[u8]| {
+                    i >= offset
+                        && bytes
+                            .get(i - offset..i - offset + word.len())
+                            .is_some_and(|s| s.eq_ignore_ascii_case(word))
+                };
+                if let Some(i) = memchr::memchr2_iter(b'c', b'C', &bytes[..start]).find(|&i| {
+                    match bytes.get(i + 1).map(u8::to_ascii_lowercase) {
+                        Some(b'o') => marked(i, 0, b"correct"),
+                        Some(b'h') => marked(i, 0, b"choose"),
+                        Some(b't') => marked(i, 4, b"select"),
+                        Some(b'k') => marked(i, 2, b"pick"),
+                        _ => false,
+                    }
+                }) {
+                    start = context[..i].rfind('\n').map_or(0, |n| n + 1);
+                }
+                if let Some(i) = memchr::memchr2_iter(b'f', b'F', &bytes[..start])
+                    .find(|&i| marked(i, 0, b"false"))
                 {
                     start = context[..i].rfind('\n').map_or(0, |n| n + 1);
                 }
+                (start < context.len()).then_some(&context[start..])
             }
-            (start < context.len()).then_some(&context[start..])
-        }
-        _ => Some(context),
-    };
+            _ => Some(context),
+        };
     let conflict = history.is_some_and(|h| scan_declarations(h, domain, selected));
     debug_assert_eq!(conflict, scan_declarations(context, domain, selected));
     conflict
@@ -1045,12 +1049,12 @@ pub(crate) fn periodic_index(input: &str) -> Option<char> {
 // Never merge a list of boxes or infer a match from the reference.
 fn restated_box<'a>(
     s: &'a str,
+    first: usize,
     last: usize,
     domain: &Domain,
     again: &str,
     suffix: &str,
 ) -> Option<(&'a str, usize)> {
-    let first = s[..last].find(r"\boxed{")?;
     let (value, _) = unbox(s, &s[first..last]).ok()?;
     let scalar = match domain {
         Domain::Math('x', AnswerType::Auto) => {
@@ -1117,24 +1121,25 @@ fn boxed_completion<'a>(
 ) -> Result<&'a str, Fault> {
     // Check the closing brace even when earlier boxes are present.
     let (answer, tail) = unbox(input, &s[i..])?;
-    let (i, answer, tail) = if memchr::memmem::find(&s.as_bytes()[..i], br"\boxed{").is_some() {
-        let Some((record, first)) = restated_box(s, i, domain, answer, tail) else {
-            if matches!(domain, Domain::Math('x', AnswerType::Auto))
-                && let Some(items) = listed_set::boxed_list(s, i, domain)
-            {
-                return Ok(items);
-            }
-            return Err(Fault::new(
-                Status::Inconclusive,
-                "multiple boxed answers in the final text",
-            )
-            .at(pos(input, s) + i));
+    let (i, answer, tail) =
+        if let Some(first) = memchr::memmem::find(&s.as_bytes()[..i], br"\boxed{") {
+            let Some((record, first)) = restated_box(s, first, i, domain, answer, tail) else {
+                if matches!(domain, Domain::Math('x', AnswerType::Auto))
+                    && let Some(items) = listed_set::boxed_list(s, first, i, domain)
+                {
+                    return Ok(items);
+                }
+                return Err(Fault::new(
+                    Status::Inconclusive,
+                    "multiple boxed answers in the final text",
+                )
+                .at(pos(input, s) + i));
+            };
+            let (value, end) = unbox(input, &record[first..])?;
+            (first, value, end)
+        } else {
+            (i, answer, tail)
         };
-        let (value, end) = unbox(input, &record[first..])?;
-        (first, value, end)
-    } else {
-        (i, answer, tail)
-    };
     let box_offset = pos(input, s) + i;
     let leading = &s[..i];
     let prefix = leading.trim_end();
@@ -1288,6 +1293,7 @@ fn boxed_completion<'a>(
     if matches!(domain, Domain::Choices(_))
         && inline.is_none()
         && !(line.trim().is_empty() || choice_heading || result_selection)
+        && !computed_choice::confirms(prior, line, answer, domain)
     {
         return Err(
             ambiguous("expected a single final choice on its own answer line").at(box_offset),

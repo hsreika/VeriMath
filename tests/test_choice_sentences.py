@@ -6,6 +6,48 @@ from verimath import Verifier
 from verimath.trl import make_reward
 
 
+@pytest.mark.parametrize("subject,calculation", [
+    ("x", r"\[x = 2+3 = 5\]"),
+    ("a_3", r"Thus, \(a_3 = 2 \times 4 = 8\)."),
+    (r"\alpha", r"Solving for \(\alpha\):" + "\n" + r"\[\alpha=-\frac{3}{2}\]"),
+    ("f(2)", r"\[ f(2) = 5.25 \]"),
+])
+def test_boxed_choice_after_an_independently_named_numeric_result(subject, calculation):
+    text = calculation + "\n" + rf"Thus, the value of \({subject}\) is \(\boxed{{C}}\)."
+    v = Verifier(completion=True, choices="ABCD")
+    assert [v.verify(key, text).equivalent for key in "ABCD"] == [False, False, True, False]
+    assert v.prepare("C").verify(text.replace("{C}", "{B}")).equivalent is False
+    assert v.verify("C", "<think>Example B</think>\n" + text).equivalent is True
+    for prefix in ["C = 5.", r"\(2C=10\).", "I choose B.", "The result is 3.",
+                   "Under this assumption.", "Here is an example.", "Do not submit.",
+                   "Possibly.", "If we suppose:", "Part II.", "This is invalid.",
+                   "Answer: A.", "(ii) First step.", "I retract the calculation.",
+                   "Consider the following.", "My guess:", rf"\[{subject}=7\]"]:
+        assert v.verify("C", prefix + "\n" + text).equivalent is None, prefix
+    for replacement in ["Z", "c", "C or D", "C,D", "3", "2C"]:
+        assert v.verify("C", text.replace("{C}", "{" + replacement + "}")).equivalent is None
+    for extra in [" if x>0.", " or D", "\n" + r"\boxed{D}", " is wrong.", " + 2"]:
+        assert v.verify("C", text + extra).equivalent is None
+    assert Verifier(choices="ABCD").verify("C", text).equivalent is None
+    assert Verifier(completion=True).verify("C", text).equivalent is None
+    for kwargs in [dict(tokens=0), dict(input_bytes=16), dict(work=0)]:
+        assert Verifier(choices="ABCD", completion=True, **kwargs).verify("C", text).status == "resource_limit_exceeded"
+
+
+@pytest.mark.parametrize("calculation", [
+    "", r"\[y=4\]", r"\[x=C\]", r"\[x=D+1=4\]", r"\[x=3=4\]",
+    r"\[x=3, y=4\]", r"\[x=1/0=4\]", r"\[x=3+=4\]", r"\[x=1\text{ or }2=4\]",
+    r"\[x=\frac{1}{0}\]", r"\[x=1\div 0=4\]", r"\[x=4\)", r"\[x\approx4\]",
+    r"\[x=4\] or", r"Do not use \[x=4\]", r"2 * \[x=4\]", r"Example: \[x=4\]",
+    r"\[x=4\] and \[y=4\]", r"\(x=4\) when x is positive.",
+])
+def test_quantity_alone_or_an_ambiguous_calculation_is_not_a_selection(calculation):
+    text = calculation + "\n" + r"Thus, the value of \(x\) is \(\boxed{C}\)."
+    v = Verifier(completion=True, choices="ABCD")
+    assert v.verify("C", text).equivalent is None
+    assert v.verify("B", text).equivalent is None
+
+
 @pytest.mark.parametrize("intro", [
     "Both methods agree. Therefore, the correct answer is",
     "The function is odd and periodic. The answer is",
