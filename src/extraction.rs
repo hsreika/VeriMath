@@ -283,70 +283,97 @@ fn math_declaration_history(text: &str) -> Option<&str> {
     Some(&text[text[..end].rfind('\n').map_or(0, |i| i + 1)..])
 }
 
+// A choice declaration can start with a personal selection or a truth
+// judgment as well as an answer heading. Index a distinctive byte pair
+// in each cue, then verify the entire cue before taking any string slice.
+fn choice_declaration_history(text: &str) -> Option<&str> {
+    const CUES: [(&[u8], usize); 9] = [
+        (b"answer", 2),
+        (b"final:", 4),
+        (b"correct", 2),
+        (b"choose", 2),
+        (b"select", 1),
+        (b"pick", 2),
+        (b"false", 0),
+        (b"true", 1),
+        (b" is given by ", 10),
+    ];
+    // ASCII upper and lower case have the same low five bits. Other
+    // bytes can also hit the index, but cannot pass the full comparison.
+    const fn key(a: u8, b: u8) -> usize {
+        ((a as usize & 31) << 5) | (b as usize & 31)
+    }
+    const INDEX: [u8; 1024] = {
+        let mut index = [0; 1024];
+        let mut i = 0;
+        while i < CUES.len() {
+            let (cue, at) = CUES[i];
+            let slot = key(cue[at], cue[at + 1]);
+            assert!(index[slot] == 0);
+            index[slot] = (i + 1) as u8;
+            i += 1;
+        }
+        index
+    };
+    let bytes = text.as_bytes();
+    for (i, pair) in bytes.windows(2).enumerate() {
+        let hit = INDEX[key(pair[0], pair[1])];
+        if hit == 0 {
+            continue;
+        }
+        let (cue, at) = CUES[usize::from(hit) - 1];
+        if i >= at
+            && bytes[i - at..]
+                .get(..cue.len())
+                .is_some_and(|s| s.eq_ignore_ascii_case(cue))
+        {
+            return Some(&text[text[..i].rfind('\n').map_or(0, |j| j + 1)..]);
+        }
+    }
+    None
+}
+
 fn already_answered(context: &str, domain: &Domain, selected: Option<&str>) -> bool {
-    let history =
-        match domain {
-            Domain::Math(..) | Domain::Multivariate(_) => math_declaration_history(context),
-            Domain::Choices(_) => {
-                // Scan from the first possible line, including a pending label.
-                // Additional markers include correct, choose, select, pick,
-                // false, true and "given by option". A judgment needs a final field to
-                // compare against (choices::conflicting_statement).
-                let mut start =
-                    math_declaration_history(context).map_or(context.len(), |s| pos(context, s));
-                let bytes = context.as_bytes();
-                // The byte after 'c' identifies which word can match. In
-                // particular, TeX commands such as \frac and \cdot are common.
-                let marked = |i: usize, offset: usize, word: &[u8]| {
-                    i >= offset
-                        && bytes
-                            .get(i - offset..i - offset + word.len())
-                            .is_some_and(|s| s.eq_ignore_ascii_case(word))
-                };
-                if let Some(i) = memchr::memchr2_iter(b'c', b'C', &bytes[..start]).find(|&i| {
-                    match bytes.get(i + 1).map(u8::to_ascii_lowercase) {
-                        Some(b'o') => marked(i, 0, b"correct"),
-                        Some(b'h') => marked(i, 0, b"choose"),
-                        Some(b't') => marked(i, 4, b"select"),
-                        Some(b'k') => marked(i, 2, b"pick"),
-                        _ => false,
-                    }
-                }) {
-                    start = context[..i].rfind('\n').map_or(0, |n| n + 1);
-                }
-                if let Some(i) = memchr::memchr2_iter(b'f', b'F', &bytes[..start])
-                    .find(|&i| marked(i, 0, b"false"))
-                {
-                    start = context[..i].rfind('\n').map_or(0, |n| n + 1);
-                }
-                if selected.is_some()
-                    && let Some(i) = memchr::memchr2_iter(b'u', b'U', &bytes[..start])
-                        .find(|&i| marked(i, 2, b"true"))
-                {
-                    start = context[..i].rfind('\n').map_or(0, |n| n + 1);
-                }
-                if selected.is_some()
-                    && let Some(i) = memchr::memchr2_iter(b'b', b'B', &bytes[..start])
-                        .find(|&i| marked(i, 10, b" is given by "))
-                {
-                    start = context[..i].rfind('\n').map_or(0, |n| n + 1);
-                }
-                (start < context.len()).then_some(&context[start..])
-            }
-            _ => Some(context),
-        };
-    let conflict = history.is_some_and(|h| scan_declarations(h, domain, selected));
-    debug_assert_eq!(conflict, scan_declarations(context, domain, selected));
+    let history = match domain {
+        Domain::Math(..) | Domain::Multivariate(_) => math_declaration_history(context),
+        _ => Some(context),
+    };
+    let conflict = history.is_some_and(|h| {
+        scan_declarations(h, domain, selected, matches!(domain, Domain::Choices(_)))
+    });
+    debug_assert_eq!(
+        conflict,
+        scan_declarations(context, domain, selected, false)
+    );
     conflict
 }
 
 // A declaration with an answer, including one split across two lines, must
 // not be overwritten by a later answer. Ignore a heading still awaiting its value.
-fn scan_declarations(context: &str, domain: &Domain, selected: Option<&str>) -> bool {
+fn scan_declarations(
+    mut context: &str,
+    domain: &Domain,
+    selected: Option<&str>,
+    filter_choices: bool,
+) -> bool {
     let conflicts =
         |line: &str| selected.is_some_and(|value| choices::conflicting_statement(line, value));
     let mut awaiting_value = false;
-    for line in context.lines().filter(|line| !line.trim().is_empty()) {
+    while !context.is_empty() {
+        // Once a heading has been read, its value can be on an unmarked
+        // line. Never skip the next nonempty line in that case.
+        if filter_choices && !awaiting_value {
+            let Some(history) = choice_declaration_history(context) else {
+                return false;
+            };
+            context = history;
+        }
+        let (line, tail) = context.split_once('\n').unwrap_or((context, ""));
+        context = tail;
+        let line = line.strip_suffix('\r').unwrap_or(line);
+        if line.trim().is_empty() {
+            continue;
+        }
         let whole = completion_declaration(line, domain)
             .map(|(value, _)| value)
             .or_else(|| {

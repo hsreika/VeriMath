@@ -292,6 +292,26 @@ fn calculation_word(before: &str, word: &str, after: &str) -> bool {
         .any(|phrase| tail.starts_with(phrase))
 }
 
+// Use byte boundaries only when every character is ASCII. In particular,
+// a typographic apostrophe inside a contraction belongs to the word.
+fn any_word(text: &str, mut test: impl FnMut(&str) -> bool) -> bool {
+    if !text.is_ascii() {
+        return text
+            .split(|c: char| !(c.is_alphabetic() || matches!(c, '\'' | '’')))
+            .any(|word| !word.is_empty() && test(word));
+    }
+    let mut start = 0;
+    for (i, b) in text.bytes().enumerate() {
+        if !b.is_ascii_alphabetic() && b != b'\'' {
+            if i > start && test(&text[start..i]) {
+                return true;
+            }
+            start = i + 1;
+        }
+    }
+    start < text.len() && test(&text[start..])
+}
+
 fn clear_work(work: &str, labels: u32, subject: &str, result: &str) -> bool {
     let end = work.trim_end();
     let intro = end.lines().next_back().unwrap_or("").trim();
@@ -338,90 +358,85 @@ fn clear_work(work: &str, labels: u32, subject: &str, result: &str) -> bool {
         ]
         .iter()
         .any(|s| lower.contains(s))
-        && !lower
-            .split(|c: char| !(c.is_alphabetic() || matches!(c, '\'' | '’')))
-            .any(|word| {
-                if word.is_empty() {
-                    return false;
-                }
-                let at = super::pos(&lower, word);
-                let end = at + word.len();
-                let source = &work.as_bytes()[at..end];
-                let first = source[0];
-                if source.len() == 1 && !first.is_ascii_uppercase() {
-                    return false;
-                }
-                if (word == "next" && calculation_step(&lower, word))
-                    || calculation_phrase(&lower, word)
-                {
-                    return false;
-                }
-                let label = first.is_ascii_uppercase()
-                    && labels & (1 << (first - b'A')) != 0
-                    && (source.len() <= 2 || !source[1..].iter().all(u8::is_ascii_lowercase))
-                    && !calculation_word(&work[..at], &work[at..end], &work[end..]);
-                label
-                    || source[1..]
-                        .iter()
-                        .any(|&c| c.is_ascii_uppercase() && labels & (1 << (c - b'A')) != 0)
-                    || disclaims_answer(word)
-                    || option_review::qualified(word)
-                    || binding::uncertain_result(word)
-                    || binding::disowns_calculation(&lower, word)
-                    || matches!(
-                        word,
-                        "case"
-                            | "try"
-                            | "trying"
-                            | "under"
-                            | "hypothesis"
-                            | "assumption"
-                            | "question"
-                            | "sample"
-                            | "think"
-                            | "error"
-                            | "bad"
-                            | "unrelated"
-                            | "incorrectly"
-                            | "denied"
-                            | "dismiss"
-                            | "alternatively"
-                            | "neither"
-                            | "no"
-                            | "ans"
-                            | "possibilities"
-                            | "other"
-                            | "reply"
-                            | "test"
-                            | "result"
-                            | "demonstration"
-                            | "cases"
-                            | "part"
-                            | "parts"
-                            | "answer"
-                            | "answers"
-                            | "option"
-                            | "options"
-                            | "choice"
-                            | "choices"
-                            | "select"
-                            | "selected"
-                            | "pick"
-                            | "picked"
-                            | "submit"
-                            | "omit"
-                            | "avoid"
-                            | "conditional"
-                            | "otherwise"
-                            | "provided"
-                            | "retracted"
-                            | "approximately"
-                            | "rounded"
-                            | "likely"
-                            | "would"
-                            | "next"
-                            | "following"
-                            | "possible"
-                    )
-            })
+        && !any_word(&lower, |word| {
+            let at = super::pos(&lower, word);
+            let end = at + word.len();
+            let source = &work.as_bytes()[at..end];
+            let first = source[0];
+            if source.len() == 1 && !first.is_ascii_uppercase() {
+                return false;
+            }
+            if (word == "next" && calculation_step(&lower, word))
+                || calculation_phrase(&lower, word)
+            {
+                return false;
+            }
+            let label = first.is_ascii_uppercase()
+                && labels & (1 << (first - b'A')) != 0
+                && (source.len() <= 2 || !source[1..].iter().all(u8::is_ascii_lowercase))
+                && !calculation_word(&work[..at], &work[at..end], &work[end..]);
+            label
+                || source[1..]
+                    .iter()
+                    .any(|&c| c.is_ascii_uppercase() && labels & (1 << (c - b'A')) != 0)
+                || disclaims_answer(word)
+                || option_review::qualified(word)
+                || binding::uncertain_result(word)
+                || binding::disowns_calculation(&lower, word)
+                || matches!(
+                    word,
+                    "case"
+                        | "try"
+                        | "trying"
+                        | "under"
+                        | "hypothesis"
+                        | "assumption"
+                        | "question"
+                        | "sample"
+                        | "think"
+                        | "error"
+                        | "bad"
+                        | "unrelated"
+                        | "incorrectly"
+                        | "denied"
+                        | "dismiss"
+                        | "alternatively"
+                        | "neither"
+                        | "no"
+                        | "ans"
+                        | "possibilities"
+                        | "other"
+                        | "reply"
+                        | "test"
+                        | "result"
+                        | "demonstration"
+                        | "cases"
+                        | "part"
+                        | "parts"
+                        | "answer"
+                        | "answers"
+                        | "option"
+                        | "options"
+                        | "choice"
+                        | "choices"
+                        | "select"
+                        | "selected"
+                        | "pick"
+                        | "picked"
+                        | "submit"
+                        | "omit"
+                        | "avoid"
+                        | "conditional"
+                        | "otherwise"
+                        | "provided"
+                        | "retracted"
+                        | "approximately"
+                        | "rounded"
+                        | "likely"
+                        | "would"
+                        | "next"
+                        | "following"
+                        | "possible"
+                )
+        })
 }

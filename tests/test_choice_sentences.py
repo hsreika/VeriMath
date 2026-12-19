@@ -240,6 +240,7 @@ def test_calculated_names_require_complete_fields_and_no_prose_reassignment():
     assert v.verify("B", "x is real.\n" + text).equivalent is True
     assert v.verify("A", text).equivalent is False
     for earlier in ["x is 8.", "We find x equals 8.", "x was 8.", r"\(x\) must be 8.",
+                    "x\u000bis 8.", "x\u202fis 8.", "x\u2003equals 8.", "Don’t submit this.",
                     "x takes the value 8.", "x: 8.", "The final value is 8.", "A bad solution."]:
         assert v.verify("B", earlier + "\n" + text).equivalent is None, earlier
     for name in ["|z", "z|", r"\left|z|", r"|z\right|", "||z||", "x//y", r"\frac{x}"]:
@@ -611,6 +612,22 @@ def test_explicit_option_links_require_a_single_unqualified_selection(heading):
     for bad in [text + " or C.", text.replace("B}", "Z}"), "Suppose " + text,
                 text.replace(r"\boxed", r"3 \times \boxed")]:
         assert v.verify("B", bad).equivalent is None, bad
+
+
+@pytest.mark.parametrize("join", ["\n", "\r\n", "\n\n", "\r\n \t\r\n"])
+def test_history_search_reads_pending_values_and_all_later_claims(join):
+    grade = Verifier(choices="ABC", completion=True)
+    # A keyword in the reasoning can precede a real declaration much later.
+    work = "The formula is correct." + join + (r"\[u=2\]" + join) * 12
+    end = r"The answer is \boxed{B}."
+    assert grade.verify("B", work + end).equivalent is True
+    for claim in ["**Answer**:" + join + "A", "Final:" + join + "(A)",
+                  "I cHoOsE A.", "We seLEct A.", "I PICK A.", "The true statement is A.",
+                  "The false proposition is A.", "The correct option is A.",
+                  "The range is given by choice A."]:
+        for pad in ["", "π. ", "ê。", "∑ ✓！", "abcd" * 31 + ". "]:
+            text = work + pad + claim + join + "We checked." + join + end
+            assert grade.verify("B", text).equivalent is None, text
 
 
 def test_boxed_selection_offsets_and_limits():

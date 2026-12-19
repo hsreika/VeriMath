@@ -70,7 +70,8 @@ fn written_label(field: &str) -> Option<u8> {
 fn linked_option(line: &str) -> Option<(&str, &str)> {
     let bytes = line.as_bytes();
     for at in memchr::memchr2_iter(b'b', b'B', &bytes[..bytes.len().min(256)]) {
-        if at >= 10
+        if matches!(bytes.get(at + 1), Some(b'y' | b'Y'))
+            && at >= 10
             && bytes[at - 10..at].eq_ignore_ascii_case(b" is given ")
             && let Some(field) = super::after_lead(&line[at..], &["by option", "by choice"])
         {

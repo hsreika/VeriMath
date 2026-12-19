@@ -100,6 +100,15 @@ pub(super) fn earlier_value(work: &str, lower: &str, subject: &str) -> bool {
 // A prose assertion can use a plain name or a math-delimited name. Only
 // match a numeric predicate, so "x is real" remains a description.
 pub(super) fn numeric_predicate(rest: &str, delimited: bool) -> bool {
+    // Most closing delimiters are followed by punctuation or another
+    // operation. Only decode a whitespace run for a potential predicate.
+    if rest
+        .as_bytes()
+        .first()
+        .is_none_or(|b| b.is_ascii() && !matches!(b, b'\t'..=b'\r' | b' ' | b':' | b'='))
+    {
+        return false;
+    }
     let verb = rest.trim_start();
     let tail = if delimited && let Some(value) = verb.strip_prefix('=') {
         value
@@ -112,6 +121,10 @@ pub(super) fn numeric_predicate(rest: &str, delimited: bool) -> bool {
         }
         value
     } else if rest.len() != verb.len()
+        && matches!(
+            verb.as_bytes().first(),
+            Some(b'i' | b'e' | b'w' | b'm' | b't')
+        )
         && let Some(value) = ["is", "equals", "was", "must be", "takes the value"]
             .iter()
             .find_map(|s| verb.strip_prefix(s))
@@ -178,7 +191,7 @@ pub(super) fn competing_value(
             return true;
         }
     }
-    for (at, _) in lower.match_indices("value of ") {
+    for at in memchr::memmem::find_iter(lower.as_bytes(), b"value of ") {
         let start = at + "value of ".len();
         let tail = &lower[start..];
         let Some(end) = tail[..tail.floor_char_boundary(tail.len().min(256))].find(" is ") else {
