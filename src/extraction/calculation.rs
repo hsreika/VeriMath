@@ -235,16 +235,9 @@ pub(super) fn competing_value(
         // another equality or a different value remains a competing claim.
         if let Some(value) = result
             && let Some(before) = work[..at].trim_end().strip_suffix(subject)
-            && let Some(delimiter) = [(r"\(", r"\)"), (r"\[", r"\]"), ("$", "$")]
-                .into_iter()
-                .find_map(|(open, close)| before.trim_end().ends_with(open).then_some(close))
-            && let Some((written, _)) =
-                rhs[..rhs.floor_char_boundary(rhs.len().min(512))].split_once(delimiter)
+            && repeated_value(before, subject, rhs, value)
         {
-            let written = written.trim();
-            if closed_constant(written) && same_literal(written, value) {
-                continue;
-            }
+            continue;
         }
         let rhs = rhs.split([',', ';', '\n', '$']).next().unwrap_or("");
         let end = rhs.split_once(r"\)").map_or(rhs, |(n, _)| n);
@@ -270,6 +263,58 @@ pub(super) fn competing_value(
         }
     }
     false
+}
+
+fn repeated_value(before: &str, subject: &str, rhs: &str, value: &str) -> bool {
+    let before = &before[before.ceil_char_boundary(before.len().saturating_sub(512))..];
+    let rhs = &rhs[..rhs.floor_char_boundary(rhs.len().min(512))];
+    [(r"\(", r"\)"), (r"\[", r"\]"), ("$", "$")]
+        .into_iter()
+        .any(|(open, close)| {
+            let Some((_, prefix)) = before.rsplit_once(open) else {
+                return false;
+            };
+            let Some((written, _)) = rhs.split_once(close) else {
+                return false;
+            };
+            let written = written.trim();
+            if prefix.trim().is_empty() {
+                return closed_constant(written) && same_literal(written, value);
+            }
+            scaled_binding(prefix, subject, written, value) == Some(true)
+        })
+}
+
+// Check -x or c \cdot f(3) against the stated value. A sign or a factor
+// does not distribute over a sum such as -x+y. Keep the operand atomic.
+fn scaled_binding(prefix: &str, subject: &str, written: &str, value: &str) -> Option<bool> {
+    let [b'a'..=b'z', tail @ ..] = subject.as_bytes() else {
+        return None;
+    };
+    if !tail.is_empty()
+        && !matches!(tail, [b'(', n @ .., b')'] if !n.is_empty() && n.iter().all(u8::is_ascii_digit))
+    {
+        return None;
+    }
+    let factor = if prefix.trim() == "-" {
+        "-1"
+    } else {
+        // Reject fused commands such as \timesx.
+        if !prefix.ends_with(char::is_whitespace) {
+            return None;
+        }
+        let left = prefix.trim();
+        left.strip_suffix(r"\cdot")
+            .or_else(|| left.strip_suffix(r"\times"))?
+            .trim()
+    };
+    if ![factor, written, value].into_iter().all(literal) {
+        return None;
+    }
+    let (a, b) = small_ratio(factor)?;
+    let (c, d) = small_ratio(value)?;
+    let (e, f) = small_ratio(written)?;
+    Some(a != 0 && (a * c).checked_mul(f)? == (b * d).checked_mul(e)?)
 }
 
 // Keep prime marks attached to a one-letter function call. A quotation,

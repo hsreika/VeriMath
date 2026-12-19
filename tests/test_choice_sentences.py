@@ -187,6 +187,25 @@ def test_assignment_history_checks_the_complete_left_side(subject, before, value
         assert v.verify("B", previous + "\n" + before + end).equivalent is None
 
 
+@pytest.mark.parametrize(("subject", "factor", "product", "value"), [
+    ("x", "- ", "-7", "7"),
+    ("k", r"2 \cdot ", "-1", r"-\frac{1}{2}"),
+    ("f(3)", r"0.5 \times ", "3", "6"),
+    ("m", r"\frac{-2}{3} \cdot ", "6", "-9"),
+])
+def test_scaled_bindings_require_an_exact_nonzero_factor(subject, factor, product, value):
+    v = Verifier(completion=True, choices="ABCD")
+    end = "\n" + rf"\[{subject}={value}\]" + "\n" + rf"The value of \({subject}\) is \boxed{{B}}."
+    first = rf"\[{factor}{subject} = {product}\]"
+    assert v.verify("B", first + end).equivalent is True
+    assert v.verify("C", first + end).equivalent is False
+    for prior in [first.replace("= ", "= 2"), first.rstrip("]\\"),
+                  rf"\[0 \times {subject}=0\]", rf"\[2 \cdot{subject}=7\]",
+                  rf"\[-{subject}=19\]", rf"\[2 \times {subject}=9=18\]",
+                  rf"\[{subject}=11\]" + "\n" + first]:
+        assert v.verify("B", prior + end).equivalent is None, prior
+
+
 def test_intermediate_ratios_and_competing_claims_must_not_disagree():
     v = Verifier(choices="ABCD", completion=True)
     head = "\n" + r"The value of \(x\) is \(\boxed{C}\)."
