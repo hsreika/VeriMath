@@ -20,7 +20,7 @@ pub(super) fn confirms(prior: &str, line: &str, answer: &str, domain: &Domain) -
     let Some((work, equation)) = terminal_math(prior) else {
         return false;
     };
-    let Some((lhs, rhs)) = equation.split_once('=') else {
+    let Some((lhs, rhs)) = derived_equation(equation, subject) else {
         return false;
     };
     if !same_subject(lhs, subject)
@@ -35,21 +35,62 @@ pub(super) fn confirms(prior: &str, line: &str, answer: &str, domain: &Domain) -
     !equation
         .bytes()
         .any(|c| c.is_ascii_uppercase() && labels & (1 << (c - b'A')) != 0)
-        && clear_work(work, *labels)
-        && !earlier_value(work, subject)
+        && clear_work(work, *labels, subject)
 }
 
 fn quantity(line: &str) -> Option<&str> {
-    let line = without_connector(line.trim());
-    let (head, tail) = line.split_at_checked("the value of ".len())?;
-    if !head.eq_ignore_ascii_case("the value of ") {
+    let line = without_connector(line.trim())
+        .strip_suffix(" is")?
+        .trim_end();
+    let at = line.find(['\\', '$'])?;
+    let (name, body) = line.split_at(at);
+    if ![
+        "the value of ",
+        "the real number ",
+        "the parameter ",
+        "the coefficient ",
+        "the common difference ",
+        "the common ratio ",
+        "the constant ",
+        "the value of the expression ",
+    ]
+    .iter()
+    .any(|heading| name.eq_ignore_ascii_case(heading))
+    {
         return None;
     }
-    let body = tail.strip_suffix(" is")?.trim();
     body.strip_prefix(r"\(")
         .and_then(|s| s.strip_suffix(r"\)"))
         .or_else(|| body.strip_prefix('$')?.strip_suffix('$'))
         .map(str::trim)
+}
+
+// An implication can finish a calculation in the same display. Consume
+// every link. An arrow starting a new branch or replacing another solved
+// value for the requested subject is not a single deduction.
+fn derived_equation<'a>(text: &'a str, subject: &str) -> Option<(&'a str, &'a str)> {
+    for arrow in [r"\implies", r"\Rightarrow", "⇒"] {
+        if !text.contains(arrow) {
+            continue;
+        }
+        let mut steps = text.split(arrow).peekable();
+        for _ in 0..16 {
+            let step = steps.next()?.trim();
+            let (lhs, rhs) = step.split_once('=')?;
+            let Some(next) = steps.peek() else {
+                return Some((lhs, rhs));
+            };
+            if (arrow.starts_with('\\') && next.starts_with(|c: char| c.is_ascii_alphabetic()))
+                || !field(lhs.trim())
+                || !field(rhs.trim())
+                || same_subject(lhs, subject)
+            {
+                return None;
+            }
+        }
+        return None;
+    }
+    text.split_once('=')
 }
 
 fn terminal_math(prior: &str) -> Option<(&str, &str)> {
@@ -77,7 +118,23 @@ fn same_subject(left: &str, right: &str) -> bool {
 
 // An earlier closed assignment to the same quantity can be a competing
 // result. Do not choose between them, even if the last result looks simpler.
-fn earlier_value(work: &str, subject: &str) -> bool {
+fn earlier_value(work: &str, lower: &str, subject: &str) -> bool {
+    for (at, _) in lower.match_indices("value of ") {
+        let start = at + "value of ".len();
+        let tail = &lower[start..];
+        let Some(end) = tail[..tail.floor_char_boundary(tail.len().min(256))].find(" is ") else {
+            continue;
+        };
+        let name = work[start..start + end].trim();
+        let math = name
+            .strip_prefix(r"\(")
+            .and_then(|s| s.strip_suffix(r"\)"))
+            .or_else(|| name.strip_prefix('$')?.strip_suffix('$'))
+            .unwrap_or(name);
+        if same_subject(math, subject) {
+            return true;
+        }
+    }
     for (count, (at, _)) in work.match_indices('=').enumerate() {
         if count >= 128 {
             return true;
@@ -88,6 +145,16 @@ fn earlier_value(work: &str, subject: &str) -> bool {
             .rev()
             .filter(|c| !c.is_whitespace())
             .all(|c| left.next() == Some(c))
+        {
+            continue;
+        }
+        // A coefficient next to a variable is part of the left hand
+        // side. For example 3x = 12 does not assign the value 12 to x.
+        if !subject.starts_with(|ch: char| ch.is_ascii_digit())
+            && work[..at]
+                .trim_end()
+                .strip_suffix(subject)
+                .is_some_and(|s| s.ends_with(|ch: char| ch.is_ascii_digit()))
         {
             continue;
         }
@@ -176,7 +243,7 @@ fn numeric_result(rhs: &str) -> bool {
         })
 }
 
-fn clear_work(work: &str, labels: u32) -> bool {
+fn clear_work(work: &str, labels: u32, subject: &str) -> bool {
     let end = work.trim_end();
     let intro = end.lines().next_back().unwrap_or("").trim();
     if (!intro.is_empty()
@@ -201,22 +268,17 @@ fn clear_work(work: &str, labels: u32) -> bool {
         return false;
     }
     let lower = work.to_ascii_lowercase();
-    ![
-        "the result is",
-        "my result",
-        "the value is",
-        "my reply",
-        "the correct",
-        "is correct",
-        "is right",
-        "the solution is",
-        "given that:",
-        "do not",
-        "do n't",
-        "is not",
-    ]
-    .iter()
-    .any(|s| lower.contains(s))
+    !earlier_value(work, &lower, subject)
+        && ![
+            "the value is",
+            "the correct",
+            "is correct",
+            "is right",
+            "the solution is",
+            "given that:",
+        ]
+        .iter()
+        .any(|s| lower.contains(s))
         && !lower
             .split(|c: char| !(c.is_alphabetic() || matches!(c, '\'' | '’')))
             .any(|word| {
@@ -227,7 +289,12 @@ fn clear_work(work: &str, labels: u32) -> bool {
                 let first = source[0];
                 let label = first.is_ascii_uppercase()
                     && labels & (1 << (first - b'A')) != 0
-                    && (source.len() <= 2 || !source[1..].iter().all(u8::is_ascii_lowercase));
+                    && (source.len() <= 2 || !source[1..].iter().all(u8::is_ascii_lowercase))
+                    && !(source == b"By"
+                        && lower[super::pos(&lower, word) + 2..]
+                            .strip_prefix(' ')
+                            .and_then(|tail| tail.split_ascii_whitespace().next())
+                            .is_some_and(|s| s.ends_with("ing")));
                 label
                     || source[1..]
                         .iter()

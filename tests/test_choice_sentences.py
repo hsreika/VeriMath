@@ -48,6 +48,21 @@ def test_quantity_alone_or_an_ambiguous_calculation_is_not_a_selection(calculati
     assert v.verify("B", text).equivalent is None
 
 
+def test_choice_calculation_tracks_the_full_left_side_across_implications():
+    v = Verifier(choices="ABCD", completion=True)
+    end = "\n" + r"Thus, the real number \(x\) is \(\boxed{D}\)."
+    for work in [r"\[3x=12 \implies x=4\]", r"\[3x=12\]" + "\n" + r"\[x=4\]",
+                 r"\[3x-1=11 \Rightarrow 3x=12 \Rightarrow x=4\]"]:
+        assert v.verify("D", work + end).equivalent is True
+        assert v.verify("B", work + end).equivalent is False
+        for previous in [r"\[x=3\]", r"The value of \(x\) is 3.", r"The VALUE OF $x$ IS 3."]:
+            assert v.verify("D", previous + "\n" + work + end).equivalent is None
+    for bad in [r"x=2 \implies x=4", r"3x=12 \implies y=4", r"3x=12 \impliesx=4",
+                r"x=4 \implies", r"3x=12 \text{ or } x=4", r"B=4 \implies x=4",
+                r"\implies x=4", r"3x= \implies x=4"]:
+        assert v.verify("D", r"\[" + bad + r"\]" + end).equivalent is None
+
+
 @pytest.mark.parametrize("intro", [
     "Both methods agree. Therefore, the correct answer is",
     "The function is odd and periodic. The answer is",
