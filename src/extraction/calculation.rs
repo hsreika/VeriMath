@@ -159,6 +159,18 @@ pub(super) fn same_subject(left: &str, right: &str) -> bool {
 // another assignment, e.g. (x) = 3 or a_{2} = 4. Ignoring the grouping can
 // also conflate distinct expressions, so never use this to prove equality.
 pub(super) fn possible_binding(left: &str, right: &str) -> bool {
+    if left == right {
+        return true;
+    }
+    // Neither grouping nor TeX spacing can change a leading ASCII
+    // letter or digit. Most of the equations refer to other quantities.
+    if let (Some(a), Some(b)) = (left.as_bytes().first(), right.as_bytes().first())
+        && a != b
+        && a.is_ascii_alphanumeric()
+        && b.is_ascii_alphanumeric()
+    {
+        return false;
+    }
     fn symbols(text: &str) -> impl Iterator<Item = char> {
         text.split('\\')
             .enumerate()
@@ -940,12 +952,12 @@ fn reduction_step(step: &str, value: &str) -> bool {
 // itself gives. Symbolic derivations are not a proof of a choice.
 pub(super) fn check_arithmetic(
     input: &str,
-    rhs: &str,
+    evidence: super::computed_choice::Calculation<'_>,
     domain: &crate::Domain,
     budget: &mut crate::Budget,
 ) -> Result<(), crate::Fault> {
     use crate::Status;
-    let mut steps = rhs.rsplit('=').map(str::trim);
+    let mut steps = evidence.steps.rsplit('=').map(str::trim);
     let value = steps.next().unwrap_or("");
     let mut used = 1; // The bare submitted letter consumes one token.
     let mut parse = |s: &str| {
@@ -958,7 +970,7 @@ pub(super) fn check_arithmetic(
         })
     };
     let mut result = None;
-    for step in steps {
+    let mut check = |step: &str| -> Result<(), crate::Fault> {
         if closed_constant(step)
             || binary_step(step).is_some()
             || step.split(|c: char| !c.is_ascii_alphabetic()).any(|word| {
@@ -976,7 +988,7 @@ pub(super) fn check_arithmetic(
                 )
             })
         {
-            continue;
+            return Ok(());
         }
         if result.is_none() {
             result = Some(parse(value)?);
@@ -984,6 +996,30 @@ pub(super) fn check_arithmetic(
         if Some(&parse(step)?) != result.as_ref() {
             return Err(super::ambiguous("conflicting numeric choice calculation")
                 .at(super::pos(input, step)));
+        }
+        Ok(())
+    };
+    for step in steps {
+        check(step)?;
+    }
+    // The history pass has bounded the work and counted all '=' signs.
+    // A previous assignment can be written in either direction. Compare
+    // just complete arithmetic operands, never a prefix of a longer sum.
+    let work = evidence.work;
+    for at in memchr::memchr_iter(b'=', work.as_bytes()) {
+        let left = left_field(&work[..at]);
+        if possible_binding(left, evidence.subject) {
+            let right = right_field(&work[at + 1..]);
+            for step in right.split('=').map(str::trim).filter(|s| field(s)) {
+                check(step)?;
+            }
+        } else if left.as_bytes().iter().any(u8::is_ascii_digit) {
+            let right = right_field(&work[at + 1..]);
+            if possible_binding(right.split('=').next().unwrap_or(right), evidence.subject)
+                && field(left)
+            {
+                check(left)?;
+            }
         }
     }
     Ok(())

@@ -10,12 +10,18 @@ use super::{
 };
 use crate::Domain;
 
+pub(super) struct Calculation<'a> {
+    pub(super) work: &'a str,
+    pub(super) subject: &'a str,
+    pub(super) steps: &'a str,
+}
+
 pub(super) fn calculation<'a>(
     prior: &'a str,
-    line: &str,
+    line: &'a str,
     answer: &str,
     domain: &Domain,
-) -> Option<&'a str> {
+) -> Option<Calculation<'a>> {
     let Domain::Choices(labels) = domain else {
         return None;
     };
@@ -54,7 +60,11 @@ pub(super) fn calculation<'a>(
             subject,
             rhs.rsplit('=').next().unwrap_or("").trim(),
         ))
-    .then_some(rhs)
+    .then_some(Calculation {
+        work,
+        subject,
+        steps: rhs,
+    })
 }
 
 // "Next, we calculate ..." can open a step in the derivation. Keep

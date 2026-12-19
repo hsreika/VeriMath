@@ -1429,10 +1429,11 @@ fn boxed_completion<'a>(
         && inline.is_none()
         && !(line.trim().is_empty() || choice_heading || result_selection)
     {
-        let steps = computed_choice::calculation(prior, line, answer, domain).ok_or_else(|| {
-            ambiguous("expected a single final choice on its own answer line").at(box_offset)
-        })?;
-        calculation::check_arithmetic(input, steps, domain, budget)?;
+        let evidence =
+            computed_choice::calculation(prior, line, answer, domain).ok_or_else(|| {
+                ambiguous("expected a single final choice on its own answer line").at(box_offset)
+            })?;
+        calculation::check_arithmetic(input, evidence, domain, budget)?;
     }
     // The closing asterisks of a bold answer heading are Markdown, not multiplication.
     let intro = context

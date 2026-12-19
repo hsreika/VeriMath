@@ -278,6 +278,23 @@ def test_numeric_choice_reductions_must_agree_before_comparing_labels(step, valu
         assert v.verify(key, head + step + "=2^3+10=" + value + end).equivalent is None
 
 
+def test_earlier_numeric_assignments_must_agree_in_both_directions():
+    v = Verifier(choices="ABC", completion=True)
+    end = "\n" + r"\[x=8\]" + "\n" + r"The value of \(x\) is \(\boxed{C}\)."
+    for form in [r"x={}", r"(x)={}", r"{}=x", r"{}=\left(x\right)"]:
+        correct = r"\[" + form.format("2^3") + r"\]" + end
+        assert v.verify("C", correct).equivalent is True
+        assert v.verify("B", correct).equivalent is False
+        for s in ["2^4", "2(5+1)", "(3)", r"\frac{12}{2+1}", "4+2+3", "1/(2-2)"]:
+            assert v.verify("C", correct.replace("2^3", s)).equivalent is None
+    assert v.verify("C", r"\[x=2^4=8\]" + end).equivalent is None
+    assert v.verify("C", r"\[y=2^4\]" + end).equivalent is True
+    repeated = "\n".join([r"\[x=2^3\]"] * 3) + end
+    limited = Verifier(choices="ABC", completion=True, tokens=10)
+    assert limited.verify("C", repeated).status == "resource_limit_exceeded"
+    assert v.verify("C", repeated).equivalent is True
+
+
 def test_numeric_choice_work_keeps_ambiguous_notation_and_resource_limits():
     v = Verifier(choices="ABC", completion=True)
     def text(rhs):
