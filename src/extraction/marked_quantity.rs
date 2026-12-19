@@ -151,7 +151,7 @@ fn check_labelled_result(
     if !heading {
         return Err(ambiguous(message).at(at));
     }
-    let approximate = prior.contains(['≈', '≃', '≅'])
+    let approximate = (!prior.is_ascii() && prior.contains(['≈', '≃', '≅']))
         || prior.contains(r"\approx")
         || prior.contains(r"\simeq")
         || prior

@@ -291,8 +291,8 @@ fn clear_work(work: &str, labels: u32, subject: &str, result: &str) -> bool {
         ]
         .iter()
         .any(|s| end.ends_with(s)))
-        || memchr::memchr3(b'~', b'?', b'"', work.as_bytes()).is_some()
-        || work.contains('\u{60}')
+        || super::has_code_mark(work)
+        || memchr::memchr2(b'?', b'"', work.as_bytes()).is_some()
         || (!work.is_ascii() && work.contains(['“', '”', '≈']))
         || work.lines().any(binding::part_heading)
     {

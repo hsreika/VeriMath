@@ -51,7 +51,8 @@ fn check_history(prior: &str, domain: &Domain, at: usize, kind: History) -> Resu
     // Treat parenthesized section labels as scope boundaries, even when
     // the last section is the only one with a box.
     if prior.lines().any(part_heading)
-        || prior.contains(['~', '\u{60}', '≈', '≠'])
+        || super::has_code_mark(prior)
+        || (!prior.is_ascii() && prior.contains(['≈', '≠']))
         || lower.split(|c: char| !c.is_alphabetic()).any(|word| {
             if kind == History::ClosedValue {
                 if mathematical_part(&lower, word) {

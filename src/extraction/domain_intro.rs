@@ -91,8 +91,15 @@ pub(super) fn check_intro(prior: &str, domain: &Domain, at: usize) -> Result<(),
     Ok(())
 }
 
+// Long TeX derivations are often entirely ASCII. Check that before
+// decoding every character to search for Unicode mathematical operators.
+pub(super) fn has_division_sign(text: &str) -> bool {
+    text.contains('/') || (!text.is_ascii() && text.contains(['÷', '⁄', '∕']))
+}
+
 pub(super) fn has_domain_relation(sentence: &str) -> bool {
-    sentence.contains(['<', '>', '≠', '≤', '≥', '⩽', '⩾', '∈', '∉'])
+    memchr::memchr2(b'<', b'>', sentence.as_bytes()).is_some()
+        || (!sentence.is_ascii() && sentence.contains(['≠', '≤', '≥', '⩽', '⩾', '∈', '∉']))
         || sentence.contains("!=")
         || sentence.split('\\').skip(1).any(|rest| {
             let end = rest

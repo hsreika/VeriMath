@@ -143,7 +143,9 @@ fn scalar_declaration(body: &str, domain: &Domain, template_answer: Option<&str>
     let template = template_answer.is_some();
     if body.len() > 16_384
         || body.contains(r"\boxed")
-        || body.contains(['~', '\x60', '“', '”', '"', '≈', '°', '%'])
+        || super::has_code_mark(body)
+        || memchr::memchr2(b'"', b'%', body.as_bytes()).is_some()
+        || (!body.is_ascii() && body.contains(['“', '”', '≈', '°']))
     {
         return false;
     }

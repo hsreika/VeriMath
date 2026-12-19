@@ -585,7 +585,7 @@ fn record_prefix<'a>(input: &'a str, answer: &str) -> Result<&'a str, Fault> {
 // conclusion. Permit positive integer divisors and a repetition of the
 // exact outer denominator only. Bound nested-brace scans independently.
 fn safe_divisors(prior: &str, answer: &str) -> bool {
-    if prior.contains(['/', '÷', '⁄', '∕'])
+    if domain_intro::has_division_sign(prior)
         || prior.contains(r"\div")
         || prior.contains(r"\over")
         || prior.contains("^{-")
@@ -663,7 +663,8 @@ pub(crate) fn check_symbolic<'a>(
         || domain_intro::uses_conditional_language(prior, is_name)
         || !(standalone_display || may_introduce_record(prior, domain, true))
         || !safe_divisors(prior, answer)
-        || prior.contains(['\x60', '~', ';', '?'])
+        || has_code_mark(prior)
+        || memchr::memchr2(b';', b'?', prior.as_bytes()).is_some()
         || prior.contains(r"\boxed")
         || prior.lines().any(|s| affine::affine_record(s).is_some())
         || prior
@@ -796,7 +797,7 @@ pub(crate) fn check_open_range(input: &str, answer: &str, domain: &Domain) -> Re
     if heading
         && may_introduce_record(prior, domain, true)
         && !domain_intro::uses_conditional_language(prior, |_| false)
-        && !history.contains(['∞', '∪'])
+        && (history.is_ascii() || !history.contains(['∞', '∪']))
         // Allow a restatement of the task, but no previous interval claim.
         && !history.lines().any(|line| {
             (line.contains("range") || line.contains("interval") || line.contains("solution"))
@@ -1362,9 +1363,13 @@ fn boxed_completion<'a>(
     Ok(answer)
 }
 
+fn has_code_mark(text: &str) -> bool {
+    memchr::memchr2(b'\x60', b'~', text.as_bytes()).is_some()
+}
+
 // A truncated fenced example can end in what looks like a real answer.
 fn check_code_fences(input: &str, s: &str) -> Result<(), Fault> {
-    if memchr::memchr2(b'`', b'~', s.as_bytes()).is_none() {
+    if !has_code_mark(s) {
         return Ok(());
     }
     let mut open = None;

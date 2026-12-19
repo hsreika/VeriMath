@@ -118,7 +118,7 @@ pub(super) fn check_expression_history(
     let lower = prior.to_ascii_lowercase();
     // Cancellation can hide a hole in the original expression even when
     // the terminal affine forms have identical coefficients.
-    let has_division = prior.contains(['/', '÷', '⁄', '∕'])
+    let has_division = domain_intro::has_division_sign(prior)
         || [r"\frac", r"\dfrac", r"\tfrac", r"\div", r"\over"]
             .iter()
             .any(|mark| prior.contains(mark));

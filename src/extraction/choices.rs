@@ -732,7 +732,7 @@ pub(super) fn unambiguous_history(text: &str, labels: u32) -> bool {
 }
 
 fn unambiguous_prose(text: &str) -> bool {
-    if text.lines().any(super::binding::part_heading) || text.contains(['\x60', '~']) {
+    if text.lines().any(super::binding::part_heading) || super::has_code_mark(text) {
         return false;
     }
     let lower = text.to_ascii_lowercase();
