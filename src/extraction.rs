@@ -287,7 +287,7 @@ fn math_declaration_history(text: &str) -> Option<&str> {
 // judgment as well as an answer heading. Index a distinctive byte pair
 // in each cue, then verify the entire cue before taking any string slice.
 fn choice_declaration_history(text: &str) -> Option<&str> {
-    const CUES: [(&[u8], usize); 10] = [
+    const CUES: [(&[u8], usize); 12] = [
         (b"answer", 2),
         (b"final:", 4),
         (b"correct", 2),
@@ -295,6 +295,8 @@ fn choice_declaration_history(text: &str) -> Option<&str> {
         (b"chose", 2),
         (b"select", 1),
         (b"pick", 2),
+        (b"choice", 2),
+        (b"option", 1),
         (b"false", 0),
         (b"true", 1),
         (b" is given by ", 10),
@@ -622,7 +624,7 @@ fn check_final_history(
     } else {
         None
     };
-    if selected.is_some_and(|field| choices::conflicting_link(prior, field))
+    if selected.is_some_and(|field| choices::conflicting_link(prior, field, domain))
         || already_answered(prior, domain, selected)
     {
         return Err(ambiguous("multiple final answer declarations").at(at));

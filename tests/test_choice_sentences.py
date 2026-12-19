@@ -817,6 +817,26 @@ def test_completed_selections_remain_claims_before_a_standalone_box():
     assert v.verify("C", cases).equivalent is True
 
 
+def test_choice_links_can_precede_an_empty_answer_heading():
+    v = Verifier(choices="ABC", completion=True)
+    for link in ["This matches option", "Both computations correspond to choice",
+                 "The result is option", "This is consistent with choice",
+                 "All results agree. The only true proposition is",
+                 "I checked, and my final selection was"]:
+        for heading in ["", "**Final Answer**\n", "### Answer\n", "Thus, the answer is:\n"]:
+            for field in ["A.", "(A).", "**A**.", r"\(A\).", "A:", r"\( A \).", r"\text{A}."]:
+                earlier = link + " " + field + "\n\n" + heading
+                for key in "AB":
+                    assert v.verify(key, earlier + r"\boxed{B}").equivalent is None, earlier
+    for earlier in ["My choice was A.", "Our final selection is (A).",
+                    "The right answer is A.", "The only correct option is A."]:
+        assert v.verify("B", earlier + "\nWork.\nFinal answer: B").equivalent is None
+    for earlier in ["This matches option B.", "We ruled out option A."]:
+        response = earlier + "\n### Final Answer\n" + r"\boxed{B}."
+        assert v.verify("B", response).equivalent is True
+        assert v.verify("A", response).equivalent is False
+
+
 def test_boxed_selection_offsets_and_limits():
     text = r"The sum is \(2π\), which corresponds to option \(\boxed{Z}\)."
     result = Verifier(choices="ABCD", completion=True).verify("A", text)

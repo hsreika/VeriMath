@@ -82,25 +82,83 @@ fn linked_option(line: &str) -> Option<(&str, &str)> {
 }
 
 // Intermediate steps may match different options in different cases.
-// A correspondence immediately introducing the selection must agree with it.
-pub(super) fn conflicting_link(prior: &str, final_field: &str) -> bool {
-    let Some((claim, field)) = prior.trim_end().rsplit_once(char::is_whitespace) else {
+// A written selection directly introducing the final field must agree
+// with it, even if a separate, empty answer heading intervenes.
+pub(super) fn conflicting_link(prior: &str, final_field: &str, domain: &crate::Domain) -> bool {
+    let prior = prior.trim_end();
+    let text = if let Some((work, heading)) = prior.rsplit_once('\n')
+        && heading.len() <= 128
+        && super::declaration(heading, domain) == Some("")
+    {
+        work.trim_end()
+    } else {
+        prior
+    };
+    // Inspect just the words before the label. Allow spacing inside
+    // wrappers such as \( A \), but require the entire field to parse.
+    let text = text.trim_end_matches([':', '：', '.', '。']).trim_end();
+    let tail = &text[text.ceil_char_boundary(text.len().saturating_sub(128))..];
+    let Some(at) = tail.as_bytes().iter().rposition(u8::is_ascii_uppercase) else {
         return false;
     };
-    let bytes = claim.trim_end().as_bytes();
-    let tail = &bytes[bytes.len().saturating_sub(24)..];
-    if ![
-        b"corresponds to option".as_slice(),
-        b"corresponds to choice",
-        b"corresponding to option",
-        b"corresponding to choice",
-    ]
-    .iter()
-    .any(|phrase| tail[tail.len().saturating_sub(phrase.len())..].eq_ignore_ascii_case(phrase))
-    {
+    if tail.len() - at > 32 {
         return false;
     }
-    written_label(field).is_some_and(|label| Some(label) != written_label(final_field))
+    let prefix = tail[..at].trim_end_matches(|ch: char| {
+        ch.is_whitespace() || matches!(ch, '(' | '[' | '$' | '*' | '_' | '\\')
+    });
+    let Some(split) = tail[..at].rfind(char::is_whitespace) else {
+        return false;
+    };
+    let end = prefix.len().min(split);
+    let (claim, field) = tail.split_at(end);
+    let mut words = claim.split_whitespace().rev();
+    let Some(last) = words.next() else {
+        return false;
+    };
+    let Some(previous) = words.next() else {
+        return false;
+    };
+    let one_of = |s: &str, forms: &[&str]| forms.iter().any(|form| s.eq_ignore_ascii_case(form));
+    let link = if one_of(last, &["option", "choice"]) {
+        one_of(
+            previous,
+            &[
+                "match", "matches", "matching", "is", "was", "select", "choose", "pick",
+            ],
+        ) || (previous.eq_ignore_ascii_case("to")
+            && words
+                .next()
+                .is_some_and(|verb| one_of(verb, &["correspond", "corresponds", "corresponding"])))
+            || (previous.eq_ignore_ascii_case("with")
+                && words
+                    .next()
+                    .is_some_and(|verb| one_of(verb, &["consistent", "agrees", "aligns"])))
+    } else {
+        one_of(last, &["is", "was"])
+            && one_of(
+                previous,
+                &[
+                    "answer",
+                    "option",
+                    "choice",
+                    "pick",
+                    "selection",
+                    "conclusion",
+                    "statement",
+                    "proposition",
+                ],
+            )
+    };
+    link && written_label(field).is_some_and(|label| Some(label) != written_label(final_field))
+}
+
+fn claimed_selection(intro: &str) -> Option<&str> {
+    let lead = super::after_lead(intro, &["my", "our", "the"])?;
+    let phrase = super::after_lead(lead, &["only", "unique", "final"]).unwrap_or(lead);
+    let phrase = super::after_lead(phrase, &["right", "correct"]).unwrap_or(phrase);
+    let verb = super::after_lead(phrase, &["choice", "pick", "selection", "answer", "option"])?;
+    super::after_lead(verb, &["is", "was"])
 }
 
 fn earlier_answer(line: &str) -> Option<&str> {
@@ -134,6 +192,7 @@ pub(super) fn conflicting_statement(line: &str, final_field: &str) -> bool {
                 .or_else(|| word(s, "picked"))
         });
     let Some(field) = personal
+        .or_else(|| claimed_selection(intro))
         .or_else(|| super::option_review::selection(line).map(|(_, f)| f))
         .or_else(|| linked_option(line).map(|(_, f)| f))
         .or_else(|| earlier_answer(line))
