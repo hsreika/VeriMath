@@ -206,6 +206,23 @@ def test_scaled_bindings_require_an_exact_nonzero_factor(subject, factor, produc
         assert v.verify("B", prior + end).equivalent is None, prior
 
 
+@pytest.mark.parametrize("arrow", [r"\implies", r"\Rightarrow", "⇒"])
+def test_an_earlier_deduction_may_confirm_but_never_replace_a_solution(arrow):
+    v = Verifier(completion=True, choices="ABC")
+    finish = "\n" + r"\[x=2\]" + "\n" + r"Thus, the value of \(x\) is \boxed{B}."
+    for step in ["4x = 8", "-x = -2", "-x = -1 - 1", "5 - x = 3", f"4x+1 = 9 {arrow} 4x=8"]:
+        first = rf"\[{step} {arrow} x = \frac{{6}}{{3}}\]"
+        assert v.verify("B", first + finish).equivalent is True
+        assert v.verify("C", first + finish).equivalent is False
+        assert v.verify("B", first.replace("{6}", "{7}") + finish).equivalent is None
+    for step in ["", "x = 7", "-x = 2", "-x = -1 - 2", "+x = 5", "1/0 = 4", "other",
+                 "x = 1 = 2", "3x =", f"4x = 8 {arrow} x = 3", "x = 2, y = 3"]:
+        first = rf"\[{step} {arrow} x=2\]"
+        assert v.verify("B", first + finish).equivalent is None, first
+    head = "\n" + finish.split("\n")[-1]
+    assert v.verify("B", rf"\[-x=2 {arrow} x=2\]" + head).equivalent is None
+
+
 def test_intermediate_ratios_and_competing_claims_must_not_disagree():
     v = Verifier(choices="ABCD", completion=True)
     head = "\n" + r"The value of \(x\) is \(\boxed{C}\)."

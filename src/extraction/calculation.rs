@@ -6,6 +6,13 @@ use super::choices;
 // every link. An arrow starting a new branch or replacing another solved
 // value for the requested subject is not a single deduction.
 pub(super) fn derived_equation<'a>(text: &'a str, subject: &str) -> Option<(&'a str, &'a str)> {
+    let (_, value) = text.rsplit_once('=')?;
+    derivation_tail(text, subject, value.trim())?.split_once('=')
+}
+
+// Consume a bounded sequence of complete equations. When a previous
+// calculation repeats the result, its prefix must stop at the last arrow.
+fn derivation_tail<'a>(text: &'a str, subject: &str, value: &str) -> Option<&'a str> {
     for arrow in [r"\implies", r"\Rightarrow", "⇒"] {
         if !text.contains(arrow) {
             continue;
@@ -13,10 +20,10 @@ pub(super) fn derived_equation<'a>(text: &'a str, subject: &str) -> Option<(&'a 
         let mut steps = text.split(arrow).peekable();
         for _ in 0..16 {
             let step = steps.next()?.trim();
-            let (lhs, rhs) = step.split_once('=')?;
             let Some(next) = steps.peek() else {
-                return Some((lhs, rhs));
+                return Some(step);
             };
+            let (lhs, rhs) = step.split_once('=')?;
             if (arrow.starts_with('\\') && next.starts_with(|c: char| c.is_ascii_alphabetic()))
                 || !field(lhs.trim())
                 || !field(rhs.trim())
@@ -24,10 +31,17 @@ pub(super) fn derived_equation<'a>(text: &'a str, subject: &str) -> Option<(&'a 
             {
                 return None;
             }
+            if let Some(rest) = lhs.trim().strip_prefix(['-', '+'])
+                && same_subject(rest, subject)
+                && !(lhs.starts_with('-')
+                    && scaled_binding("-", subject, rhs.trim(), value) == Some(true))
+            {
+                return None;
+            }
         }
         return None;
     }
-    text.split_once('=')
+    Some(text)
 }
 
 pub(super) fn terminal_math(prior: &str) -> Option<(&str, &str)> {
@@ -278,7 +292,13 @@ fn repeated_value(before: &str, subject: &str, rhs: &str, value: &str) -> bool {
                 return false;
             };
             let written = written.trim();
-            if prefix.trim().is_empty() {
+            let end = prefix.trim_end();
+            if end.is_empty()
+                || ((end.ends_with('⇒')
+                    || (end.len() < prefix.len()
+                        && (end.ends_with(r"\implies") || end.ends_with(r"\Rightarrow"))))
+                    && derivation_tail(prefix, subject, value) == Some(""))
+            {
                 return closed_constant(written) && same_literal(written, value);
             }
             scaled_binding(prefix, subject, written, value) == Some(true)
@@ -296,18 +316,18 @@ fn scaled_binding(prefix: &str, subject: &str, written: &str, value: &str) -> Op
     {
         return None;
     }
-    let factor = if prefix.trim() == "-" {
-        "-1"
-    } else {
-        // Reject fused commands such as \timesx.
-        if !prefix.ends_with(char::is_whitespace) {
-            return None;
-        }
-        let left = prefix.trim();
-        left.strip_suffix(r"\cdot")
-            .or_else(|| left.strip_suffix(r"\times"))?
-            .trim()
-    };
+    if prefix.trim() == "-" {
+        return Some(compare_literals(written, value, true));
+    }
+    // Reject fused commands such as \timesx.
+    if !prefix.ends_with(char::is_whitespace) {
+        return None;
+    }
+    let left = prefix.trim();
+    let factor = left
+        .strip_suffix(r"\cdot")
+        .or_else(|| left.strip_suffix(r"\times"))?
+        .trim();
     if ![factor, written, value].into_iter().all(literal) {
         return None;
     }
@@ -584,6 +604,10 @@ fn monomial(value: &str) -> Option<(i128, i128, i128, bool)> {
 }
 
 fn same_literal(first: &str, last: &str) -> bool {
+    compare_literals(first, last, false)
+}
+
+fn compare_literals(first: &str, last: &str, negate_first: bool) -> bool {
     let parts = |s| {
         if literal(s) {
             small_ratio(s).map(|(n, d)| (n, d, 1, false))
@@ -610,6 +634,7 @@ fn same_literal(first: &str, last: &str) -> bool {
     let (Some((a, b, r, p)), Some((c, d, s, q))) = (parts(first), parts(last)) else {
         return false;
     };
+    let a = if negate_first { -a } else { a };
     if p != q || a.signum() != c.signum() {
         return false;
     }
