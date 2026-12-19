@@ -117,7 +117,7 @@ The preceding calculation must name the same quantity and end with a closed nume
 
 An earlier equation such as `\(3 + x = 9\)` assigns 9 to the entire expression. It can precede `\[x = 6\]`. An earlier `\(x = 9\)` conflicts with that calculation and requires review. A separate, complete `\(x = 6.0\)` repeats the result and can precede the calculation.
 
-The calculation and conclusion may repeat a product like `xy`, a derivative value like `f'(2)`, or a logarithm like `\lg 100`. The two names must match. The verifier can read a choice after `f'(2)=4` without differentiating the function or treating `f(2)` as the same quantity.
+The calculation and conclusion may repeat a product like `xy`, a derivative value like `f'(2)`, or a logarithm like `\lg 100`. The two names must match. The verifier can read a choice after `f'(2)=4` without differentiating the function or treating `f(2)` as the same quantity. A tangent calculation can start with the quotient of sine and cosine of the same angle, provided the calculation ends with a numerical result.
 
 Sequence conclusions can identify the calculated quantity by its index. For example, `\[a_3=7\]` followed by “Thus, the third term is `\(\boxed{B}\)`.” selects B. “The sum of the first three terms” needs a partial sum such as `S_3`. A different index, a conflicting earlier value or a mismatch between a term and a sum requires review.
 

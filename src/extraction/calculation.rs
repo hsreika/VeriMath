@@ -367,7 +367,24 @@ pub(super) fn closed_constant(value: &str) -> bool {
     literal(value) || monomial(value).is_some()
 }
 
-pub(super) fn numeric_result(rhs: &str) -> bool {
+// A named tangent can first be written as a quotient. Require the
+// same argument on all three functions and a later numerical result.
+pub(super) fn computed_result(subject: &str, rhs: &str) -> bool {
+    if let Some(arg) = subject.strip_prefix(r"\tan").map(str::trim)
+        && let Some((ratio, rest)) = rhs.split_once('=')
+        && let Some((n, d)) = fraction(ratio.trim())
+        && let (Some(sine), Some(cosine)) = (n.strip_prefix(r"\sin"), d.strip_prefix(r"\cos"))
+    {
+        return !arg.is_empty()
+            && field(ratio.trim())
+            && same_subject(arg, sine)
+            && same_subject(arg, cosine)
+            && numeric_result(rest);
+    }
+    numeric_result(rhs)
+}
+
+fn numeric_result(rhs: &str) -> bool {
     let mut parts = rhs.rsplit('=');
     let value = parts.next().unwrap_or("").trim();
     closed_constant(value)

@@ -342,6 +342,22 @@ def test_unendorsed_work_cannot_confirm_a_selection(intro):
         assert grader.verify("C", intro + "\n" + text).equivalent is None
 
 
+def test_a_tangent_ratio_must_repeat_the_argument_before_substitution():
+    v = Verifier(choices="ABCD", completion=True)
+    for angle in ["t", r"\theta", r"\alpha"]:
+        sentence = "\n" + rf"The value of \(\tan {angle}\) is \(\boxed{{D}}\)."
+        ratio = rf"\frac{{\sin {angle}}}{{\cos {angle}}}"
+        math = rf"\[\tan {angle} = {ratio} = \frac{{3}}{{-4}} = -0.75\]"
+        assert v.verify("D", math + sentence).equivalent is True
+        assert v.verify("C", math + sentence).equivalent is False
+        for changed in [ratio.replace(r"\sin", r"\cos"), ratio.replace(angle, "u", 1),
+                        ratio.replace(angle, "u"), ratio.replace(angle, "45", 1),
+                        r"\frac{1}{0}", r"\frac{z}{t}"]:
+            assert v.verify("D", math.replace(ratio, changed) + sentence).equivalent is None
+        assert v.verify("D", math.replace("-0.75", "0.75") + sentence).equivalent is None
+        assert v.verify("D", rf"\[\tan {angle}={ratio}\]" + sentence).equivalent is None
+
+
 def test_math_names_cannot_contain_prose_or_switch_functions():
     v = Verifier(choices="ABCD", completion=True)
     for name in ["or", "if", "not", "by", "go", "ff'(2)", "f'()", "'f(2)'", "f(2)'",

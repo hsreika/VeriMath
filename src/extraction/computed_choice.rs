@@ -4,7 +4,7 @@
 use super::{
     binding,
     calculation::{
-        competing_value, derived_equation, field, numeric_result, same_subject, terminal_math,
+        competing_value, computed_result, derived_equation, field, same_subject, terminal_math,
     },
     choice_subject, disclaims_answer, option_review,
 };
@@ -40,7 +40,7 @@ pub(super) fn confirms(prior: &str, line: &str, answer: &str, domain: &Domain) -
         || !field(subject)
         || (lhs.trim() != subject && !field(lhs.trim()))
         || !subject.contains(|c: char| c.is_ascii_alphabetic())
-        || !numeric_result(rhs)
+        || !computed_result(subject, rhs)
     {
         return false;
     }
