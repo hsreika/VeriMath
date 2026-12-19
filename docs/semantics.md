@@ -104,6 +104,8 @@ With declared choices, a single boxed option can follow a completed mathematical
 
 The 0.4 development branch also recognizes explicit selections such as `**Conclusion:** The correct answer is \boxed{B}.` and `After checking all options, the correct answer is \boxed{C}.` The heading alone cannot settle conflicting choices. For a numerical key and a submission written as a letter, see [exact option mapping in the OpenR1 importer](openr1.md#match-a-numeric-key-to-an-option).
 
+An option can also be identified directly, as in `The range of \(x\) is given by option \boxed{B}.` or `Checking the options, the correct answer is \boxed{B}.` These forms require an unqualified selection with no conflicting earlier claim. The verifier compares the submitted letter with the key. It cannot check the content of option B from its label.
+
 On the 0.4 development branch, the calculation before an explicit choice may name a point such as `\(A(1,3)\)` or a discriminant such as `\(D\)`. Each potential label needs a clear role. For example, `We start at point \(A\).` can precede `The distance is 5. The answer is \boxed{C}.` on a new line. An earlier selection or a standalone `\(A\)` still sends this form to review.
 
 **Computed quantities in choice questions.** Consider a question with the declared labels A through D. This completion selects C.

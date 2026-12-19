@@ -290,7 +290,7 @@ fn already_answered(context: &str, domain: &Domain, selected: Option<&str>) -> b
             Domain::Choices(_) => {
                 // Scan from the first possible line, including a pending label.
                 // Additional markers include correct, choose, select, pick,
-                // false and true. A truth judgment needs a final field to
+                // false, true and "given by option". A judgment needs a final field to
                 // compare against (choices::conflicting_statement).
                 let mut start =
                     math_declaration_history(context).map_or(context.len(), |s| pos(context, s));
@@ -322,6 +322,12 @@ fn already_answered(context: &str, domain: &Domain, selected: Option<&str>) -> b
                 if selected.is_some()
                     && let Some(i) = memchr::memchr2_iter(b'u', b'U', &bytes[..start])
                         .find(|&i| marked(i, 2, b"true"))
+                {
+                    start = context[..i].rfind('\n').map_or(0, |n| n + 1);
+                }
+                if selected.is_some()
+                    && let Some(i) = memchr::memchr2_iter(b'b', b'B', &bytes[..start])
+                        .find(|&i| marked(i, 10, b" is given by "))
                 {
                     start = context[..i].rfind('\n').map_or(0, |n| n + 1);
                 }

@@ -64,6 +64,22 @@ fn written_label(field: &str) -> Option<u8> {
     }
 }
 
+// A reference to an option can be the submission itself. Look for the
+// same marker in earlier sentences, including before a bare terminal box.
+// Bound the subject scan since a line may contain many sentence starts.
+fn linked_option(line: &str) -> Option<(&str, &str)> {
+    let bytes = line.as_bytes();
+    for at in memchr::memchr2_iter(b'b', b'B', &bytes[..bytes.len().min(256)]) {
+        if at >= 10
+            && bytes[at - 10..at].eq_ignore_ascii_case(b" is given ")
+            && let Some(field) = super::after_lead(&line[at..], &["by option", "by choice"])
+        {
+            return Some((&line[..at - 10], field));
+        }
+    }
+    None
+}
+
 // Inspect the final field only when the history contains an explicit
 // labelled assertion. Other calculations keep the usual single history pass.
 pub(super) fn conflicting_statement(line: &str, final_field: &str) -> bool {
@@ -75,7 +91,9 @@ pub(super) fn conflicting_statement(line: &str, final_field: &str) -> bool {
                 .or_else(|| word(s, "select"))
                 .or_else(|| word(s, "pick"))
         });
-    let Some(field) = personal.or_else(|| super::option_review::selection(line).map(|(_, f)| f))
+    let Some(field) = personal
+        .or_else(|| super::option_review::selection(line).map(|(_, f)| f))
+        .or_else(|| linked_option(line).map(|(_, f)| f))
     else {
         return false;
     };
@@ -251,10 +269,16 @@ pub(super) fn conclusion(prior: &str, line: &str, answer: &str, domain: &crate::
     let lower = line.trim().to_ascii_lowercase();
     // A framed answer explicitly selects a label. If earlier lines discuss
     // the options, require the complete option review in option_review::confirms.
-    if (lower.starts_with("after ") || lower.starts_with("**conclusion"))
+    let comparison = lower.starts_with("checking ") || lower.starts_with("comparing ");
+    if (lower.starts_with("after ") || lower.starts_with("**conclusion") || comparison)
         && super::option_review::selection(&lower) == Some((true, ""))
     {
-        return unambiguous_history(prior, *labels)
+        let clear = if comparison {
+            !mentions_label(prior, *labels) && explicit_history(prior, "", *labels, true)
+        } else {
+            unambiguous_history(prior, *labels)
+        };
+        return clear
             && !qualified_history(prior, domain)
             && clear_introduction(prior, *labels)
             && super::may_introduce_answer(prior, domain);
@@ -314,15 +338,20 @@ pub(super) fn conclusion(prior: &str, line: &str, answer: &str, domain: &crate::
         rest = tail;
     }
     !rest.contains('\\')
-        && explicit_history(prior, &line.trim()[..claim.len()], *labels)
+        && explicit_history(
+            prior,
+            &line.trim()[..claim.len()],
+            *labels,
+            lower[claim.len()..].starts_with(" is given by "),
+        )
         && !qualified_history(prior, domain)
         && unqualified_intro(prior)
 }
 
 // For an explicit selection, a letter with a mathematical role may occur in
 // the preceding calculation. Do not apply this exception to a bare box.
-fn explicit_history(prior: &str, claim: &str, labels: u32) -> bool {
-    if mentions_label(prior, labels) || mentions_label(claim, labels) {
+fn explicit_history(prior: &str, claim: &str, labels: u32, comparison: bool) -> bool {
+    if comparison || mentions_label(prior, labels) || mentions_label(claim, labels) {
         for text in [prior, claim] {
             if text.len() > 16_384 || !mathematical_letters(text, labels) {
                 return false;
@@ -359,6 +388,18 @@ fn explicit_history(prior: &str, claim: &str, labels: u32) -> bool {
                     .split(|c: char| !(c.is_alphabetic() || matches!(c, '\'' | '’')))
                     .any(|w| {
                         super::binding::disowns_calculation(&lower, w)
+                            || (comparison
+                                && (super::disclaims_answer(w)
+                                    || super::option_review::qualified(w)
+                                    || matches!(
+                                        w,
+                                        "conditional"
+                                            | "specimen"
+                                            | "scope"
+                                            | "next"
+                                            | "unconfirmed"
+                                            | "no"
+                                    )))
                             || [
                                 "wrong",
                                 "incorrect",
@@ -624,6 +665,32 @@ fn modifies_subject(claim: &str, word: &str) -> bool {
 // A selection can be a new sentence or the final clause of a result.
 // Keep the complete claim for the same scope and delimiter checks in both.
 fn conclusion_claim(lower: &str) -> Option<&str> {
+    if let Some((claim, "")) = linked_option(lower) {
+        let subject = super::without_connector(claim).strip_prefix("the ")?;
+        if quantity_subject(subject)
+            || matches!(
+                subject,
+                "correct relationship"
+                    | "correct relation"
+                    | "correct ordering"
+                    | "correct inequality"
+            )
+            || [
+                "correct relationship among",
+                "correct relationship between",
+                "functional relationship between",
+                "equation of",
+                "domain of",
+                "solution set of",
+                "sum of",
+                "number of",
+            ]
+            .iter()
+            .any(|head| word(subject, head).is_some_and(|object| !object.is_empty()))
+        {
+            return Some(claim);
+        }
+    }
     if let Some((claim, ending)) = lower.rsplit_once(", ")
         && matches!(
             ending,

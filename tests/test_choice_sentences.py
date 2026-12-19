@@ -536,6 +536,30 @@ def test_boxed_selection_after_a_quantity(key, selected, n, q):
     assert Verifier(choices="ABCD").verify(key, name + box).equivalent is None
 
 
+@pytest.mark.parametrize("heading", [
+    r"Thus, the range of \(t\) is given by option",
+    r"The correct order is given by choice",
+    "Comparing this result with the given options, the correct answer is",
+    "Checking the choices, the correct option is",
+])
+def test_explicit_option_links_require_a_single_unqualified_selection(heading):
+    v = Verifier(choices="ABC", completion=True)
+    text = heading + r" \(\boxed{B}\)."
+    assert v.verify("B", text).equivalent is True
+    assert v.verify("C", text).equivalent is False
+    assert Verifier(choices="ABC").verify("B", text).equivalent is None
+    for lead in ["Do not use this.", "If true:", "Part 2.", "Wrong.", "Mistake.",
+                 "I choose C.", "My provisional answer is C.", "This is false."]:
+        assert v.verify("B", lead + "\nWe computed 3.\n" + text).equivalent is None, lead
+    for earlier in ["A", "**A**", r"\(A\)", "(A)"]:
+        conflict = "π checked. " + heading.swapcase() + " " + earlier + ".\n"
+        for end in [text, r"\boxed{B}", r"Final answer: \boxed{B}"]:
+            assert v.verify("B", conflict + end).equivalent is None, conflict
+    for bad in [text + " or C.", text.replace("B}", "Z}"), "Suppose " + text,
+                text.replace(r"\boxed", r"3 \times \boxed")]:
+        assert v.verify("B", bad).equivalent is None, bad
+
+
 def test_boxed_selection_offsets_and_limits():
     text = r"The sum is \(2π\), which corresponds to option \(\boxed{Z}\)."
     result = Verifier(choices="ABCD", completion=True).verify("A", text)

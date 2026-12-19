@@ -8,12 +8,16 @@ pub(super) fn selection(line: &str) -> Option<(bool, &str)> {
     let line = without_connector(line.trim());
     let framed = match line.as_bytes().first()?.to_ascii_lowercase() {
         b't' => None,
-        b'a' => {
-            if !line.get(..6)?.eq_ignore_ascii_case("after ") {
-                return None;
-            }
-            let (intro, tail) = line.split_once(',')?;
+        b'a' | b'c' => {
+            let comma = memchr::memchr(b',', &line.as_bytes()[..line.len().min(64)])?;
+            let (intro, tail) = line.split_at(comma);
             if ![
+                "checking the options",
+                "checking the choices",
+                "comparing this with the given options",
+                "comparing this result with the given options",
+                "comparing this with the options",
+                "comparing this result with the options",
                 "after evaluating all options",
                 "after verifying all options",
                 "after checking all options",
@@ -26,7 +30,7 @@ pub(super) fn selection(line: &str) -> Option<(bool, &str)> {
             {
                 return None;
             }
-            Some(tail.trim_start())
+            Some(tail[1..].trim_start())
         }
         b'*' => {
             if !line.get(..12)?.eq_ignore_ascii_case("**conclusion") {
