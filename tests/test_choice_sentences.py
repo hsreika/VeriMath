@@ -64,6 +64,21 @@ def test_exact_reductions_may_confirm_but_never_select_a_choice(value):
         assert v.verify("D", x.replace(value, mismatch)).equivalent is None
 
 
+@pytest.mark.parametrize(("subject", "before", "value"), [
+    ("x", r"\(3 + x = 9\).", "6"), ("n", r"\[2^n = 128\]", "7"),
+    ("n", r"$a_n=4$.", "3"), ("x", r"\[9 - x = 5\]", "4"),
+    ("z", r"\[x + y + z = 0\]", "3"),
+])
+def test_assignment_history_checks_the_complete_left_side(subject, before, value):
+    v = Verifier(completion=True, choices="ABCD")
+    end = "\n" + rf"\[{subject}={value}\]" + "\n" + rf"The value of \({subject}\) is \boxed{{B}}."
+    assert v.verify("B", before + end).equivalent is True
+    assert v.verify("D", before + end).equivalent is False
+    for previous in [rf"\[{subject}=11\]", rf"\(- {subject}=11\)", rf"\[+{subject}=11\]",
+                     rf"1 + {subject}=11.", rf"\({subject}=11\)", rf"\(1 + {subject}=11"]:
+        assert v.verify("B", previous + "\n" + before + end).equivalent is None
+
+
 def test_transition_words_are_scoped_to_calculation_steps():
     v = Verifier(choices="ABCD", completion=True)
     result = "\n" + r"\[x = 4\]" + "\n" + r"Thus, the value of \(x\) is \(\boxed{B}\)."

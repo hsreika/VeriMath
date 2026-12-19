@@ -116,6 +116,31 @@ fn same_subject(left: &str, right: &str) -> bool {
         .eq(right.chars().filter(unspaced))
 }
 
+// A suffix of the left side is not itself the quantity being assigned.
+// Require both a closed math span and a complete operand before the
+// operator. A list bullet or an isolated sign cannot hide an assignment.
+fn compound_left(before: &str, after: &str) -> bool {
+    let before = &before[before.ceil_char_boundary(before.len().saturating_sub(512))..];
+    let after = &after[..after.floor_char_boundary(after.len().min(512))];
+    let Some(prefix) = before
+        .trim_end()
+        .strip_suffix(['+', '-', '*', '/', '^', '_'])
+    else {
+        return false;
+    };
+    [(r"\(", r"\)"), (r"\[", r"\]"), ("$", "$")]
+        .into_iter()
+        .any(|(open, close)| {
+            let Some((_, lhs)) = prefix.rsplit_once(open) else {
+                return false;
+            };
+            let Some((rhs, _)) = after.split_once(close) else {
+                return false;
+            };
+            !lhs.contains(close) && !rhs.contains(open) && field(lhs.trim()) && literal(rhs.trim())
+        })
+}
+
 // An earlier closed assignment to the same quantity can be a competing
 // result. Do not choose between them, even if the last result looks simpler.
 pub(super) fn earlier_value(work: &str, lower: &str, subject: &str) -> bool {
@@ -150,15 +175,14 @@ pub(super) fn earlier_value(work: &str, lower: &str, subject: &str) -> bool {
         }
         // A coefficient next to a variable is part of the left hand
         // side. For example 3x = 12 does not assign the value 12 to x.
-        if !subject.starts_with(|ch: char| ch.is_ascii_digit())
-            && work[..at]
-                .trim_end()
-                .strip_suffix(subject)
-                .is_some_and(|s| s.ends_with(|ch: char| ch.is_ascii_digit()))
+        let rhs = work[at + 1..].trim_start();
+        if let Some(prefix) = work[..at].trim_end().strip_suffix(subject)
+            && ((!subject.starts_with(|ch: char| ch.is_ascii_digit())
+                && prefix.ends_with(|ch: char| ch.is_ascii_digit()))
+                || compound_left(prefix, rhs))
         {
             continue;
         }
-        let rhs = work[at + 1..].trim_start();
         let rhs = rhs.split(['=', ',', ';', '\n', '$']).next().unwrap_or("");
         let end = rhs.split_once(r"\)").map_or(rhs, |(n, _)| n);
         let end = end.split_once(r"\]").map_or(end, |(n, _)| n).trim();
