@@ -465,7 +465,7 @@ fn competing_value(work: &str, lower: &str, subject: &str, result: Option<&str>)
         let end = rhs.split_once(r"\)").map_or(rhs, |(n, _)| n);
         let end = end.split_once(r"\]").map_or(end, |(n, _)| n).trim();
         let end = end.strip_suffix('.').unwrap_or(end).trim();
-        if literal(end) || monomial(end).is_some() {
+        if closed_constant(end) {
             return true;
         }
     }
@@ -626,13 +626,17 @@ fn same_literal(first: &str, last: &str) -> bool {
     matches!((square(a*d,r),square(b*c,s)),(Some(x),Some(y)) if x==y)
 }
 
+pub(super) fn closed_constant(value: &str) -> bool {
+    literal(value) || monomial(value).is_some()
+}
+
 fn numeric_result(rhs: &str) -> bool {
     let mut parts = rhs.rsplit('=');
     let value = parts.next().unwrap_or("").trim();
-    (literal(value) || monomial(value).is_some())
+    closed_constant(value)
         && parts.all(|step| {
             let step = step.trim();
-            if literal(step) || monomial(step).is_some() {
+            if closed_constant(step) {
                 same_literal(step, value)
             } else {
                 field(step) && step.contains(|c: char| c.is_ascii_digit())

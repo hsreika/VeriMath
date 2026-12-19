@@ -16,6 +16,24 @@ CASES = json.loads((FIXTURES / "completions.json").read_bytes()) + json.loads(
 )
 
 
+def test_repeated_exact_constants_keep_the_original_claim_and_all_guards():
+    grade = Verifier(completion=True)
+    box = r"\boxed{2\sqrt{3}}"
+    first = rf"The area of \(\triangle PQR\) is \({box}\)."
+    echo = "\n\n" + rf"\[{box}\]"
+    template = "Please write your final answer in \\boxed{}.\n"
+    for text in [first + echo, template + first]:
+        assert grade.verify(r"\sqrt{12}", text).equivalent is True
+        assert grade.verify("2", text).equivalent is False
+        for bad in ["The second answer", "The replacement", "The wrong area",
+                    r"The value of $x", r"The area of \((x\)"]:
+            assert grade.verify(r"\sqrt{12}", text.replace(r"The area of \(\triangle PQR\)", bad)).equivalent is None
+    for changed in [r"\boxed{\sqrt{12}}", r"\boxed{2\sqrt{2}}", box + " cm", "2*" + box]:
+        assert grade.verify(r"\sqrt{12}", first + echo.replace(box, changed)).equivalent is None
+    assert grade.verify(r"\sqrt{12}", template + first + echo).equivalent is None
+    assert grade.verify(r"\sqrt{12}", first + "\n(ii) " + box).equivalent is None
+
+
 def test_empty_box_instruction_never_consumes_an_answer():
     grade = Verifier(completion=True)
     result = r"Thus, the result is \(\boxed{12}\)."

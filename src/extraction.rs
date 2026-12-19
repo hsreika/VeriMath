@@ -1057,10 +1057,12 @@ fn restated_box<'a>(
     suffix: &str,
 ) -> Option<(&'a str, usize)> {
     let (value, _) = unbox(s, &s[first..last]).ok()?;
+    if again != value {
+        return None;
+    }
     let scalar = match domain {
         Domain::Math('x', AnswerType::Auto) => {
-            let digits = value.strip_prefix('-').unwrap_or(value);
-            if digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_digit()) {
+            if !computed_choice::closed_constant(value) {
                 return None;
             }
             true
@@ -1076,7 +1078,7 @@ fn restated_box<'a>(
         .strip_suffix(r"\(")
         .map_or((heading.trim(), ""), |head| (head.trim(), r"\)"));
     let named = without_connector(heading).to_ascii_lowercase();
-    if !(declaration(heading, domain) == Some("")
+    let simple = declaration(heading, domain) == Some("")
         || scalar
             && matches!(
                 named.as_str(),
@@ -1087,7 +1089,15 @@ fn restated_box<'a>(
                     | "the maximum value is"
                     | "the total is"
                     | "the product is"
-            ))
+            );
+    let ordinary = simple
+        && (!scalar
+            || value
+                .strip_prefix('-')
+                .unwrap_or(value)
+                .bytes()
+                .all(|b| b.is_ascii_digit()));
+    if !(ordinary || scalar && box_instruction::declared_scalar(&s[..first], domain))
         || binding::check_binding_history(prior, domain, first, false).is_err()
         || matches!(domain, Domain::Choices(mask) if !choices::unambiguous_history(prior, *mask))
     {
@@ -1110,7 +1120,7 @@ fn restated_box<'a>(
         return None;
     }
     let suffix = suffix.strip_suffix('.').unwrap_or(suffix).trim_end();
-    (again == value && suffix == if display { r"\]" } else { "" }).then_some((&s[..end], first))
+    (suffix == if display { r"\]" } else { "" }).then_some((&s[..end], first))
 }
 
 fn boxed_completion<'a>(

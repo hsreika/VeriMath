@@ -64,7 +64,7 @@ Strict mode accepts a complete raw answer, an entire math-delimited answer, or a
 
 Completion mode recognizes a leading `<think>…</think>` block and reads the final text following it. An unfinished leading block is inconclusive. The final text may be a strict answer, an explicitly declared answer on the last line, or prose containing one terminal box. A declaration or Markdown answer heading can also introduce the value on the following line. Multiple boxes normally require review. For declared named fields, VeriMath v0.2.0 also supports individually boxed values, as described below. The suffix after the box may contain whitespace, one closing math delimiter and a sentence period. With a closing delimiter, the box must fill the math span. A recognized arithmetic or comparison operator directly before the box or its opening delimiter makes the answer inconclusive. For example, `Final: $2 \times \boxed{3}$.` abstains, while `Final: $\boxed{2 \times 3}$.` evaluates to 6. A trailing operation fails parsing. The extractor abstains on a prior answer declaration and on recognized English phrases that introduce the boxed value as rejected, uncertain, approximate or a bound. This heuristic relies on the producer using a terminal box to submit an answer. Arbitrarily worded or non-English prose can still be misread.
 
-**Restated answers.** A complete declaration of a signed or unsigned integer or a declared choice can be followed on a new line by one exact copy in a box. For example, the following submits 12.
+**Restated answers.** A complete declaration of a number or a declared choice can be followed on a new line by one exact copy in a box. For example, the following submits 12.
 
 ```text
 The final answer is \(\boxed{12}\).
@@ -75,6 +75,8 @@ The final answer is \(\boxed{12}\).
 
 The copy must stand alone, optionally with an answer heading or display delimiters. Different values, separate part labels, two unlabelled boxes, operations between boxes and a third box require review. This rule checks the repeated text before comparing with the reference. It does not collapse two independently requested components that happen to have equal values.
 
+On the 0.4 development branch, signed decimals, simple TeX fractions and rational multiples of π or a single square root can also be restated. The two boxes must use the same spelling. For example, writing `2\sqrt{3}` and then `\sqrt{12}` requires review, even though they are mathematically equal.
+
 On the 0.4 development branch, completion mode can also recognize an empty box in a first-line formatting instruction. For example, the following submission gives the sum as 12.
 
 ```text
@@ -82,7 +84,7 @@ Write your final answer in \boxed{}.
 The sum is \boxed{12}.
 ```
 
-The instruction must use a literal empty box on its own line of prose. Automatic scalar grading requires a single later box with a signed integer, decimal or simple TeX fraction and an explicit answer or quantity heading. An example with a filled box, earlier competing claims, an operation on the submitted box or another box still requires review. Both the history checks and byte offsets use the original submission.
+The instruction must use a literal empty box on its own line of prose. Automatic scalar grading requires a single later box containing one of the numerical forms above and an explicit answer or quantity heading. An example with a filled box, earlier competing claims, an operation on the submitted box or another box still requires review. Both the history checks and byte offsets use the original submission.
 
 Since v0.1.1, the spacing commands `\,`, `\:`, `\;` and `\!` before a terminal box or its opening delimiter preserve the preceding mathematical context. In `2 \cdot\, \boxed{3}` the box marks only the second factor, so completion mode abstains. The same rule applies to a middle dot or fraction slash before the box. [Controls and recording](https://github.com/hsreika/VeriMath/blob/43603f8f095f6f89624083c78cb4a98267036953/benchmarks/extraction.md#when-a-box-marks-only-one-factor)
 

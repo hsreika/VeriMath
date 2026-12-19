@@ -306,7 +306,11 @@ def test_explicit_selection_can_follow_named_mathematical_letters():
     assert v.verify("C", r"The location of point \(B\) is \(\boxed{C}\).").equivalent is None
 
 
-@pytest.mark.parametrize("options,key,wrong", [({}, "12", "13"), ({"choices": "ABC"}, "B", "C")])
+@pytest.mark.parametrize("options,key,wrong", [
+    ({}, "12", "13"), ({"choices": "ABC"}, "B", "C"),
+    ({}, "-0.25", "0.25"), ({}, r"\frac{1}{3}", r"\frac{2}{3}"),
+    ({}, r"\frac{\sqrt{3}}{2}", "1"), ({}, r"4\pi", r"2\pi"),
+])
 def test_restatement_requires_one_complete_declaration_and_one_exact_copy(options, key, wrong):
     grade = Verifier(completion=True, **options)
     box = rf"\boxed{{{key}}}"

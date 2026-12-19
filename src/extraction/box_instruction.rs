@@ -83,7 +83,7 @@ pub(super) fn standalone(
             tail.strip_suffix('.').unwrap_or(tail).trim_end(),
             "" | "$" | "$$" | r"\)" | r"\]"
         )
-        || !computed_choice::literal(answer.trim())
+        || !computed_choice::closed_constant(answer.trim())
     {
         return false;
     }
@@ -94,6 +94,16 @@ pub(super) fn standalone(
     if !matches!(stop.trim(), "" | ":" | ".")
         || request.contains(['\n', '\r'])
         || !format_request(request)
+    {
+        return false;
+    }
+    declared_scalar(body, domain)
+}
+
+// A leading empty template and a separate duplicate display both require
+// a complete declaration, free of competing claims or qualifications.
+pub(super) fn declared_scalar(body: &str, domain: &Domain) -> bool {
+    if body.len() > 16_384
         || body.contains(r"\boxed")
         || body.contains(['~', '\x60', '“', '”', '"', '≈', '°', '%'])
     {
@@ -108,9 +118,7 @@ pub(super) fn standalone(
     let (work, heading) = context.rsplit_once('\n').unwrap_or(("", context));
     let heading = heading.trim();
     let named = without_connector(heading).trim_end_matches(':').trim_end();
-    if !(declaration(heading, domain) == Some("")
-        || super::boxed_subject(named) && named.ends_with(" is"))
-    {
+    if declaration(heading, domain) != Some("") && !quantity_heading(named) {
         return false;
     }
     let lower = context.to_ascii_lowercase();
@@ -177,5 +185,43 @@ pub(super) fn standalone(
                         | "avoid"
                         | "conditional"
                 )
+        })
+}
+
+fn quantity_heading(heading: &str) -> bool {
+    if !super::boxed_subject(heading)
+        || !heading.ends_with(" is")
+        || !heading.matches('$').count().is_multiple_of(2)
+        || !super::choices::complete_boundaries(heading)
+    {
+        return false;
+    }
+    let lower = heading.to_ascii_lowercase();
+    let Some(subject) = lower.strip_prefix("the ") else {
+        return false;
+    };
+    !lower.contains("answer")
+        && [
+            "value",
+            "number",
+            "result",
+            "area",
+            "volume",
+            "total",
+            "sum",
+            "product",
+            "definite integral",
+            "ratio",
+            "solution",
+            "eccentricity",
+            "minimum",
+            "maximum",
+            "last non-zero digit",
+        ]
+        .iter()
+        .any(|s| {
+            subject
+                .strip_prefix(s)
+                .is_some_and(|rest| rest.starts_with(' '))
         })
 }
