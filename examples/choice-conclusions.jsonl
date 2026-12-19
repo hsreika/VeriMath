@@ -1,3 +1,6 @@
+{"id":"named-discriminant","choices":"ABCD","extraction":"completion","expected":"D","actual":"We compute the discriminant \\(D\\).\n\\[D=9-5=4\\]\nThe result is 4. The correct answer is \\(\\boxed{D}\\).","expected_decision":"equivalent"}
+{"id":"distinct-point-choice","choices":"ABCD","extraction":"completion","expected":"A","actual":"Consider points \\(A\\) and \\(B\\).\nThe result is 4. The correct answer is \\(\\boxed{D}\\).","expected_decision":"not_equivalent"}
+{"id":"unnamed-choice-pair","choices":"ABCD","extraction":"completion","expected":"D","actual":"Consider \\(A\\) and \\(B\\).\nThe result is 4. The correct answer is \\(\\boxed{D}\\).","expected_decision":"review"}
 {"id":"choice-complex-part","choices":"ABC","extraction":"completion","expected":"B","actual":"The imaginary part must be zero.\n\\[x=3\\]\nThe value of \\(x\\) is \\(\\boxed{B}\\).","expected_decision":"equivalent"}
 {"id":"choice-second-part","choices":"ABC","extraction":"completion","expected":"B","actual":"Part II.\n\\[x=3\\]\nThe value of \\(x\\) is \\(\\boxed{B}\\).","expected_decision":"review"}
 {"id":"defined-choice-quantity","choices":"ABC","extraction":"completion","expected":"A","actual":"Find the volume \\(V\\) of the cone.\n\\[V=4\\pi\\]\nThus, the volume of the cone is \\(\\boxed{A}\\).","expected_decision":"equivalent"}

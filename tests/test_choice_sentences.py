@@ -301,6 +301,29 @@ def test_unendorsed_work_cannot_confirm_a_selection(intro):
         assert grader.verify("C", intro + "\n" + text).equivalent is None
 
 
+def test_a_later_mathematical_use_needs_a_preceding_declaration():
+    v = Verifier(choices="ABCD", completion=True)
+    end = "\n" + r"The result is 4. The correct answer is \(\boxed{D}\)."
+    discriminant = r"The discriminant \(D\) determines the number of roots."
+    points = r"Consider points \( A \) and \( B \)."
+    relation = r"\[D=(2x)^2-4\cdot 3 = 4\]"
+    for work in [discriminant + "\n" + relation, discriminant + r" Here \(D>0\).",
+                 points + r" The distance from \(B\) to the origin is 4.",
+                 points + r" The coordinates of \(A\) follow.",
+                 "A quadratic equation has two roots."]:
+        assert [v.verify(k, work + end).equivalent for k in "ABCD"] == [False, False, False, True]
+        assert v.verify("D", work + end.replace("{D}", "{C}")).equivalent is False
+        for conflict in ["B.", r"Use \(B\).", "Answer: B.", "I picked C.", "Disregard this."]:
+            assert v.verify("D", conflict + "\n" + work + end).equivalent is None
+    for work in [relation, relation + "\n" + discriminant, discriminant + r" Use \(D\).",
+                 discriminant + r" \[D=B\]", discriminant + r" \[D=4+\]",
+                 discriminant + r" \[D=2\text{ or }3\]", points + r" Use \(A\).",
+                 points + r" The coordinates of \(C\) follow.", r"Points \(A\) or \(B\).",
+                 r"\(A\) and \(B\)", r"Points \(A\) and \(B\) and \(C\).",
+                 r"Points \(A\) and \(B\). Later \(B\).", "A quadratic choice."]:
+        assert v.verify("D", work + end).equivalent is None, work
+
+
 def test_explicit_selection_can_follow_named_mathematical_letters():
     v = Verifier(choices="ABCD", completion=True)
     end = r"The perimeter is 16. The correct answer is \(\boxed{C}\)."

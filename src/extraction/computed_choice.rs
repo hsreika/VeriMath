@@ -474,7 +474,7 @@ fn competing_value(work: &str, lower: &str, subject: &str, result: Option<&str>)
 
 // Recognize the boundary of a calculation, without evaluating the derivation
 // or mapping its numeric result to any option. No TeX prose or relation.
-fn field(text: &str) -> bool {
+pub(super) fn field(text: &str) -> bool {
     !text.is_empty()
         && !text.starts_with(['*', '/', '^', '_'])
         && !text.contains("/0")

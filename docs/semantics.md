@@ -125,7 +125,7 @@ The calculation can repeat the same literal value while reducing a fraction. For
 
 The result can also be a rational multiple of π or a single square root, such as `\frac{\pi}{2}` or `-2\sqrt{3}`. These forms use positive integers of at most nine digits for the radicand, coefficient magnitude and denominator. The signs must agree before the verifier compares squared magnitudes. A sign change, an ambiguous ± or a comparison that exceeds the arithmetic bound requires review.
 
-The guard against a competing choice is conservative. An uppercase letter in the preceding line may be a point name, a coefficient or the article “A”. In those cases the verifier can request review even if the final choice is clear to a reader. For structured results, pass the selected label directly with the declared choice alphabet.
+An explicit choice can follow work that introduces a mathematical name. For example, “the discriminant `\(D\)`” can introduce `\[D=9-5=4\]`, and “points `\(A\)` and `\(B\)`” can introduce the coordinates of A. A bare letter, a request to use B, or a competing answer still requires review. For structured results, pass the selected label directly with the declared choice alphabet.
 
 A final answer may put one sentence period between the closing box brace and its matching math delimiter. Completion mode accepts this spelling when the math span is the entire visible submission or has an explicit, unconditional answer heading. An extra digit, another sentence stop or a conflicting declaration sends the answer to review. [Source checks and rounding counterexamples](https://github.com/hsreika/VeriMath/blob/43603f8f095f6f89624083c78cb4a98267036953/benchmarks/display-period.md)
 

@@ -389,11 +389,15 @@ fn explicit_history(prior: &str, claim: &str, labels: u32) -> bool {
 }
 
 fn mathematical_letters(text: &str, labels: u32) -> bool {
+    let mut scalars = 0u32;
+    let mut points = 0u32;
+    let mut paired_point = None;
     for word in text.split(|c: char| !c.is_alphabetic()) {
         let [letter @ b'A'..=b'Z'] = *word.as_bytes() else {
             continue;
         };
-        if labels & (1 << (letter - b'A')) == 0 {
+        let bit = 1 << (letter - b'A');
+        if labels & bit == 0 {
             continue;
         }
         let (left, right) = text.split_at(super::pos(text, word));
@@ -401,27 +405,38 @@ fn mathematical_letters(text: &str, labels: u32) -> bool {
         let after = &right[1..];
         if letter == b'A'
             && (before.is_empty() || before.ends_with(['.', ':']))
-            && after
-                .strip_prefix(' ')
-                .and_then(|r| r.split_ascii_whitespace().next())
-                .is_some_and(|noun| {
-                    [
-                        "line",
-                        "point",
-                        "triangle",
-                        "function",
-                        "number",
-                        "circle",
-                        "quadrilateral",
-                        "plane",
-                        "parallelogram",
-                        "polygon",
-                        "sequence",
-                        "square",
-                        "subset",
-                    ]
-                    .contains(&noun)
-                })
+            && after.strip_prefix(' ').is_some_and(|tail| {
+                let mut words = tail.split_ascii_whitespace();
+                let noun = words.next().unwrap_or("");
+                let next = words.next().unwrap_or("");
+                [
+                    "line",
+                    "point",
+                    "triangle",
+                    "function",
+                    "number",
+                    "circle",
+                    "quadrilateral",
+                    "plane",
+                    "parallelogram",
+                    "polygon",
+                    "sequence",
+                    "square",
+                    "subset",
+                    "pyramid",
+                    "prism",
+                    "sphere",
+                    "cone",
+                    "cylinder",
+                ]
+                .contains(&noun)
+                    || matches!(
+                        (noun, next),
+                        ("linear" | "quadratic" | "cubic", "function" | "equation")
+                            | ("complex" | "rational" | "real", "number")
+                            | ("arithmetic" | "geometric", "sequence")
+                    )
+            })
         {
             continue;
         }
@@ -436,16 +451,27 @@ fn mathematical_letters(text: &str, labels: u32) -> bool {
         // already supplies that role. Never treat just "\(A\)" as a point.
         let (intro, close) = if let Some(prefix) = before.strip_suffix(r"\(") {
             (prefix, r"\)")
+        } else if let Some(prefix) = before.strip_suffix(r"\[") {
+            (prefix, r"\]")
         } else if let Some(prefix) = before.strip_suffix('$') {
             (prefix, "$")
         } else {
             return false;
         };
         let field = &right[..right.floor_char_boundary(right.len().min(512))];
-        let Some((math, _)) = field.split_once(close) else {
+        let Some((math, rest)) = field.split_once(close) else {
             return false;
         };
-        if math.contains(r"\(") || !complete_boundaries(math) {
+        if math.contains(r"\(") || math.contains(r"\[") || !complete_boundaries(math) {
+            return false;
+        }
+        // One explicit introduction can license later calculations with the
+        // same symbol. An isolated label or a directive still has no role.
+        let suffix = math[1..].trim();
+        if scalars & bit != 0 && scalar_relation(suffix) {
+            continue;
+        }
+        if close == r"\]" {
             return false;
         }
         let noun = intro
@@ -453,6 +479,39 @@ fn mathematical_letters(text: &str, labels: u32) -> bool {
             .rsplit(|c: char| !c.is_alphabetic())
             .next()
             .unwrap_or("");
+        if suffix.is_empty() {
+            if noun.eq_ignore_ascii_case("discriminant") || noun.eq_ignore_ascii_case("coefficient")
+            {
+                scalars |= bit;
+            }
+            if noun.eq_ignore_ascii_case("point") || noun.eq_ignore_ascii_case("vertex") {
+                points |= bit;
+            }
+            if points & bit != 0
+                && ["coordinates of", "distance from", "distance to", "slope at"]
+                    .iter()
+                    .any(|phrase| intro.trim_end().ends_with(phrase))
+            {
+                continue;
+            }
+            // The second point must immediately follow the first. A bare
+            // conjunction anywhere else could list two competing choices.
+            if paired_point == Some(left.len()) {
+                points |= bit;
+                continue;
+            }
+            if close == r"\)"
+                && noun.eq_ignore_ascii_case("points")
+                && let Some(next) = rest.trim_start().strip_prefix(r"and \(")
+                && let Some((other, _)) = next.split_once(r"\)")
+                && matches!(other.trim().as_bytes(), [b'A'..=b'Z'])
+                && other.trim() != word
+            {
+                points |= bit;
+                paired_point = Some(super::pos(text, other.trim()));
+                continue;
+            }
+        }
         if [
             "point",
             "circle",
@@ -487,6 +546,17 @@ fn mathematical_letters(text: &str, labels: u32) -> bool {
         return false;
     }
     true
+}
+
+fn scalar_relation(suffix: &str) -> bool {
+    let Some(rhs) = suffix.strip_prefix(['=', '<', '>', '≤', '≥']) else {
+        return false;
+    };
+    rhs.split('=').all(|step| {
+        step.bytes().any(|b| b.is_ascii_digit())
+            && !step.bytes().any(|b| b.is_ascii_uppercase())
+            && super::computed_choice::field(step.trim())
+    })
 }
 
 // These modifiers belong to the mathematical subject, never to the
