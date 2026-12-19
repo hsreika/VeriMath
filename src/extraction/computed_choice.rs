@@ -15,13 +15,16 @@ pub(super) fn confirms(prior: &str, line: &str, answer: &str, domain: &Domain) -
         return false;
     }
     let named = quantity(line);
-    if named.is_none() && !line.contains("term") {
+    if named.is_none() && !line.contains("term") && !line.contains(" of the ") {
         return false;
     }
     let Some((work, equation)) = terminal_math(prior) else {
         return false;
     };
-    let Some(subject) = named.or_else(|| indexed_subject(line, equation, work)) else {
+    let Some(subject) = named
+        .or_else(|| indexed_subject(line, equation, work))
+        .or_else(|| described_subject(line, equation, work))
+    else {
         return false;
     };
     let Some((lhs, rhs)) = derived_equation(equation, subject) else {
@@ -45,6 +48,83 @@ pub(super) fn confirms(prior: &str, line: &str, answer: &str, domain: &Domain) -
             subject,
             rhs.rsplit('=').next().unwrap_or("").trim(),
         )
+}
+
+// A prose description needs two independent links in the work. The writer
+// must explicitly name the quantity's symbol and identify the same object.
+// Neither a conventional variable name nor the boxed letter supplies a link.
+fn described_subject<'a>(line: &str, equation: &'a str, work: &str) -> Option<&'a str> {
+    let line = without_connector(line.trim()).strip_suffix(" is")?;
+    let (name, object) = super::after_lead(line, &["the"])?.split_once(" of the ")?;
+    if !matches!(
+        (name, object),
+        ("eccentricity", "hyperbola" | "ellipse")
+            | (
+                "surface area" | "volume",
+                "sphere" | "cylinder" | "cone" | "pyramid" | "prism"
+            )
+            | (
+                "height",
+                "cylinder" | "cone" | "pyramid" | "prism" | "triangle"
+            )
+            | ("radius" | "diameter", "circle" | "sphere")
+            | ("perimeter", "triangle" | "square")
+            | ("slope", "line")
+            | ("common ratio" | "common difference", "sequence")
+    ) {
+        return None;
+    }
+    let symbol = equation.split_once('=')?.0.trim();
+    if !matches!(symbol.as_bytes(), [b'a'..=b'z' | b'A'..=b'Z']) {
+        return None;
+    }
+    let lower = work.to_ascii_lowercase();
+    if name == "eccentricity" && lower.contains("ellipse") && lower.contains("hyperbola") {
+        return None;
+    }
+    let mut defined = false;
+    let mut identified = false;
+    for (n, (pos, _)) in lower.match_indices(name).enumerate() {
+        if n >= 32 {
+            return None;
+        }
+        if lower[..pos].ends_with(char::is_alphabetic) {
+            continue;
+        }
+        let Some(tail) = work[pos + name.len()..].strip_prefix(' ') else {
+            continue;
+        };
+        let rest = if let Some(math) = tail.strip_prefix(r"\(") {
+            let (variable, rest) = math.split_once(r"\)")?;
+            if variable.trim() != symbol {
+                return None;
+            }
+            defined = true;
+            rest.trim_start()
+        } else {
+            tail
+        };
+        let end = if let Some(rest) = rest.strip_prefix("of ") {
+            let noun = ["the ", "a ", "an "]
+                .iter()
+                .find_map(|article| rest.strip_prefix(article))?;
+            let end = noun.strip_prefix(object)?;
+            if end.starts_with(|c: char| c.is_alphanumeric() || matches!(c, '-' | '_' | '\'')) {
+                return None;
+            }
+            identified = true;
+            end.trim_start()
+        } else {
+            rest
+        };
+        if end.starts_with(['=', '≈'])
+            || end.starts_with("equals ")
+            || (end.starts_with("is ") && !end.starts_with("is given by"))
+        {
+            return None;
+        }
+    }
+    (defined && identified).then_some(symbol)
 }
 
 // The index is evidence supplied by the writer, independently of the label.
@@ -88,6 +168,48 @@ fn indexed_subject<'a>(line: &str, equation: &'a str, work: &str) -> Option<&'a 
             return None;
         }
     }
+    // The same position can be named earlier in words or in digits.
+    // Do not merge different sequences or override an earlier prose value.
+    let lower = work.to_ascii_lowercase();
+    let noun = if name == "S" { " terms" } else { " term" };
+    for (i, (at, _)) in lower.match_indices(noun).enumerate() {
+        if i >= 64 {
+            return None;
+        }
+        let rest = &work[at + noun.len()..];
+        let ordinal = lower[..at]
+            .split_ascii_whitespace()
+            .next_back()
+            .unwrap_or("");
+        if rest.starts_with(char::is_alphabetic) || !index_agrees(ordinal, digits, n, name == "S") {
+            continue;
+        }
+        let rest = rest.trim_start_matches([' ', '\t', ',']);
+        let rest = if let Some((math, close)) = rest
+            .strip_prefix(r"\(")
+            .map(|s| (s, r"\)"))
+            .or_else(|| rest.strip_prefix('$').map(|s| (s, "$")))
+        {
+            let (label, tail) = math.split_once(close)?;
+            if !(same_subject(label, symbol) || name == "S" && partial_sum(label, n)) {
+                return None;
+            }
+            tail.trim_start_matches([' ', '\t', ','])
+        } else {
+            rest
+        };
+        let rest = rest.strip_prefix("of the sequence ").unwrap_or(rest);
+        if rest.starts_with('=')
+            || rest.starts_with("equals ")
+            || rest.strip_prefix("is ").is_some_and(|r| {
+                r.starts_with(|c: char| {
+                    c.is_ascii_digit() || matches!(c, '\\' | '$' | '+' | '-' | '−')
+                })
+            })
+        {
+            return None;
+        }
+    }
     // A one-digit TeX subscript can also be written with braces.
     if n < 10 && work.contains('_') {
         let other = if subscript == digits {
@@ -95,11 +217,52 @@ fn indexed_subject<'a>(line: &str, equation: &'a str, work: &str) -> Option<&'a 
         } else {
             format!("{name}_{digits}")
         };
-        if earlier_value(work, &work.to_ascii_lowercase(), &other) {
+        if earlier_value(work, &lower, &other) {
             return None;
         }
     }
     Some(symbol)
+}
+
+// A description of S_n can spell out its summands in place of the name.
+// Require the same index range, including the last term after an ellipsis.
+fn partial_sum(label: &str, n: usize) -> bool {
+    if label.len() > 256 {
+        return false;
+    }
+    let compact = label.split_whitespace().collect::<String>();
+    if let Some(tail) = compact.strip_prefix(r"\sum_{") {
+        let Some((index, _)) = tail.split_once('=') else {
+            return false;
+        };
+        return matches!(index.as_bytes(), [b'a'..=b'z'])
+            && tail == format!("{index}=1}}^{{{n}}}a_{index}");
+    }
+    let mut next = 1;
+    for term in compact.split('+') {
+        if matches!(term, r"\cdots" | r"\ldots") && next >= 3 && next < n {
+            next = n;
+        } else if same_term(term, next) {
+            next += 1;
+        } else {
+            return false;
+        }
+    }
+    next == n + 1
+}
+
+fn same_term(term: &str, n: usize) -> bool {
+    let Some(index) = term.strip_prefix("a_") else {
+        return false;
+    };
+    let digits = match index.as_bytes() {
+        [b'1'..=b'9'] => index,
+        _ => index
+            .strip_prefix('{')
+            .and_then(|s| s.strip_suffix('}'))
+            .unwrap_or(""),
+    };
+    !digits.starts_with(['0', '+']) && digits.parse::<usize>() == Ok(n)
 }
 
 fn index_agrees(word: &str, digits: &str, n: usize, sum: bool) -> bool {

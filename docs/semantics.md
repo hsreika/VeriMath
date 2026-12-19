@@ -115,6 +115,8 @@ An earlier equation such as `\(3 + x = 9\)` assigns 9 to the entire expression. 
 
 Sequence conclusions can identify the calculated quantity by its index. For example, `\[a_3=7\]` followed by “Thus, the third term is `\(\boxed{B}\)`.” selects B. “The sum of the first three terms” needs a partial sum such as `S_3`. A different index, a conflicting earlier value or a mismatch between a term and a sum requires review.
 
+A description can also refer back to an explicitly named symbol. For example, “Find the volume `\(V\)` of the cone.” and `\[V=4\pi\]` establish what “the volume of the cone” refers to. Switching the conclusion to the volume of a cylinder requires review. The symbol alone cannot tell the verifier which object the author meant.
+
 The calculation can repeat the same literal value while reducing a fraction. For example, `x = \frac{12}{18} = \frac{2}{3}` gives one value. A rounded equality such as `x = \frac{1}{3} = 0.333` requires review. The check uses exact cross multiplication with up to 18 digits per integer or decimal, or per numerator and denominator.
 
 The result can also be a rational multiple of π or a single square root, such as `\frac{\pi}{2}` or `-2\sqrt{3}`. These forms use positive integers of at most nine digits for the radicand, coefficient magnitude and denominator. The signs must agree before the verifier compares squared magnitudes. A sign change, an ambiguous ± or a comparison that exceeds the arithmetic bound requires review.

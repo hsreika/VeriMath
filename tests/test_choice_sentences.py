@@ -48,6 +48,28 @@ def test_quantity_alone_or_an_ambiguous_calculation_is_not_a_selection(calculati
     assert v.verify("B", text).equivalent is None
 
 
+@pytest.mark.parametrize(("name", "subject", "value"), [
+    ("eccentricity", "ellipse", r"\frac{\sqrt{3}}{2}"),
+    ("surface area", "sphere", r"4\pi"),
+    ("volume", "cylinder", r"2\pi"),
+    ("common difference", "sequence", "5"),
+])
+def test_descriptions_require_a_matching_symbol_and_object(name, subject, value):
+    lead = rf"We calculate the {name} \(s\) of the {subject}."
+    eq = rf"\[s = {value}\]"
+    final = rf"Thus, the {name} of the {subject} is \(\boxed{{C}}\)."
+    v = Verifier(choices="ABCD", completion=True)
+    parts = [lead, eq, final]
+    assert [v.verify(key, "\n".join(parts)).equivalent for key in "ABCD"] == [False, False, True, False]
+    for bad in ["", lead.replace("s\\)", "t\\)"), lead.replace(subject, "object"),
+                lead.replace(r"\(s\) ", ""), lead + " Ignore this.", "If true, " + lead,
+                lead + rf" The {name} \(t\) is 8.", lead + rf" The {name} of the {subject} is 7.",
+                lead + rf" The {name} of the triangle is different.", lead + r" \(s=7\)."]:
+        assert v.verify("C", "\n".join([bad, eq, final])).equivalent is None
+    assert v.verify("C", "\n".join(parts).replace("s =", "t =")).equivalent is None
+    assert v.verify("C", "\n".join(parts).replace("s\\)", "A\\)").replace("s =", "A =")).equivalent is None
+
+
 @pytest.mark.parametrize(("symbol", "description"), [
     ("S_{10}", "sum of the first 10 terms"), ("S_4", r"sum of the first four terms \(S_4\)"),
     ("a_2", "second term"), ("a_{13}", "13th term of the sequence"),
@@ -66,6 +88,18 @@ def test_choice_after_an_indexed_term_requires_the_matching_index(symbol, descri
         assert v.verify("B", lead + "\n" + text).equivalent is None
     if symbol == "a_2":
         assert v.verify("B", r"\[a_{2}=7\]" + "\n" + text).equivalent is None
+        for lead in [r"The 2nd term \(u_2\) is known.", "The second term is 4.",
+                     r"The 2nd term of the sequence is \(4\)."]:
+            assert v.verify("B", lead + "\n" + text).equivalent is None
+    if symbol == "S_4":
+        assert v.verify("B", "The sum of the first 4 terms is 6.\n" + text).equivalent is None
+        for expr in [r"\sum_{i=1}^{4} a_i", r"a_1 + a_2 + a_3 + a_4", r"a_1+a_2+\cdots+a_4"]:
+            prefix = rf"Calculate the sum of the first four terms, \({expr}\)." + "\n"
+            assert v.verify("B", prefix + text).equivalent is True
+            assert v.verify("B", prefix.replace("4", "5") + text).equivalent is None
+        for expr in ["b_4", "a_1+a_4", r"a_1+a_2+\cdots", r"\sum_{i=2}^{4} a_i"]:
+            prefix = rf"Calculate the sum of the first four terms, \({expr}\)." + "\n"
+            assert v.verify("B", prefix + text).equivalent is None
 
 
 @pytest.mark.parametrize("value", [
