@@ -196,19 +196,103 @@ fn vector_rule(before: &str, after: &str) -> bool {
     .any(|(a, b)| condition(a) == Some(*b))
 }
 
+// A pair of equations in the givens is distinct from a pair of proposed
+// answers. Both sides must be complete. Never admit a direct assignment
+// to the submitted quantity here, even on the second row of a display.
+fn equation_pair(first: &str, second: &str, subject: &str) -> bool {
+    use super::calculation::possible_binding;
+    fn left<'a>(equation: &'a str, subject: &str) -> Option<&'a str> {
+        let (lhs, rhs) = equation.split_once('=')?;
+        let (lhs, rhs) = (lhs.trim(), rhs.trim());
+        (lhs.contains(|c: char| c.is_ascii_alphabetic())
+            && field(lhs)
+            && field(rhs)
+            && !possible_binding(lhs, subject)
+            && !possible_binding(rhs, subject))
+        .then_some(lhs)
+    }
+    let subject = subject.to_ascii_lowercase();
+    matches!((left(first, &subject), left(second, &subject)), (Some(a), Some(b)) if !possible_binding(a, b))
+}
+
+fn given_pair(after: &str, subject: &str) -> Option<bool> {
+    let tail = after
+        .strip_prefix(" conditions")
+        .unwrap_or(after)
+        .strip_prefix(':')?;
+    let text = tail.trim_start();
+    let pair = if text.starts_with(r"\(") {
+        text.split_once(r"\).")?
+            .0
+            .strip_prefix(r"\(")?
+            .split_once(r"\) and \(")?
+    } else {
+        let mut rows = text.lines();
+        let (one, two) = (rows.next()?, rows.next()?.trim());
+        if rows.next().is_some_and(|s| !s.trim().is_empty()) {
+            return None;
+        }
+        let (a, b) = if one.starts_with("- ") {
+            ("- ", "- ")
+        } else {
+            ("1. ", "2. ")
+        };
+        (
+            super::approximation::inline_math(one.strip_prefix(a)?)?,
+            super::approximation::inline_math(two.strip_prefix(b)?)?,
+        )
+    };
+    Some(equation_pair(pair.0, pair.1, subject))
+}
+
+// "cases" is also a LaTeX environment. Only allow it as a complete
+// two-equation system, with a matching opening and closing command.
+fn simultaneous(before: &str, after: &str, subject: &str) -> Option<bool> {
+    let after = after.strip_prefix('}')?;
+    let (lead, equations, end) = if let Some(lead) = before.strip_suffix(r"\begin{") {
+        let (body, end) = after.split_once(r"\end{cases}")?;
+        (lead, body, end)
+    } else {
+        let (lead, body) = before
+            .strip_suffix(r"\end{")?
+            .rsplit_once(r"\begin{cases}")?;
+        (lead, body, after)
+    };
+    let heading = lead
+        .trim_end()
+        .strip_suffix(r"\[")?
+        .trim_end()
+        .lines()
+        .next_back()?;
+    if !heading.ends_with(':')
+        || !heading.contains("equations")
+        || !end.trim_start().starts_with(r"\]")
+        || equations.matches(r"\\").count() != 1
+    {
+        return None;
+    }
+    let (a, b) = equations.split_once(r"\\")?;
+    Some(equation_pair(a, b, subject))
+}
+
 // A method or the name of a mathematical object can contain a word that
 // otherwise marks a different answer or subproblem. Match both sides of the
 // phrase. In particular, "part II" and "the following answer" stay ambiguous.
-fn calculation_phrase(lower: &str, word: &str) -> bool {
+fn calculation_phrase(lower: &str, word: &str, subject: &str) -> bool {
     if !matches!(
         word,
-        "part" | "parts" | "other" | "following" | "result" | "when" | "if"
+        "part" | "parts" | "other" | "following" | "result" | "when" | "if" | "cases"
     ) {
         return false;
     }
     let (before, tail) = lower.split_at(super::pos(lower, word));
     let after = &tail[word.len()..];
     match word {
+        "cases" => {
+            let lead = &before[before.ceil_char_boundary(before.len().saturating_sub(768))..];
+            let rest = &after[..after.floor_char_boundary(after.len().min(768))];
+            simultaneous(lead, rest, subject) == Some(true)
+        }
         "if" | "when" => after
             .strip_prefix(' ')
             .is_some_and(|tail| vector_rule(before, tail)),
@@ -244,6 +328,12 @@ fn calculation_phrase(lower: &str, word: &str) -> bool {
                 && after.starts_with(['.', ',', ':', ';'])
         }
         "following" => {
+            if before.ends_with("we know the ") {
+                let rest = &after[..after.floor_char_boundary(after.len().min(512))];
+                if given_pair(rest, subject) == Some(true) {
+                    return true;
+                }
+            }
             before.ends_with("the ")
                 && [
                     " equation:",
@@ -345,7 +435,7 @@ fn clear_work(work: &str, labels: u32, subject: &str, result: &str) -> bool {
                 return false;
             }
             if (word == "next" && calculation_step(&lower, word))
-                || calculation_phrase(&lower, word)
+                || calculation_phrase(&lower, word, subject)
             {
                 return false;
             }

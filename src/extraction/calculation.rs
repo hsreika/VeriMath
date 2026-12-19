@@ -67,6 +67,29 @@ pub(super) fn same_subject(left: &str, right: &str) -> bool {
         .eq(right.chars().filter(unspaced))
 }
 
+// A rejection test only. Redundant grouping or TeX layout can disguise
+// another assignment, e.g. (x) = 3 or a_{2} = 4. Ignoring the grouping can
+// also conflate distinct expressions, so never use this to prove equality.
+pub(super) fn possible_binding(left: &str, right: &str) -> bool {
+    fn symbols(text: &str) -> impl Iterator<Item = char> {
+        text.split('\\')
+            .enumerate()
+            .flat_map(|(i, part)| {
+                if i == 0 {
+                    part
+                } else {
+                    ["left", "right", "quad", "qquad", ",", ";", ":", "!"]
+                        .iter()
+                        .find_map(|cmd| part.strip_prefix(cmd))
+                        .unwrap_or(part)
+                }
+                .chars()
+            })
+            .filter(|c| !c.is_whitespace() && !matches!(c, '(' | ')' | '{' | '}' | '[' | ']'))
+    }
+    symbols(left).eq(symbols(right))
+}
+
 // A suffix of the left side is not itself the quantity being assigned.
 // Require both a closed math span and a complete operand before the
 // operator. A list bullet or an isolated sign cannot hide an assignment.

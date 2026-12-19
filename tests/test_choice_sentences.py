@@ -28,6 +28,27 @@ def test_named_calculation_requires_the_whole_field(name, subject):
         assert v.verify("C", f"The {subject_name} is 3.\n" + work + end).equivalent is None
 
 
+@pytest.mark.parametrize("facts", [
+    "We know the following:\n1. " + r"\(x+y=7\)" + "\n2. " + r"\(x-y=3\)",
+    "We know the following conditions:\n- " + r"\(x+y=7\)" + "\n- " + r"\(x-y=3\)",
+    r"We know the following conditions: \(x+y=7\) and \(x-y=3\).",
+    "Given the system of equations:\n" + r"\[\begin{cases}x+y=7\\x-y=3\end{cases}\]",
+])
+def test_choice_after_two_math_givens(facts):
+    v = Verifier(choices="ABC", completion=True)
+    end = "\n\nAdding the equations:\n" + r"\[x=5\]" + "\n" + r"The value of \(x\) is \(\boxed{B}\)."
+    assert v.verify("B", facts + end).equivalent is True
+    assert v.verify("C", facts + end).equivalent is False
+    assert v.verify("B", facts.replace("x-y=3", "x+y=3") + end).equivalent is None
+    for equation in ["x=9", "y=x", "(x)=9", "x-y<3", "x-y=3=4", "B=4", "x-y", "2", ""]:
+        for target in ["x+y=7", "x-y=3"]:
+            assert v.verify("B", facts.replace(target, equation) + end).equivalent is None
+    for intro in ["If true.", "The following answer is incorrect.", "Other cases.", "Option A is correct."]:
+        assert v.verify("B", intro + "\n" + facts + end).equivalent is None
+    for bad, suffix in [("if ", " then"), ("unless ", " is true.")]:
+        assert v.verify("B", bad + facts + suffix + end).equivalent is None
+
+
 @pytest.mark.parametrize("subject,calculation", [
     ("x", r"\[x = 2+3 = 5\]"),
     ("a_3", r"Thus, \(a_3 = 2 \times 4 = 8\)."),
