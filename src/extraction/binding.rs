@@ -23,6 +23,7 @@ pub(super) fn check_binding_history(
 #[derive(Clone, Copy, PartialEq)]
 enum History {
     Binding,
+    Scalar,
     Bound,
     ClosedValue,
 }
@@ -47,6 +48,8 @@ pub(super) fn mathematical_part(lower: &str, word: &str) -> bool {
 
 fn check_history(prior: &str, domain: &Domain, at: usize, kind: History) -> Result<(), Fault> {
     let lower = prior.to_ascii_lowercase();
+    let mut after_for = false;
+    let mut conditional = false;
     // A key for one parameter cannot grade a whole multipart answer.
     // Treat parenthesized section labels as scope boundaries, even when
     // the last section is the only one with a box.
@@ -54,6 +57,13 @@ fn check_history(prior: &str, domain: &Domain, at: usize, kind: History) -> Resu
         || super::has_code_mark(prior)
         || (!prior.is_ascii() && prior.contains(['≈', '≠']))
         || super::any_word(&lower, false, |word| {
+            // Collect scalar conditions during the same walk. A competing
+            // answer still takes diagnostic precedence over a condition.
+            if kind == History::Scalar && !conditional {
+                conditional = super::domain_intro::conditional_marker(word)
+                    || (after_for && super::domain_intro::quantifier(word));
+                after_for = word == "for";
+            }
             if kind == History::ClosedValue {
                 if mathematical_part(&lower, word) {
                     return false;
@@ -104,11 +114,15 @@ fn check_history(prior: &str, domain: &Domain, at: usize, kind: History) -> Resu
         && !display.contains(r"\text")
         && !prior.contains(r"\boxed{")
     {
-        return super::check_answer_history(prior, domain, at);
+        super::check_answer_history(prior, domain, at)?;
+    } else {
+        check_field_history(prior, domain, at)?;
+        if !may_introduce_record(prior, domain, true) {
+            return Err(ambiguous("expected an unconditional binding").at(at));
+        }
     }
-    check_field_history(prior, domain, at)?;
-    if !may_introduce_record(prior, domain, true) {
-        return Err(ambiguous("expected an unconditional binding").at(at));
+    if conditional {
+        return Err(ambiguous("competing or qualified parameter assignments").at(at));
     }
     Ok(())
 }
@@ -335,11 +349,8 @@ fn check_scalar_history(
     domain: &Domain,
     at: usize,
 ) -> Result<(), Fault> {
-    check_binding_history(prior, domain, at, false)?;
+    check_history(prior, domain, at, History::Scalar)?;
     let review = || ambiguous("competing or qualified parameter assignments").at(at);
-    if super::domain_intro::uses_conditional_language(prior, |_| false) {
-        return Err(review());
-    }
     let mut unsolved = false;
     for (i, _) in prior.match_indices(name) {
         if prior[..i].ends_with(char::is_alphabetic) {

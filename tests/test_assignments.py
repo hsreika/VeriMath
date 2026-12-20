@@ -7,6 +7,23 @@ from verimath import Verifier
 from verimath.trl import make_reward, make_reward_from_columns
 
 
+def test_scalar_history_keeps_conditions_and_diagnostic_precedence():
+    v = Verifier(completion=True)
+    end = "\n" + r"\[x=5\]" + "\n" + r"Final answer: \boxed{a=5}"
+    assert v.verify("a=5", end).equivalent is True
+    assert v.verify("a=6", end).equivalent is None
+    for introduction, message in [
+        ("If there is a solution.", "competing or qualified parameter assignments"),
+        ("FOR,\nALL integers.", "competing or qualified parameter assignments"),
+        ("If positive. Suppose n.", "competing or qualified bindings"),
+        ("For all numbers.", "competing or qualified parameter assignments"),
+    ]:
+        text = introduction + end
+        result = v.verify("a=5", text)
+        assert result.equivalent is None
+        assert (result.message, result.offset) == (message, text.index("a=5"))
+
+
 @settings(max_examples=35, derandomize=True, deadline=None)
 @given(st.sampled_from("abcdfghklmnopqrstuvwz"),
        st.fractions(min_value=-20, max_value=20, max_denominator=16))

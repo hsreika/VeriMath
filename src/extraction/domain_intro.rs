@@ -120,6 +120,21 @@ pub(super) fn has_domain_relation(sentence: &str) -> bool {
         })
 }
 
+pub(super) fn quantifier(word: &str) -> bool {
+    [
+        "positive",
+        "negative",
+        "all",
+        "any",
+        "every",
+        "real",
+        "nonnegative",
+        "nonpositive",
+    ]
+    .iter()
+    .any(|marker| word.eq_ignore_ascii_case(marker))
+}
+
 pub(super) fn uses_conditional_language(
     sentence: &str,
     is_variable: impl Fn(&str) -> bool,
@@ -127,21 +142,7 @@ pub(super) fn uses_conditional_language(
     // "For" qualifies the following word, even across punctuation.
     let mut after_for = false;
     super::any_word(sentence, false, |word| {
-        if after_for
-            && (is_variable(word)
-                || [
-                    "positive",
-                    "negative",
-                    "all",
-                    "any",
-                    "every",
-                    "real",
-                    "nonnegative",
-                    "nonpositive",
-                ]
-                .iter()
-                .any(|marker| word.eq_ignore_ascii_case(marker)))
-        {
+        if after_for && (is_variable(word) || quantifier(word)) {
             return true;
         }
         // Most words are already lowercase. Avoid comparing each word
