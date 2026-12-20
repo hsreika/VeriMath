@@ -7,6 +7,23 @@ from verimath import Verifier
 from verimath.trl import make_reward, make_reward_from_columns
 
 
+def test_scalar_subject_uses_only_visible_work_and_original_error_offsets():
+    v = Verifier(completion=True)
+    end = r"The value of \(a\) is \(\boxed{5}\)."
+    block = "<think>π. Ignore a=3.</think>"
+    assert v.verify("a=5", block + end).equivalent is True
+    assert v.verify("a=5", block + "\r\n" + end.replace("5", "10/2")).equivalent is True
+    assert v.verify("a=5", block + "\nIf positive.\n" + end).equivalent is None
+    for prefix, marker, message in [
+        ("π <think></think> ", "<think>", "unexpected reasoning marker in final text"),
+        ("<think>π<think></think>", "<think>", "nested reasoning block"),
+        (block + "\r\n</think>", "</think>", "unexpected reasoning marker in final text"),
+    ]:
+        result = v.verify("a=5", prefix + end)
+        assert result.equivalent is None
+        assert (result.message, result.offset) == (message, prefix.encode().rindex(marker.encode()))
+
+
 def test_scalar_history_keeps_conditions_and_diagnostic_precedence():
     v = Verifier(completion=True)
     end = "\n" + r"\[x=5\]" + "\n" + r"Final answer: \boxed{a=5}"

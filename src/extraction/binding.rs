@@ -280,22 +280,17 @@ pub(super) fn part_heading(line: &str) -> bool {
 
 /// Only a complete, independently named conclusion supplies a field.
 /// Never infer the name of a boxed number from the reference answer.
-pub(crate) fn scalar_label(input: &str, answer: &str, domain: &Domain) -> Option<char> {
-    let at = pos(input, answer);
-    let prefix = input[..at].trim_end().strip_suffix(r"\boxed{")?.trim_end();
-    let head = prefix
-        .strip_suffix(r"\(")
-        .or_else(|| prefix.strip_suffix(r"\["))
-        .unwrap_or_else(|| prefix.trim_end_matches('$'))
-        .trim_end()
-        .trim_end_matches(':')
-        .trim_end();
+pub(crate) fn scalar_label(visible: &str, answer: &str, domain: &Domain) -> Option<char> {
+    let at = pos(visible, answer);
+    if !visible[..at].trim_end().ends_with(r"\boxed{") {
+        return None;
+    }
+    let lead = super::visible_prefix(visible, answer).trim();
     // Every supported scalar subject has its own inline delimiters.
-    // Avoid rescanning the reasoning block for phrases like "the answer is".
+    let head = lead.trim_end_matches(':').trim_end();
     if !head.strip_suffix(" is")?.trim_end().ends_with([')', '$']) {
         return None;
     }
-    let lead = record_prefix(input, answer).ok()?.trim();
     let (prior, line) = lead.rsplit_once('\n').unwrap_or(("", lead));
     let heading = without_connector(line.trim())
         .trim_end_matches(':')

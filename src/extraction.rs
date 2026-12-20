@@ -663,14 +663,18 @@ pub(crate) fn pos(input: &str, slice: &str) -> usize {
 
 fn record_prefix<'a>(input: &'a str, answer: &str) -> Result<&'a str, Fault> {
     let visible = without_reasoning(input)?;
+    Ok(visible_prefix(visible, answer))
+}
+
+fn visible_prefix<'a>(visible: &'a str, answer: &str) -> &'a str {
     let prefix = &visible[..pos(visible, answer)];
     let heading = prefix.trim_end().strip_suffix(r"\boxed{").unwrap_or(prefix);
     // Strip only the current math opener. A preceding display may itself
     // end in dollars, and its closing delimiter belongs to the history.
-    Ok([r"\(", r"\[", "$$", "$"]
+    [r"\(", r"\[", "$$", "$"]
         .into_iter()
         .find_map(|opener| heading.trim_end().strip_suffix(opener))
-        .unwrap_or(heading))
+        .unwrap_or(heading)
 }
 
 // An earlier division may carry a restriction that vanished from the
@@ -1640,11 +1644,25 @@ pub(crate) fn extract<'a>(
     domain: &Domain,
     units: &mut Suffix<'a>,
     budget: &mut crate::Budget,
-) -> Result<&'a str, Fault> {
+) -> Result<(&'a str, &'a str), Fault> {
     if mode == Extraction::Strict {
-        return strict(input, input.trim(), domain, units);
+        return Ok((strict(input, input.trim(), domain, units)?, input));
     }
-    let s = without_reasoning(input)?;
+    // Keep the validated visible slice for a later scalar label check.
+    // All diagnostic offsets still refer to the original input.
+    let visible = without_reasoning(input)?;
+    let answer = extract_visible(input, visible, mode, domain, units, budget)?;
+    Ok((answer, visible))
+}
+
+fn extract_visible<'a>(
+    input: &'a str,
+    s: &'a str,
+    mode: Extraction,
+    domain: &Domain,
+    units: &mut Suffix<'a>,
+    budget: &mut crate::Budget,
+) -> Result<&'a str, Fault> {
     let (previous, last) = s.rsplit_once('\n').unwrap_or(("", s));
     if mode == Extraction::FinalLine {
         let answer = marked_line(last).filter(|a| !a.is_empty()).ok_or(

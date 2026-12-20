@@ -2009,10 +2009,11 @@ pub(crate) fn parse(
     } else {
         None
     };
-    let (s, text) = if mode == Extraction::Gsm8k {
-        crate::extraction::gsm8k(input, matches!(operand, Operand::Reference(_)))?
+    let (s, text, visible) = if mode == Extraction::Gsm8k {
+        let (s, text) = crate::extraction::gsm8k(input, matches!(operand, Operand::Reference(_)))?;
+        (s, text, input)
     } else {
-        let s = extract(input, mode, domain, &mut suffix, budget)?;
+        let (s, visible) = extract(input, mode, domain, &mut suffix, budget)?;
         if matches!(domain, Domain::Math('x', AnswerType::Auto)) {
             if mode == Extraction::Completion && suffix.found.is_none() && s.starts_with(r"\boxed{")
             {
@@ -2034,7 +2035,7 @@ pub(crate) fn parse(
             }
         }
         let s = suffix.peel(s)?;
-        (s, std::borrow::Cow::Borrowed(s))
+        (s, std::borrow::Cow::Borrowed(s), visible)
     };
     let (variable, answer_type) = match domain {
         Domain::Choices(labels) => return choice::parse(input, s, *labels, budget),
@@ -2071,7 +2072,7 @@ pub(crate) fn parse(
         if let Operand::Candidate(Extraction::Completion, label) = operand
             && budget.limits.tokens >= 2
         {
-            *label = crate::extraction::scalar_label(input, s, domain);
+            *label = crate::extraction::scalar_label(visible, s, domain);
         }
         budget.charge(0)?;
         return Ok(Value::Scalar(Poly::constant(q)));
@@ -2633,7 +2634,7 @@ pub(crate) fn parse(
     {
         // The end sentinel leaves room for one heading token. Preserve the
         // scalar itself for unlabelled alternatives in the same comparison.
-        *label = crate::extraction::scalar_label(input, s, domain);
+        *label = crate::extraction::scalar_label(visible, s, domain);
     }
     parser.budget.charge(0)?;
     if let Domain::Numeric { unit, .. } = domain {
