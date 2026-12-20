@@ -343,6 +343,17 @@ def test_earlier_numeric_assignments_must_agree_in_both_directions():
     assert v.verify("C", repeated).equivalent is True
 
 
+@pytest.mark.parametrize("row", [r"\[x=2^3\]", r"\[x\ne7\]", "Calculation:", "Calculation:\r"])
+def test_choice_history_counts_every_marker_even_before_a_line_break(row):
+    v = Verifier(choices="ABC", completion=True)
+    end = r"\[x=2^3=8\]" + "\n" + r"The value of \(x\) is \(\boxed{C}\)."
+    prefix = (row + "\n") * 128
+    assert v.verify("C", prefix + end).equivalent is True
+    assert v.verify("A", prefix + end).equivalent is False
+    assert v.verify("C", row + "\n" + prefix + end).equivalent is None
+    assert v.verify("C", prefix + "x: 7.\n" + end).equivalent is None
+
+
 def test_numeric_choice_work_keeps_ambiguous_notation_and_resource_limits():
     v = Verifier(choices="ABC", completion=True)
     def text(rhs):

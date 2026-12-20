@@ -162,13 +162,7 @@ pub(super) fn possible_binding(left: &str, right: &str) -> bool {
     if left == right {
         return true;
     }
-    // Neither grouping nor TeX spacing can change a leading ASCII
-    // letter or digit. Most of the equations refer to other quantities.
-    if let (Some(a), Some(b)) = (left.as_bytes().first(), right.as_bytes().first())
-        && a != b
-        && a.is_ascii_alphanumeric()
-        && b.is_ascii_alphanumeric()
-    {
+    if different_initial(left, right) {
         return false;
     }
     fn significant(c: &char) -> bool {
@@ -197,6 +191,13 @@ pub(super) fn possible_binding(left: &str, right: &str) -> bool {
             .filter(significant)
     }
     symbols(left).eq(symbols(right))
+}
+
+// Neither grouping nor TeX spacing can change a leading ASCII letter
+// or digit. Most of the equations refer to other quantities.
+fn different_initial(left: &str, right: &str) -> bool {
+    matches!((left.as_bytes().first(), right.as_bytes().first()),
+        (Some(a), Some(b)) if a != b && a.is_ascii_alphanumeric() && b.is_ascii_alphanumeric())
 }
 
 // A suffix of the left side is not itself the quantity being assigned.
@@ -474,8 +475,16 @@ fn conflicting_bound(work: &str, subject: &str, value: &str) -> bool {
         if i >= 128 {
             return true;
         }
-        let lhs = left_field(&work[..at]);
+        // A colon introducing a display often ends a line. Count the
+        // marker above, but an empty operand cannot specify a bound.
+        if tail.starts_with('\n') {
+            continue;
+        }
         let rhs = right_field(tail);
+        if rhs.is_empty() {
+            continue;
+        }
+        let lhs = left_field(&work[..at]);
         let order = if possible_binding(lhs, subject) && closed_constant(rhs) {
             literal_order(value, rhs, false)
         } else if possible_binding(rhs, subject) && closed_constant(lhs) {
@@ -1128,8 +1137,14 @@ pub(super) fn check_arithmetic(
             {
                 check(step)?;
             }
-        } else if left.as_bytes().iter().any(u8::is_ascii_digit) {
-            let right = right_field(&work[at + 1..]);
+        } else {
+            let tail = &work[at + 1..];
+            if different_initial(tail.trim_start(), evidence.subject)
+                || !left.as_bytes().iter().any(u8::is_ascii_digit)
+            {
+                continue;
+            }
+            let right = right_field(tail);
             if possible_binding(right.split('=').next().unwrap_or(right), evidence.subject)
                 && (field(left) || bracketed_step(left))
             {
