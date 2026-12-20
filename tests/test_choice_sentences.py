@@ -297,6 +297,35 @@ def test_bracketed_subtotals_must_be_unambiguous_and_respect_the_same_budget():
     assert Verifier().verify("90", "3[5+25]").equivalent is None
 
 
+@pytest.mark.parametrize("earlier", [
+    r"w=1,\quad 37=x", r"x=2^2+7, w=3", r"37=x;\quad y=3",
+    r"x=37\tag{1}", r"\begin{aligned}x&=37\\ w&=2\end{aligned}",
+    r"\begin{cases}x=37\\ w=2\end{cases}", r"w=1\implies x=31+2^2",
+    r"x\,=\,37", r"\displaystyle x=37", r"x:=37", r"x:37", "x＝37",
+    r"x\equiv 37", r"w=2\Rightarrow 37=x",
+])
+def test_alternate_layout_cannot_conceal_a_competing_choice_value(earlier):
+    v = Verifier(choices="ABC", completion=True)
+    answer = "\n" + r"\[x=5\]" + "\n" + r"The value of \(x\) is \(\boxed{B}\)."
+    text = rf"\[{earlier}\]" + answer
+    for key in "ABC":
+        assert v.verify(key, text).equivalent is None
+    unrelated = text.replace(earlier, earlier.replace("x", "z"))
+    # A bare cases environment still leaves the branch unspecified.
+    expected = None if r"\begin{cases}" in earlier else True
+    assert v.verify("B", unrelated).equivalent is expected
+
+
+@pytest.mark.parametrize("verb", [
+    "is equal to", "was found to be", "evaluates to", "has numerical value", "yields",
+])
+def test_prose_numeric_assertion_cannot_be_overridden(verb):
+    v = Verifier(choices="ABC", completion=True)
+    ending = "\n" + r"\[x=5\]" + "\n" + r"The value of \(x\) is \(\boxed{B}\)."
+    assert v.verify("B", rf"\(x\) {verb} 7." + ending).equivalent is None
+    assert v.verify("B", rf"\(y\) {verb} 7." + ending).equivalent is True
+
+
 def test_earlier_numeric_assignments_must_agree_in_both_directions():
     v = Verifier(choices="ABC", completion=True)
     end = "\n" + r"\[x=8\]" + "\n" + r"The value of \(x\) is \(\boxed{C}\)."

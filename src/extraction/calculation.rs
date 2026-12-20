@@ -269,14 +269,20 @@ pub(super) fn numeric_predicate(rest: &str, delimited: bool) -> bool {
     } else if rest.len() != verb.len()
         && matches!(
             verb.as_bytes().first(),
-            Some(b'i' | b'e' | b'w' | b'm' | b't' | b'h')
+            Some(b'i' | b'e' | b'w' | b'm' | b't' | b'h' | b'y')
         )
         && let Some(value) = [
+            "is equal to",
+            "is assigned",
+            "was found to be",
             "is",
             "equals",
+            "evaluates to",
+            "yields",
             "was",
             "must be",
             "takes the value",
+            "has numerical value",
             "has value",
             "has the value",
         ]
@@ -303,28 +309,82 @@ pub(super) fn numeric_predicate(rest: &str, delimited: bool) -> bool {
     !relation.starts_with(" terms after ") && !relation.starts_with(" terms before ")
 }
 
+fn field_start(mut text: &str) -> &str {
+    loop {
+        text = text.trim_start_matches([' ', '\t', '&']);
+        let Some(cmd) = text.strip_prefix('\\') else {
+            return text;
+        };
+        let Some(rest) = cmd.strip_prefix([',', ':', ';', '!']).or_else(|| {
+            ["quad", "qquad", "displaystyle"]
+                .iter()
+                .find_map(|name| cmd.strip_prefix(name))
+                .filter(|s| !s.starts_with(|c: char| c.is_ascii_alphabetic()))
+        }) else {
+            return text;
+        };
+        text = rest;
+    }
+}
+
 fn left_field(lhs: &str) -> &str {
     let lhs = &lhs[lhs.ceil_char_boundary(lhs.len().saturating_sub(512))..];
+    let lhs =
+        super::before_tex_spacing(lhs.trim_end_matches([' ', '\t', '&'])).trim_end_matches(':');
     // Stop at the nearest boundary in one pass. There can be many
     // short equations inside the same window.
     for (i, c) in lhs.char_indices().rev() {
         if matches!(c, '\n' | '$' | '=' | '⇒')
+            || (matches!(c, ',' | ';') && !lhs[..i].ends_with('\\'))
             || (matches!(c, '[' | '(') && lhs[..i].ends_with('\\'))
         {
-            return lhs[i + c.len_utf8()..].trim();
+            return field_start(lhs[i + c.len_utf8()..].trim());
+        }
+        if c == '\\' {
+            if lhs[..i].ends_with('\\') {
+                return field_start(lhs[i + 1..].trim());
+            }
+            if let Some(rest) = after_separator(&lhs[i..]) {
+                return field_start(rest.trim());
+            }
         }
     }
-    lhs.trim()
+    field_start(lhs.trim())
+}
+
+// Layout and implication commands can separate assignments in a single
+// display. These boundaries are only used to detect competing work.
+fn after_separator(s: &str) -> Option<&str> {
+    let end = match s.as_bytes().get(1)? {
+        b'i' => s.strip_prefix(r"\implies")?,
+        b'R' => s.strip_prefix(r"\Rightarrow")?,
+        b'L' => s.strip_prefix(r"\Longrightarrow")?,
+        b'b' => {
+            return s
+                .strip_prefix(r"\begin{aligned}")
+                .or_else(|| s.strip_prefix(r"\begin{cases}"));
+        }
+        _ => return None,
+    };
+    (!end.starts_with(|c: char| c.is_ascii_alphabetic())).then_some(end)
 }
 
 fn right_field(rhs: &str) -> &str {
     let rhs = &rhs[..rhs.floor_char_boundary(rhs.len().min(512))];
+    let rhs = field_start(rhs);
     let end = rhs.char_indices().find_map(|(i, c)| match c {
-        '\n' | '$' | '⇒' => Some(i),
-        '\\' if rhs[i + 1..].starts_with([']', ')']) => Some(i),
+        '\n' | '$' | '⇒' | '&' => Some(i),
+        ',' | ';' if !rhs[..i].ends_with('\\') => Some(i),
+        '\\' if rhs[i + 1..].starts_with([']', ')', '\\'])
+            || rhs[i..].starts_with(r"\tag{")
+            || rhs[i..].starts_with(r"\end{")
+            || after_separator(&rhs[i..]).is_some() =>
+        {
+            Some(i)
+        }
         _ => None,
     });
-    let right = rhs[..end.unwrap_or(rhs.len())].trim();
+    let right = super::before_tex_spacing(rhs[..end.unwrap_or(rhs.len())].trim()).trim_end();
     right.strip_suffix('.').unwrap_or(right)
 }
 
@@ -362,7 +422,7 @@ fn competing_layout(lhs: &str, rhs: &str, subject: &str, result: &str) -> bool {
         && !same_literal(left, result)
 }
 
-fn inequality(text: &str) -> Option<(crate::relation::Op, &str)> {
+fn history_relation(text: &str) -> Option<(crate::relation::Op, &str)> {
     use crate::relation::Op;
     let op = if let Some(command) = text.strip_prefix('\\') {
         let n = command
@@ -375,6 +435,9 @@ fn inequality(text: &str) -> Option<(crate::relation::Op, &str)> {
         &text[..text.chars().next()?.len_utf8()]
     };
     let relation = match op {
+        // A definition or an apparent value in the work can veto the
+        // result. Neither is evidence for accepting a label.
+        ":" | "＝" | "≡" | r"\equiv" => Op::Eq,
         "<" | r"\lt" => Op::Lt,
         ">" | r"\gt" => Op::Gt,
         "<=" | "≤" | "⩽" | r"\le" | r"\leq" | r"\leqslant" => Op::Le,
@@ -392,16 +455,21 @@ fn conflicting_bound(work: &str, subject: &str, value: &str) -> bool {
     // decode Unicode operators only when there is non-ASCII text.
     let bytes = work.as_bytes();
     let signs = memchr::memchr3_iter(b'<', b'>', b'!', bytes);
-    let commands = memchr::memchr_iter(b'\\', bytes)
-        .filter(|&at| matches!(bytes.get(at + 1), Some(b'l' | b'g' | b'n')));
+    let commands = memchr::memchr2_iter(b'\\', b':', bytes).filter(|&at| {
+        if bytes[at] == b':' {
+            at == 0 || bytes[at - 1] != b'\\'
+        } else {
+            matches!(bytes.get(at + 1), Some(b'l' | b'g' | b'n' | b'e'))
+        }
+    });
     let wide = if work.is_ascii() { "" } else { work };
     let symbols = wide
-        .match_indices(['≠', '≤', '≥', '⩽', '⩾'])
+        .match_indices(['≠', '≤', '≥', '⩽', '⩾', '＝', '≡'])
         .map(|(at, _)| at);
     let bounds = signs
         .chain(commands)
         .chain(symbols)
-        .filter_map(|at| inequality(&work[at..]).map(|(op, tail)| (at, op, tail)));
+        .filter_map(|at| history_relation(&work[at..]).map(|(op, tail)| (at, op, tail)));
     for (i, (at, op, tail)) in bounds.enumerate() {
         if i >= 128 {
             return true;
@@ -1023,7 +1091,14 @@ pub(super) fn check_arithmetic(
     };
     let mut result = None;
     let mut check = |step: &str| -> Result<(), crate::Fault> {
-        if closed_constant(step) || binary_step(step).is_some() || !arithmetic_words(step) {
+        if closed_constant(step) || binary_step(step).is_some() {
+            if !same_literal(step, value) {
+                return Err(super::ambiguous("conflicting numeric choice calculation")
+                    .at(super::pos(input, step)));
+            }
+            return Ok(());
+        }
+        if !arithmetic_words(step) {
             return Ok(());
         }
         if result.is_none() {
