@@ -216,24 +216,16 @@ fn primitive_coefficients(p: &Poly, b: &mut Budget) -> Result<Option<Vec<BigInt>
 /// The positive reduced numerator of a rational root divides the primitive
 /// constant coefficient, and its denominator divides the primitive leading
 /// coefficient. No failed or truncated search is a proof of root absence.
-fn rational_root(p: &Poly, primitive: &[BigInt], b: &mut Budget) -> Result<Option<Q>, Fault> {
-    let (Some(constant), Some(leading)) = (
-        primitive[0].abs().to_u64(),
-        primitive
-            .last()
-            .expect("leading coefficient")
-            .abs()
-            .to_u64(),
-    ) else {
-        return Ok(None);
-    };
-
-    let numerators = divisors(constant, b)?;
-    let denominators = divisors(leading, b)?;
+fn rational_root(
+    p: &Poly,
+    numerators: &[u64],
+    denominators: &[u64],
+    b: &mut Budget,
+) -> Result<Option<Q>, Fault> {
     const MAX_CANDIDATES: u64 = 512;
     let mut tried = 0;
-    for numerator in numerators {
-        for &denominator in &denominators {
+    for &numerator in numerators {
+        for &denominator in denominators {
             b.charge(1)?;
             if numerator.gcd(&denominator) != 1 || numerator == 1 && denominator == 1 {
                 continue;
@@ -258,6 +250,104 @@ fn signed_divisors(n: u64, b: &mut Budget) -> Result<Vec<i128>, Fault> {
         .into_iter()
         .flat_map(|d| [i128::from(d), -i128::from(d)])
         .collect())
+}
+
+/// Seek two rational quadratic factors by matching quartic coefficients.
+/// Integer content has already been removed. If such a split exists,
+/// Gauss's lemma gives integer factors (ax²+bx+c)(dx²+ex+f). The outer
+/// coefficients constrain a,d and c,f. The odd powers then give a
+/// two-by-two linear system for b,e, usually with a unique solution.
+///
+/// Search is only a shortcut. An exact remainder test and the ordinary
+/// quadratic root certificates are still required.
+fn quartic_pair(
+    p: &Poly,
+    coefficients: &[BigInt],
+    constants: &[u64],
+    heads: &[u64],
+    budget: &mut Budget,
+) -> Result<Option<(Poly, Poly)>, Fault> {
+    let [constant, linear, square, cubic, leading] = coefficients else {
+        return Ok(None);
+    };
+    // Let M = 2^bits. Each outer coefficient has magnitude < M, the
+    // middle product has magnitude < 3M², and the discriminant below
+    // has magnitude < 13M⁴. This bounds the entire integer calculation
+    // before it starts, including under a custom coefficient limit.
+    let bits = coefficients.iter().map(BigInt::bits).max().unwrap_or(0);
+    if bits > 30 || 4 * bits + 4 > budget.limits.bits {
+        return Ok(None);
+    }
+    let [constant, linear, square, cubic, leading] =
+        [constant, linear, square, cubic, leading].map(|q| q.to_i128().expect("at most 30 bits"));
+    let mut attempts = 0;
+    for a in heads.iter().copied().map(i128::from) {
+        let d = leading / a;
+        // Either factor may be first. Choose the one with smaller
+        // absolute leading coefficient and set its leading sign positive.
+        if a > d.abs() {
+            break;
+        }
+        for c in constants
+            .iter()
+            .flat_map(|&v| [i128::from(v), -i128::from(v)])
+        {
+            if attempts == 128 {
+                return Ok(None);
+            }
+            attempts += 1;
+            budget.charge(8)?;
+            let f = constant / c;
+            let product = square - a * f - c * d;
+            let determinant = d * c - a * f;
+            let rhs = c * cubic - a * linear;
+            let valid = |numerator: i128, denominator: i128| {
+                if numerator % denominator != 0 {
+                    return None;
+                }
+                let b = numerator / denominator;
+                let e = if b == 0 {
+                    if product != 0 || cubic % a != 0 {
+                        return None;
+                    }
+                    cubic / a
+                } else {
+                    if product % b != 0 {
+                        return None;
+                    }
+                    product / b
+                };
+                // |b|, |e| < 3M², so both sums fit the same bit bound.
+                (b * d + a * e == cubic && b * f + c * e == linear).then_some(b)
+            };
+            let middle = if determinant != 0 {
+                valid(rhs, determinant)
+            } else {
+                if rhs != 0 {
+                    continue;
+                }
+                // Proportional rows. Eliminate e using b*e = product.
+                // d*b² - cubic*b + a*product must be zero.
+                let disc = cubic * cubic - 4 * a * d * product;
+                if disc < 0 {
+                    continue;
+                }
+                let root = disc.isqrt();
+                if root * root != disc {
+                    continue;
+                }
+                valid(cubic + root, 2 * d).or_else(|| valid(cubic - root, 2 * d))
+            };
+            if let Some(b) = middle {
+                let factor = Poly::normalize([c, b, a].map(|q| Q::from_integer(q.into())).to_vec());
+                let (rest, remainder) = p.clone().div_rem(&factor, budget)?;
+                if remainder.0.is_empty() {
+                    return Ok(Some((factor, rest)));
+                }
+            }
+        }
+    }
+    Ok(None)
 }
 
 /// A quadratic integer divisor f of primitive p satisfies
@@ -345,8 +435,25 @@ fn find_factor(p: &Poly, b: &mut Budget) -> Result<Option<(Poly, Poly)>, Fault> 
     let Some(primitive) = primitive_coefficients(p, b)? else {
         return Ok(None);
     };
-    if let Some(root) = rational_root(p, &primitive, b)? {
-        return linear_factor(root, b);
+    if let (Some(constant), Some(leading)) = (
+        primitive[0].abs().to_u64(),
+        primitive
+            .last()
+            .expect("leading coefficient")
+            .abs()
+            .to_u64(),
+    ) {
+        // Reuse the candidate sets across linear and quadratic tests.
+        let numerators = divisors(constant, b)?;
+        let denominators = divisors(leading, b)?;
+        if let Some(root) = rational_root(p, &numerators, &denominators, b)? {
+            return linear_factor(root, b);
+        }
+        if p.0.len() == 5
+            && let Some(pair) = quartic_pair(p, &primitive, &numerators, &denominators, b)?
+        {
+            return Ok(Some(pair));
+        }
     }
     // A cubic with no rational root cannot have a quadratic divisor.
     if p.0.len() == 4 {

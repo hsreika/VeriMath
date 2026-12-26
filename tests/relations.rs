@@ -856,3 +856,44 @@ fn rational_magnitude_sign_charts_match_direct_rational_cell_oracle() {
         }
     }
 }
+
+#[test]
+fn split_quartics_certify_quadratic_endpoints_and_preserve_excluded_roots() {
+    let v = interval_verifier();
+    // In each row the quartic equals the quadratic times a strictly
+    // positive quadratic. Compare all six predicates independently.
+    for (part, quartic) in [
+        ("2*x^2-16*x+31", "2*x^4-28*x^3+149*x^2-362*x+341"),
+        ("9*x^2-12*x-14", "9*x^4+24*x^3+x^2-140*x-98"),
+        // The leading and constant terms of the two factors are proportional.
+        ("x^2+6*x+7", "x^4+x^3-16*x^2+7*x+49"),
+        ("-3*x^2+19*x-21", "-6*x^4+47*x^3-141*x^2+329*x-294"),
+    ] {
+        for op in ["=", "!=", "<", ">", "<=", ">="] {
+            let left = format!("{part}{op}0");
+            let right = format!("({quartic})/5{op}0");
+            assert_eq!(
+                v.verify(&left, &right).status,
+                Status::Equivalent,
+                "{right}"
+            );
+        }
+        let guarded = format!("({quartic})/({quartic})=1");
+        assert_eq!(
+            v.verify(&format!("{part}!=0"), &guarded).status,
+            Status::Equivalent
+        );
+        assert_eq!(v.verify("x=x", &guarded).status, Status::NotEquivalent);
+        assert_eq!(
+            v.verify(&format!("{part}>=0"), &format!("{quartic}>0"))
+                .status,
+            Status::NotEquivalent
+        );
+    }
+    for irreducible in ["x^4-x-1=0", "x^4-2=0"] {
+        assert_eq!(
+            v.verify("x=1", irreducible).status,
+            Status::UnsupportedExpression
+        );
+    }
+}
