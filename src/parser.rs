@@ -5,6 +5,7 @@ mod collection;
 pub(crate) mod definition;
 mod factorization;
 mod linear_system;
+mod literal;
 mod logarithm;
 pub(crate) mod matrix;
 mod named_tuple;
@@ -1993,6 +1994,12 @@ pub(crate) fn parse(
         Operand::Reference(_) => Extraction::Strict,
         Operand::Candidate(mode, _) => mode,
     };
+    // A bare strict literal has no wrappers, assignments or unit suffix.
+    let plain = mode == Extraction::Strict && matches!(domain, Domain::Math('x', AnswerType::Auto));
+    if plain && let Some((q, _)) = literal::short_number(input, 0, budget)? {
+        budget.charge(0)?;
+        return Ok(Value::Scalar(q));
+    }
     let written =
         if matches!(domain, Domain::Math('x', AnswerType::Auto)) && mode != Extraction::Gsm8k {
             crate::extraction::written_fields(input, mode, domain)
@@ -2054,27 +2061,21 @@ pub(crate) fn parse(
         Domain::Numeric { .. } => (None, AnswerType::Auto),
     };
     let offset = s.as_ptr() as usize - input.as_ptr() as usize;
-    // A short, unsigned decimal integer has a single unambiguous token.
-    // Extraction, unit detection and assignment detection have already run.
-    // Charge the same lexer token and operand as sum(0), then use the same
-    // checked coefficient constructor and completion label as the full path.
-    if matches!(domain, Domain::Math('x', AnswerType::Auto))
+    // In other modes the visible answer and any units must be checked
+    // first. Keep room for the end sentinel when binding a completion.
+    if (!plain || input.len() != s.len())
+        && matches!(domain, Domain::Math('x', AnswerType::Auto))
         && suffix.found.is_none()
         && mode != Extraction::Gsm8k
-        && (1..=19).contains(&s.len())
-        && s.as_bytes()[0].is_ascii_digit()
-        && s.bytes().all(|ch| ch.is_ascii_digit())
-        && budget.limits.tokens != 0
+        && let Some((q, tokens)) = literal::short_number(s, offset, budget)?
     {
-        budget.charge(2)?;
-        let q = decimal(s, budget).map_err(|fault| fault.at(offset))?;
         if let Operand::Candidate(Extraction::Completion, label) = operand
-            && budget.limits.tokens >= 2
+            && budget.limits.tokens > tokens
         {
             *label = crate::extraction::scalar_label(visible, s, domain);
         }
         budget.charge(0)?;
-        return Ok(Value::Scalar(Poly::constant(q)));
+        return Ok(Value::Scalar(q));
     }
     if mode == Extraction::Completion
         && matches!(answer_type, AnswerType::Tuple | AnswerType::Interval)
