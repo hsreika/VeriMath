@@ -161,10 +161,11 @@ fn restricted_clause(clause: &str, domain: &Domain) -> bool {
                         .starts_with(|c: char| c.is_ascii_alphabetic())
                 });
         }
+        let mut buf = [0; 13];
         let lower;
-        let word = if word.len() <= 13 && word.bytes().any(|c| c.is_ascii_uppercase()) {
-            lower = word.to_ascii_lowercase();
-            lower.as_str()
+        let word = if word.len() <= buf.len() {
+            lower = super::lowercase(word, &mut buf);
+            lower.as_ref()
         } else {
             word
         };
@@ -282,7 +283,7 @@ pub(super) fn uses_conditional_language(
         conditional_marker(word)
             || (word.len() <= 10
                 && word.bytes().any(|c| c.is_ascii_uppercase())
-                && conditional_marker(&word.to_ascii_lowercase()))
+                && conditional_marker(&super::lowercase(word, &mut [0; 10])))
     })
 }
 

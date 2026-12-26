@@ -303,7 +303,8 @@ pub(super) fn result_then_selection(prior: &str, line: &str, domain: &crate::Dom
     let Some((result, clause)) = sentence.or_else(|| line.rsplit_once(['.', ','])) else {
         return false;
     };
-    let clause = clause.trim().to_ascii_lowercase();
+    let mut clause_buf = [0; 64];
+    let clause = super::lowercase(clause.trim(), &mut clause_buf);
     let selection = clause
         .strip_prefix("so ")
         .or_else(|| clause.strip_prefix("and "))
@@ -325,7 +326,8 @@ pub(super) fn result_then_selection(prior: &str, line: &str, domain: &crate::Dom
         return false;
     }
     let statement = super::without_connector(result.trim());
-    let lower = statement.to_ascii_lowercase();
+    let mut buf = [0; 96];
+    let lower = super::lowercase(statement, &mut buf);
     if !calculated_result(statement, &lower)
         || statement.contains(['?', '!', ';', ':', '"', '“', '”', '\x60'])
         || lower
@@ -376,7 +378,8 @@ pub(super) fn conclusion(prior: &str, line: &str, answer: &str, domain: &crate::
     if !matches!(answer.trim().as_bytes(), [b @ b'A'..=b'Z'] if labels & (1 << (b - b'A')) != 0) {
         return false;
     }
-    let lower = line.trim().to_ascii_lowercase();
+    let mut buf = [0; 96];
+    let lower = super::lowercase(line.trim(), &mut buf);
     // A framed answer explicitly selects a label. If earlier lines discuss
     // the options, require the complete option review in option_review::confirms.
     let comparison = lower.starts_with("checking ") || lower.starts_with("comparing ");
@@ -1249,7 +1252,8 @@ pub(super) fn qualified_history(history: &str, domain: &crate::Domain) -> bool {
     let sentence = super::sentence_starts(line)
         .next_back()
         .map_or(line, |(_, tail)| tail);
-    let lower = sentence.to_ascii_lowercase();
+    let mut buf = [0; 96];
+    let lower = super::lowercase(sentence, &mut buf);
     let intro = lower.trim_end_matches(['.', '!', '?', ':']).trim_end();
     let terms = || intro.split(|c: char| !(c.is_alphanumeric() || matches!(c, '\'' | '’')));
     let points_ahead = [

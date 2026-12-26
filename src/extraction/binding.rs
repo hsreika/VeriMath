@@ -47,7 +47,8 @@ pub(super) fn mathematical_part(lower: &str, word: &str) -> bool {
 }
 
 fn check_history(prior: &str, domain: &Domain, at: usize, kind: History) -> Result<(), Fault> {
-    let lower = prior.to_ascii_lowercase();
+    let mut buf = [0; 128];
+    let lower = super::lowercase(prior, &mut buf);
     let mut after_for = false;
     let mut conditional = false;
     // A key for one parameter cannot grade a whole multipart answer.

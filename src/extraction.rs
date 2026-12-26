@@ -441,6 +441,22 @@ fn scan_declarations(
     false
 }
 
+// Keep short, case-insensitive markers off the heap. Lowercasing
+// touches ASCII bytes only, so all UTF-8 offsets stay valid.
+fn lowercase<'a>(text: &'a str, scratch: &'a mut [u8]) -> std::borrow::Cow<'a, str> {
+    use std::borrow::Cow;
+    if let Some(buf) = scratch.get_mut(..text.len()) {
+        if !text.bytes().any(|c| c.is_ascii_uppercase()) {
+            return Cow::Borrowed(text);
+        }
+        buf.copy_from_slice(text.as_bytes());
+        buf.make_ascii_lowercase();
+        Cow::Borrowed(std::str::from_utf8(buf).expect("ASCII case conversion preserves UTF-8"))
+    } else {
+        Cow::Owned(text.to_ascii_lowercase())
+    }
+}
+
 // Use byte boundaries only when every character is ASCII. In particular,
 // a typographic apostrophe inside a contraction belongs to the word.
 fn any_word(text: &str, contractions: bool, mut test: impl FnMut(&str) -> bool) -> bool {
@@ -526,7 +542,8 @@ fn may_introduce_record(prior: &str, domain: &Domain, complete_list: bool) -> bo
         if !line.ends_with(['.', '!']) {
             return false;
         }
-        let lower = line.to_ascii_lowercase();
+        let mut buf = [0; 96];
+        let lower = lowercase(line, &mut buf);
         if complete_list && (lower.starts_with("for ") || lower.contains(" for ")) {
             return false;
         }
@@ -569,6 +586,47 @@ fn may_introduce_record(prior: &str, domain: &Domain, complete_list: bool) -> bo
     })
 }
 
+// Stop as soon as the previous word settles the qualifier. Walking
+// the full sentence first is costly on long unpunctuated derivations.
+fn intro_words(mut text: &str) -> impl Iterator<Item = &str> {
+    let word = |c: char| c.is_alphanumeric() || matches!(c, '\'' | '’');
+    std::iter::from_fn(move || {
+        let end = text.trim_end_matches(|c| !word(c) && !matches!(c, '.' | '!' | '?' | ';'));
+        text = end.trim_end_matches(word);
+        (text.len() < end.len()).then_some(&end[text.len()..])
+    })
+}
+
+#[test]
+fn intro_scan_matches_sentence_boundaries_and_lowercasing() {
+    for prior in [
+        "",
+        "IGNORE THIS",
+        "I won't",
+        "∴ 答案",
+        "ภาคหนึ่ง",
+        "DON’T",
+        "3×π",
+    ] {
+        for boundary in [".", "?", ";", "!", ",", "，", "\r\n", ""] {
+            for ending in ["", "**", " the final ansWer is", " *it’s* 3", "🧮β’s"] {
+                let text = format!("{prior}{boundary}{ending}");
+                let expected = text
+                    .rsplit(['.', '?', ';', '!'])
+                    .next()
+                    .unwrap()
+                    .rsplit(|c: char| !(c.is_alphanumeric() || matches!(c, '\'' | '’')))
+                    .filter(|w| !w.is_empty());
+                assert!(intro_words(&text).eq(expected));
+                for n in [0, 4, 16, 96] {
+                    let mut buf = [0; 96];
+                    assert_eq!(lowercase(&text, &mut buf[..n]), text.to_ascii_lowercase());
+                }
+            }
+        }
+    }
+}
+
 fn qualified_intro(context: &str, domain: &Domain) -> bool {
     // Walk backwards over the words that can introduce the boxed value.
     // A qualifier inside the question's subject (e.g. "numbers that are
@@ -579,17 +637,8 @@ fn qualified_intro(context: &str, domain: &Domain) -> bool {
     }
     let stem = lead.trim_end_matches(['.', ';']);
     // The loop below skips "is". Handle that frequent suffix once.
-    let stem = stem.strip_suffix(" is").unwrap_or(stem);
-    // All four terminators are single-byte UTF-8 characters.
-    let start = stem
-        .as_bytes()
-        .iter()
-        .rposition(|b| matches!(b, b'.' | b'!' | b'?' | b';'))
-        .map_or(0, |i| i + 1);
-    let sentence = &stem[start..];
-    let mut words = sentence
-        .rsplit(|c: char| !(c.is_alphanumeric() || matches!(c, '\'' | '’')))
-        .filter(|word| !word.is_empty());
+    let sentence = stem.strip_suffix(" is").unwrap_or(stem);
+    let mut words = intro_words(sentence);
     // Crossing a connector like "it" in "I guess it is" is safe only
     // within the same clause. Ignore earlier rejected options and premises.
     let mut bridge = None;
@@ -598,18 +647,9 @@ fn qualified_intro(context: &str, domain: &Domain) -> bool {
         if bridge.is_some_and(|start| pos(sentence, word) < start) {
             break;
         }
-        let lower;
         let mut buf = [0; 16];
-        let word = if !word.bytes().any(|c| c.is_ascii_uppercase()) {
-            word
-        } else if let Some(bytes) = buf.get_mut(..word.len()) {
-            bytes.copy_from_slice(word.as_bytes());
-            bytes.make_ascii_lowercase();
-            std::str::from_utf8(bytes).expect("ASCII case conversion preserves UTF-8")
-        } else {
-            lower = word.to_ascii_lowercase();
-            lower.as_str()
-        };
+        let lower = lowercase(word, &mut buf);
+        let word = lower.as_ref();
         match word {
             "is" | "are" | "was" | "be" | "as" | "a" | "an" | "the" | "this" | "following"
             | "answer" | "option" | "number" | "value" | "result" | "choice" | "sure"

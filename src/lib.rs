@@ -1260,8 +1260,11 @@ impl Verifier {
         let cached = if config.cache_size == 0 {
             None
         } else {
+            // Consecutive generations often share a key. Search from
+            // the insertion end without changing the FIFO eviction order.
             cache()
                 .iter()
+                .rev()
                 .find(|(key, _)| key == expected)
                 .map(|(_, v)| v.clone())
         };
