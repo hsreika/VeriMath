@@ -215,7 +215,7 @@ impl Q {
 
     fn product(&self, rhs: &Self, divide: bool) -> Self {
         if let (Repr::Small(a, b), Repr::Small(c, d)) = (&self.0, &rhs.0) {
-            // Cancel before multiplying. Magnitudes may include 2^63 for
+            // Magnitudes may include 2^63 for
             // i64::MIN and the reciprocal numerator may span the full u64.
             if !divide && b.get() == 1 && d.get() == 1 {
                 return Self::wide(i128::from(*a) * i128::from(*c), 1);
@@ -228,6 +228,14 @@ impl Q {
                 (c.unsigned_abs(), d.get())
             };
             assert_ne!(d, 0, "division by zero");
+            // For small components even the unreduced products use at most
+            // 62 bits. One word-sized GCD is cheaper than two cancellations.
+            if (a | b | c | d) <= i32::MAX as u64 {
+                let (n, den) = (a * c, b * d);
+                let g = n.gcd(&den);
+                let n = (n / g) as i64;
+                return Self::reduced(if negative { -n } else { n }, den / g);
+            }
             let g = if d == 1 { 1 } else { a.gcd(&d) };
             let h = if b == 1 { 1 } else { c.gcd(&b) };
             // a <= 2^63 and c <= 2^64 - 1. Even the unreduced product
@@ -429,6 +437,9 @@ mod tests {
             (0, -1),
             (1, 2),
             (-3, 4),
+            (2_147_483_647, 2_147_483_646),
+            (-2_147_483_648, 2_147_483_647),
+            (2_147_483_649, -2_147_483_648),
             (1, max),
             (min, 1),
             (-min, 1),
