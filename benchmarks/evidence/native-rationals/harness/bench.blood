@@ -1,0 +1,95 @@
+namespace bench
+
+priv struct Pair {
+    left: rational.Rational,
+    right: rational.Rational,
+}
+
+priv fn pairs() -> Vec<Pair> fails { std.DivByZero } {
+    let xs = Vec.with_capacity<Pair>(4096u64)
+    for index in 0..4096u64 {
+        let i = index.to_i64()
+        let a = (i * 37 + 17) % 257 - 128
+        let b = i * 23 % 97 + 2
+        let c = (i * 43 + 29) % 251 - 125
+        let d = i * 19 % 89 + 2
+        let l = rational.Rational.from_ratio(if a == 0 { 1 } else { a }, b)?
+        let r = rational.Rational.from_ratio(if c == 0 { -1 } else { c }, d)?
+        xs.push(Pair { left: l, right: r })
+    }
+    xs
+}
+
+@inline
+priv fn checksum(x: rational.Rational) -> i64 fails { std.Overflow } {
+    let (n, d) = x.to_ratio_i64()?
+    n + 3 * d.to_i64()
+}
+
+priv fn kernel_add(pairs: Vec<Pair>, repeats: u64) -> (u64, i64) fails { std.DivByZero, std.Overflow } {
+    let sum: i64 = 0
+    let t = std.perf.now_ns()
+    for _ in 0..repeats {
+        for i in 0..4096u64 {
+            sum += checksum(pairs[i].left.add(pairs[i].right))?
+        }
+    }
+    (std.perf.now_ns() - t, sum)
+}
+
+priv fn kernel_sub(pairs: Vec<Pair>, repeats: u64) -> (u64, i64) fails { std.DivByZero, std.Overflow } {
+    let sum: i64 = 0
+    let t = std.perf.now_ns()
+    for _ in 0..repeats {
+        for i in 0..4096u64 {
+            sum += checksum(pairs[i].left.sub(pairs[i].right))?
+        }
+    }
+    (std.perf.now_ns() - t, sum)
+}
+
+priv fn kernel_mul(pairs: Vec<Pair>, repeats: u64) -> (u64, i64) fails { std.DivByZero, std.Overflow } {
+    let sum: i64 = 0
+    let t = std.perf.now_ns()
+    for _ in 0..repeats {
+        for i in 0..4096u64 {
+            sum += checksum(pairs[i].left.mul(pairs[i].right))?
+        }
+    }
+    (std.perf.now_ns() - t, sum)
+}
+
+priv fn kernel_div(pairs: Vec<Pair>, repeats: u64) -> (u64, i64) fails { std.DivByZero, std.Overflow } {
+    let sum: i64 = 0
+    let t = std.perf.now_ns()
+    for _ in 0..repeats {
+        for i in 0..4096u64 {
+            sum += checksum(pairs[i].left.div(pairs[i].right)?)?
+        }
+    }
+    (std.perf.now_ns() - t, sum)
+}
+
+pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio } fails { std.DivByZero, std.Overflow, std.Malformed, std.sys.IoError } {
+    let args = std.os.args()
+    if args.len() != 2 {
+        std.sys.Stdio.write_out("usage: bench <repeats> <add|sub|mul|div>\n")?
+        return 2
+    }
+    let repeats = std.num.parse_u64(args[0])?
+    if repeats < 1 || repeats > 10_000 {
+        std.sys.Stdio.write_out("repeat count must be 1..10000\n")?
+        return 2
+    }
+    let xs = pairs()?
+    let op = args[1]
+    let (duration, sum) = match op {
+        "add" => kernel_add(xs, repeats)?,
+        "sub" => kernel_sub(xs, repeats)?,
+        "mul" => kernel_mul(xs, repeats)?,
+        "div" => kernel_div(xs, repeats)?,
+        _ => { std.sys.Stdio.write_out("unknown kernel\n")?; return 2 },
+    }
+    std.sys.Stdio.write_out("$op $repeats $duration $sum\n")?
+    0
+}
