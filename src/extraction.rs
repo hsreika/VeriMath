@@ -23,7 +23,8 @@ mod shape;
 pub(crate) use listed_set::{check_integer_list, check_listed_set};
 pub(crate) use marked_quantity::{check_measurement, check_percentage};
 pub(crate) use shape::{
-    check_ratio_heading, check_shape, parameter_heading, standalone_constraint,
+    check_automatic_tuple, check_ratio_heading, check_shape, parameter_heading,
+    standalone_constraint,
 };
 mod binding;
 mod box_instruction;

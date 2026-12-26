@@ -53,6 +53,37 @@ pub(crate) fn check_ratio_heading(input: &str, answer: &str, domain: &Domain) ->
     super::binding::check_result_history(prior, domain, at)
 }
 
+/// A bare reference provides no field names or coordinate convention.
+/// Accept an isolated result or an explicit neutral heading, without
+/// discarding earlier units, assignments or a competing order.
+pub(crate) fn check_automatic_tuple(
+    input: &str,
+    answer: &str,
+    domain: &Domain,
+    arity: usize,
+) -> Result<(), Fault> {
+    let lead = record_prefix(input, answer)?.trim();
+    let intro = without_connector(lead);
+    let label = intro.strip_suffix(':').unwrap_or(intro).trim_end();
+    if lead.is_empty()
+        || (!lead.contains(['\n', '\r'])
+            && (declaration(lead, domain) == Some("")
+                || ["the tuple is", "the ordered tuple is"]
+                    .iter()
+                    .any(|s| label.eq_ignore_ascii_case(s))
+                || arity == 3
+                    && ["the triple is", "the ordered triple is"]
+                        .iter()
+                        .any(|s| label.eq_ignore_ascii_case(s))))
+    {
+        return Ok(());
+    }
+    Err(
+        ambiguous("expected a standalone ordered tuple or a neutral answer heading")
+            .at(pos(input, answer)),
+    )
+}
+
 /// A heading can contradict an explicit rubric, but cannot supply the
 /// missing type of a bare reference pair. Inspect the final claim only.
 pub(crate) fn check_shape(input: &str, answer: &str, domain: &Domain) -> Result<(), Fault> {

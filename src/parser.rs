@@ -684,6 +684,13 @@ impl<'a> Parser<'a, '_, '_> {
             {
                 return self.interval_union().map(Value::OpenRange);
             }
+            if matches!(self.domain, Domain::Math(_, AnswerType::Auto))
+                && first == Kind::LParen
+                && last == Kind::RParen
+                && self.has_tuple_shape()
+            {
+                return self.automatic_tuple();
+            }
             return Err(Fault::unsupported(
                 "ambiguous pair or list; use explicit interval membership",
             )
@@ -2626,6 +2633,12 @@ pub(crate) fn parse(
     } else {
         parser.answer(answer_type)?
     };
+    if mode != Extraction::Strict
+        && answer_type == AnswerType::Auto
+        && let Value::Tuple(entries) = &value
+    {
+        crate::extraction::check_automatic_tuple(input, s, domain, entries.len())?;
+    }
     if mode == Extraction::Completion
         && answer_type == AnswerType::Auto
         && matches!(value, Value::Predicate(..) | Value::OpenRange(_))

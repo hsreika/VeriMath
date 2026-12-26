@@ -64,6 +64,297 @@ fn tuple_set_prepared_and_diagnostics() {
 }
 
 #[test]
+fn automatic_parenthesized_tuples_compare_complete_ordered_constants() {
+    let auto = Verifier::default();
+    let key = auto.prepare("(1/2,sqrt(8),-3,pi)").unwrap();
+    let same = auto
+        .prepare(r"\left(0.5,2\sqrt{2},-6/2,\pi\right)")
+        .unwrap();
+    assert_eq!(key.compare(&same).equivalent(), Some(true));
+    assert_eq!(same.compare(&key).equivalent(), Some(true));
+    assert_eq!(
+        key.verify("(.5, sqrt(8), -3, pi,)").equivalent(),
+        Some(true)
+    );
+    for other in [
+        "(sqrt(8),1/2,-3,pi)",
+        "(1/2,sqrt(8),-3)",
+        "(1/2,sqrt(8),-3,pi,0)",
+        "(1/2,sqrt(8),-3,pi+1/1000)",
+    ] {
+        assert_eq!(key.verify(other).status, Status::Inconclusive, "{other}");
+    }
+    let first = auto.prepare("(2,1,3)").unwrap();
+    let second = auto.prepare("(1,2,3)").unwrap();
+    assert_eq!(
+        auto.verify_prepared_any(&[first, second], "(1,2,3)")
+            .map(|(i, result)| (i, result.equivalent())),
+        Ok((1, Some(true)))
+    );
+
+    // Without a tuple rubric, preserve both interval ambiguity and the
+    // distinction between an ordered tuple, a named record and a set.
+    for text in [
+        "(1,2)",
+        "(1,2,)",
+        "(1,)",
+        "()",
+        "[1,2,3]",
+        "(1;2;3)",
+        "(1,234,567)",
+        "(10,000, 20,000, 30,000)",
+        "(1, 000, 000)",
+        "(10, 000, 20, 000, 30, 000)",
+        "(1,234.5,6)",
+        "(-1,234,5)",
+        "(1 ,234+5,6)",
+        r"(1{,}234,2,3)",
+        "(1,2,(3,4))",
+        "(1,2,1/(2-2))",
+        "(x-x+1,2,3)",
+        "(1,2,x^0)",
+        "(1,2,3,∞)",
+        r"(1,2,3]\cup[4,5)",
+    ] {
+        assert_eq!(auto.verify(text, text).equivalent(), None, "{text}");
+    }
+    assert_eq!(
+        auto.verify("(100, 200, 300)", "(100, 200, 3*100)")
+            .equivalent(),
+        Some(true)
+    );
+    for actual in [
+        r"\{1,2,3\}",
+        "[1,2,3]",
+        "1,2,3",
+        "P=(1,2,3)",
+        "(x,y,z)=(1,2,3)",
+        "x in (1,3)",
+        "(1,3)",
+        "(1,3]",
+        "(1,2,3) cm",
+    ] {
+        assert_eq!(
+            auto.verify("(1,2,3)", actual).equivalent(),
+            None,
+            "{actual}"
+        );
+    }
+    let tuple = Verifier::with_answer_type(Config::default(), 'x', AnswerType::Tuple).unwrap();
+    assert_eq!(tuple.verify("(1,2)", "(1,3)").equivalent(), Some(false));
+    assert_eq!(tuple.verify("(1,2,3)", "(1,3,2)").equivalent(), Some(false));
+    assert_eq!(tuple.verify("(1,2,3)", "(1,2)").equivalent(), Some(false));
+    assert_eq!(
+        tuple.verify("(1,234,567)", "(1, 234, 567)").equivalent(),
+        Some(true)
+    );
+}
+
+#[test]
+fn automatic_parenthesized_tuples_require_neutral_completion_scope() {
+    let completion = Verifier::new(Config {
+        extraction: Extraction::Completion,
+        ..Config::default()
+    })
+    .unwrap();
+    let key = completion.prepare("(1,2,3)").unwrap();
+    for answer in [
+        r"\boxed{(1,2,3)}",
+        r"Final answer: \boxed{(1,2,3)}.",
+        r"**Final answer:** \(\boxed{\left(1,2,3\right)}\).",
+        "### Final answer\n\\[\n\\boxed{(1,2,3)}\n\\]",
+        r"Thus, the ordered triple is \boxed{(1,2,3)}.",
+        "<think>Maybe (1,2,4).</think>\nAnswer: \\boxed{(1,2,3)}",
+        r"Answer: \((1,2,3)\).",
+    ] {
+        assert_eq!(key.verify(answer).equivalent(), Some(true), "{answer}");
+    }
+    for answer in [
+        "All quantities are given in metres.\nFinal answer: \\boxed{(1,2,3)}",
+        "I refuse to submit these numbers.\nFinal answer: \\boxed{(1,2,3)}",
+        "The result was 2.\nFinal answer: \\boxed{(1,2,3)}",
+        r"Part (b): \boxed{(1,2,3)}",
+        r"The interval is \boxed{(1,2,3)}",
+        r"The coordinates of point P are \boxed{(1,2,3)}",
+        r"The vector is \boxed{(1,2,3)}",
+        r"The ordered pair is \boxed{(1,2,3)}",
+        r"The ordered triple \( (z,y,x) \) is \boxed{(1,2,3)}",
+        r"The solution set is \boxed{(1,2,3)}",
+        r"An example is \boxed{(1,2,3)}",
+        r"\boxed{(1,2,3)} or \boxed{(1,2,3)}",
+        r"\boxed{(1,2,3)} + 0",
+        r"\boxed{(1,2,3)} if x>0",
+        r"\boxed{(1,2,3)} cm",
+        "(1,2,4).\nFinal answer: \\boxed{(1,2,3)}",
+        "\\[(1,2,4)\\]\nFinal answer: \\boxed{(1,2,3)}",
+        "1,2,4.\nFinal answer: \\boxed{(1,2,3)}",
+        "The order of the values is reversed.\nFinal answer: \\boxed{(1,2,3)}",
+        "We reversed the preceding values.\nFinal answer: \\boxed{(1,2,3)}",
+        "We assume first a partial result.\nWe evaluate 1+1=2.\nFinal answer: \\boxed{(1,2,3)}",
+        "x=4.\ny=2.\nz=3.\nFinal answer: \\boxed{(1,2,3)}",
+        "a_1=4.\nWe evaluate 1+1=2.\nFinal answer: \\boxed{(1,2,3)}",
+        "x is 4. y is 2. z is 3.\nFinal answer: \\boxed{(1,2,3)}",
+        "$x$ = 4.\nWe evaluate 1+1=2.\nFinal answer: \\boxed{(1,2,3)}",
+        "x \\; =4.\nWe evaluate 1+1=2.\nFinal answer: \\boxed{(1,2,3)}",
+        "We present measurements in inches.\nFinal answer: \\boxed{(1,2,3)}",
+        "We evaluate (unfinished.\nFinal answer: \\boxed{(1,2,3)}",
+        r": \boxed{(1,2,3)}",
+        "The coordinates are cylindrical.\nFinal answer: \\boxed{(1,2,3)}",
+        "The interval of interest has been changed.\nFinal answer: \\boxed{(1,2,3)}",
+        "Suppose these are the values.\nFinal answer: \\boxed{(1,2,3)}",
+        "We give a partial result.\nFinal answer: \\boxed{(1,2,3)}",
+        "The answer is (1,2,4).\n**Final answer:** \\boxed{(1,2,3)}",
+        "An alternative is \\boxed{(1,2,4)}.\nFinal answer: \\boxed{(1,2,3)}",
+    ] {
+        assert_eq!(key.verify(answer).equivalent(), None, "{answer}");
+    }
+    assert_eq!(
+        completion
+            .verify("(1,2)", r"Final answer: \boxed{(1,2)}")
+            .equivalent(),
+        None
+    );
+    let final_line = Verifier::new(Config {
+        extraction: Extraction::FinalLine,
+        ..Config::default()
+    })
+    .unwrap();
+    assert_eq!(
+        final_line
+            .verify("(1,2,3)", "Final answer: (1,2,3)")
+            .equivalent(),
+        Some(true)
+    );
+    assert_eq!(
+        final_line
+            .verify("(1,2,3)", "(1,2,4).\nFinal answer: (1,2,3)")
+            .equivalent(),
+        None
+    );
+}
+
+#[test]
+fn automatic_parenthesized_tuples_respect_resource_and_diagnostic_boundaries() {
+    let auto = Verifier::default();
+    let entries = |n| format!("({})", vec!["1"; n].join(","));
+    assert_eq!(
+        auto.verify(&entries(64), &entries(64)).equivalent(),
+        Some(true)
+    );
+    let limit = auto.verify("(1,2,3)", &entries(65));
+    assert_eq!(limit.status, Status::ResourceLimitExceeded);
+    assert_eq!(limit.side, Some("actual"));
+    let bad = "(1,2,☃)";
+    let unsupported = auto.verify("(1,2,3)", bad);
+    assert_eq!(unsupported.equivalent(), None);
+    assert_eq!(unsupported.side, Some("actual"));
+    assert_eq!(unsupported.offset, bad.find('☃'));
+    let group = "(1,234,3)";
+    let grouped = auto.verify("(1,2,3)", group);
+    assert_eq!(grouped.equivalent(), None);
+    assert_eq!(grouped.side, Some("actual"));
+    assert_eq!(grouped.offset, group.find(','));
+
+    for limits in [
+        Limits {
+            tokens: 6,
+            ..Limits::default()
+        },
+        Limits {
+            depth: 0,
+            ..Limits::default()
+        },
+        Limits {
+            bits: 1,
+            ..Limits::default()
+        },
+        Limits {
+            input_bytes: 6,
+            ..Limits::default()
+        },
+        Limits {
+            work: 1,
+            ..Limits::default()
+        },
+    ] {
+        let limited = Verifier::new(Config {
+            limits,
+            ..Config::default()
+        })
+        .unwrap();
+        assert_eq!(
+            limited.verify("(1,2,3)", "(1,2,3)").status,
+            Status::ResourceLimitExceeded
+        );
+    }
+    let exact_tokens = Verifier::new(Config {
+        limits: Limits {
+            tokens: 7,
+            ..Limits::default()
+        },
+        ..Config::default()
+    })
+    .unwrap();
+    assert_eq!(
+        exact_tokens.verify("(1,2,3)", "(1,2,3)").equivalent(),
+        Some(true)
+    );
+    assert_eq!(
+        auto.verify_cancellable(
+            "(1,2,3)",
+            "(1,2,3)",
+            &std::sync::atomic::AtomicBool::new(true)
+        )
+        .status,
+        Status::Cancelled
+    );
+}
+
+#[test]
+fn automatic_parenthesized_tuples_preserve_order_under_exact_rewrites() {
+    let auto = Verifier::default();
+    let typed = Verifier::with_answer_type(Config::default(), 'x', AnswerType::Tuple).unwrap();
+    for arity in 3..=8 {
+        for seed in -5..=5 {
+            let entries: Vec<i32> = (0..arity).map(|i| seed + 3 * i).collect();
+            let render = |numbers: &[i32]| {
+                let parts: Vec<_> = numbers.iter().map(ToString::to_string).collect();
+                format!("({})", parts.join(","))
+            };
+            let key = render(&entries);
+            let scaled: Vec<_> = entries.iter().map(|v| format!("{}/2", v * 2)).collect();
+            let rewritten = format!("({})", scaled.join(", "));
+            assert_eq!(
+                auto.verify(&key, &rewritten).equivalent(),
+                Some(true),
+                "{key}"
+            );
+            let mut permutation = entries.clone();
+            permutation.swap(0, arity as usize - 1);
+            let permuted = render(&permutation);
+            assert_eq!(auto.verify(&key, &permuted).equivalent(), None, "{key}");
+            assert_eq!(
+                typed.verify(&key, &permuted).equivalent(),
+                Some(false),
+                "{key}"
+            );
+            let mut shifted = entries.clone();
+            shifted[arity as usize / 2] += 1;
+            assert_eq!(
+                auto.verify(&key, &render(&shifted)).equivalent(),
+                None,
+                "{key}"
+            );
+            assert_eq!(
+                typed.verify(&key, &render(&shifted)).equivalent(),
+                Some(false),
+                "{key}"
+            );
+        }
+    }
+}
+
+#[test]
 fn marked_angles_require_units_on_both_operands() {
     assert_eq!(verify("90°", r"\frac{\pi}{2} rad").equivalent(), Some(true));
     assert_eq!(verify("90°", "450 degrees").equivalent(), Some(false));

@@ -977,8 +977,24 @@ fn compare(a: &Value, b: &Value, domain: &Domain, budget: &mut Budget) -> Verdic
             "expected the same point label and dimension",
         ),
         (Value::Tuple(p), Value::Tuple(q)) => {
+            let automatic = matches!(domain, Domain::Math(_, AnswerType::Auto));
+            if automatic {
+                let cost: usize = p
+                    .iter()
+                    .zip(q)
+                    .map(|(a, b)| 1 + a.0.len().min(b.0.len()))
+                    .sum();
+                if let Err(fault) = budget.charge(cost as u64) {
+                    return fault.on("comparison");
+                }
+            }
             if p == q {
                 Verdict::new(Status::Equivalent, "same ordered tuple")
+            } else if automatic {
+                Verdict::new(
+                    Status::Inconclusive,
+                    "declare tuple semantics to compare different ordered tuples",
+                )
             } else {
                 Verdict::new(Status::NotEquivalent, "tuple lengths or entries differ")
             }

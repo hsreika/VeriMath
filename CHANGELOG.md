@@ -4,6 +4,7 @@
 
 - Differentiate polynomials and rational functions repeatedly with `diff(expr, variable, order)`. Preserve the original domain, including at order zero. Verify integrals of reduced polynomials once every real input is proved admissible. [Calculus examples](docs/semantics.md)
 - Count grouped exponent delimiters toward the syntax-depth limit.
+- Confirm exact matches of standalone parenthesized tuples with 3–64 closed entries. Declare a tuple rubric to compare permutations or near misses.
 
 - Keep tentative boxed values and visible qualifications on polynomial, rational and periodic answers in review. The checker now detects conditions across sentence and heading breaks, including in final-line mode. [Completion semantics](docs/semantics.md)
 

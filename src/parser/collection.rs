@@ -252,6 +252,69 @@ impl Parser<'_, '_, '_> {
         Ok(result)
     }
 
+    // Only the outermost pair can delimit the entries. In particular,
+    // (a,b), (c,d) must not be reparsed as a single automatic tuple.
+    pub(super) fn has_tuple_shape(&self) -> bool {
+        let mut depth = 0usize;
+        let mut commas = 0usize;
+        for (i, t) in self.tokens.iter().enumerate() {
+            match t.kind {
+                Kind::LParen => depth += 1,
+                Kind::RParen if depth <= 1 => {
+                    return depth == 1 && i + 2 == self.tokens.len() && commas >= 2;
+                }
+                Kind::RParen => depth -= 1,
+                Kind::Comma if depth == 1 => commas += 1,
+                Kind::Semicolon => return false,
+                _ => {}
+            }
+        }
+        false
+    }
+
+    // A parenthesized list of three or more closed scalars has no interval
+    // reading, but commas could belong to a grouped decimal. Reuse the typed
+    // tuple grammar and its shared entry, token, coefficient and depth bounds.
+    pub(super) fn automatic_tuple(&mut self) -> Result<Value, Fault> {
+        let at = self.offset();
+        self.budget.charge(self.tokens.len() as u64)?;
+        for three in self.tokens.windows(3) {
+            let [left, comma, right] = three else {
+                unreachable!()
+            };
+            if let (Kind::Number(lhs), Kind::Comma, Kind::Number(rhs)) =
+                (left.kind, comma.kind, right.kind)
+                && !lhs.contains('.')
+                && rhs.split('.').next().is_some_and(|whole| {
+                    whole.len() == 3 && (comma.offset + 1 == right.offset || whole.starts_with('0'))
+                })
+            {
+                return Err(
+                    Fault::unsupported("comma may be a digit grouping separator").at(comma.offset),
+                );
+            }
+        }
+        if let Some(t) = self.tokens.iter().find(|t| {
+            matches!(
+                t.kind,
+                Kind::Variable(_) | Kind::Indeterminate(_) | Kind::Field(_) | Kind::PointName(_)
+            )
+        }) {
+            return Err(
+                Fault::unsupported("automatic tuple entries must be closed constants").at(t.offset),
+            );
+        }
+        self.variable_in_scope = false;
+        let tuple = self.tuple_values()?;
+        if tuple.len() < 3 {
+            return Err(Fault::unsupported(
+                "ambiguous pair or list; use explicit interval membership",
+            )
+            .at(at));
+        }
+        Ok(Value::Tuple(tuple))
+    }
+
     pub(super) fn tuple_values(&mut self) -> Result<Vec<Constant>, Fault> {
         let mut remaining = MAX_ENTRIES;
         let tuple = self.tuple(0, &mut remaining)?;
