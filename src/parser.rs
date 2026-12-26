@@ -67,6 +67,7 @@ enum Kind<'a> {
     Imaginary,
     MatrixOpen(u8),
     MatrixClose(u8),
+    MatrixTranspose,
     MatrixRow,
     MatrixColumn,
     Conjugate,
@@ -353,6 +354,23 @@ fn lex_expression<'a>(
                             Variable(name.as_bytes()[0] as char)
                         }
                         "and" if tuple_set => And,
+                        "T" | r"\top"
+                            if matches!(domain, Domain::Matrix)
+                                && matches!(
+                                    tokens.as_slice(),
+                                    [.., Token { kind: Pow, .. }]
+                                        | [
+                                            ..,
+                                            Token { kind: Pow, .. },
+                                            Token {
+                                                kind: LBrace | LParen,
+                                                ..
+                                            },
+                                        ]
+                                ) =>
+                        {
+                            MatrixTranspose
+                        }
                         name if answer_type == AnswerType::Tuple
                             && name.len() == 1
                             && bytes[0].is_ascii_uppercase() =>
@@ -2327,6 +2345,15 @@ pub(crate) fn parse(
             );
         }
         return factorization::parse(input, s, *name, domain, mode, budget);
+    }
+    if matches!(domain, Domain::Math(_, AnswerType::Auto))
+        && suffix.found.is_none()
+        && let Some((op, argument)) = matrix::ScalarOp::read(s)
+    {
+        if mode != Extraction::Strict {
+            crate::extraction::check_matrix_scalar(input, s, domain, op.heading())?;
+        }
+        return op.parse(input, argument, offset, budget);
     }
     if matches!(domain, Domain::Matrix)
         || (matches!(domain, Domain::Math(_, AnswerType::Auto)) && matrix::starts(s))

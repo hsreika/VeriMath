@@ -1,4 +1,8 @@
-use super::{AnswerType, Budget, Constant, Domain, Fault, Kind, Parser, Value, lex};
+use super::{
+    AnswerType, Budget, Constant, Domain, Fault, Kind, Parser, Term, Value, lex, linear_system,
+};
+use crate::algebra::{Q, checked};
+use num_traits::One;
 
 const MAX_CELLS: usize = 64;
 
@@ -26,6 +30,136 @@ impl Matrix {
         Ok(self)
     }
 
+    fn transpose(self, budget: &mut Budget) -> Result<Self, Fault> {
+        let rows = self.cells.len() / self.columns;
+        let mut cells = vec![Constant::default(); self.cells.len()];
+        for (index, cell) in self.cells.into_iter().enumerate() {
+            budget.charge(1)?;
+            let row = index / self.columns;
+            let column = index % self.columns;
+            cells[column * rows + row] = cell;
+        }
+        Ok(Self {
+            columns: rows,
+            cells,
+        })
+    }
+
+    fn identity(size: usize, budget: &mut Budget) -> Result<Self, Fault> {
+        // Only a square matrix with the existing entry bound supplies size.
+        let area = size * size;
+        budget.charge(area as u64)?;
+        let one = Constant::rational(checked(Q::one(), budget)?);
+        let mut cells = vec![Constant::default(); area];
+        for i in 0..size {
+            cells[i * size + i] = one.clone();
+        }
+        Ok(Self {
+            columns: size,
+            cells,
+        })
+    }
+
+    fn inverse(self, budget: &mut Budget) -> Result<Self, Fault> {
+        let size = self.columns;
+        debug_assert_eq!(self.cells.len(), size * size);
+        // Reduce [A | I]. Each half has at most MAX_CELLS coefficients.
+        // Only rational evaluated entries support the full elimination.
+        let mut source = self.cells.into_iter();
+        let mut augmented = Vec::with_capacity(size);
+        for i in 0..size {
+            let mut row = Vec::with_capacity(2 * size);
+            for cell in source.by_ref().take(size) {
+                budget.charge(1 + cell.0.len() as u64)?;
+                row.push(cell.into_rational().map_err(|_| {
+                    Fault::unsupported("matrix inversion requires rational entries")
+                })?);
+            }
+            for j in 0..size {
+                row.push(checked(Q::from_unsigned(u64::from(i == j), 1), budget)?);
+            }
+            augmented.push(row);
+        }
+        linear_system::reduce_augmented(&mut augmented, size, "matrix is singular", budget)?;
+        let mut cells = Vec::with_capacity(size * size);
+        for row in augmented {
+            for entry in row.into_iter().skip(size) {
+                budget.charge(1)?;
+                cells.push(Constant::rational(entry));
+            }
+        }
+        Ok(Self {
+            columns: size,
+            cells,
+        })
+    }
+
+    fn pow(mut self, exponent: u32, negative: bool, budget: &mut Budget) -> Result<Self, Fault> {
+        if self.cells.len() != self.columns * self.columns {
+            return Err(Fault::unsupported("matrix powers require a square matrix"));
+        }
+        if exponent == 0 {
+            return Self::identity(self.columns, budget);
+        }
+        if negative {
+            self = self.inverse(budget)?;
+        }
+        if exponent == 1 {
+            return Ok(self);
+        }
+        // Binary exponentiation over exact matrix multiplication. The input
+        // exponent has the ordinary 32-bit ceiling, and every product retains
+        // the existing constant arithmetic and matrix work limits.
+        // Start from the highest set bit to avoid an extra product
+        // with the identity (and a full copy for a power of two).
+        let mut result = self;
+        let base = if exponent.is_power_of_two() {
+            None
+        } else {
+            budget.charge(result.size() as u64)?;
+            Some(result.clone())
+        };
+        for bit in (0..exponent.ilog2()).rev() {
+            budget.charge(1)?;
+            result = result.product(&result, budget)?;
+            if exponent & (1 << bit) != 0 {
+                result = result.product(base.as_ref().expect("another set bit"), budget)?;
+            }
+        }
+        Ok(result)
+    }
+
+    /// For a set of k columns, store the minor of the first k rows
+    /// and those columns in their original order. Expand along the last
+    /// row from right to left, so signs alternate starting at positive.
+    /// The 64-cell bound gives at most 8 columns, 256 minors and 1,024
+    /// products. This needs no division or approximate zero test.
+    fn determinant(&self, budget: &mut Budget) -> Result<Constant, Fault> {
+        let n = self.columns;
+        debug_assert!(n <= 8 && n * n == self.cells.len());
+        let total = 1usize << n;
+        budget.charge(total as u64)?;
+        let mut minors = Vec::with_capacity(total);
+        minors.push(Constant::rational(checked(Q::one(), budget)?));
+        for mask in 1..total {
+            let row = mask.count_ones() as usize - 1;
+            let mut columns = mask;
+            let mut subtract = false;
+            let mut value = Constant::default();
+            while columns != 0 {
+                budget.charge(1)?;
+                let column = columns.ilog2() as usize;
+                columns ^= 1 << column;
+                let entry = &self.cells[row * n + column];
+                let minor = &minors[mask ^ (1 << column)];
+                value = value.add_product(entry, minor, subtract, budget)?;
+                subtract = !subtract;
+            }
+            minors.push(value);
+        }
+        Ok(minors.pop().expect("full determinant"))
+    }
+
     fn product(&self, other: &Self, budget: &mut Budget) -> Result<Self, Fault> {
         if self.columns != other.cells.len() / other.columns {
             return Err(Fault::unsupported(
@@ -42,8 +176,8 @@ impl Matrix {
                 let mut sum = Constant::default();
                 for (i, a) in row.iter().enumerate() {
                     budget.charge(1)?;
-                    let term = a.mul(&other.cells[i * other.columns + column], budget)?;
-                    sum = sum.add(term, false, budget)?;
+                    let right = &other.cells[i * other.columns + column];
+                    sum = sum.add_product(a, right, false, budget)?;
                 }
                 cells.push(sum);
             }
@@ -72,6 +206,81 @@ pub(super) fn starts(mut s: &str) -> bool {
         s = tail.trim_start();
     }
     s.starts_with(r"\begin{pmatrix}") || s.starts_with(r"\begin{bmatrix}")
+}
+
+#[derive(Clone, Copy)]
+pub(super) enum ScalarOp {
+    Determinant,
+    Trace,
+}
+
+impl ScalarOp {
+    /// A scalar operator must enclose a complete matrix expression. It
+    /// cannot consume an adjacent factor or be inferred from an answer.
+    pub(super) fn read(s: &str) -> Option<(Self, &str)> {
+        let (op, arg) =
+            if let Some(tail) = s.strip_prefix("det").or_else(|| s.strip_prefix(r"\det")) {
+                (Self::Determinant, tail)
+            } else {
+                (
+                    Self::Trace,
+                    s.strip_prefix("trace").or_else(|| s.strip_prefix("tr"))?,
+                )
+            };
+        let arg = arg.trim_start();
+        ((arg.starts_with('(') || arg.starts_with(r"\left(")) && starts(arg)).then_some((op, arg))
+    }
+
+    pub(super) fn heading(self) -> &'static str {
+        match self {
+            Self::Determinant => "the determinant is",
+            Self::Trace => "the trace is",
+        }
+    }
+
+    pub(super) fn parse(
+        self,
+        input: &str,
+        argument: &str,
+        at: usize,
+        budget: &mut Budget,
+    ) -> Result<Value, Fault> {
+        budget.charge(1)?;
+        let offset = crate::extraction::pos(input, argument);
+        let tokens = lex(
+            argument,
+            offset,
+            None,
+            AnswerType::Auto,
+            &Domain::Matrix,
+            budget,
+        )?;
+        // The operator takes one token in addition to the grouped argument.
+        if tokens.len() > budget.limits.tokens {
+            return Err(Fault::limit("syntax token limit exceeded by matrix operator").at(at));
+        }
+        let mut parser = Parser::new(input, &Domain::Matrix, tokens, budget).without_variable();
+        let mut remaining = MAX_CELLS;
+        let matrix = parser.matrix_atom(0, &mut remaining)?;
+        parser.end()?;
+        let n = matrix.columns;
+        if matrix.cells.len() != n * n {
+            return Err(Fault::unsupported("expected a square matrix").at(at));
+        }
+        let value = match self {
+            Self::Determinant => matrix.determinant(budget),
+            Self::Trace => matrix
+                .cells
+                .into_iter()
+                .step_by(n + 1)
+                .try_fold(Constant::default(), |sum, entry| {
+                    sum.add(entry, false, budget)
+                }),
+        }
+        .map_err(|e| e.at(at))?;
+        budget.charge(0)?;
+        Term::from_constant(value).scalar()
+    }
 }
 
 pub(super) fn parse(
@@ -110,7 +319,7 @@ impl Parser<'_, '_, '_> {
     }
 
     fn matrix_product(&mut self, depth: usize, remaining: &mut usize) -> Result<Matrix, Fault> {
-        let mut value = self.matrix_atom(depth, remaining)?;
+        let mut value = self.matrix_power(depth, remaining)?;
         loop {
             let at = self.offset();
             let adjacent = (matches!(self.peek(), Kind::MatrixOpen(_)) || self.opens_parenthesis())
@@ -119,10 +328,45 @@ impl Parser<'_, '_, '_> {
                 break;
             }
             value = value
-                .product(&self.matrix_atom(depth, remaining)?, self.budget)
+                .product(&self.matrix_power(depth, remaining)?, self.budget)
                 .map_err(|e| e.at(at))?;
         }
         Ok(value)
+    }
+
+    // A postfix applies to exactly one matrix atom, including a grouped sum
+    // or product. A second ungrouped postfix remains outside this grammar.
+    fn matrix_power(&mut self, depth: usize, remaining: &mut usize) -> Result<Matrix, Fault> {
+        let value = self.matrix_atom(depth, remaining)?;
+        if !matches!(self.peek(), Kind::Pow) {
+            return Ok(value);
+        }
+        let at = self.offset();
+        self.cursor += 1;
+        let closing = if self.take(Kind::LBrace) {
+            Some(Kind::RBrace)
+        } else if self.take(Kind::LParen) {
+            Some(Kind::RParen)
+        } else {
+            None
+        };
+        if closing.is_some() && depth >= self.budget.limits.depth {
+            return Err(Fault::limit("syntax depth exceeded").at(self.offset()));
+        }
+        if self.take(Kind::MatrixTranspose) {
+            if let Some(end) = closing {
+                self.require(end, "expected closing transpose delimiter")?;
+            }
+            return value.transpose(self.budget).map_err(|e| e.at(at));
+        }
+        let negative = self.negative_sign();
+        let exponent = self.unsigned_exponent()?;
+        if let Some(end) = closing {
+            self.require(end, "expected closing matrix exponent delimiter")?;
+        }
+        value
+            .pow(exponent, negative, self.budget)
+            .map_err(|e| e.at(at))
     }
 
     fn matrix_atom(&mut self, depth: usize, remaining: &mut usize) -> Result<Matrix, Fault> {

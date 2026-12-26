@@ -165,19 +165,19 @@ fn solve(
     ))
 }
 
-/// Gauss–Jordan elimination on a bounded rational augmented matrix. An
-/// assignment key requires one pivot per field and every surplus row to agree.
-fn unique_solution(rows: &mut [Vec<Q>], size: usize, budget: &mut Budget) -> Result<Vec<Q>, Fault> {
+/// Reduce the first size columns of a bounded rational augmented matrix
+/// using a pivot in each column. All trailing columns share the row operations.
+pub(super) fn reduce_augmented(
+    rows: &mut [Vec<Q>],
+    size: usize,
+    missing_pivot: &'static str,
+    budget: &mut Budget,
+) -> Result<(), Fault> {
     for column in 0..size {
         budget.charge(1)?;
         let pivot = (column..rows.len())
             .find(|&r| !rows[r][column].is_zero())
-            .ok_or_else(|| {
-                Fault::new(
-                    Status::Inconclusive,
-                    "system has no unique complete assignment",
-                )
-            })?;
+            .ok_or_else(|| Fault::new(Status::Inconclusive, missing_pivot))?;
         rows.swap(column, pivot);
         let scale = rows[column][column].clone();
         for value in &mut rows[column][column..] {
@@ -196,6 +196,17 @@ fn unique_solution(rows: &mut [Vec<Q>], size: usize, budget: &mut Budget) -> Res
             }
         }
     }
+    Ok(())
+}
+
+fn unique_solution(rows: &mut [Vec<Q>], size: usize, budget: &mut Budget) -> Result<Vec<Q>, Fault> {
+    reduce_augmented(
+        rows,
+        size,
+        "system has no unique complete assignment",
+        budget,
+    )?;
+    // Every surplus row must agree with the solved assignment.
     if rows[size..].iter().any(|row| !row[size].is_zero()) {
         return Err(Fault::new(Status::Inconclusive, "system is inconsistent"));
     }

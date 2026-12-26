@@ -1063,6 +1063,25 @@ pub(crate) fn check_open_range(input: &str, answer: &str, domain: &Domain) -> Re
     Err(ambiguous("expected a standalone unbounded answer").at(at))
 }
 
+pub(crate) fn check_matrix_scalar(
+    input: &str,
+    answer: &str,
+    domain: &Domain,
+    heading: &str,
+) -> Result<(), Fault> {
+    let lead = without_connector(record_prefix(input, answer)?.trim()).trim();
+    if lead.is_empty()
+        || declaration(lead, domain) == Some("")
+        || lead
+            .trim_end_matches(':')
+            .trim_end()
+            .eq_ignore_ascii_case(heading)
+    {
+        return Ok(());
+    }
+    Err(ambiguous("expected a standalone determinant or trace").at(pos(input, answer)))
+}
+
 pub(crate) fn check_matrix(input: &str, answer: &str, domain: &Domain) -> Result<(), Fault> {
     let prefix = record_prefix(input, answer)?.trim_end();
     let (prior, line) = prefix.rsplit_once('\n').unwrap_or(("", prefix));

@@ -200,12 +200,26 @@ impl Constant {
     }
 
     fn accumulate(&mut self, key: Basis, q: Q, b: &mut Budget) -> Result<(), Fault> {
-        let q = checked(q + self.0.remove(&key).unwrap_or_default(), b)?;
-        if !q.is_zero() {
-            if self.0.len() == 32 {
-                return Err(Fault::limit("exact constant exceeds 32 basis terms"));
+        use std::collections::btree_map::Entry;
+        let full = self.0.len() == 32;
+        match self.0.entry(key) {
+            Entry::Occupied(mut entry) => {
+                let sum = checked(q + std::mem::take(entry.get_mut()), b)?;
+                if sum.is_zero() {
+                    entry.remove();
+                } else {
+                    *entry.get_mut() = sum;
+                }
             }
-            self.0.insert(key, q);
+            Entry::Vacant(entry) => {
+                let q = checked(q, b)?;
+                if !q.is_zero() {
+                    if full {
+                        return Err(Fault::limit("exact constant exceeds 32 basis terms"));
+                    }
+                    entry.insert(q);
+                }
+            }
         }
         Ok(())
     }
@@ -215,6 +229,33 @@ impl Constant {
             self.accumulate(key, if subtract { -q } else { q }, b)?;
         }
         Ok(self)
+    }
+
+    /// Matrix dot products and determinant expansions often add a single
+    /// rational product. Avoid constructing a one-entry tree for it. Still
+    /// check the intermediate coefficient and charge the original insertion.
+    pub fn add_product(
+        mut self,
+        left: &Self,
+        right: &Self,
+        subtract: bool,
+        b: &mut Budget,
+    ) -> Result<Self, Fault> {
+        if left.0.is_empty() || right.0.is_empty() {
+            return Ok(self);
+        }
+        if left.0.len() == 1
+            && right.0.len() == 1
+            && let Some(a) = left.0.get(&Basis::ONE)
+            && let Some(c) = right.0.get(&Basis::ONE)
+        {
+            let product = checked(a * c, b)?;
+            b.charge(1)?;
+            self.accumulate(Basis::ONE, if subtract { -product } else { product }, b)?;
+            Ok(self)
+        } else {
+            self.add(left.mul(right, b)?, subtract, b)
+        }
     }
 
     pub fn mul(&self, other: &Self, b: &mut Budget) -> Result<Self, Fault> {
