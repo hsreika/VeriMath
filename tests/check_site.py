@@ -5,8 +5,8 @@ from pathlib import Path
 from urllib.parse import urljoin
 from xml.etree import ElementTree
 
-from playwright.sync_api import expect, sync_playwright
 from check_browser import serve_module
+from playwright.sync_api import expect, sync_playwright
 
 
 def check_markdown_downloads(request, origin):
@@ -29,6 +29,10 @@ def check_markdown_downloads(request, origin):
     assert "/benchmarks/stable.md)" in fetch("llms.txt")
     baseline = json.loads(follow("benchmarks/stable.md", "openr1-v010-baseline.json"))
     assert (baseline["dataset"], baseline["generations"]) == ("open-r1/OpenR1-Math-220k", 456559)
+    study = "benchmarks/evidence/native-rationals/README.md"
+    figure = ElementTree.fromstring(follow(study, "performance.svg"))
+    assert figure.tag == "{http://www.w3.org/2000/svg}svg"
+    assert "fn main(" in follow(study, "harness/bench.blood")
     recording = follow("benchmarks/factorial-counts.md", "../examples/factorial-counts.cast")
     assert json.loads(recording.splitlines()[0])["version"] == 2
     assert any(json.loads(line)[1] == "o" for line in recording.splitlines()[1:])

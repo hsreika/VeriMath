@@ -2,31 +2,39 @@
 import argparse
 import hashlib
 import html
-from html.parser import HTMLParser
-from io import BytesIO
 import json
-from pathlib import Path
 import posixpath
 import re
 import shutil
+from html.parser import HTMLParser
+from io import BytesIO
+from pathlib import Path
 from textwrap import shorten
 from urllib.parse import quote, unquote, urlsplit
 from urllib.request import urlopen
-from zipfile import ZipFile
 from xml.etree import ElementTree as ET
+from zipfile import ZipFile
 
+import markdown
+import tomllib
+from latex2mathml.converter import convert as mathml
+from markdown.extensions.toc import slugify_unicode
 from site_history import SOURCE, snapshot
 from site_layout import NAV, brand, guide_body
-from latex2mathml.converter import convert as mathml
-import tomllib
-import markdown
-from markdown.extensions.toc import slugify_unicode
 
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / "website"
 REPO = "https://github.com/hsreika/VeriMath"
 BASE = "https://hsreika.github.io/VeriMath/"
 DOWNLOAD_SUFFIXES = {".cast", ".json", ".jsonl", ".md", ".mjs", ".py", ".rs", ".txt", ".yaml"}
+# Keep additional study downloads explicit, especially for active formats such as SVG.
+DOWNLOAD_FILES = {
+    "LICENSE",
+    "benchmarks/evidence/native-rationals/performance.svg",
+    "benchmarks/evidence/native-rationals/harness/bench.blood",
+}
+
+
 def source_bytes(name):
     path = ROOT / name
     return path.read_bytes() if path.is_file() else snapshot()[name]
@@ -34,7 +42,7 @@ def source_bytes(name):
 
 def render_markdown(text):
     text = text.replace("\r\n", "\n").replace("\r", "\n")
-    text = re.sub(r"^~~~math\n(.*?)\n~~~[ \t]*$", lambda m: mathml(m[1], display="block"), text, flags=re.M | re.S)
+    text = re.sub(r"^~~~math\n(.*?)\n~~~[ \t]*$", lambda m: mathml(m[1], display="block"), text, flags=re.MULTILINE | re.DOTALL)
     rendered = markdown.markdown(text, extensions=["tables", "fenced_code", "codehilite", "toc", "sane_lists"],
                              extension_configs={"toc": {"slugify": slugify_unicode}, "codehilite": {"guess_lang": False}})
     # Native horizontal scrolling must also be reachable from a keyboard.
@@ -79,7 +87,7 @@ def publish_markdown(out, rendered_guides):
     while pending:
         source = pending.pop()
         path = ROOT / source
-        if path.suffix not in DOWNLOAD_SUFFIXES and source != "LICENSE" and not ((source.startswith("brand/") or source == "website/social-preview.png") and path.suffix in {".svg", ".png", ".ico"}):
+        if path.suffix not in DOWNLOAD_SUFFIXES and source not in DOWNLOAD_FILES and not ((source.startswith("brand/") or source == "website/social-preview.png") and path.suffix in {".svg", ".png", ".ico"}):
             raise ValueError(f"Unsupported documentation download: {source}. Link to its public archive instead.")
         dest = out / source
         dest.parent.mkdir(parents=True, exist_ok=True)
@@ -152,7 +160,7 @@ def links(source, rendered, pages):
             return match[0]
         if target in pages:
             dest = posixpath.relpath(pages[target], posixpath.dirname(pages[source]) or ".")
-        elif attr == "src" or Path(target).suffix in DOWNLOAD_SUFFIXES or target == "LICENSE":
+        elif attr == "src" or Path(target).suffix in DOWNLOAD_SUFFIXES or target in DOWNLOAD_FILES:
             dest = url.path
         else:
             dest = f"{REPO}/blob/main/{quote(target)}"
@@ -240,12 +248,12 @@ def main():
         body = guide_body(target, content, pages)
         page = out / target
         page.parent.mkdir(parents=True, exist_ok=True)
-        paragraph = re.search(r"<p>(.*?)</p>", rendered, re.S)
+        paragraph = re.search(r"<p>(.*?)</p>", rendered, re.DOTALL)
         intro = html.unescape(re.sub(r"<[^>]*>", "", paragraph[1])) if paragraph else title
         page.write_text(frame(title, target, body, versions, shorten(intro, width=180, placeholder="…"), historical=historical), encoding="utf-8")
         plain = " ".join(html.unescape(re.sub(r"<[^>]+>", " ", rendered)).lower().split())
         if not historical and not source.startswith("docs/maintainers/"):
-            search.append(dict(title=title, url=target, text=plain))
+            search.append({"title": title, "url": target, "text": plain})
         if not historical or source == "benchmarks/stable.md":
             summary.append(f"- [{title}]({BASE}{target}): [Markdown]({BASE}{source})")
     downloads = publish_markdown(out, rendered_guides)

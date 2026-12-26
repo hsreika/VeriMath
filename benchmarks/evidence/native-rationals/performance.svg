@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 690" width="1000" height="690" role="img" aria-labelledby="title desc">
+  <title id="title">VeriMath development performance and peak memory</title>
+  <desc id="desc">Default grading over 440,433 OpenR1 development responses. Points show median paired improvement and lines show 95% intervals. Separate zero-based bars show peak process working set with prepared answers retained. All values are listed in the accompanying tables.</desc>
+  <rect width="1000" height="690" rx="12" fill="#FAF8FC"/>
+  <g font-family="system-ui,Segoe UI,sans-serif" style="font-variant-numeric:tabular-nums">
+    <text x="38" y="48" font-size="30" fill="#171523" text-anchor="start" font-weight="400" font-family="Georgia,serif">OpenR1 development performance</text>
+    <text x="962" y="47" font-size="17" fill="#514B60" text-anchor="end" font-weight="600">e7a51e9  →  a1ef8eb</text>
+    <text x="38" y="82" font-size="18" fill="#514B60" text-anchor="start" font-weight="400">25 paired passes  ·  440,433 generations  ·  Default grading</text>
+    <text x="962" y="82" font-size="17" fill="#514B60" text-anchor="end" font-weight="400">95% intervals</text>
+    <path d="M276.00 106 L276.00 301" fill="none" stroke="#D6D0E0" stroke-width="1"/>
+    <text x="276" y="330" font-size="16" fill="#514B60" text-anchor="middle" font-weight="400">0%</text>
+    <path d="M366.00 106 L366.00 301" fill="none" stroke="#D6D0E0" stroke-width="1"/>
+    <text x="366" y="330" font-size="16" fill="#514B60" text-anchor="middle" font-weight="400">5%</text>
+    <path d="M456.00 106 L456.00 301" fill="none" stroke="#D6D0E0" stroke-width="1"/>
+    <text x="456" y="330" font-size="16" fill="#514B60" text-anchor="middle" font-weight="400">10%</text>
+    <path d="M546.00 106 L546.00 301" fill="none" stroke="#D6D0E0" stroke-width="1"/>
+    <text x="546" y="330" font-size="16" fill="#514B60" text-anchor="middle" font-weight="400">15%</text>
+    <path d="M636.00 106 L636.00 301" fill="none" stroke="#D6D0E0" stroke-width="1"/>
+    <text x="636" y="330" font-size="16" fill="#514B60" text-anchor="middle" font-weight="400">20%</text>
+    <path d="M726.00 106 L726.00 301" fill="none" stroke="#D6D0E0" stroke-width="1"/>
+    <text x="726" y="330" font-size="16" fill="#514B60" text-anchor="middle" font-weight="400">25%</text>
+    <path d="M816.00 106 L816.00 301" fill="none" stroke="#D6D0E0" stroke-width="1"/>
+    <text x="816" y="330" font-size="16" fill="#514B60" text-anchor="middle" font-weight="400">30%</text>
+    <text x="38" y="130" font-size="18" fill="#171523" text-anchor="start" font-weight="400">Higher throughput</text>
+    <path d="M479.30 124 L520.16 124" fill="none" stroke="#6740B3" stroke-width="3"/>
+    <path d="M479.30 117 L479.30 131" fill="none" stroke="#6740B3" stroke-width="2"/>
+    <path d="M520.16 117 L520.16 131" fill="none" stroke="#6740B3" stroke-width="2"/>
+    <circle cx="497.48" cy="124" r="6.5" fill="#6740B3"/>
+    <text x="962" y="131" font-size="21" fill="#6740B3" text-anchor="end" font-weight="600">12.3%</text>
+    <text x="38" y="170" font-size="18" fill="#171523" text-anchor="start" font-weight="400">Lower median latency</text>
+    <path d="M398.73 164 L439.64 164" fill="none" stroke="#6740B3" stroke-width="3"/>
+    <path d="M398.73 157 L398.73 171" fill="none" stroke="#6740B3" stroke-width="2"/>
+    <path d="M439.64 157 L439.64 171" fill="none" stroke="#6740B3" stroke-width="2"/>
+    <circle cx="401.58" cy="164" r="6.5" fill="#6740B3"/>
+    <text x="962" y="171" font-size="21" fill="#6740B3" text-anchor="end" font-weight="600">7.0%</text>
+    <text x="38" y="210" font-size="18" fill="#171523" text-anchor="start" font-weight="400">Lower p95 latency</text>
+    <path d="M501.00 204 L528.81 204" fill="none" stroke="#6740B3" stroke-width="3"/>
+    <path d="M501.00 197 L501.00 211" fill="none" stroke="#6740B3" stroke-width="2"/>
+    <path d="M528.81 197 L528.81 211" fill="none" stroke="#6740B3" stroke-width="2"/>
+    <circle cx="520.07" cy="204" r="6.5" fill="#6740B3"/>
+    <text x="962" y="211" font-size="21" fill="#6740B3" text-anchor="end" font-weight="600">13.6%</text>
+    <text x="38" y="250" font-size="18" fill="#171523" text-anchor="start" font-weight="400">Lower p99 latency</text>
+    <path d="M528.89 244 L560.47 244" fill="none" stroke="#6740B3" stroke-width="3"/>
+    <path d="M528.89 237 L528.89 251" fill="none" stroke="#6740B3" stroke-width="2"/>
+    <path d="M560.47 237 L560.47 251" fill="none" stroke="#6740B3" stroke-width="2"/>
+    <circle cx="544.51" cy="244" r="6.5" fill="#6740B3"/>
+    <text x="962" y="251" font-size="21" fill="#6740B3" text-anchor="end" font-weight="600">14.9%</text>
+    <text x="38" y="290" font-size="18" fill="#171523" text-anchor="start" font-weight="400">Lower p99.9 latency</text>
+    <path d="M668.26 284 L748.38 284" fill="none" stroke="#6740B3" stroke-width="3"/>
+    <path d="M668.26 277 L668.26 291" fill="none" stroke="#6740B3" stroke-width="2"/>
+    <path d="M748.38 277 L748.38 291" fill="none" stroke="#6740B3" stroke-width="2"/>
+    <circle cx="709.21" cy="284" r="6.5" fill="#6740B3"/>
+    <text x="962" y="291" font-size="21" fill="#6740B3" text-anchor="end" font-weight="600">24.1%</text>
+    <path d="M38.00 356 L962.00 356" fill="none" stroke="#D6D0E0" stroke-width="1"/>
+    <text x="38" y="400" font-size="28" fill="#171523" text-anchor="start" font-weight="400" font-family="Georgia,serif">Peak memory with prepared answers</text>
+    <text x="38" y="433" font-size="17" fill="#514B60" text-anchor="start" font-weight="400">Median process working set in MiB  ·  11 paired runs per workload</text>
+    <path d="M698.00 427 L717.00 427" fill="none" stroke="#514B60" stroke-width="10"/>
+    <text x="725" y="433" font-size="16" fill="#514B60" text-anchor="start" font-weight="600">Baseline</text>
+    <path d="M829.00 427 L848.00 427" fill="none" stroke="#6740B3" stroke-width="10"/>
+    <text x="856" y="433" font-size="16" fill="#6740B3" text-anchor="start" font-weight="600">Optimized</text>
+    <text x="38" y="500" font-size="18" fill="#171523" text-anchor="start" font-weight="400">100,000 fractions</text>
+    <path d="M276.00 484 L850.92 484" fill="none" stroke="#514B60" stroke-width="11"/>
+    <text x="962" y="489" font-size="16" fill="#514B60" text-anchor="end" font-weight="600">47.12</text>
+    <path d="M276.00 504 L715.68 504" fill="none" stroke="#6740B3" stroke-width="11"/>
+    <text x="962" y="509" font-size="16" fill="#6740B3" text-anchor="end" font-weight="600">36.04</text>
+    <text x="38" y="561" font-size="18" fill="#171523" text-anchor="start" font-weight="400">20,000 polynomials</text>
+    <path d="M276.00 545 L864.84 545" fill="none" stroke="#514B60" stroke-width="11"/>
+    <text x="962" y="550" font-size="16" fill="#514B60" text-anchor="end" font-weight="600">48.27</text>
+    <path d="M276.00 565 L665.35 565" fill="none" stroke="#6740B3" stroke-width="11"/>
+    <text x="962" y="570" font-size="16" fill="#6740B3" text-anchor="end" font-weight="600">31.91</text>
+    <text x="38" y="622" font-size="18" fill="#171523" text-anchor="start" font-weight="400">45,000 large ratios</text>
+    <path d="M276.00 606 L718.06 606" fill="none" stroke="#514B60" stroke-width="11"/>
+    <text x="962" y="611" font-size="16" fill="#514B60" text-anchor="end" font-weight="600">36.23</text>
+    <path d="M276.00 626 L702.71 626" fill="none" stroke="#6740B3" stroke-width="11"/>
+    <text x="962" y="631" font-size="16" fill="#6740B3" text-anchor="end" font-weight="600">34.98</text>
+    <path d="M276.00 468 L276.00 638" fill="none" stroke="#D6D0E0" stroke-width="1"/>
+    <text x="38" y="665" font-size="16" fill="#514B60" text-anchor="start" font-weight="400">Windows x86-64  ·  Ryzen 7 7840HS  ·  Rust 1.100.1  ·  CPython 3.12.16</text>
+  </g>
+</svg>

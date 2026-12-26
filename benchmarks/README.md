@@ -34,6 +34,8 @@ The review file contains source text. Keep it local. Inspect every change involv
 
 ## Results and reproduction
 
+The [native rational study](evidence/native-rationals/README.md) compares two development revisions on the same OpenR1 development inputs. It includes exact arithmetic checks, direct Blood measurements, allocation counts and a [reproduction guide](evidence/native-rationals/reproduce.md). The results apply to these revisions and workloads.
+
 The suite writes measurement reports into a new ignored `.tools/benchmarks/` directory for each run. Keep explorations, changed development rows and validation captures local or in CI artifacts. For a release, promote selected aggregate results, their method, dependency versions, source revisions and verification instructions into `evidence/vX.Y.Z/`. Use a new directory for new measurements.
 
 The [v0.3.0 release evaluation](evidence/v0.3.0/README.md) reports coverage, verdict transitions, independent checks and performance against v0.2.0. Historical studies retain their original programs, manifests, results and CLI arguments together at a permanent Git revision. [v0.2.0 release evidence](evidence/v0.2.0/README.md) · [Research history and reproduction](../docs/research-history.md)
