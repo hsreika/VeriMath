@@ -2627,6 +2627,16 @@ pub(crate) fn parse(
     if matches!(value, Value::OpenRange(_)) && mode != Extraction::Strict {
         crate::extraction::check_open_range(input, s, domain)?;
     }
+    if matches!(mode, Extraction::Completion | Extraction::FinalLine)
+        && matches!(domain, Domain::Math(_, AnswerType::Auto))
+        && matches!(value, Value::Scalar(_))
+        && parser
+            .tokens
+            .iter()
+            .any(|t| matches!(t.kind, Kind::Variable(_)))
+    {
+        crate::extraction::check_domain_history(visible, s, domain, offset)?;
+    }
     if let Operand::Candidate(Extraction::Completion, label) = operand
         && matches!(domain, Domain::Math('x', AnswerType::Auto))
         && matches!(value, Value::Scalar(_) | Value::Constant(_))

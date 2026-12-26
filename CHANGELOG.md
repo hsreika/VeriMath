@@ -1,5 +1,9 @@
 # Changelog
 
+## In development
+
+- Keep tentative boxed values and visible qualifications on polynomial, rational and periodic answers in review. The checker now detects conditions across sentence and heading breaks, including in final-line mode. [Completion semantics](docs/semantics.md)
+
 ## [0.3.0](https://github.com/hsreika/VeriMath/releases/tag/v0.3.0) · 2026-12-18
 
 VeriMath decided 228,399 of 456,559 OpenR1 generations (50.0262%), a net increase of 2,426 decisions over v0.2.0. Held-out coverage was 45.2747%. [Evaluation, correctness checks and limitations](benchmarks/evidence/v0.3.0/README.md)

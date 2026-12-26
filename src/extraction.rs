@@ -14,6 +14,7 @@ mod choice_subject;
 mod choices;
 mod computed_choice;
 mod domain_intro;
+pub(crate) use domain_intro::check_domain_history;
 mod listed_set;
 mod marked_quantity;
 mod operand;
@@ -588,7 +589,14 @@ fn qualified_intro(context: &str, domain: &Domain) -> bool {
     let mut words = sentence
         .rsplit(|c: char| !(c.is_alphanumeric() || matches!(c, '\'' | '’')))
         .filter(|word| !word.is_empty());
+    // Crossing a connector like "it" in "I guess it is" is safe only
+    // within the same clause. Ignore earlier rejected options and premises.
+    let mut bridge = None;
+    let mut before_be = false;
     while let Some(word) = words.next() {
+        if bridge.is_some_and(|start| pos(sentence, word) < start) {
+            break;
+        }
         let lower;
         let mut buf = [0; 16];
         let word = if !word.bytes().any(|c| c.is_ascii_uppercase()) {
@@ -602,9 +610,36 @@ fn qualified_intro(context: &str, domain: &Domain) -> bool {
             lower.as_str()
         };
         match word {
+            "is" | "are" | "was" | "be" | "as" | "a" | "an" | "the" | "this" | "following"
+            | "answer" | "option" | "number" | "value" | "result" | "choice" | "sure"
+            | "certain" => {}
+            "guessing" | "tentative" | "tentatively" | "probably" | "presumably" | "unlikely"
+            | "uncertain" | "unsure" | "doubt" | "suspect" | "whether" | "hypothetical"
+            | "provisional" | "provisionally" => return !lead.ends_with(['.', ';']),
+            "may" => return before_be,
             w if disclaims_answer(w) => return true,
-            "approximately" | "approx" | "roughly" | "about" | "estimate" | "estimated"
-            | "approximation" | "rounded" => return true,
+            "if" if bridge.is_some() => return true,
+            "periodic" | "family" | "progression" | "solutions" | "solution"
+                if matches!(domain, Domain::Periodic(_)) => {}
+            "it" | "that" | "would" | "should" | "final" | "correct" | "actual" | "my"
+            | "solution" | "convinced" => {
+                if lead.ends_with(['.', ';']) {
+                    return false;
+                }
+                bridge.get_or_insert_with(|| {
+                    let tail = sentence
+                        .trim_end_matches(|c: char| c.is_whitespace() || matches!(c, ',' | '，'));
+                    if tail.is_ascii() {
+                        return memchr::memrchr3(b',', b'\n', b'\r', tail.as_bytes())
+                            .map_or(0, |i| i + 1);
+                    }
+                    let clause = tail.rsplit([',', '\n', '\r', '，']).next().unwrap_or("");
+                    pos(sentence, clause)
+                });
+            }
+            "about" if bridge.is_some() => return false,
+            "approximate" | "approximately" | "approx" | "roughly" | "about" | "estimate"
+            | "estimated" | "approximation" | "rounded" => return true,
             "bound" | "bounds" | "than" | "most" | "least" | "from" => {
                 let patterns: &[&str] = match word {
                     "bound" | "bounds" => &["upper", "lower"],
@@ -617,20 +652,17 @@ fn qualified_intro(context: &str, domain: &Domain) -> bool {
                     .is_some_and(|prior| patterns.iter().any(|p| prior.eq_ignore_ascii_case(p)));
             }
             "close" | "instead" => return true,
-            "periodic" | "family" | "progression" | "solutions" | "solution"
-                if matches!(domain, Domain::Periodic(_)) => {}
             "set" | "finite" | "singleton"
                 if matches!(
                     domain,
                     Domain::Math(_, AnswerType::Set) | Domain::Periodic(_)
                 ) => {}
-            "is" | "are" | "was" | "be" | "as" | "of" | "to" | "a" | "an" | "the" | "this"
-            | "following" | "answer" | "option" | "number" | "value" | "result" | "choice"
-            | "equal" | "equals" | "choose" | "submit" | "use" | "select" | "write" | "give"
-            | "take" | "report" | "pick" | "include" | "return" | "accept" | "exactly"
-            | "actually" | "necessarily" | "sure" | "certain" => {}
+            "of" | "to" | "equal" | "equals" | "choose" | "submit" | "use" | "select" | "write"
+            | "give" | "take" | "report" | "pick" | "include" | "return" | "accept" | "exactly"
+            | "actually" | "necessarily" => {}
             _ => return false,
         }
+        before_be = word == "be";
     }
     false
 }
@@ -1249,7 +1281,11 @@ fn restated_box<'a>(
 fn completion_boxes(input: &str, text: &str) -> Result<Option<(usize, usize)>, Fault> {
     let mut bounds = None;
     let bytes = text.as_bytes();
-    for at in memchr::memmem::find_iter(bytes, b"box") {
+    // This pattern is fixed for every response in a batch. Reuse the
+    // preprocessed matcher without retaining any input between calls.
+    static BOX: std::sync::LazyLock<memchr::memmem::Finder<'static>> =
+        std::sync::LazyLock::new(|| memchr::memmem::Finder::new(b"box"));
+    for at in BOX.find_iter(bytes) {
         let (prefix, tail) = bytes.split_at(at);
         if prefix.ends_with(br"\") && tail.starts_with(b"boxed{") {
             bounds.get_or_insert((at - 1, at - 1)).1 = at - 1;
@@ -1664,6 +1700,12 @@ pub(crate) fn extract<'a>(
     // All diagnostic offsets still refer to the original input.
     let visible = without_reasoning(input)?;
     let answer = extract_visible(input, visible, mode, domain, units, budget)?;
+    if matches!(
+        domain,
+        Domain::RationalFunction(_) | Domain::Multivariate(_) | Domain::Periodic(_)
+    ) {
+        check_domain_history(visible, answer, domain, pos(input, answer))?;
+    }
     Ok((answer, visible))
 }
 

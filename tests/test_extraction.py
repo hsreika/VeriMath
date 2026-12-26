@@ -16,6 +16,36 @@ CASES = json.loads((FIXTURES / "completions.json").read_bytes()) + json.loads(
 )
 
 
+def test_tentative_introductions_survive_connectors_and_terminal_headings():
+    grade = Verifier(completion=True)
+    for intro in [
+        "I guess it is", "I GUESS that the final answer is", "It may be",
+        "My best guess would be", "I am not sure that the correct answer is",
+        "My tentative solution is", "It is probably", "I suspect that it is",
+        "Not the final answer:", "This would not be the correct solution:",
+        "I am guessing the answer is", "I am unsure whether it is",
+        "I guess it is,", "Do not give the final answer as", "Approximate final answer:",
+        "I am unsure if it is", "I am not convinced it is", "An example of a wrong solution is",
+    ]:
+        text = "前文。\n" + intro + r" \(\boxed{2}\)."
+        for key in ("2", "3"):
+            result = grade.verify(key, text)
+            assert (result.status, result.side) == ("inconclusive", "actual"), intro
+            assert result.offset == len(text.split(r"\boxed")[0].encode())
+    for intro in [
+        "That guess was incorrect. The final answer is",
+        "The number of terms not divisible by three is",
+        "The correct answer is", "<think>I guess it is 3.</think>It is",
+        "Option D is incorrect\n\n**Final Answer:**",
+        "Because the first claim is false, the correct answer is",
+        "The number of different possible values it may take is",
+        "The number Anton guessed is", "The volume of the cone about it is",
+    ]:
+        text = intro + r" \boxed{2}."
+        assert grade.verify("2", text).equivalent is True, intro
+        assert grade.verify("3", text).equivalent is False, intro
+
+
 def test_repeated_exact_constants_keep_the_original_claim_and_all_guards():
     grade = Verifier(completion=True)
     box = r"\boxed{2\sqrt{3}}"

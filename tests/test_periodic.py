@@ -39,6 +39,22 @@ def test_limits_and_prepared_comparison():
     assert Verifier().verify("k,k in Z", "k,k in Z").equivalent is None
 
 
+def test_restrictions_cannot_be_hidden_by_a_later_answer_heading():
+    grader = Verifier(answer_type="periodic", completion=True)
+    for prior in [
+        "Only even n are permitted.",
+        "Only one family is shown.",
+        "Restrict the index n to even integers.",
+        "The formula holds only for natural n.",
+    ]:
+        text = prior + "\nSimplify.\nFinal answer: " + r"\boxed{x=2n,n in Z}"
+        assert grader.verify("x=2n,n in Z", text).equivalent is None
+        assert grader.verify("x=4n,n in Z", text).equivalent is None
+    full = r"<think>Only even n are permitted.</think>Thus \boxed{x=2n,n in Z}"
+    assert grader.verify("x=2n,n in Z", full).equivalent is True
+    assert grader.verify("x=4n,n in Z", full).equivalent is False
+
+
 def test_boxed_index_restriction_diagnostic():
     grader = Verifier(answer_type="periodic", completion=True)
     text = "解答\nWith k odd, use " + r"\boxed{k,k\in\mathbb{Z}}."

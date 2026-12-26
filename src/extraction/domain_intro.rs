@@ -20,59 +20,9 @@ pub(super) fn check_intro(prior: &str, domain: &Domain, at: usize) -> Result<(),
         .rfind(|(before, tail)| !before.ends_with([';', '；']) && !tail.is_empty())
         .map_or(line, |(_, tail)| tail);
     let relation = has_domain_relation(sentence);
-    let qualified = uses_conditional_language(sentence, |word| match domain {
-        Domain::Multivariate(names) => names.contains_word(word),
-        Domain::Periodic(_) => word.len() == 1 && word.as_bytes()[0].is_ascii_lowercase(),
-        Domain::RationalFunction(variable) => {
-            word.starts_with(*variable) && word.len() == variable.len_utf8()
-                || crate::variable::greek(*variable).is_some_and(|g| &g.command[1..] == word)
-        }
-        _ => false,
-    });
-    let partial_family = || {
-        let mut words = sentence
-            .split(|c: char| !c.is_alphabetic())
-            .filter(|w| !w.is_empty())
-            .peekable();
-        let mut previous = "";
-        let index_name = |w: &str| w.len() == 1 && w.as_bytes()[0].is_ascii_lowercase();
-        while let Some(word) = words.next() {
-            if [
-                "even",
-                "odd",
-                "positive",
-                "negative",
-                "nonzero",
-                "nonnegative",
-                "nonpositive",
-                "natural",
-                "prime",
-            ]
-            .iter()
-            .any(|q| word.eq_ignore_ascii_case(q))
-                && (index_name(previous) || words.peek().is_some_and(|w| index_name(w)))
-            {
-                return true;
-            }
-            if !word.eq_ignore_ascii_case("is") && !word.eq_ignore_ascii_case("being") {
-                previous = word;
-            }
-            if ["some", "partial", "subset", "excluding", "except"]
-                .iter()
-                .any(|s| word.eq_ignore_ascii_case(s))
-                || word.eq_ignore_ascii_case("one")
-                    && words.peek().is_some_and(|w| {
-                        ["family", "solution", "branch", "possible"]
-                            .iter()
-                            .any(|s| w.eq_ignore_ascii_case(s))
-                    })
-            {
-                return true;
-            }
-        }
-        false
-    };
-    if matches!(domain, Domain::Periodic(_)) && (relation || qualified || partial_family()) {
+    let qualified = uses_conditional_language(sentence, |word| variable(domain, word));
+    if matches!(domain, Domain::Periodic(_)) && (relation || qualified || partial_family(sentence))
+    {
         return Err(ambiguous(
             "put index restrictions and all solution families inside the final periodic answer",
         )
@@ -89,6 +39,171 @@ pub(super) fn check_intro(prior: &str, domain: &Domain, at: usize) -> Result<(),
         );
     }
     Ok(())
+}
+
+fn variable(domain: &Domain, word: &str) -> bool {
+    match domain {
+        Domain::Multivariate(names) => names.contains_word(word),
+        Domain::Periodic(_) => word.len() == 1 && word.as_bytes()[0].is_ascii_lowercase(),
+        Domain::RationalFunction(variable) | Domain::Math(variable, _) => {
+            word.starts_with(*variable) && word.len() == variable.len_utf8()
+                || crate::variable::greek(*variable).is_some_and(|g| &g.command[1..] == word)
+        }
+        _ => false,
+    }
+}
+
+fn partial_family(sentence: &str) -> bool {
+    let mut words = sentence
+        .split(|c: char| !c.is_alphabetic())
+        .filter(|w| !w.is_empty())
+        .peekable();
+    let mut previous = "";
+    let index_name = |w: &str| w.len() == 1 && w.as_bytes()[0].is_ascii_lowercase();
+    while let Some(word) = words.next() {
+        if [
+            "even",
+            "odd",
+            "positive",
+            "negative",
+            "nonzero",
+            "nonnegative",
+            "nonpositive",
+            "natural",
+            "prime",
+        ]
+        .iter()
+        .any(|q| word.eq_ignore_ascii_case(q))
+            && (index_name(previous) || words.peek().is_some_and(|w| index_name(w)))
+        {
+            return true;
+        }
+        if !word.eq_ignore_ascii_case("is") && !word.eq_ignore_ascii_case("being") {
+            previous = word;
+        }
+        if ["some", "partial", "subset", "excluding", "except"]
+            .iter()
+            .any(|s| word.eq_ignore_ascii_case(s))
+            || word.eq_ignore_ascii_case("one")
+                && words.peek().is_some_and(|w| {
+                    ["family", "solution", "branch", "possible"]
+                        .iter()
+                        .any(|s| w.eq_ignore_ascii_case(s))
+                })
+        {
+            return true;
+        }
+    }
+    false
+}
+
+// A new sentence or heading doesn't restore a function's discarded domain.
+// Only examine the visible prefix. The parser owns exclusions in the answer,
+// including guards retained when a fraction simplifies to a constant.
+pub(crate) fn check_domain_history(
+    visible: &str,
+    answer: &str,
+    domain: &Domain,
+    at: usize,
+) -> Result<(), Fault> {
+    let prior = super::visible_prefix(visible, answer).trim();
+    if prior.is_empty() {
+        return Ok(());
+    }
+    let periodic = matches!(domain, Domain::Periodic(_));
+    // Work in clauses to avoid joining a subject in one equation to a
+    // comparison or conditional explanation in an unrelated step.
+    let restricted = prior
+        .split(['.', ';', '。', '；', ',', '，'])
+        .any(|clause| restricted_clause(clause, domain) || periodic && partial_family(clause));
+    if restricted {
+        return Err(ambiguous(if periodic {
+            "put index restrictions and all solution families inside the final periodic answer"
+        } else {
+            "cannot discard a domain restriction before the submitted expression"
+        })
+        .at(at));
+    }
+    Ok(())
+}
+
+fn restricted_clause(clause: &str, domain: &Domain) -> bool {
+    let mut conditional = false;
+    let mut signed = false;
+    let mut qualified = false;
+    let explicit = super::any_word(clause, false, |word| {
+        if variable(domain, word) {
+            let tail = clause[super::pos(clause, word) + word.len()..].trim_start();
+            // A worked example ("for x=2 ...") is distinct from a restriction.
+            // A bare exclusion can also occur without an introductory word.
+            qualified |= conditional && !tail.starts_with('=');
+            conditional = false;
+            return signed
+                || tail.starts_with("!=")
+                || tail.starts_with('≠')
+                || tail.strip_prefix(r"\ne").is_some_and(|s| {
+                    !s.strip_prefix('q')
+                        .unwrap_or(s)
+                        .starts_with(|c: char| c.is_ascii_alphabetic())
+                });
+        }
+        let lower;
+        let word = if word.len() <= 13 && word.bytes().any(|c| c.is_ascii_uppercase()) {
+            lower = word.to_ascii_lowercase();
+            lower.as_str()
+        } else {
+            word
+        };
+        let sign = matches!(
+            word,
+            "positive"
+                | "negative"
+                | "nonnegative"
+                | "nonpositive"
+                | "even"
+                | "odd"
+                | "natural"
+                | "integer"
+                | "prime"
+        );
+        // "For positive x" and "when x is positive" both qualify the
+        // argument. "f(x) is even" only describes a function.
+        signed = conditional && sign;
+        if sign && qualified {
+            return true;
+        }
+        conditional = matches!(
+            word,
+            "for"
+                | "assume"
+                | "suppose"
+                | "when"
+                | "where"
+                | "if"
+                | "whenever"
+                | "unless"
+                | "provided"
+                | "assuming"
+                | "except"
+                | "excluding"
+                | "only"
+        );
+        matches!(
+            word,
+            "undefined"
+                | "domain"
+                | "restrict"
+                | "restricted"
+                | "excluded"
+                | "excluding"
+                | "restriction"
+                | "restrictions"
+                | "nonzero"
+                | "singularity"
+                | "singularities"
+        )
+    });
+    explicit || qualified && has_domain_relation(clause)
 }
 
 // Long TeX derivations are often entirely ASCII. Check that before

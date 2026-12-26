@@ -157,6 +157,46 @@ def test_final_line_does_not_strip_domain_conditions():
     assert grade.verify("1", "We factored for clarity.\nFinal answer: 1").equivalent is True
 
 
+@pytest.mark.parametrize("options", [{}, {"variables": "x,y"}, {"answer_type": "rational_function"}])
+def test_visible_domain_conditions_survive_sentence_and_heading_boundaries(options):
+    grader = Verifier(completion=True, **options)
+    for condition in [
+        "The expression is defined only for x != 0.",
+        r"Assume \(x \ne 0\).",
+        "At x=0 the expression is undefined.",
+        "The formula holds only when x is positive.",
+        "For x ≠ 0,",
+        "Restrict the domain to x > 0.",
+    ]:
+        text = "解答\n" + condition + "\nSimplify.\nFinal answer: " + r"\boxed{x+1}"
+        for key in ("x+1", "x-1"):
+            verdict = grader.verify(key, text)
+            assert (verdict.status, verdict.side) == ("inconclusive", "actual"), condition
+            assert verdict.offset == text.encode().index(b"x+1")
+    final = Verifier(extraction="final_line", **options)
+    assert final.verify("x+1", "The domain is x != 0.\nSimplify.\nFinal answer: x+1").equivalent is None
+    for prior in [
+        "<think>Assume x != 0.</think>",
+        "Substitute x=0 to check the formula. Thus the answer is ",
+        "For x=2 we obtain 3. Thus the answer is ",
+        r"Since \(h \ne 0\), simplify x + h/h. Thus the answer is ",
+        "The earlier function f(x) is even. Thus the answer is ",
+        "The power of x^3 is odd. Thus the answer is ",
+        "The maximum occurs when x=m (where m>0). Thus the answer is ",
+        "The identity holds for all x. The answer is ",
+        "We factored for clarity. Thus the answer is ",
+    ]:
+        text = prior + r"\boxed{x+1}"
+        assert grader.verify("x+1", text).equivalent is True
+        assert grader.verify("x-1", text).equivalent is False
+
+
+def test_domain_history_uses_the_declared_greek_variable():
+    grader = Verifier(variable="θ", completion=True)
+    assert grader.verify("θ", r"For \theta>2. Simplify. Thus \boxed{θ}").equivalent is None
+    assert grader.verify("θ", r"At θ=2 we checked. Thus \boxed{θ}").equivalent is True
+
+
 def test_declared_fraction_arithmetic_preserves_domain_through_operations():
     v = Verifier(variables="x,y")
     for left, right in [
