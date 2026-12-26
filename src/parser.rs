@@ -23,7 +23,7 @@ use crate::term::{Arithmetic, Term};
 use crate::tolerance::Magnitude;
 use crate::trig::Function;
 use crate::{AnswerType, Budget, Domain, Extraction, Fault, Status, Value};
-use num_traits::{One, Signed, Zero};
+use num_traits::{One, Zero};
 
 const TEX_INFIX: &[(&str, Kind<'static>)] = &[
     (r"\cdot", Kind::Mul),
@@ -1816,6 +1816,7 @@ impl<'a> Parser<'a, '_, '_> {
         let (mut n, mut d) = if calculated {
             let q = self.sum(depth + 1)?.constant()?;
             negative = q.is_negative();
+            let q = q.ratio();
             let limit = |_| Fault::limit("calculation exponent exceeds 32 bits").at(power_offset);
             (
                 u32::try_from(q.numer().magnitude()).map_err(limit)?,

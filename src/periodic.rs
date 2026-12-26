@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 
 use num_bigint::BigInt;
 use num_integer::Integer;
-use num_traits::{One, Signed, ToPrimitive, Zero};
+use num_traits::{One, ToPrimitive, Zero};
 
 use crate::algebra::{Q, checked};
 use crate::{Budget, Fault, Status, Verdict};
@@ -74,8 +74,8 @@ impl Periodic {
         }
         self.pi = pi;
         let step = step.abs();
-        let index = checked(&start / &step, b)?.floor().to_integer();
-        let start = checked(start - &step * index, b)?;
+        let index = checked(&start / &step, b)?.ratio().floor().to_integer();
+        let start = checked(start - &step * Q::from_integer(index), b)?;
         self.families.insert(Family { start, step });
         Ok(())
     }
@@ -138,9 +138,12 @@ impl Periodic {
         let mut numerator = BigInt::one();
         let mut denominator = BigInt::zero();
         for family in self.families.iter().chain(&other.families) {
-            numerator =
-                checked(Q::from_integer(numerator.lcm(family.step.numer())), b)?.to_integer();
-            denominator = denominator.gcd(family.step.denom());
+            numerator = checked(
+                Q::from_integer(numerator.lcm(family.step.ratio().numer())),
+                b,
+            )?
+            .to_integer();
+            denominator = denominator.gcd(family.step.ratio().denom());
         }
         let period = Q::new(numerator, denominator);
         Ok(self.residues(&period, b)? == other.residues(&period, b)?)

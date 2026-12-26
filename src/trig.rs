@@ -45,6 +45,7 @@ impl Function {
         let step = match (terms.next(), terms.next()) {
             (None, None) => 0,
             (Some((crate::constant::Basis::PI, q)), None) => {
+                let q = q.ratio();
                 let denominator = q
                     .denom()
                     .to_u8()
@@ -62,7 +63,7 @@ impl Function {
         if !angle.is_integer() {
             return Err(off_grid());
         }
-        let residue = angle.numer().mod_floor(&BigInt::from(360));
+        let residue = angle.ratio().numer().mod_floor(&BigInt::from(360));
         let (step, remainder) = residue.div_rem(&BigInt::from(15));
         if !remainder.is_zero() {
             return Err(off_grid());

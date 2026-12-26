@@ -14,6 +14,7 @@ mod logarithm;
 mod multivariate;
 mod parser;
 mod periodic;
+mod rational;
 mod rational_function;
 mod relation;
 mod term;
@@ -1196,7 +1197,7 @@ impl Verifier {
         if let Domain::Numeric {
             tolerance: Some(t), ..
         } = &domain
-            && t.numer().bits().max(t.denom().bits()) > config.limits.bits
+            && t.bits() > config.limits.bits
         {
             return Err("abs_tol exceeds the configured coefficient bit limit");
         }

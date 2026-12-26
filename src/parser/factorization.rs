@@ -107,6 +107,7 @@ impl Parser<'_, '_, '_> {
                 let [b, a] = poly.0.as_slice() else {
                     return Err(issue(at));
                 };
+                let (a, b) = (a.ratio(), b.ratio());
                 self.budget
                     .charge(1 + a.numer().bits().max(b.numer().bits()) / 64)?;
                 let mut variable_count = 0;

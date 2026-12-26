@@ -1,6 +1,5 @@
 use super::{Parser, lex};
 use crate::{AnswerType, Budget, Domain, Extraction, Fault, Status, Value};
-use num_traits::Signed;
 
 pub(super) struct Binding<'a> {
     names: &'a str,

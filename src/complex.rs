@@ -1,4 +1,4 @@
-use num_traits::{One, Signed};
+use num_traits::One;
 
 use crate::algebra::{Q, checked};
 use crate::constant::Constant;
@@ -56,10 +56,10 @@ impl Complex {
             None
         };
         if let Some(c) = axis {
-            if c.0.values().all(Signed::is_positive) {
+            if c.0.values().all(Q::is_positive) {
                 return Ok(c.clone());
             }
-            if c.0.values().all(Signed::is_negative) {
+            if c.0.values().all(Q::is_negative) {
                 return Ok(c.clone().neg());
             }
         }
@@ -117,15 +117,15 @@ impl Complex {
     /// Principal square root. On the negative real axis the imaginary part is positive.
     fn principal_sqrt(self, b: &mut Budget) -> Result<Self, Fault> {
         if self.im.0.is_empty() {
-            if self.re.0.len() == 1 && self.re.0.values().any(Signed::is_negative) {
+            if self.re.0.len() == 1 && self.re.0.values().any(Q::is_negative) {
                 return Ok(Self::imaginary(self.re.neg().nested_root(b)?));
             }
             return Ok(Self::real(self.re.nested_root(b)?));
         }
         // For z = a+bi, u^2 = (|z|+a)/2, v^2 = (|z|-a)/2.
         // Use the sign of b to pick v. A mixed-sign sum needs a separate sign proof.
-        let negative = self.im.0.values().all(Signed::is_negative);
-        if !negative && !self.im.0.values().all(Signed::is_positive) {
+        let negative = self.im.0.values().all(Q::is_negative);
+        if !negative && !self.im.0.values().all(Q::is_positive) {
             return Err(Fault::unsupported(
                 "cannot determine the sign of the imaginary component",
             ));
@@ -146,7 +146,7 @@ impl Complex {
         if index == 2 {
             return Ok(Term::from_complex(self.principal_sqrt(b)?));
         }
-        if self.im.0.is_empty() && self.re.0.values().all(Signed::is_positive) {
+        if self.im.0.is_empty() && self.re.0.values().all(Q::is_positive) {
             return Term::from_constant(self.re).indexed_root(index, b);
         }
         Err(Fault::unsupported(

@@ -3,7 +3,7 @@ pub(crate) use fraction::Fraction;
 
 use std::collections::BTreeMap;
 
-use num_traits::{One, Signed, Zero};
+use num_traits::{One, Zero};
 
 use crate::algebra::{Q, checked, product, quotient};
 use crate::assignments::Fields;
@@ -73,7 +73,7 @@ impl Equation {
                 term.numer() * pivot.denom(),
                 term.denom() * pivot.numer(),
             );
-            row.insert(powers, Q::new_raw((*q.numer()).into(), (*q.denom()).into()));
+            row.insert(powers, Q::new((*q.numer()).into(), (*q.denom()).into()));
         }
         Self {
             residual: Polynomial(row),

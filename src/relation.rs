@@ -2,8 +2,7 @@ use std::collections::BTreeMap;
 mod point;
 pub(crate) use point::Point;
 
-use num_bigint::BigInt;
-use num_traits::{Signed, Zero};
+use num_traits::Zero;
 
 use crate::algebra::{Poly, Q, checked};
 use crate::term::Term;
@@ -111,9 +110,12 @@ fn interior_point(lower: Option<&Q>, upper: Option<&Q>) -> Q {
     }
     match (lower, upper) {
         // The mediant is strictly inside for ordered fractions with positive denominators.
-        (Some(lo), Some(hi)) => Q::new(lo.numer() + hi.numer(), lo.denom() + hi.denom()),
-        (Some(lo), None) => Q::from_integer(lo.floor().to_integer() + 1),
-        (None, Some(hi)) => Q::from_integer(hi.ceil().to_integer() - 1),
+        (Some(lo), Some(hi)) => {
+            let (lo, hi) = (lo.ratio(), hi.ratio());
+            Q::new(lo.numer() + hi.numer(), lo.denom() + hi.denom())
+        }
+        (Some(lo), None) => Q::from_integer(lo.ratio().floor().to_integer() + 1),
+        (None, Some(hi)) => Q::from_integer(hi.ratio().ceil().to_integer() - 1),
         (None, None) => Q::zero(),
     }
 }
@@ -129,7 +131,7 @@ fn rational_between(
         let hi = upper.map(|p| p.bound(false, precision, b)).transpose()?;
         if lo.as_deref().zip(hi.as_deref()).is_none_or(|(a, c)| a < c) {
             let q = interior_point(lo.as_deref(), hi.as_deref());
-            return Ok((q.numer().bits().max(q.denom().bits()) <= b.limits.bits).then_some(q));
+            return Ok((q.bits() <= b.limits.bits).then_some(q));
         }
         if precision == b.limits.bits {
             return Ok(None);
@@ -265,23 +267,24 @@ fn quadratic_roots(
 ) -> Result<Option<[Point; 2]>, Fault> {
     let linear_squared = checked(linear * linear, b)?;
     let product = checked(a * constant, b)?;
-    let four_ac = checked(product * BigInt::from(4), b)?;
+    let four_ac = checked(product * Q::from_integer(4.into()), b)?;
     let discriminant = checked(linear_squared - four_ac, b)?;
     if discriminant.is_negative() {
         return Ok(None);
     }
-    let twice_a = checked(a * BigInt::from(2), b)?;
+    let twice_a = checked(a * Q::from_integer(2.into()), b)?;
     if discriminant.is_zero() {
         let root = checked(-linear / twice_a, b)?;
         return Ok(Some([Point::Rational(root.clone()), Point::Rational(root)]));
     }
     // The discriminant is reduced. Its square root is rational exactly
     // when its numerator and denominator are both perfect squares.
-    b.charge(discriminant.numer().bits() + discriminant.denom().bits())?;
-    let numerator = discriminant.numer().sqrt();
-    let denominator = discriminant.denom().sqrt();
-    if &numerator * &numerator != *discriminant.numer()
-        || &denominator * &denominator != *discriminant.denom()
+    let fraction = discriminant.ratio();
+    b.charge(fraction.numer().bits() + fraction.denom().bits())?;
+    let numerator = fraction.numer().sqrt();
+    let denominator = fraction.denom().sqrt();
+    if &numerator * &numerator != *fraction.numer()
+        || &denominator * &denominator != *fraction.denom()
     {
         let center = checked(-linear / &twice_a, b)?;
         let square = checked(discriminant / (&twice_a * &twice_a), b)?;

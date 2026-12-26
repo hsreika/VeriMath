@@ -97,6 +97,7 @@ impl Magnitude {
         // Compare only the nonrational part to these exact rational endpoints.
         let lower = -tolerance - &rational;
         let upper = tolerance - rational;
+        let (lower, upper) = (lower.ratio(), upper.ratio());
         let cap = b.limits.bits as usize;
         let mut precision = cap.min(32);
         loop {
@@ -128,10 +129,10 @@ impl Constant {
             return Ok(Ordering::Equal);
         }
         // Every basis element is positive.
-        if self.0.values().all(Signed::is_positive) {
+        if self.0.values().all(Q::is_positive) {
             return Ok(Ordering::Greater);
         }
-        if self.0.values().all(Signed::is_negative) {
+        if self.0.values().all(Q::is_negative) {
             return Ok(Ordering::Less);
         }
         let cap = b.limits.bits as usize;
@@ -210,6 +211,7 @@ impl Constant {
             } else {
                 (bounds.lo, bounds.hi)
             };
+            let coeff = coeff.ratio();
             lo += (low_factor * coeff.numer()).div_floor(coeff.denom());
             hi += (high_factor * coeff.numer()).div_ceil(coeff.denom());
         }

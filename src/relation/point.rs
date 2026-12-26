@@ -1,7 +1,7 @@
 use std::{borrow::Cow, cmp::Ordering};
 
 use num_bigint::BigInt;
-use num_traits::{One, Signed, Zero};
+use num_traits::{One, Zero};
 
 use crate::algebra::{Q, checked};
 use crate::constant::{Basis, Constant};
@@ -46,7 +46,7 @@ impl Point {
         }
         // Scalar normalization already extracted all square factors.
         let square = checked(coefficient * coefficient, b)?;
-        let square = checked(square * BigInt::from(basis.radicand), b)?;
+        let square = checked(square * Q::from_integer(basis.radicand.into()), b)?;
         Ok(Self::irrational(center, square, coefficient.is_positive()))
     }
 
@@ -89,9 +89,10 @@ impl Point {
             Self::Rational(q) => return Ok(Cow::Borrowed(q)),
             Self::Irrational(s) => s,
         };
-        b.charge(s.square.numer().bits() + 2 * precision + 1)?;
+        let square = s.square.ratio();
+        b.charge(square.numer().bits() + 2 * precision + 1)?;
         let scale = BigInt::one() << precision;
-        let mut rounded = ((s.square.numer() << (2 * precision)) / s.square.denom()).sqrt();
+        let mut rounded = ((square.numer() << (2 * precision)) / square.denom()).sqrt();
         if upper_bound == s.upper {
             rounded += 1;
         }
@@ -145,7 +146,7 @@ impl Surd {
         }
         let delta2 = &delta * &delta;
         let rational = &delta2 + &self.square - &rhs.square;
-        let square = delta2 * &self.square * BigInt::from(4);
+        let square = delta2 * &self.square * Q::from_integer(4.into());
         let cmp = sign_with_root(&rational, &square, self.upper == delta.is_positive());
         if rhs.upper { cmp } else { cmp.reverse() }
     }

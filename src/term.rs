@@ -1,4 +1,4 @@
-use num_traits::{One, Signed};
+use num_traits::One;
 
 use crate::algebra::{Poly, Q};
 use crate::complex::Complex;

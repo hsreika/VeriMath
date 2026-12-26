@@ -828,3 +828,41 @@ fn periodic_solution_sets_compare_complete_periods() {
         Status::Cancelled
     );
 }
+
+#[test]
+fn exact_coefficients_cross_the_inline_boundary_in_both_directions() {
+    for (key, answer) in [
+        ("-9223372036854775808", "-(2^63)"),
+        ("9223372036854775808", "0-(-2^63)"),
+        ("1/18446744073709551615", "1/(2^64-1)"),
+        ("1", "(2^64-1)*(1/18446744073709551615)"),
+        ("0.0000000000000000001", "1/10^19"),
+        ("000.00000000000000000001000", "1/10^20"),
+        ("1/2", "((2^100+3)/2)/(2^100+3)"),
+    ] {
+        assert_eq!(
+            verify(key, answer).equivalent(),
+            Some(true),
+            "{key} vs {answer}"
+        );
+    }
+    assert_eq!(
+        verify("9223372036854775808", "9223372036854775809").equivalent(),
+        Some(false)
+    );
+    let undefined = verify("0", "1/(2^64-18446744073709551616)");
+    assert_eq!(undefined.status, Status::Inconclusive);
+    assert_eq!(undefined.message, "division by zero");
+    let v = Verifier::new(Config {
+        limits: Limits {
+            bits: 64,
+            ..Limits::default()
+        },
+        ..Config::default()
+    })
+    .unwrap();
+    assert_eq!(
+        v.verify("1", "2^64/2^64").status,
+        Status::ResourceLimitExceeded
+    );
+}

@@ -111,6 +111,7 @@ impl Constant {
             return Ok(Self::default());
         }
         let bound = || Fault::limit("radicand numerator or denominator exceeds 32 bits");
+        let q = q.ratio();
         let (a, n) = CubeClass::decompose(q.numer().magnitude().to_u32().ok_or_else(bound)?, b)?;
         let (c, d) = CubeClass::decompose(q.denom().to_u32().ok_or_else(bound)?, b)?;
         // The reduced numerator and denominator have disjoint prime factors.
@@ -177,6 +178,7 @@ impl Constant {
             return Ok(Self::default());
         }
         let bound = || Fault::limit("radicand numerator or denominator exceeds 32 bits");
+        let q = q.ratio();
         let (a, m) = square_parts(q.numer().to_u32().ok_or_else(bound)?, b)?;
         let (c, n) = square_parts(q.denom().to_u32().ok_or_else(bound)?, b)?;
         // m and n are coprime because the input fraction was reduced.
@@ -224,14 +226,14 @@ impl Constant {
                     return Err(Fault::limit("degree limit exceeded"));
                 }
                 let (common, square) = combine(i.radicand, j.radicand)?;
-                let mut coeff = a * c * BigInt::from(common);
+                let mut coeff = a * c * Q::from_integer(common.into());
                 let cube = i.cube.product(j.cube, &mut coeff)?;
                 let (radicand, fourth) = if i.fourth == 1 || j.fourth == 1 {
                     (square, i.fourth.max(j.fourth))
                 } else {
                     let (carry, fourth) = combine(i.fourth, j.fourth)?;
                     let (integer, radicand) = combine(square, carry)?;
-                    coeff *= BigInt::from(integer);
+                    coeff *= Q::from_integer(integer.into());
                     (radicand, fourth)
                 };
                 out.accumulate(
@@ -262,7 +264,7 @@ impl Constant {
                 // Inverting the cube class only swaps its coprime radicands.
                 let (common, radicand) = combine(key.radicand, key.fourth)?;
                 let scale = BigInt::from(key.radicand / common) * key.fourth;
-                let reciprocal = checked(coeff.recip() / scale, b)?;
+                let reciprocal = checked(coeff.recip() / Q::from_integer(scale), b)?;
                 let basis = Basis {
                     power: -key.power,
                     radicand,
@@ -312,7 +314,7 @@ impl Constant {
         let Some((&d, a)) = terms.next() else {
             return Err(Fault::new(Status::Inconclusive, "division by zero"));
         };
-        let mut norm = checked(&*a * &*a * BigInt::from(d.radicand), b)?;
+        let mut norm = checked(&*a * &*a * Q::from_integer(d.radicand.into()), b)?;
         if let Some((&e, c)) = terms.next() {
             if terms.next().is_some() {
                 return Err(Fault::unsupported(
@@ -324,7 +326,10 @@ impl Constant {
                     "denominator contains unlike powers of pi",
                 ));
             }
-            norm = checked(norm - checked(&*c * &*c * BigInt::from(e.radicand), b)?, b)?;
+            norm = checked(
+                norm - checked(&*c * &*c * Q::from_integer(e.radicand.into()), b)?,
+                b,
+            )?;
             *c = -std::mem::take(c);
         }
         // Distinct square-free keys cannot have a rational square ratio.

@@ -38,7 +38,7 @@ fn pi_steps(value: &Constant, scale: i32) -> Option<BigInt> {
     if value.0.len() != 1 {
         return None;
     }
-    let q = value.0.get(&Basis::PI)? * BigInt::from(scale);
+    let q = value.0.get(&Basis::PI)? * Q::from_integer(scale.into());
     q.is_integer().then(|| q.to_integer())
 }
 

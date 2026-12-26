@@ -4,7 +4,7 @@ use crate::algebra::{Poly, Q, checked};
 use crate::constant::factor;
 use crate::term::{Arithmetic, Term};
 use crate::{Budget, Fault, Status, Verdict};
-use num_traits::{One, Signed, ToPrimitive, Zero};
+use num_traits::{One, ToPrimitive, Zero};
 
 // Key 1 denotes the rational offset, every other key denotes ln(prime).
 // These basis elements are linearly independent over the rationals.
@@ -28,6 +28,7 @@ impl Linear {
             ));
         }
         let mut out = BTreeMap::new();
+        let q = q.ratio();
         for (value, sign) in [(q.numer(), 1), (q.denom(), -1)] {
             let n = value
                 .to_u32()

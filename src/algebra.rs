@@ -1,39 +1,18 @@
+pub(crate) use crate::rational::Q;
 use num_bigint::BigInt;
-use num_rational::BigRational;
-use num_traits::{One, Signed, ToPrimitive, Zero};
+use num_traits::{One, ToPrimitive, Zero};
 
 use crate::{Budget, Fault, Status};
 
-pub(crate) type Q = BigRational;
-
-// A product of two signed 32-bit factors fits in a signed 64-bit word,
-// including the sign change for a negative divisor. Reduce before widening.
-// Larger coefficients take the usual arbitrary-precision path.
-fn small_ratio(a: &Q, numerator: &BigInt, denominator: &BigInt) -> Option<Q> {
-    let n = i64::from(a.numer().to_i32()?) * i64::from(numerator.to_i32()?);
-    let d = i64::from(a.denom().to_i32()?) * i64::from(denominator.to_i32()?);
-    let reduced = num_rational::Ratio::new(n, d);
-    Some(Q::new_raw(
-        (*reduced.numer()).into(),
-        (*reduced.denom()).into(),
-    ))
-}
-
 pub(crate) fn product(a: &Q, c: &Q, b: &mut Budget) -> Result<Q, Fault> {
-    checked(
-        small_ratio(a, c.numer(), c.denom()).unwrap_or_else(|| a * c),
-        b,
-    )
+    checked(a * c, b)
 }
 
 pub(crate) fn quotient(a: &Q, c: &Q, b: &mut Budget) -> Result<Q, Fault> {
     if c.is_zero() {
         return Err(Fault::new(Status::Inconclusive, "division by zero"));
     }
-    checked(
-        small_ratio(a, c.denom(), c.numer()).unwrap_or_else(|| a / c),
-        b,
-    )
+    checked(a / c, b)
 }
 
 pub(crate) fn factorial(n: Q, budget: &mut Budget) -> Result<Q, Fault> {
@@ -94,7 +73,7 @@ pub(crate) struct Poly(pub Vec<Q>);
 
 pub(crate) fn checked(value: Q, budget: &mut Budget) -> Result<Q, Fault> {
     budget.charge(1)?;
-    if value.numer().bits().max(value.denom().bits()) > budget.limits.bits {
+    if value.bits() > budget.limits.bits {
         return Err(Fault::limit("coefficient bit limit exceeded"));
     }
     Ok(value)
@@ -103,33 +82,48 @@ pub(crate) fn checked(value: Q, budget: &mut Budget) -> Result<Q, Fault> {
 pub(crate) fn decimal(s: &str, budget: &mut Budget) -> Result<Q, Fault> {
     let (integer, fractional) = s.split_once('.').unwrap_or((s, ""));
     let fractional = fractional.trim_end_matches('0');
-    let digits = if fractional.is_empty() {
-        std::borrow::Cow::Borrowed(integer)
+    let whole = integer.trim_start_matches('0');
+    let tail = if whole.is_empty() {
+        fractional.trim_start_matches('0')
     } else {
-        std::borrow::Cow::Owned(format!("{integer}{fractional}"))
+        fractional
     };
-    let significant = digits.trim_start_matches('0');
+    let significant = whole.len() + tail.len();
     // log2(10) > 3. This conservative preflight bounds conversion scratch
     // while permitting reduction of common factors of ten in the next step.
     // A reduced terminating rational with denominator <= 2^bits can have up
     // to bits fractional places (e.g. 1/2^bits).
     if fractional.len() as u64 > budget.limits.bits
-        || significant.len() as u64 > budget.limits.bits * 2 + 1
+        || significant as u64 > budget.limits.bits * 2 + 1
     {
         return Err(Fault::limit("decimal exceeds coefficient capacity"));
     }
-    let n = if significant.is_empty() {
-        BigInt::zero()
-    } else if significant.len() <= 19 {
-        // Every unsigned 19-digit decimal fits in u64. Avoid allocating a
-        // radix-conversion buffer for ordinary coefficients and set entries.
+    // Both a 19-digit unsigned mantissa and 10^19 fit in one word.
+    // Leading fractional zeros still contribute to the scale.
+    if significant <= 19 && fractional.len() <= 19 {
+        let n = whole.bytes().chain(tail.bytes()).try_fold(0u64, |n, c| {
+            c.is_ascii_digit().then(|| n * 10 + u64::from(c - b'0'))
+        });
+        if let Some(n) = n {
+            let scale = 10u64.pow(fractional.len() as u32);
+            return checked(Q::from_unsigned(n, scale), budget);
+        }
+    }
+    let digits = if tail.is_empty() {
+        std::borrow::Cow::Borrowed(whole)
+    } else if whole.is_empty() {
+        std::borrow::Cow::Borrowed(tail)
+    } else {
+        std::borrow::Cow::Owned(format!("{whole}{tail}"))
+    };
+    let n = if significant <= 19 {
         BigInt::from(
-            significant
+            digits
                 .parse::<u64>()
                 .map_err(|_| Fault::parse("invalid decimal"))?,
         )
     } else {
-        BigInt::parse_bytes(significant.as_bytes(), 10).ok_or(Fault::parse("invalid decimal"))?
+        BigInt::parse_bytes(digits.as_bytes(), 10).ok_or(Fault::parse("invalid decimal"))?
     };
     if fractional.is_empty() {
         checked(Q::from_integer(n), budget)
@@ -176,7 +170,11 @@ impl Poly {
     }
 
     pub fn constant(q: Q) -> Self {
-        Self::normalize(vec![q])
+        if q.is_zero() {
+            Self(Vec::new())
+        } else {
+            Self(vec![q])
+        }
     }
 
     pub fn variable(b: &mut Budget) -> Result<Self, Fault> {

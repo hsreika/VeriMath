@@ -1,5 +1,4 @@
-use num_bigint::BigInt;
-use num_traits::{One, Signed, Zero};
+use num_traits::{One, Zero};
 
 use crate::algebra::{Poly, Q, checked};
 use crate::term::Arithmetic;
@@ -23,7 +22,7 @@ impl Poly {
             .iter()
             .enumerate()
             .skip(1)
-            .map(|(i, c)| checked(c * BigInt::from(i), b))
+            .map(|(i, c)| checked(c * Q::from_integer(i.into()), b))
             .collect::<Result<_, _>>()?;
         Ok(Poly(terms))
     }
