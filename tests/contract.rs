@@ -900,3 +900,39 @@ fn normalization_keeps_constant_and_zero_polynomials_canonical() {
         assert_eq!(functions.verify(key, answer).equivalent(), Some(same));
     }
 }
+
+#[test]
+fn box_boundaries_still_reject_operators_and_qualified_claims() {
+    let v = Verifier::new(Config {
+        extraction: Extraction::Completion,
+        ..Config::default()
+    })
+    .unwrap();
+    assert_eq!(
+        v.verify("2", r"**Answer:** \boxed{2}").equivalent(),
+        Some(true)
+    );
+    let fields = "Final answer:\n\\[\n\\boxed{a=1},\\boxed{b=2}\u{2002}\n\\]\u{2002}";
+    assert_eq!(v.verify("a=1,b=2", fields).equivalent(), Some(true));
+    for prefix in [
+        "2−",
+        "2±",
+        "x ⩾ ",
+        "x ∀ ",
+        "x ⋿ ",
+        "x ∈ ",
+        "\\macro ",
+        "sin ",
+        "π ",
+        "x in ",
+        "My GUESS is ",
+        "Do NOT submit ",
+    ] {
+        let actual = format!("{prefix}\\boxed{{2}}");
+        assert_eq!(v.verify("2", &actual).equivalent(), None, "{actual}");
+    }
+    assert_eq!(
+        v.verify("3", r"The answer is \boxed{2}").equivalent(),
+        Some(false)
+    );
+}

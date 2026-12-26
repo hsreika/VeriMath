@@ -132,7 +132,13 @@ pub(crate) fn written_fields(
 }
 
 fn assignment_display(text: &str) -> Option<(&str, &str)> {
-    let (prefix, body) = text.trim_end().strip_suffix(r"\]")?.rsplit_once(r"\[")?;
+    let end = text.trim_end().strip_suffix(r"\]")?.trim_end();
+    // The trimmed record must fit on one line. Check that line before
+    // searching a potentially long completion for the opening delimiter.
+    if !end.rsplit('\n').next()?.contains('=') {
+        return None;
+    }
+    let (prefix, body) = end.rsplit_once(r"\[")?;
     let record = body.trim();
     (record.starts_with(r"\boxed{")
         && record.contains('=')
@@ -570,6 +576,8 @@ fn qualified_intro(context: &str, domain: &Domain) -> bool {
         return true;
     }
     let stem = lead.trim_end_matches(['.', ';']);
+    // The loop below skips "is". Handle that frequent suffix once.
+    let stem = stem.strip_suffix(" is").unwrap_or(stem);
     // All four terminators are single-byte UTF-8 characters.
     let start = stem
         .as_bytes()
@@ -582,11 +590,16 @@ fn qualified_intro(context: &str, domain: &Domain) -> bool {
         .filter(|word| !word.is_empty());
     while let Some(word) = words.next() {
         let lower;
-        let word = if word.bytes().any(|c| c.is_ascii_uppercase()) {
+        let mut buf = [0; 16];
+        let word = if !word.bytes().any(|c| c.is_ascii_uppercase()) {
+            word
+        } else if let Some(bytes) = buf.get_mut(..word.len()) {
+            bytes.copy_from_slice(word.as_bytes());
+            bytes.make_ascii_lowercase();
+            std::str::from_utf8(bytes).expect("ASCII case conversion preserves UTF-8")
+        } else {
             lower = word.to_ascii_lowercase();
             lower.as_str()
-        } else {
-            word
         };
         match word {
             w if disclaims_answer(w) => return true,
@@ -1446,44 +1459,43 @@ fn boxed_completion<'a>(
             })?;
         calculation::check_arithmetic(input, evidence, domain, budget)?;
     }
-    // The closing asterisks of a bold answer heading are Markdown, not multiplication.
-    let intro = context
-        .trim_end()
-        .lines()
-        .next_back()
-        .unwrap_or("")
-        .trim_start();
-    if markdown_declaration(intro) == Some("") || choice_heading {
-        return Ok(answer);
-    }
-    // A terminal TeX control word or a mathematical operator can apply
-    // to the box even if the evaluator does not implement that operation.
-    if before.ends_with([
-        '+', '-', '−', '*', '×', '·', '/', '⁄', '^', '<', '>', '=', '≤', '≥', '⩽', '⩾', '≠', '(',
-        '{', '|', '∈', '∪', '[',
-    ]) || before.ends_with("sqrt")
-        || before.ends_with("cbrt")
-        || ["sin", "cos", "tan"].iter().any(|name| {
-            before
-                .strip_suffix(name)
-                .is_some_and(|lead| !lead.ends_with(char::is_alphabetic))
-        })
-        || before.ends_with('π')
-        || before
-            .strip_suffix("pi")
-            .is_some_and(|lead| !lead.ends_with(char::is_alphabetic))
-        || before.ends_with(['~', '±', '÷'])
-        || before.ends_with(|c| ('\u{2200}'..='\u{22ff}').contains(&c))
-        || before
-            .trim_end_matches(|c: char| c.is_ascii_alphabetic())
-            .ends_with('\\')
-        || before.strip_suffix("in").is_some_and(|s| {
-            s.ends_with(char::is_whitespace) && ends_in_single_letter(s.trim_end())
-        })
-    {
-        return Err(operand());
+    // Only an operator-like suffix can need the bold-heading exception.
+    if !choice_heading && precedes_operand(before) {
+        let intro = before.lines().next_back().unwrap_or("").trim_start();
+        if markdown_declaration(intro) != Some("") {
+            return Err(operand());
+        }
     }
     Ok(answer)
+}
+
+// A terminal TeX control word or operator can apply to the box even
+// when the evaluator does not implement the operation.
+fn precedes_operand(before: &str) -> bool {
+    match before.chars().next_back() {
+        Some(
+            '+' | '-' | '*' | '/' | '^' | '<' | '>' | '=' | '(' | '{' | '|' | '[' | '~' | '\\',
+        ) => true,
+        Some('×' | '·' | '⁄' | '⩽' | '⩾' | 'π' | '±' | '÷' | '\u{2200}'..='\u{22ff}') => {
+            true
+        }
+        Some(c) if c.is_ascii_alphabetic() => {
+            before.ends_with("sqrt")
+                || before.ends_with("cbrt")
+                || ["sin", "cos", "tan", "pi"].iter().any(|name| {
+                    before
+                        .strip_suffix(name)
+                        .is_some_and(|s| !s.ends_with(char::is_alphabetic))
+                })
+                || before
+                    .trim_end_matches(|c: char| c.is_ascii_alphabetic())
+                    .ends_with('\\')
+                || before.strip_suffix("in").is_some_and(|s| {
+                    s.ends_with(char::is_whitespace) && ends_in_single_letter(s.trim_end())
+                })
+        }
+        _ => false,
+    }
 }
 
 fn has_code_mark(text: &str) -> bool {
