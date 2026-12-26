@@ -129,6 +129,8 @@ pub(crate) fn check_domain_history(
 
 fn restricted_clause(clause: &str, domain: &Domain) -> bool {
     let mut conditional = false;
+    let mut solving = false;
+    let mut solving_for = false;
     let mut signed = false;
     let mut qualified = false;
     let explicit = super::any_word(clause, false, |word| {
@@ -136,7 +138,19 @@ fn restricted_clause(clause: &str, domain: &Domain) -> bool {
             let tail = clause[super::pos(clause, word) + word.len()..].trim_start();
             // A worked example ("for x=2 ...") is distinct from a restriction.
             // A bare exclusion can also occur without an introductory word.
-            qualified |= conditional && !tail.starts_with('=');
+            // "Solve for x: ..." introduces a calculation. A restriction
+            // on the variable itself ("solve for x > 0") still applies.
+            let subject = solving_for && {
+                let rest = tail
+                    .strip_prefix(r"\)")
+                    .or_else(|| tail.strip_prefix('$'))
+                    .unwrap_or(tail)
+                    .trim_start();
+                rest.starts_with(':') || rest.starts_with("by ")
+            };
+            qualified |= conditional && !subject && !tail.starts_with('=');
+            solving = false;
+            solving_for = false;
             conditional = false;
             return signed
                 || tail.starts_with("!=")
@@ -168,6 +182,8 @@ fn restricted_clause(clause: &str, domain: &Domain) -> bool {
         );
         // "For positive x" and "when x is positive" both qualify the
         // argument. "f(x) is even" only describes a function.
+        solving_for = solving && word == "for";
+        solving = matches!(word, "solve" | "solving" | "solved");
         signed = conditional && sign;
         if sign && qualified {
             return true;

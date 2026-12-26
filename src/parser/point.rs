@@ -33,14 +33,7 @@ pub(super) fn point(
     }
     budget.charge(header_tokens as u64)?;
     let mut used = header_tokens + tokens.len() - 1;
-    let mut parser = Parser {
-        input,
-        domain,
-        tokens,
-        cursor: 0,
-        variable_in_scope: false,
-        budget,
-    };
+    let mut parser = Parser::new(input, domain, tokens, budget).without_variable();
     let coordinates = parser.tuple_values()?;
     if !matches!(coordinates.len(), 2 | 3) {
         return Err(Fault::unsupported("expected two or three point coordinates").at(offset));
@@ -152,14 +145,7 @@ fn point_parser<'a, 'b, 'c>(
         return Err(Fault::limit("syntax token limit exceeded by coordinate calculations").at(at));
     }
     budget.charge(text.len() as u64 + 2)?;
-    Ok(Parser {
-        input,
-        domain,
-        tokens,
-        cursor: 0,
-        variable_in_scope: false,
-        budget,
-    })
+    Ok(Parser::new(input, domain, tokens, budget).without_variable())
 }
 
 impl Parser<'_, '_, '_> {

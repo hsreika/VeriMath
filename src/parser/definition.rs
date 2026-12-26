@@ -175,14 +175,7 @@ impl<'a> Signature<'a> {
                 }
             }
         }
-        let mut parser = Parser {
-            input,
-            domain: &domain,
-            tokens,
-            cursor: 0,
-            variable_in_scope: true,
-            budget,
-        };
+        let mut parser = Parser::new(input, &domain, tokens, budget);
         let polynomial = parser.sum(0)?.polynomial().map_err(|e| e.at(offset))?;
         parser.end()?;
         parser.budget.charge(0)?;

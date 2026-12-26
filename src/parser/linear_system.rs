@@ -45,14 +45,7 @@ fn expression(
             );
         }
     }
-    let mut parser = Parser {
-        input,
-        tokens,
-        domain,
-        cursor: 0,
-        variable_in_scope: true,
-        budget,
-    };
+    let mut parser = Parser::new(input, domain, tokens, budget);
     let polynomial = parser.sum(0)?.into_multivariate()?;
     parser.end()?;
     Ok(polynomial)
@@ -90,15 +83,7 @@ pub(super) fn read(
         // the established grammar first use of a potential semicolon record.
         let domain = Domain::Assignments(Arc::clone(fields));
         let ordinary = lex(text, at, None, AnswerType::Auto, &domain, budget).and_then(|tokens| {
-            Parser {
-                input,
-                tokens,
-                domain: &domain,
-                cursor: 0,
-                variable_in_scope: true,
-                budget,
-            }
-            .assignments(fields, false)
+            Parser::new(input, &domain, tokens, budget).assignments(fields, false)
         });
         match ordinary {
             Ok(value) => {

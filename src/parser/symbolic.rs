@@ -172,14 +172,7 @@ fn expression(
             .at(pair[1].offset));
         }
     }
-    let mut parser = Parser {
-        input,
-        domain,
-        tokens,
-        cursor: 0,
-        variable_in_scope: true,
-        budget,
-    };
+    let mut parser = Parser::new(input, domain, tokens, budget);
     let term = parser.sum(0)?;
     parser.end()?;
     Ok((term, parser.tokens.len() - 1))

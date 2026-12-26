@@ -169,14 +169,7 @@ pub(super) fn parse(
             },
         );
     }
-    let mut parser = Parser {
-        input,
-        domain: &domain,
-        tokens,
-        cursor: 0,
-        variable_in_scope: true,
-        budget,
-    };
+    let mut parser = Parser::new(input, &domain, tokens, budget);
     let coefficients = parser.sum(0)?.polynomial()?;
     parser.end()?;
     parser.budget.charge(0)?;

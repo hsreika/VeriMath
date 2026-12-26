@@ -81,14 +81,7 @@ pub(super) fn parse(
     budget: &mut Budget,
 ) -> Result<Value, Fault> {
     let tokens = lex(s, offset, None, AnswerType::Auto, &Domain::Matrix, budget)?;
-    let mut parser = Parser {
-        input,
-        domain: &Domain::Matrix,
-        tokens,
-        cursor: 0,
-        variable_in_scope: false,
-        budget,
-    };
+    let mut parser = Parser::new(input, &Domain::Matrix, tokens, budget).without_variable();
     let mut remaining = MAX_CELLS;
     let result = parser.matrix_sum(0, &mut remaining)?;
     parser.end()?;

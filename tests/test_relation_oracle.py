@@ -1,4 +1,4 @@
-"""Check real solution sets for absolute-value and quadratic predicates independently."""
+"""Check real solution sets for absolute-value and polynomial predicates independently."""
 from fractions import Fraction
 from itertools import pairwise
 import operator
@@ -109,7 +109,7 @@ def test_scale_and_reverse(chain, scale):
     assert verify(source(chain), source(reversed_chain)).equivalent is True
 
 
-def test_quadratic_chains_and_limits():
+def test_polynomial_chains_and_limits():
     v = Verifier(variable="t", answer_type="interval")
     for key, answer in [
         ("0<t^2<4", "(-2,0) ∪ (0,2)"),
@@ -117,10 +117,12 @@ def test_quadratic_chains_and_limits():
         ("(t-3)^2<0", "t!=t"),
         ("(t-3)^2!=0", "t!=3"),
         ("t^3+t^2<=t^3+1", "[-1,1]"),
+        ("t^3=0", "t=0"),
+        ("1/t=t", "[-1,-1] ∪ [1,1]"),
         ("1/9*t^2-1/16>=0", "(-inf,-3/4] ∪ [3/4,inf)"),
     ]:
         assert v.verify(key, answer).equivalent is True, (key, answer)
-    for actual, mark in [("t^2<=sqrt(2)", "<="), ("t^3=0", "="), ("1/t=t", "/"), ("t^2<= ", "")]:
+    for actual, mark in [("t^2<=sqrt(2)", "<="), ("t^3=2", "="), ("1/(t^3-2)>0", ">"), ("t^2<= ", "")]:
         result = v.verify("t=0", actual)
         assert result.equivalent is None and result.side == "actual"
         if mark:
@@ -223,3 +225,86 @@ def test_near_coincident_irrational_boundaries_and_witness_limits():
     assert (verdict.status, verdict.side, verdict.offset) == (
         "resource_limit_exceeded", "actual", answer.encode().index(b"<="))
     assert limited.verify("1", "1").equivalent is True
+
+
+def _interval_text(solution):
+    if solution == sp.EmptySet:
+        return "t!=t"
+    if solution == sp.S.Reals:
+        return "t=t"
+    components = solution.args if isinstance(solution, sp.Union) else [solution]
+    pieces = []
+    for component in components:
+        if isinstance(component, sp.FiniteSet):
+            pieces.extend(f"[{value},{value}]" for value in component)
+        else:
+            assert isinstance(component, sp.Interval)
+            lo = "-inf" if component.start == -sp.oo else str(component.start)
+            hi = "inf" if component.end == sp.oo else str(component.end)
+            opening = "(" if component.left_open else "["
+            closing = ")" if component.right_open else "]"
+            pieces.append(f"{opening}{lo},{hi}{closing}")
+    return " ∪ ".join(pieces)
+
+
+@settings(derandomize=True, max_examples=18, deadline=None)
+@given(st.sampled_from([2, 3, 5, 7]), st.sampled_from([2, 3, 5, 7]),
+       st.sampled_from([2, 3, 5, 7]), st.booleans(), st.sampled_from([-1, 1]))
+def test_rational_predicates_with_quadratic_irrational_roots(a, b, c, repeated, scale):
+    from sympy.solvers.inequalities import solve_poly_inequality
+
+    t = sp.Symbol("t", real=True)
+    numerator = scale * (t*t-a)**(2 if repeated else 1) * (t*t-b)
+    denominator = t*t-c
+    poly = sp.Poly(numerator * denominator, t, domain=sp.QQ)
+    # Multiplication by the square of the denominator gives this polynomial
+    # inequality wherever the original expression is defined. Keep the
+    # original denominator roots out of every solution, even after cancellation.
+    defined = sp.S.Reals - sp.FiniteSet(*sp.Poly(denominator, t).all_roots())
+    n_text = str(sp.expand(numerator)).replace("**", "^")
+    d_text = str(sp.expand(denominator)).replace("**", "^")
+    v = Verifier(variable="t", answer_type="interval")
+    opposite = {"=": "!=", "!=": "=", ">": "<=", "<=": ">", "<": ">=", ">=": "<"}
+    for op in OPS:
+        solution = sp.Union(*solve_poly_inequality(poly, "==" if op == "=" else op)) & defined
+        expected = _interval_text(solution)
+        relation = f"({n_text})/({d_text})"
+        assert v.verify(expected, relation + op + "0").equivalent is True, (expected, relation, op)
+        verdict, witness = v.inspect(expected, relation + opposite[op] + "0")
+        assert verdict.equivalent is False and witness is not None
+        x = sp.Rational(witness.value)
+        assert denominator.subs(t, x) != 0
+        inside = bool(OPS[op]((numerator * denominator).subs(t, x), 0))
+        assert (witness.in_expected, witness.in_actual) == (inside, not inside)
+
+
+def test_visible_restrictions_survive_rational_relation_extraction():
+    for cfg in ({}, {"answer_type": "interval"}):
+        grade = Verifier(completion=True, **cfg)
+        for intro in (
+            "The solution is defined only for x > 1. Thus ",
+            "The domain is x > 1.\nSimplify the expression.\nFinal answer: ",
+            "Assume x > 1. Now simplify. Final answer: ",
+        ):
+            text = intro + r"\boxed{1/x>0}"
+            for key in ("x>0", "x<0"):
+                result = grade.verify(key, text)
+                assert (result.status, result.side) == ("inconclusive", "actual")
+        for step in (r"Solve for \(x\):", "Solving for x by dividing both sides gives"):
+            assert grade.verify("x>0", step + r" \(x>0\). Thus \boxed{1/x>0}").equivalent is True
+        assert grade.verify("x>0", r"Solve for x > 1. Final answer: \boxed{1/x>0}").equivalent is None
+        actual = r"<think>For x > 1.</think>Thus \boxed{1/x>0}"
+        assert grade.verify("x>0", actual).equivalent is True
+        assert grade.verify("x<0", actual).equivalent is False
+
+
+def test_long_rational_sum_and_high_multiplicity_use_bounded_work():
+    v = Verifier(answer_type="interval", degree=128, cache_size=0)
+    expr = "+".join(["x/x"] * 180) + "=180"
+    assert v.verify("x!=0", expr).equivalent is True
+    assert v.verify("x=x", expr).equivalent is False
+    assert v.verify("x=1", "(x-1)^128=0").equivalent is True
+    assert v.verify("x>=1", "(x-1)^127>=0").equivalent is True
+    assert v.verify("x=x", "(x-1)^128>=0").equivalent is True
+    assert v.verify("x!=1", "(x-1)^128>0").equivalent is True
+    assert v.verify("x=0", "(x-1)^129=0").status == "resource_limit_exceeded"

@@ -32,7 +32,7 @@ impl Poly {
     }
 
     /// Euclidean division over Q. Inputs have already passed the degree bound.
-    fn div_rem(self, divisor: &Self, b: &mut Budget) -> Result<(Self, Self), Fault> {
+    pub(crate) fn div_rem(self, divisor: &Self, b: &mut Budget) -> Result<(Self, Self), Fault> {
         let Some(leading) = divisor.0.last() else {
             return Err(Fault::new(
                 Status::Inconclusive,
@@ -72,7 +72,7 @@ impl Poly {
         Ok((Poly::normalize(quotient), Poly::normalize(remainder)))
     }
 
-    fn quotient(self, divisor: &Self, b: &mut Budget) -> Result<Self, Fault> {
+    pub(crate) fn quotient(self, divisor: &Self, b: &mut Budget) -> Result<Self, Fault> {
         let (quotient, remainder) = self.div_rem(divisor, b)?;
         if !remainder.0.is_empty() {
             return Err(Fault::new(
@@ -83,7 +83,7 @@ impl Poly {
         Ok(quotient)
     }
 
-    fn gcd(mut self, mut other: Self, b: &mut Budget) -> Result<Self, Fault> {
+    pub(crate) fn gcd(mut self, mut other: Self, b: &mut Budget) -> Result<Self, Fault> {
         while !other.0.is_empty() {
             if other.0.len() == 1 {
                 return Ok(one());
@@ -106,7 +106,7 @@ impl Poly {
 
     /// Nonzero square-free polynomial. Sturm's theorem counts distinct real
     /// roots by the loss of sign variations from minus to plus infinity.
-    fn has_real_root(mut self, b: &mut Budget) -> Result<bool, Fault> {
+    pub(crate) fn has_real_root(mut self, b: &mut Budget) -> Result<bool, Fault> {
         if self.0.len() <= 1 {
             return Ok(false);
         }
@@ -136,7 +136,7 @@ impl Poly {
 
 /// A reduced formula and a monic, square-free polynomial whose real zeros
 /// are precisely the inputs excluded by the original expression.
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct RationalFunction {
     numerator: Poly,
     denominator: Poly,
@@ -164,6 +164,10 @@ impl RationalFunction {
             denominator: one(),
             excluded: one(),
         }
+    }
+
+    pub(crate) fn relation_factors(&self) -> [&Poly; 3] {
+        [&self.numerator, &self.denominator, &self.excluded]
     }
 
     pub fn size(&self) -> usize {

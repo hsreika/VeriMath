@@ -74,14 +74,7 @@ pub(super) fn constraint(
         return Err(Fault::unsupported("expected one solved parameter bound").at(at));
     }
     let used = tokens.len() - 1;
-    let mut parser = Parser {
-        input,
-        domain: &domain,
-        tokens,
-        cursor: 0,
-        variable_in_scope: true,
-        budget,
-    };
+    let mut parser = Parser::new(input, &domain, tokens, budget);
     let Value::Predicate(solution, _) = parser.answer(AnswerType::Interval)? else {
         return Err(Fault::unsupported("expected a real solution set").at(at));
     };

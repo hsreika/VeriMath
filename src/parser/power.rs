@@ -70,14 +70,7 @@ pub(super) fn indexed_power(
             return Err(Fault::limit("syntax token limit exceeded by sequence").at(offset));
         }
     }
-    let mut p = Parser {
-        input,
-        domain: &domain,
-        tokens,
-        cursor: 0,
-        variable_in_scope: true,
-        budget,
-    };
+    let mut p = Parser::new(input, &domain, tokens, budget);
     let integer = |p: &mut Parser<'_, '_, '_>| {
         let at = p.offset();
         let Kind::Number(s) = p.peek() else {
@@ -236,14 +229,7 @@ pub(super) fn arithmetic_parser<'a, 'b, 'c>(
             }
         }
     }
-    Ok(Parser {
-        input,
-        domain,
-        tokens,
-        cursor: 0,
-        variable_in_scope: true,
-        budget,
-    })
+    Ok(Parser::new(input, domain, tokens, budget))
 }
 
 pub(super) fn parse(

@@ -112,14 +112,7 @@ mod tests {
     fn general(text: &str, domain: &Domain, b: &mut Budget<'_>) -> Result<Value, Fault> {
         b.charge(1 + text.len() as u64)?;
         let tokens = lex(text, 0, Some('x'), AnswerType::Auto, domain, b)?;
-        let mut parser = Parser {
-            input: text,
-            domain,
-            tokens,
-            cursor: 0,
-            variable_in_scope: true,
-            budget: b,
-        };
+        let mut parser = Parser::new(text, domain, tokens, b);
         let value = parser.answer(AnswerType::Auto)?;
         parser.budget.charge(0)?;
         Ok(value)

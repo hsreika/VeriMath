@@ -217,14 +217,8 @@ impl Parser<'_, '_, '_> {
             if self.tokens.len() + earlier.len() - 2 > self.budget.limits.tokens {
                 return Err(Fault::limit("syntax token limit exceeded by the repeated set").at(at));
             }
-            let mut prior_parser = Parser {
-                input: self.input,
-                domain: self.domain,
-                tokens: earlier,
-                cursor: 0,
-                variable_in_scope: false,
-                budget: self.budget,
-            };
+            let mut prior_parser =
+                Parser::new(self.input, self.domain, earlier, self.budget).without_variable();
             let prior = prior_parser.listed_set()?;
             prior_parser.budget.charge(previous.len() as u64)?;
             &prior == set

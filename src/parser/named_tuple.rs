@@ -131,14 +131,7 @@ pub(super) fn parse(
         return Err(Fault::limit("syntax token limit exceeded").at(pos(rhs)));
     }
     budget.charge(header_tokens as u64)?;
-    let mut parser = Parser {
-        input,
-        domain: &tuple_domain,
-        tokens,
-        cursor: 0,
-        variable_in_scope: false,
-        budget,
-    };
+    let mut parser = Parser::new(input, &tuple_domain, tokens, budget).without_variable();
     let values = parser.tuple_values()?;
     if values.len() != order.len() {
         return Err(Fault::new(Status::Inconclusive, "field and value counts differ").at(pos(rhs)));

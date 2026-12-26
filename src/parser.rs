@@ -561,10 +561,33 @@ struct Parser<'a, 'b, 'c> {
     tokens: Vec<Token<'a>>,
     cursor: usize,
     variable_in_scope: bool,
+    real_fraction: Option<bool>,
     budget: &'b mut Budget<'c>,
 }
 
-impl<'a> Parser<'a, '_, '_> {
+impl<'a, 'b, 'c> Parser<'a, 'b, 'c> {
+    fn new(
+        input: &'a str,
+        domain: &'a Domain,
+        tokens: Vec<Token<'a>>,
+        budget: &'b mut Budget<'c>,
+    ) -> Self {
+        Self {
+            input,
+            domain,
+            tokens,
+            cursor: 0,
+            variable_in_scope: true,
+            real_fraction: None,
+            budget,
+        }
+    }
+
+    fn without_variable(mut self) -> Self {
+        self.variable_in_scope = false;
+        self
+    }
+
     fn peek(&self) -> Kind<'a> {
         self.tokens[self.cursor].kind
     }
@@ -721,12 +744,56 @@ impl<'a> Parser<'a, '_, '_> {
             let offset = self.offset();
             self.cursor += 1;
             let rhs = self.sum(depth)?;
-            solution
-                .intersect(lhs, op, &rhs, self.budget)
-                .map_err(|e| e.at(offset))?;
+            let rational = matches!(&lhs, Term::Function(_)) || matches!(&rhs, Term::Function(_));
+            let result = if rational && self.allows_real_fraction().map_err(|e| e.at(offset))? {
+                solution.intersect_rational(lhs, op, &rhs, self.budget)
+            } else {
+                solution.intersect(lhs, op, &rhs, self.budget)
+            };
+            result.map_err(|e| e.at(offset))?;
             lhs = rhs;
         }
         Ok(solution)
+    }
+
+    fn allows_real_fraction(&mut self) -> Result<bool, Fault> {
+        if !matches!(
+            self.domain,
+            Domain::Math(_, AnswerType::Auto | AnswerType::Interval)
+        ) {
+            return Ok(false);
+        }
+        // The domain and tokens are fixed for a parser's lifetime.
+        // Repeated fractions or links in a chain share this scan. A
+        // rational expression in Euler's number has no free real variable.
+        if let Some(ok) = self.real_fraction {
+            return Ok(ok);
+        }
+        self.budget.charge(self.tokens.len() as u64)?;
+        let mut relation = false;
+        for token in &self.tokens {
+            match token.kind {
+                Kind::Euler | Kind::Exp => {
+                    relation = false;
+                    break;
+                }
+                Kind::Relation(_) => relation = true,
+                _ => {}
+            }
+        }
+        self.real_fraction = Some(relation);
+        Ok(relation)
+    }
+
+    fn rational_dividend(&mut self, lhs: Term, rhs: &Term) -> Result<Term, Fault> {
+        if matches!(&lhs, Term::Polynomial(_))
+            && matches!(rhs, Term::Polynomial(p) if p.0.len() > 1)
+            && self.allows_real_fraction()?
+        {
+            Ok(Term::Function(lhs.into_function()?))
+        } else {
+            Ok(lhs)
+        }
     }
 
     fn unsigned_integer(&mut self) -> Result<Q, Fault> {
@@ -1002,14 +1069,7 @@ impl<'a> Parser<'a, '_, '_> {
                 Fault::limit("syntax token limit exceeded by the repeated equation").at(at),
             );
         }
-        let mut prior = Parser {
-            input: self.input,
-            domain: self.domain,
-            tokens,
-            cursor: 0,
-            variable_in_scope: true,
-            budget: self.budget,
-        };
+        let mut prior = Parser::new(self.input, self.domain, tokens, self.budget);
         let other = if matches!(self.domain, Domain::Multivariate(fields) if fields.len()==2) {
             prior.coordinate_equation(earlier)?
         } else {
@@ -1413,7 +1473,7 @@ impl<'a> Parser<'a, '_, '_> {
         }
     }
 
-    // Polynomial equations do not admit rational operands. Preserve the
+    // Multivariate equations do not admit rational operands. Preserve the
     // original operator location instead of reporting a trailing "=" after
     // a fraction has already been promoted to a symbolic value.
     fn check_divisor(&self, rhs: &Term, at: usize) -> Result<(), Fault> {
@@ -1599,6 +1659,9 @@ impl<'a> Parser<'a, '_, '_> {
             let rhs = self.signed(depth)?;
             if matches!(op, Arithmetic::Divide) {
                 self.check_divisor(&rhs, offset)?;
+                lhs = self
+                    .rational_dividend(lhs, &rhs)
+                    .map_err(|e| e.at(offset))?;
             }
             if grouped && !matches!(self.domain, Domain::Choices(_)) {
                 // A declared variable establishes polynomial notation even if it
@@ -1717,6 +1780,7 @@ impl<'a> Parser<'a, '_, '_> {
                 let a = self.group(depth)?;
                 let b = self.group(depth)?;
                 self.check_divisor(&b, offset)?;
+                let a = self.rational_dividend(a, &b).map_err(|e| e.at(offset))?;
                 a.calculate(Arithmetic::Divide, b, self.budget)
                     .map_err(|e| e.at(offset))?
             }
@@ -1891,6 +1955,15 @@ impl<'a> Parser<'a, '_, '_> {
                 .power_zero(self.budget)
                 .map_err(|e| e.at(power_offset));
         }
+        if negative
+            && n != 0
+            && matches!(&base, Term::Polynomial(p) if p.0.len() > 1)
+            && self
+                .allows_real_fraction()
+                .map_err(|e| e.at(power_offset))?
+        {
+            base = Term::Function(base.into_function()?);
+        }
         base.pow(n, negative, self.budget)
             .map_err(|e| e.at(power_offset))
     }
@@ -1962,14 +2035,7 @@ pub(crate) fn choice_constant(
     if *used > budget.limits.tokens {
         return Err(Fault::limit("choice calculation exceeds syntax limits").at(at));
     }
-    let mut parser = Parser {
-        input,
-        domain,
-        tokens,
-        cursor: 0,
-        variable_in_scope: false,
-        budget,
-    };
+    let mut parser = Parser::new(input, domain, tokens, budget).without_variable();
     let value = parser.choice_reduction()?.into_constant()?;
     parser.end()?;
     Ok(value)
@@ -2433,14 +2499,8 @@ pub(crate) fn parse(
     if s.len() != text.len() {
         tokens.last_mut().expect("lexer emits an end token").offset = offset + s.len();
     }
-    let mut parser = Parser {
-        input,
-        domain,
-        tokens,
-        cursor: 0,
-        variable_in_scope: syntax != AnswerType::Set,
-        budget,
-    };
+    let mut parser = Parser::new(input, domain, tokens, budget);
+    parser.variable_in_scope = syntax != AnswerType::Set;
     if mode == Extraction::Completion
         && s.contains(',')
         && parser
@@ -2650,8 +2710,11 @@ pub(crate) fn parse(
         crate::extraction::check_open_range(input, s, domain)?;
     }
     if matches!(mode, Extraction::Completion | Extraction::FinalLine)
-        && matches!(domain, Domain::Math(_, AnswerType::Auto))
-        && matches!(value, Value::Scalar(_))
+        && matches!(
+            domain,
+            Domain::Math(_, AnswerType::Auto | AnswerType::Interval)
+        )
+        && matches!(value, Value::Scalar(_) | Value::Predicate(..))
         && parser
             .tokens
             .iter()

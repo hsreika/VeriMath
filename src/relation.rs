@@ -1,11 +1,13 @@
 use std::collections::BTreeMap;
 mod point;
+mod roots;
 pub(crate) use point::Point;
 
 use num_traits::Zero;
 
 use crate::algebra::{Poly, Q, checked};
-use crate::term::Term;
+use crate::rational_function::RationalFunction;
+use crate::term::{Arithmetic, Term};
 use crate::{Budget, Fault};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -410,16 +412,46 @@ impl Conjunction {
             }
             (Polynomial(p), Polynomial(q)) => {
                 let diff = p.add(q, true, b)?;
-                self.record([&diff], op, |[d]| d, b)
+                self.record([&diff], |[d]| op.holds(d), b)
             }
             (Magnitude(p), Magnitude(q)) => {
                 let diff = p.clone().add(q, true, b)?;
                 let sum = p.add(q, false, b)?;
-                self.record([&diff, &sum], op, |[d, s]| d * s, b)
+                self.record([&diff, &sum], |[d, s]| op.holds(d * s), b)
             }
             (Magnitude(p), Polynomial(q)) => self.magnitude_vs_signed(&p, op, q, b),
             (Polynomial(q), Magnitude(p)) => self.magnitude_vs_signed(p, op.reversed(), &q, b),
         }
+    }
+
+    /// This entry is for real-variable fractions only. The parser must
+    /// distinguish them from the rational representation of powers of e.
+    pub fn intersect_rational(
+        &mut self,
+        lhs: Term,
+        op: Op,
+        rhs: &Term,
+        b: &mut Budget,
+    ) -> Result<(), Fault> {
+        let right = match rhs {
+            Term::Polynomial(p) => RationalFunction::polynomial(p.clone()),
+            Term::Function(f) => (**f).clone(),
+            _ => {
+                return Err(Fault::unsupported(
+                    "rational predicates require rational polynomial operands",
+                ));
+            }
+        };
+        let difference = lhs
+            .into_function()?
+            .calculate(Arithmetic::Subtract, right, b)?;
+        // The denominator and all canceled holes are undefined inputs,
+        // regardless of the requested comparison (including !=).
+        self.record(
+            difference.relation_factors(),
+            |[n, d, excluded]| excluded != 0 && d != 0 && op.holds(n * d),
+            b,
+        )
     }
 
     fn affine_vs_constant(
@@ -435,7 +467,7 @@ impl Conjunction {
             [offset, slope] => {
                 let root = value.affine_preimage(offset, slope, b)?;
                 let left = if slope.is_positive() { -1 } else { 1 };
-                return self.sweep([left], vec![(root, 0)], op, |[s]| s, b);
+                return self.sweep([left], vec![(root, 0)], |[s]| op.holds(s), b);
             }
             _ => {
                 return Err(Fault::unsupported(
@@ -464,7 +496,7 @@ impl Conjunction {
         };
         let lower = value.negative().affine_preimage(offset, slope, b)?;
         let upper = value.affine_preimage(offset, slope, b)?;
-        self.sweep([1], vec![(lower, 0), (upper, 0)], op, |[s]| s, b)
+        self.sweep([1], vec![(lower, 0), (upper, 0)], |[s]| op.holds(s), b)
     }
 
     fn magnitude_vs_signed(
@@ -483,18 +515,16 @@ impl Conjunction {
         let sum = p.clone().add(q, false, b)?;
         self.record(
             [&diff, &sum, q],
-            op,
-            |[d, s, q]| if q < 0 { 1 } else { d * s },
+            |[d, s, q]| op.holds(if q < 0 { 1 } else { d * s }),
             b,
         )
     }
 
-    /// Evaluate one polynomial comparison or the affine factors of an absolute-value link.
+    /// Evaluate a comparison from a fully certified real-root sign chart.
     fn record<const N: usize>(
         &mut self,
         factors: [&Poly; N],
-        op: Op,
-        sign: impl Fn([i8; N]) -> i8,
+        holds: impl Fn([i8; N]) -> bool,
         b: &mut Budget,
     ) -> Result<(), Fault> {
         let mut signs = [0; N];
@@ -516,25 +546,37 @@ impl Conjunction {
                     if a.is_positive() { 1 } else { -1 }
                 }
                 _ => {
-                    return Err(Fault::unsupported(
-                        "relation difference exceeds quadratic degree",
-                    ));
+                    roots.extend(
+                        roots::higher_degree_roots(factor, b)?
+                            .into_iter()
+                            .map(|point| (point, index)),
+                    );
+                    let leading = factor.0.last().expect("nonzero polynomial");
+                    if leading.is_positive() == !factor.0.len().is_multiple_of(2) {
+                        1
+                    } else {
+                        -1
+                    }
                 }
             };
         }
-        self.sweep(signs, roots, op, sign, b)
+        self.sweep(signs, roots, holds, b)
     }
 
     fn sweep<const N: usize>(
         &mut self,
         mut signs: [i8; N],
         mut roots: Vec<(Point, usize)>,
-        op: Op,
-        sign: impl Fn([i8; N]) -> i8,
+        holds: impl Fn([i8; N]) -> bool,
         b: &mut Budget,
     ) -> Result<(), Fault> {
+        if roots.len() > 3 {
+            // Sorting higher-degree roots requires logarithmically many
+            // bounded exact comparisons per root.
+            b.charge(8 * roots.len() as u64 * u64::from(roots.len().ilog2() + 1))?;
+        }
         roots.sort_unstable_by(|a, b| a.0.cmp(&b.0));
-        let fails = |state| i32::from(!op.holds(sign(state)));
+        let fails = |state| i32::from(!holds(state));
         let mut before = fails(signs);
         self.left_failures += before;
         let mut roots = roots.into_iter().peekable();

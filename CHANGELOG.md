@@ -2,6 +2,7 @@
 
 ## In development
 
+- Verify real solution sets of higher-degree polynomials and rational inequalities when all endpoints can be certified. Keep denominator exclusions and visible restrictions. [Examples and limits](docs/semantics.md)
 - Differentiate polynomials and rational functions repeatedly with `diff(expr, variable, order)`. Preserve the original domain, including at order zero. Verify integrals of reduced polynomials once every real input is proved admissible. [Calculus examples](docs/semantics.md)
 - Count grouped exponent delimiters toward the syntax-depth limit.
 - Confirm exact matches of standalone parenthesized tuples with 3–64 closed entries. Declare a tuple rubric to compare permutations or near misses.
