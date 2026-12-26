@@ -1,3 +1,4 @@
+mod exact;
 mod fraction;
 pub(crate) use fraction::Fraction;
 
@@ -14,6 +15,19 @@ const VARIABLES: usize = 8;
 const TERM_LIMIT: usize = 1024;
 type Powers = [u8; VARIABLES];
 const CONSTANT: Powers = [0; VARIABLES];
+
+fn product_powers(left: &Powers, right: &Powers, b: &Budget) -> Result<Powers, Fault> {
+    let mut powers = CONSTANT;
+    let mut degree = 0usize;
+    for (i, power) in powers.iter_mut().enumerate() {
+        degree += usize::from(left[i]) + usize::from(right[i]);
+        if degree > b.limits.degree {
+            return Err(Fault::limit("total polynomial degree limit exceeded"));
+        }
+        *power = left[i] + right[i];
+    }
+    Ok(powers)
+}
 
 pub(crate) fn declarations(names: &str) -> Result<Fields, &'static str> {
     let fields = Fields::parse(names)
@@ -150,12 +164,20 @@ impl Equation {
 
 impl Polynomial {
     pub(crate) fn univariate(&self, b: &mut Budget) -> Result<crate::algebra::Poly, Fault> {
+        self.univariate_on_axis(0, b)
+    }
+
+    fn univariate_on_axis(
+        &self,
+        axis: usize,
+        b: &mut Budget,
+    ) -> Result<crate::algebra::Poly, Fault> {
         let mut coefficients = Vec::new();
         for (powers, q) in &self.0 {
-            if powers[1..].iter().any(|&n| n != 0) {
+            if powers.iter().enumerate().any(|(i, &n)| i != axis && n != 0) {
                 return Err(Fault::unsupported("expected one polynomial parameter"));
             }
-            let i = usize::from(powers[0]);
+            let i = usize::from(powers[axis]);
             b.charge((i + 1 - coefficients.len()) as u64)?;
             coefficients.resize(i + 1, Q::zero());
             coefficients[i] = q.clone();
@@ -299,15 +321,7 @@ impl Polynomial {
         let mut out = Self(BTreeMap::new());
         for (left, a) in &self.0 {
             for (right, c) in &rhs.0 {
-                let mut powers = CONSTANT;
-                let mut degree = 0usize;
-                for (i, power) in powers.iter_mut().enumerate() {
-                    degree += usize::from(left[i]) + usize::from(right[i]);
-                    if degree > b.limits.degree {
-                        return Err(Fault::limit("total polynomial degree limit exceeded"));
-                    }
-                    *power = left[i] + right[i];
-                }
+                let powers = product_powers(left, right, b)?;
                 let q = product(a, c, b)?;
                 out.accumulate(powers, q, b)?;
             }

@@ -425,3 +425,41 @@ def test_composed_sparse_polynomials_against_independent_sympy_expansion():
         actual = f"subs({show(f)},x,{show(left)},y,{show(right)})"
         assert v.verify(show(expanded), actual).equivalent is True
         assert v.verify(show(expanded + 1), actual).equivalent is False
+
+
+def test_unrestricted_fraction_certificate_is_symmetric_and_preserves_partial_domains():
+    v = Verifier(variables="x,y,z")
+    # Positive definite, shifted semidefinite, univariate repeated, and
+    # a higher-degree polynomial with only same-sign even powers.
+    for q in ["x^2+x*y+y^2+1", "(x-y+2)^2+1", "-(x+y-z)^2-3",
+              "(y^2+y+1)^4", "y^4+x^2*z^2+1"]:
+        written = f"((x+y)*({q}))/({q})"
+        assert v.verify("x+y", written).equivalent is True
+        assert v.verify(written, "x+y").equivalent is True
+        assert v.verify(written, "x-y").equivalent is False
+        assert v.verify("1/2+y", f"integrate({written},x,0,1)").equivalent is True
+        assert v.verify("1/x", f"({q})/(x*({q}))").equivalent is True
+        assert v.verify(f"({q})/(x*({q}))", "1/x").equivalent is True
+    for q in ["x-y", "(x-y+2)^2", "x^2+4*x*y+y^2+1", "x^2+2*y+1",
+              "y^4-2*y^2+1", "(z-7)^2", "z+1"]:
+        written = f"((x+y)*({q}))/({q})"
+        assert v.verify("x+y", written).equivalent is None
+        assert v.verify(written, "x+y").equivalent is None
+        # A hole outside the bounds still disqualifies unrestricted reduction.
+        assert v.verify("1/2+y", f"integrate({written},x,0,1)").equivalent is None
+    assert v.verify("0", "1/(1+x^2+y^2)").equivalent is False
+    assert v.verify("1", "integrate(1/(1+x^2+y^2),x,0,1)").equivalent is None
+    assert v.verify("2*x", "subs(2*x,y,1/(1+x^2))").equivalent is True
+    assert v.verify("2*x", "subs(2*x,y,1/(1-x^2))").equivalent is None
+
+
+def test_sparse_denominator_elimination_requires_strict_positivity():
+    v = Verifier(variables="x,y", cache_size=0)
+    for a in (-3, -1, 1, 2):
+        for c in (-2, 0, 3):
+            for sign in (-1, 1):
+                # Every affine square reaches zero, and both sides of
+                # zero occur for a negative shift. Strictness is essential.
+                q = f"({sign})*((x+({a})*y+1)^2+({c}))"
+                candidate = f"integrate((x^2*({q}))/({q}),x,0,1)"
+                assert v.verify("1/3", candidate).equivalent is (True if c > 0 else None)

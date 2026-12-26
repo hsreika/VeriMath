@@ -53,6 +53,27 @@ impl Polynomial {
         self.proportional(rhs, b)
     }
 
+    // At comparison time we can also discard a factor proved nonzero
+    // everywhere. Keep this extra division out of the arithmetic hot path.
+    fn same_real_zeros(&self, other: &Self, b: &mut Budget) -> Result<bool, Fault> {
+        if self.same_zeros(other, b)? {
+            return Ok(true);
+        }
+        if self.provably_nonzero(b)? && other.provably_nonzero(b)? {
+            return Ok(true);
+        }
+        let leading = |p: &Self| *p.0.last_key_value().expect("nonzero guard").0;
+        let (large, small) = match leading(self).cmp(&leading(other)) {
+            std::cmp::Ordering::Greater => (self, other),
+            std::cmp::Ordering::Less => (other, self),
+            std::cmp::Ordering::Equal => return Ok(false),
+        };
+        if let Some(extra) = large.exact_quotient(small, b)? {
+            return extra.provably_nonzero(b);
+        }
+        Ok(false)
+    }
+
     fn proportional(&self, rhs: &Self, b: &mut Budget) -> Result<bool, Fault> {
         let (left, a) = self.0.first_key_value().expect("nonzero guard");
         let (right, c) = rhs.0.first_key_value().expect("nonzero guard");
@@ -84,6 +105,22 @@ impl Fraction {
         self.top.len() + self.bottom.len() + self.guard.len()
     }
 
+    /// Convert to a polynomial on the whole declared real space. Even a
+    /// zero or exactly divisible numerator cannot erase a real exclusion.
+    pub(crate) fn into_full_polynomial(self, b: &mut Budget) -> Result<Polynomial, Fault> {
+        // The guard retains every original divisor's zeros, hence also
+        // those of the current denominator. Algebraic division is safe
+        // as unrestricted polynomial conversion only after proving this.
+        if !self.guard.provably_nonzero(b)? {
+            return Err(Fault::unsupported(
+                "polynomial conversion requires no excluded real inputs",
+            ));
+        }
+        self.top
+            .into_exact_quotient(&self.bottom, b)?
+            .ok_or_else(|| Fault::unsupported("rational expression is not a polynomial"))
+    }
+
     pub(crate) fn neg(self) -> Self {
         Self {
             top: self.top.neg(),
@@ -108,7 +145,8 @@ impl Fraction {
 
         // Differentiate T_k / Q^(k+1) without repeatedly squaring the
         // denominator. Domain guards remain mandatory even for T_k = 0.
-        let q = self.bottom.clone();
+        let q = self.bottom;
+        let mut bottom = None;
         for k in 1..=order {
             let a = self.top.nth_derivative(axis, 1, b)?.mul(&q, b)?;
             let mut c = self.top.mul(&dq, b)?;
@@ -118,10 +156,13 @@ impl Fraction {
             self.top = a.calculate(Arithmetic::Subtract, c, b)?;
             if self.top.0.is_empty() {
                 self.bottom = one();
-                break;
+                return Ok(self);
             }
-            self.bottom = self.bottom.mul(&q, b)?;
+            // Initially Q^2 borrows Q twice; subsequent powers borrow
+            // the original Q and the most recent power. No clone needed.
+            bottom = Some(bottom.as_ref().unwrap_or(&q).mul(&q, b)?);
         }
+        self.bottom = bottom.unwrap_or(q);
         Ok(self)
     }
 
@@ -177,6 +218,30 @@ impl Fraction {
         Ok(Self { top, bottom, guard })
     }
 
+    pub(crate) fn compare_polynomial(
+        &self,
+        rhs: &Polynomial,
+        b: &mut Budget,
+    ) -> Result<Verdict, Fault> {
+        if !self.guard.provably_nonzero(b)? {
+            return Ok(Verdict::new(
+                Status::Inconclusive,
+                "could not certify a full real domain for the symbolic fraction",
+            ));
+        }
+        Ok(if self.top == self.bottom.mul(rhs, b)? {
+            Verdict::new(
+                Status::Equivalent,
+                "identical expressions on the full real domain",
+            )
+        } else {
+            Verdict::new(
+                Status::NotEquivalent,
+                "expressions differ on the declared real domain",
+            )
+        })
+    }
+
     pub(crate) fn compare(
         &self,
         other: &Self,
@@ -185,7 +250,7 @@ impl Fraction {
     ) -> Result<Verdict, Fault> {
         b.charge(self.size().min(other.size()) as u64)?;
         // A failed sufficient test says nothing about domain inequality.
-        if !self.guard.same_zeros(&other.guard, b)? {
+        if !self.guard.same_real_zeros(&other.guard, b)? {
             return Ok(Verdict::new(
                 Status::Inconclusive,
                 "could not prove identical symbolic domains",

@@ -132,6 +132,22 @@ impl Poly {
         }
         Ok(variations[0] > variations[1])
     }
+
+    /// An arbitrary univariate polynomial is everywhere nonzero exactly
+    /// when it is nonzero and its square-free part has no real roots.
+    pub(crate) fn provably_nonzero(self, b: &mut Budget) -> Result<bool, Fault> {
+        b.charge(1)?;
+        if self.0.is_empty() {
+            return Ok(false);
+        }
+        if self.0.len() == 1 {
+            return Ok(true);
+        }
+        if self.0.len().is_multiple_of(2) || self.0[0].is_zero() {
+            return Ok(false);
+        }
+        Ok(!self.square_free(b)?.has_real_root(b)?)
+    }
 }
 
 /// A reduced formula and a monic, square-free polynomial whose real zeros

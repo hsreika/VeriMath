@@ -78,6 +78,10 @@ impl Parser<'_, '_, '_> {
         Ok(match value {
             Term::Polynomial(p) => Term::Polynomial(p.integral(lo, hi, self.budget)?),
             Term::Multivariate(p) => Term::Multivariate(p.integral(axis, lo, hi, self.budget)?),
+            Term::Fraction(f) => Term::Multivariate(
+                f.into_full_polynomial(self.budget)?
+                    .integral(axis, lo, hi, self.budget)?,
+            ),
             Term::Function(f) => Term::Polynomial(f.into_full_polynomial(self.budget)?.integral(
                 lo,
                 hi,

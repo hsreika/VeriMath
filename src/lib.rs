@@ -793,6 +793,13 @@ fn compare(a: &Value, b: &Value, domain: &Domain, budget: &mut Budget) -> Verdic
         (Value::Symbolic(names, p), Value::Symbolic(other, q)) if names == other => p
             .compare(q, *names == 0, budget)
             .unwrap_or_else(|fault| fault.on("comparison")),
+        (Value::Symbolic(0, p), Value::Multivariate(q))
+        | (Value::Multivariate(q), Value::Symbolic(0, p))
+            if matches!(domain, Domain::Multivariate(_)) =>
+        {
+            p.compare_polynomial(q, budget)
+                .unwrap_or_else(|fault| fault.on("comparison"))
+        }
         (Value::Symbolic(..), _) | (_, Value::Symbolic(..)) => Verdict::new(
             Status::Inconclusive,
             "expected symbolic expressions in the same parameters with matching domains",
