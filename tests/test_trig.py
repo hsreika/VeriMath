@@ -45,7 +45,7 @@ def test_grouping_powers_and_exact_arithmetic():
 
 
 def test_uncertainty_and_function_operand_extraction():
-    for actual in ("sin(30)", "cos(pi/11)", "sin(x)", "sin(x/x)", "sin(1+15°)",
+    for actual in ("sin(30)", "cos(pi/11)", "tan(x)", "sin(x/x)", "sin(1+15°)",
                    "sin(15°+15)", "tan(89.99°)", "sin(π/6", "sin()", "cos 60",
                    r"\sin^{-1}(1)", r"\sin^2(30°)", r"\sin 30^\circ/2", r"\sin\frac{\pi}{6}^2",
                    r"\cos 60^\circumference", r"\sin 30° x", "1/2cos(0)", "2\ncos(0)",

@@ -89,6 +89,9 @@ impl Parser<'_, '_, '_> {
                 Term::Multivariate(p) => {
                     Term::Multivariate(p.nth_derivative(axis, order, self.budget)?)
                 }
+                Term::Waves(w) => {
+                    Term::Waves(Box::new(w.nth_derivative(axis, order, self.budget)?))
+                }
                 Term::Fraction(f) => {
                     Term::Fraction(Box::new(f.nth_derivative(axis, order, self.budget)?))
                 }
@@ -97,7 +100,7 @@ impl Parser<'_, '_, '_> {
                 }
                 _ => {
                     return Err(Fault::unsupported(
-                        "derivatives require polynomial or rational operands",
+                        "expected a supported polynomial, rational or elementary derivative",
                     ));
                 }
             });
@@ -115,6 +118,7 @@ impl Parser<'_, '_, '_> {
         Ok(match value {
             Term::Polynomial(p) => Term::Polynomial(p.integral(lo, hi, self.budget)?),
             Term::Multivariate(p) => Term::Multivariate(p.integral(axis, lo, hi, self.budget)?),
+            Term::Waves(w) => Term::Waves(Box::new(w.integral(axis, lo, hi, self.budget)?)),
             Term::Fraction(f) => Term::Multivariate(
                 f.into_full_polynomial(self.budget)?
                     .integral(axis, lo, hi, self.budget)?,
@@ -126,7 +130,7 @@ impl Parser<'_, '_, '_> {
             )?),
             _ => {
                 return Err(Fault::unsupported(
-                    "definite integrals require unrestricted polynomials",
+                    "expected an unrestricted polynomial or supported elementary integrand",
                 ));
             }
         })

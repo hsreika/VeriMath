@@ -208,6 +208,7 @@ enum Value {
     Periodic(periodic::Periodic),
     Complex(Box<complex::Complex>),
     Multivariate(multivariate::Polynomial),
+    Waves(Box<multivariate::Waves>),
     // Zero denotes the explicit variable schema in the verifier. Automatic
     // operands carry their own set of letters in alphabetic generator order.
     Symbolic(u32, Box<multivariate::Fraction>),
@@ -649,6 +650,22 @@ fn compare(a: &Value, b: &Value, domain: &Domain, budget: &mut Budget) -> Verdic
         (Value::PowerBase(_), _) | (_, Value::PowerBase(_)) => Verdict::new(
             Status::Inconclusive,
             "the value of the base e is unspecified",
+        ),
+        (Value::Waves(p), Value::Waves(q)) => {
+            p.compare(q, budget).unwrap_or_else(|e| e.on("comparison"))
+        }
+        (Value::Waves(p), Value::Multivariate(q)) | (Value::Multivariate(q), Value::Waves(p)) => p
+            .compare_polynomial(q, budget)
+            .unwrap_or_else(|e| e.on("comparison")),
+        (Value::Waves(p), Value::Scalar(q)) | (Value::Scalar(q), Value::Waves(p)) => p
+            .compare_dense(q, budget)
+            .unwrap_or_else(|e| e.on("comparison")),
+        (Value::Waves(p), Value::Exponential(q)) | (Value::Exponential(q), Value::Waves(p)) => p
+            .compare_at_e(q, budget)
+            .unwrap_or_else(|e| e.on("comparison")),
+        (Value::Waves(_), _) | (_, Value::Waves(_)) => Verdict::new(
+            Status::Inconclusive,
+            "expected expressions in the same real elementary function domain",
         ),
         (Value::Exponential(p), Value::Exponential(q)) => {
             if p.same_at_e(q) {
@@ -1493,6 +1510,7 @@ impl Prepared {
             Value::Matrix(m) => m.size(),
             Value::Complex(z) => z.re.0.len() + z.im.0.len(),
             Value::Multivariate(p) => p.len(),
+            Value::Waves(w) => w.size(),
             Value::Symbolic(_, p) => p.size(),
             Value::MultivariateEquation(e, _) => e.residual.len(),
             Value::Function(f) | Value::Exponential(f) => f.size(),

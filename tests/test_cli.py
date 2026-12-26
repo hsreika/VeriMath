@@ -251,9 +251,9 @@ def test_review_groups_follow_physical_lines_and_preserve_verdicts(command, tmp_
     def pair(expected, actual):
         return json.dumps({"id": "duplicate", "expected": expected, "actual": actual}).encode()
     too_big = b"x" * (1024 * 1024 + 1)
-    rows = [pair("2", "2"), pair("x", "sin(x)"), pair("sin(x)", "x"), pair("1", "2"),
-            b"[]", pair("x", "sin(x)"), b'{"actual":"bad"}', too_big, pair("x", "sin(x)"),
-            pair("x", "sin(x)"), pair("1", "2^10000"), pair("x", "x=1")]
+    rows = [pair("2", "2"), pair("x", "tan(x)"), pair("tan(x)", "x"), pair("1", "2"),
+            b"[]", pair("x", "tan(x)"), b'{"actual":"bad"}', too_big, pair("x", "tan(x)"),
+            pair("x", "tan(x)"), pair("1", "2^10000"), pair("x", "x=1")]
     payload = b"\xef\xbb\xbf" + b"\r\n".join(rows)
     def run(*flags):
         return subprocess.run([*command, "batch", *flags, "-"], input=payload, cwd=tmp_path,

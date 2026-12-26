@@ -297,12 +297,16 @@ pub(super) fn coefficients_in(
 
 impl Parser<'_, '_, '_> {
     pub(super) fn exponential_base(&mut self) -> Result<Term, Fault> {
+        if matches!(self.domain, Domain::Math(..) | Domain::Multivariate(_)) {
+            return Term::Polynomial(Poly::constant(Q::one()))
+                .apply_wave(crate::multivariate::WaveKind::Exp, self.budget);
+        }
         Ok(Term::Function(
             Term::Polynomial(Poly::variable(self.budget)?).into_function()?,
         ))
     }
 
-    pub(super) fn integer_exponential(&mut self, depth: usize) -> Result<Term, Fault> {
+    pub(super) fn exponential(&mut self, depth: usize) -> Result<Term, Fault> {
         let at = self.offset();
         if depth >= self.budget.limits.depth {
             return Err(Fault::limit("syntax depth exceeded").at(at));
@@ -319,8 +323,18 @@ impl Parser<'_, '_, '_> {
         } else if !sized && self.take(Kind::LBrace) {
             Kind::RBrace
         } else {
-            return Err(Fault::unsupported("group the integer argument of exp").at(self.offset()));
+            return Err(Fault::unsupported("group the argument of exp").at(self.offset()));
         };
+        if matches!(self.domain, Domain::Math(..) | Domain::Multivariate(_)) {
+            let arg = self.sum(depth + 1)?;
+            if sized {
+                self.require(Kind::RightSize, "expected a matching TeX right delimiter")?;
+            }
+            self.require(close, "expected the end of the exponential argument")?;
+            return arg
+                .apply_wave(crate::multivariate::WaveKind::Exp, self.budget)
+                .map_err(|e| e.at(at));
+        }
         let negative = self.negative_sign();
         let exponent = self.unsigned_exponent()?;
         if sized {

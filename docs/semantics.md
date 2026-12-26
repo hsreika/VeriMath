@@ -258,6 +258,27 @@ The second argument selects a declared variable. The default is the single real 
 
 Definite integration evaluates polynomial terms at exact rational bounds in the supplied order. In the univariate rational-function rubric the reduced integrand must be a polynomial and the original guard must have no real root. For example, `integrate((x^2+1)/(x^2+1),x,0,1)` equals 1. The same expression with `x^2-1` in place of `x^2+1` requires review, even if both integration bounds avoid the holes. Variable bounds, integrands with excluded points, indefinite integrals and general transcendental differentiation require review. The parser accepts the operator spellings above. It does not infer calculus operations from a question or from arbitrary TeX. The same token, depth, degree, coefficient and work limits apply to intermediate expressions and comparisons.
 
+### Exponential and trigonometric identities
+
+Use `exp(P)`, `sin(P)` and `cos(P)` with rational polynomial arguments in real variables. Compare expressions as functions of their declared variables. A difference at even one input disproves an identity. A few matching samples cannot establish one.
+
+```python
+from verimath import Verifier
+
+v = Verifier(variables="x,y")
+assert v.verify("sin(x+y)", "sin(x)*cos(y)+cos(x)*sin(y)").equivalent is True
+assert v.verify("(1+x*y)*exp(x*y)", "diff(diff(exp(x*y),x),y)").equivalent is True
+assert v.verify("1", "cos(x)^2+sin(y)^2").equivalent is False
+assert v.verify("1", "sin(x)/sin(x)").equivalent is None
+assert v.verify("sin(1)-cos(1)", "integrate(x*sin(x),x,0,1)").equivalent is True
+```
+
+The default variable x supports `diff(sin(x^2),x)` and `exp(x)/exp(x)`. Use `variables="x"` to specify radians for ordinary rational numbers such as `sin(1)`. Automatic mode leaves ambiguous unmarked numerical angles such as `sin(30)` for review. The existing marked degree and special π angles keep their meanings. Write `exp(x)` for the natural exponential. An ordinary letter e carries no implicit value.
+
+Internally each summand has the form C exp(H). The coefficient C and exponent H are polynomials with Gaussian rational coefficients. Euler’s formulas express sine and cosine using opposite imaginary exponents. Multiplication adds exponents and differentiation replaces C by C′ + C H′. Equal exponents merge. To see why unequal sums prove distinct functions, choose a rational input avoiding all phase collisions and the zeros of one nonzero coefficient in their difference. Such an input exists because a finite product of nonzero polynomials cannot vanish on every rational tuple. At this input the exponents are distinct algebraic numbers. The [Lindemann–Weierstrass theorem](https://github.com/leanprover-community/mathlib4/blob/28937b8d861110361b10e1743d8059f5ce64e728/Mathlib/NumberTheory/Transcendental/Lindemann/Basic.lean#L86) gives linear independence of their exponentials over the algebraic numbers.
+
+Definite integration accepts rational endpoints and a constant slope for each exponent in the integration variable. Repeated integration by parts terminates when the polynomial coefficient’s derivatives vanish. Other declared variables may appear in the coefficient and the exponent’s constant term. Division requires a nonzero rational multiple of a real exponential. Variable poles, general nested functions, symbolic tangent and transcendental equations require review. Each intermediate sum allows up to 128 distinct exponents and 4,096 combined entries, including exponents and coefficient monomials. The existing work and size limits may stop a calculation earlier.
+
 ### Finite limits and Taylor polynomials
 
 Use one real variable with rational coefficients. For a variable denominator, set `answer_type="rational_function"`. Centers and finite limit points must be rational. The limits at `inf` and `-inf` also support a finite result.

@@ -914,6 +914,54 @@ pub(crate) fn check_symbolic<'a>(
     Ok(None)
 }
 
+/// Accept a standalone formula, optionally preceded by a short note
+/// describing the method. A prior assignment, angle convention or
+/// restriction could change the meaning even if algebra cancels it.
+pub(crate) fn check_elementary(
+    input: &str,
+    visible: &str,
+    answer: &str,
+    domain: &Domain,
+) -> Result<(), Fault> {
+    let prefix = visible_prefix(visible, answer).trim();
+    let (method, heading) = prefix.rsplit_once(['.', '\n']).unwrap_or(("", prefix));
+    let heading = heading.trim();
+    let mut action = false;
+    let neutral = method.len() <= 96
+        && method
+            .split([' ', '-'])
+            .filter(|w| !w.is_empty())
+            .all(|word| {
+                let mut buf = [0; 16];
+                if word.len() > buf.len() {
+                    return false;
+                }
+                match lowercase(word, &mut buf).as_ref() {
+                    "use" | "used" | "using" | "apply" | "applied" | "applying" | "expand"
+                    | "expanded" | "expanding" | "simplify" | "simplifying" => {
+                        action = true;
+                        true
+                    }
+                    "we" | "the" | "a" | "an" | "and" | "by" | "with" | "standard" | "sum"
+                    | "difference" | "product" | "quotient" | "chain" | "angle" | "double"
+                    | "addition" | "trigonometric" | "exponential" | "formula" | "identity"
+                    | "rule" | "identities" | "rules" => true,
+                    _ => false,
+                }
+            });
+    if neutral
+        && (method.is_empty() || action)
+        && (without_connector(heading).is_empty()
+            || declaration(heading, domain) == Some("")
+            || ["thus", "therefore", "hence", "so"]
+                .iter()
+                .any(|s| heading.eq_ignore_ascii_case(s)))
+    {
+        return Ok(());
+    }
+    Err(ambiguous("expected an unconditional elementary function answer").at(pos(input, answer)))
+}
+
 /// A function rule can be one branch, an example or an intermediate definition.
 /// Only accept a whole visible answer with an unconditional result heading.
 pub(crate) fn check_definition(input: &str, answer: &str, domain: &Domain) -> Result<(), Fault> {

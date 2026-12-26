@@ -320,7 +320,7 @@ def test_calculus_scope_budget_and_prepared_keys():
     assert key.verify("2*width*height").equivalent is True
     assert key.verify("height^2").equivalent is False
     assert key.verify("diff(width*height^2,depth)").equivalent is None
-    for bad in ["diff(1/x,x)", "diff(sin(x),x)", "diff(x,y)", "diff(x,x,-1)",
+    for bad in ["diff(1/x,x)", "diff(tan(x),x)", "diff(x,y)", "diff(x,x,-1)",
                 "integrate(x,x)", "integrate(x,x,0,x)", "integrate(1/x,x,-1,1)",
                 "integrate(x,x,1,2,3)", "diff(x,x) + C"]:
         assert v.verify("0", bad).equivalent is None

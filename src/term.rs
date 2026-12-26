@@ -4,6 +4,7 @@ use crate::algebra::{Poly, Q};
 use crate::complex::Complex;
 use crate::constant::Constant;
 use crate::logarithm::Logarithm;
+use crate::multivariate::{WaveKind, Waves};
 use crate::rational_function::RationalFunction;
 use crate::{Budget, Fault, Value};
 
@@ -22,6 +23,7 @@ pub(crate) enum Term {
     Multivariate(crate::multivariate::Polynomial),
     Fraction(Box<crate::multivariate::Fraction>),
     Function(Box<RationalFunction>),
+    Waves(Box<Waves>),
     Magnitude(Poly),
     Constant(Constant),
 }
@@ -42,6 +44,9 @@ impl Term {
             )),
             Self::Function(_) => Err(Fault::unsupported(
                 "this operation requires a polynomial without domain restrictions",
+            )),
+            Self::Waves(_) => Err(Fault::unsupported(
+                "an elementary function is not a polynomial operand",
             )),
             Self::Magnitude(_) => Err(Fault::unsupported(
                 "variable absolute value requires a whole relation operand",
@@ -66,6 +71,32 @@ impl Term {
                 .into_multivariate()
                 .map(crate::multivariate::Fraction::polynomial),
         }
+    }
+
+    // Only total real polynomials can supply a new analytic argument.
+    // Closed values and the default univariate polynomial first enter
+    // the common sparse ring. No partial function loses its exclusions.
+    pub(crate) fn argument(self, b: &mut Budget) -> Result<crate::multivariate::Polynomial, Fault> {
+        match self {
+            Self::Multivariate(p) => Ok(p),
+            Self::Polynomial(p) => crate::multivariate::Polynomial::from_dense(&p, b),
+            Self::Fraction(f) => f.into_full_polynomial(b),
+            _ => Err(Fault::unsupported(
+                "expected a rational polynomial on the full real domain",
+            )),
+        }
+    }
+
+    fn into_waves(self, b: &mut Budget) -> Result<Waves, Fault> {
+        match self {
+            Self::Waves(w) => Ok(*w),
+            other => other.argument(b).map(Waves::polynomial),
+        }
+    }
+
+    pub(crate) fn apply_wave(self, kind: WaveKind, b: &mut Budget) -> Result<Self, Fault> {
+        let p = self.argument(b)?;
+        Ok(Self::Waves(Box::new(Waves::apply(kind, p, b)?)))
     }
 
     pub fn into_complex(self) -> Result<Complex, Fault> {
@@ -104,6 +135,7 @@ impl Term {
         match self {
             Self::Log(p) => Ok(Value::Log(p)),
             Self::Angle(a) => Ok(Value::Angle(a)),
+            Self::Waves(w) => Ok(Value::Waves(w)),
             Self::Constant(r) => Ok(Value::Constant(r)),
             other => other.polynomial().map(Value::Scalar),
         }
@@ -177,6 +209,9 @@ impl Term {
             (a @ Self::Complex(_), z) | (a, z @ Self::Complex(_)) => Ok(Self::from_complex(
                 a.into_complex()?.calculate(op, z.into_complex()?, b)?,
             )),
+            (a @ Self::Waves(_), z) | (a, z @ Self::Waves(_)) => Ok(Self::Waves(Box::new(
+                a.into_waves(b)?.calculate(op, z.into_waves(b)?, b)?,
+            ))),
             (a @ Self::Fraction(_), z) | (a, z @ Self::Fraction(_)) => Ok(Self::Fraction(
                 Box::new(a.into_fraction()?.calculate(op, z.into_fraction()?, b)?),
             )),
@@ -210,6 +245,10 @@ impl Term {
             Self::Log(p) => Ok(Self::Log(Box::new(p.neg()))),
             Self::Complex(z) => Ok(Self::from_complex(z.neg())),
             Self::Multivariate(p) => Ok(Self::Multivariate(p.neg())),
+            Self::Waves(w) => {
+                b.charge(w.size() as u64)?;
+                Ok(Self::Waves(Box::new(w.neg())))
+            }
             Self::Fraction(f) => Ok(Self::Fraction(Box::new(f.neg()))),
             Self::Constant(r) => Ok(Self::Constant(r.neg())),
             Self::Function(f) => Ok(Self::Function(Box::new(f.neg()))),
@@ -236,6 +275,7 @@ impl Term {
             )),
             Self::Complex(z) => Ok(Self::from_complex(z.pow(n, b)?)),
             Self::Multivariate(p) => Ok(Self::Multivariate(p.pow(n, b)?)),
+            Self::Waves(w) => Ok(Self::Waves(Box::new(w.pow(n, b)?))),
             Self::Fraction(f) => Ok(Self::Fraction(Box::new(f.pow(n, b)?))),
             Self::Constant(r) => Ok(Self::from_constant(r.pow(n, b)?)),
             Self::Function(f) => Ok(Self::Function(Box::new(f.pow(n, b)?))),

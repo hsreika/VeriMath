@@ -1,6 +1,8 @@
 mod exact;
 mod fraction;
 pub(crate) use fraction::Fraction;
+mod waves;
+pub(crate) use waves::{WaveKind, Waves};
 
 use std::collections::BTreeMap;
 

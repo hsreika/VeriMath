@@ -191,6 +191,9 @@ fn lex_expression<'a>(
     // Short equations often need more than one token per coefficient.
     // Reserve once for those, without scaling allocation with long inputs.
     let mut tokens: Vec<Token<'a>> = Vec::with_capacity(s.len().min(24).min(b.limits.tokens) + 1);
+    // Keep the constant-only exp(n) grammar (rational functions of e)
+    // intact. A free generator or trig call selects the polynomial-phase algebra.
+    let mut automatic_exp = None;
     let mut dollar_open = false;
     while !s.is_empty() {
         let trimmed = s.trim_start();
@@ -367,7 +370,11 @@ fn lex_expression<'a>(
                             len = s.len() - tail.len();
                             And
                         }
-                        "exp" | r"\exp" if exponential => Exp,
+                        "exp" | r"\exp" if exponential || polynomial_names.is_some() => Exp,
+                        "exp" | r"\exp" if matches!(domain, Domain::Math(_, AnswerType::Auto)) => {
+                            automatic_exp.get_or_insert(offset);
+                            Exp
+                        }
                         "i" if complex => Imaginary,
                         r"\mathrm" if complex && s[len..].starts_with("{i}") => {
                             len += 3;
@@ -537,7 +544,11 @@ fn lex_expression<'a>(
                             c if Some(c) == variable => Variable(c),
                             'ⅈ' if complex => Imaginary,
                             'π' => Pi,
-                            'ⅇ' if exponential => Euler,
+                            'ⅇ' if exponential || polynomial_names.is_some() => Euler,
+                            'ⅇ' if matches!(domain, Domain::Math(_, AnswerType::Auto)) => {
+                                automatic_exp.get_or_insert(offset);
+                                Euler
+                            }
                             '{' => LBrace,
                             '}' => RBrace,
                             '=' => Relation(Op::Eq),
@@ -561,6 +572,13 @@ fn lex_expression<'a>(
         tokens.push(Token { kind, offset });
         s = &s[len..];
         offset += len;
+    }
+    if let Some(at) = automatic_exp
+        && !tokens
+            .iter()
+            .any(|t| matches!(t.kind, Kind::Variable(_) | Kind::Trig(_)))
+    {
+        return Err(Fault::unsupported("unknown variable, function or command").at(at));
     }
     tokens.push(Token { kind: End, offset });
     Ok(tokens)
@@ -1030,6 +1048,10 @@ impl<'a, 'b, 'c> Parser<'a, 'b, 'c> {
     fn multivariate(&mut self) -> Result<Value, Fault> {
         let start = self.offset();
         let term = self.sum(0)?;
+        if let Term::Waves(w) = term {
+            self.end()?;
+            return Ok(Value::Waves(w));
+        }
         if let Term::Fraction(f) = term {
             self.end()?;
             return Ok(Value::Symbolic(0, f));
@@ -1418,6 +1440,22 @@ impl<'a, 'b, 'c> Parser<'a, 'b, 'c> {
                 function.inverse(angle.into_constant().map_err(|e| e.at(call))?, self.budget)
             } else if let Term::Angle(a) = angle {
                 a.apply(function, self.budget)
+            } else if function != Function::Tan
+                && match (&self.domain, &angle) {
+                    // In automatic mode a bare numeral like sin(30) may
+                    // denote a degree angle with its marker omitted.
+                    (Domain::Math(_, AnswerType::Auto), Term::Polynomial(p)) => p.0.len() > 1,
+                    (Domain::Multivariate(_), Term::Polynomial(p)) => !p.0.is_empty(),
+                    (Domain::Multivariate(_), Term::Multivariate(_) | Term::Fraction(_)) => true,
+                    _ => false,
+                }
+            {
+                let kind = match function {
+                    Function::Sin => crate::multivariate::WaveKind::Sin,
+                    Function::Cos => crate::multivariate::WaveKind::Cos,
+                    Function::Tan => unreachable!(),
+                };
+                angle.apply_wave(kind, self.budget)
             } else {
                 function
                     .radians(angle.into_constant().map_err(|e| e.at(call))?, self.budget)
@@ -1729,9 +1767,9 @@ impl<'a, 'b, 'c> Parser<'a, 'b, 'c> {
             })?,
             Kind::Euler => {
                 self.cursor += 1;
-                self.exponential_base()?
+                self.exponential_base().map_err(|e| e.at(offset))?
             }
-            Kind::Exp => self.integer_exponential(depth)?,
+            Kind::Exp => self.exponential(depth)?,
             Kind::Ln | Kind::Log => self.logarithm(depth)?,
             Kind::Trig(function) | Kind::InverseTrig(function) => {
                 self.trig_argument(function, depth)?
@@ -2712,6 +2750,9 @@ pub(crate) fn parse(
     } else {
         parser.answer(answer_type)?
     };
+    if mode != Extraction::Strict && matches!(value, Value::Waves(_)) {
+        crate::extraction::check_elementary(input, visible, s, domain)?;
+    }
     if mode != Extraction::Strict
         && answer_type == AnswerType::Auto
         && let Value::Tuple(entries) = &value
@@ -2733,7 +2774,10 @@ pub(crate) fn parse(
             domain,
             Domain::Math(_, AnswerType::Auto | AnswerType::Interval)
         )
-        && matches!(value, Value::Scalar(_) | Value::Predicate(..))
+        && matches!(
+            value,
+            Value::Scalar(_) | Value::Predicate(..) | Value::Waves(_)
+        )
         && parser
             .tokens
             .iter()

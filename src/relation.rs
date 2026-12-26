@@ -377,6 +377,9 @@ impl Conjunction {
     ) -> Result<(), Fault> {
         use Term::{Magnitude, Polynomial};
         match (lhs, rhs) {
+            (Term::Waves(_), _) | (_, Term::Waves(_)) => Err(Fault::unsupported(
+                "elementary function relations require a solution set",
+            )),
             (Term::Angle(_), _) | (_, Term::Angle(_)) => Err(Fault::unsupported(
                 "inverse angles as relation bounds are unsupported",
             )),
