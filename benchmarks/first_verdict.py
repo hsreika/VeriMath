@@ -12,7 +12,8 @@ from statistics import median
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
-from time import perf_counter
+from time import perf_counter, sleep
+from urllib.error import HTTPError
 from urllib.parse import unquote, urlsplit
 from urllib.request import urlopen
 
@@ -25,14 +26,22 @@ PYPI_INDEX = "https://pypi.org/simple"
 SAMPLE = "answers.jsonl"
 
 
-def download(name):
-    with urlopen(f"{SAMPLE_RELEASE}/{name}", timeout=60) as response:
-        return response.read()
+def fetch(url):
+    # Retry transient upstream failures before the timed trials. Never
+    # retry or skip a failed digest, schema or installation check.
+    for attempt in range(3):
+        try:
+            with urlopen(url, timeout=60) as response:
+                return response.read()
+        except HTTPError as error:
+            error.close()
+            if error.code not in (500, 502, 503, 504) or attempt == 2:
+                raise
+            sleep(2 ** attempt)
 
 
 def public_wheel_hashes():
-    with urlopen(f"https://pypi.org/pypi/verimath/{VERSION}/json", timeout=60) as response:
-        files = json.load(response)["urls"]
+    files = json.loads(fetch(f"https://pypi.org/pypi/verimath/{VERSION}/json"))["urls"]
     return {item["filename"]: item["digests"]["sha256"] for item in files
             if item["packagetype"] == "bdist_wheel" and not item["yanked"]}
 
@@ -154,7 +163,7 @@ def main():
         version = VERSION
         sums = public_wheel_hashes()
         sums[SAMPLE] = SAMPLE_SHA256
-        sample = download(SAMPLE)
+        sample = fetch(f"{SAMPLE_RELEASE}/{SAMPLE}")
         assert hashlib.sha256(sample).hexdigest() == sums[SAMPLE]
     trials = []
     for index in range(args.trials):
