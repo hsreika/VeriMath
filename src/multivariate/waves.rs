@@ -16,6 +16,7 @@
 //! leaves an exponential sum in the remaining real variables.
 
 mod primitive;
+mod series;
 
 use std::{cmp::Ordering, collections::BTreeMap};
 
@@ -627,7 +628,7 @@ fn endpoint_powers<'a>(
     b: &mut Budget,
 ) -> Result<&'a [Q], Fault> {
     if degree > b.limits.degree {
-        return Err(Fault::limit("wave integration degree limit exceeded"));
+        return Err(Fault::limit("wave evaluation degree limit exceeded"));
     }
     if powers.is_empty() {
         powers.push(checked(Q::one(), b)?);

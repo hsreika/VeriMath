@@ -138,3 +138,72 @@ def test_incomplete_antiderivatives_never_survive_a_remainder():
         assert v.verify("exp(1)-1", f"integrate({integrand},x,0,1)").equivalent is None
     assert v.verify("0", "integrate(sin(x^2),x,1/3,1/3)").equivalent is True
     assert v.verify("0", "integrate(sin(x/x),x,1/3,1/3)").equivalent is None
+
+
+def test_local_expansions_preserve_the_phase_at_the_center():
+    v = Verifier(variables="x,y")
+    for expected, formula in [
+        ("exp(1)*x", "taylor(exp(x),x,1,1)"),
+        ("-1/6", "coeff(sin(x),x,0,3)"),
+        ("0", "coeff(exp(x+1)-exp(2*x+1),x,0,0)"),
+        ("-exp(1)", "coeff(exp(x+1)-exp(2*x+1),x,0,1)"),
+        ("sin(1)", "limit(sin(x),x,1)"),
+        ("exp(y)*cos(y)", "limit(exp(y+x)*cos(y-x),x,0)"),
+        ("x^3/6", "coeff(exp(x*y),y,0,3)"),
+        ("y^2+2*y*x+x^2", "taylor((y+x)^2,x,-3/2,2)"),
+        ("exp(y/2)*(y-1)", "coeff(exp(x*y)-exp(y/2+x-1/2),x,1/2,1)"),
+        ("(y-1)*cos(y)", "coeff(sin(x*y+y)-sin(x+y),x,0,1)"),
+        ("y*exp(y)*(sin(y)+2*cos(y))", "coeff(y*exp(y+x)*sin(2*x+y),x,0,1)"),
+        ("1-(x-1)^4/2", "taylor(cos((x-1)^2),x,1,4)"),
+        ("1/24", "coeff(taylor(exp(x),x,0,4),x,0,4)"),
+        ("taylor(exp(x),x,0,3)", "diff(taylor(exp(x),x,0,4),x)"),
+        ("exp(1)-1", "taylor(integrate(exp(x),x,0,1),x,0,3)"),
+    ]:
+        key = v.prepare(expected)
+        assert key.verify(formula).equivalent is True, formula
+        assert key.verify(f"({formula})+1/101").equivalent is False, formula
+    assert Verifier().verify("1", "limit(exp(x),x,0)").equivalent is True
+    assert Verifier().verify("sin(30)", "coeff(sin(x),x,30,0)").equivalent is None
+    assert v.verify("1/2", "coeff(sin(x),x,30,0)").equivalent is False
+
+
+def test_series_cannot_erase_holes_or_qualifications():
+    v = Verifier(variables="x,y")
+    for formula in [
+        "limit(sin(x)/sin(x),x,0)", "taylor((x/x)*exp(y),x,0,0)",
+        "coeff(exp(x/x),x,0,0)", "taylor((y/y)*sin(x),x,0,1)",
+        "coeff(0*(1/sin(x)),x,0,0)", "taylor(exp(x),x,1/0,2)",
+        "taylor(exp(x*y),x,y,1)", "taylor(exp(x),z,0,0)",
+        "limit(sin(x),x,inf)", "taylor(exp(sin(x)),x,0,3)",
+        "coeff(sin(x),x,0,2/2)", "taylor(sin(x),x,0,-1)",
+    ]:
+        assert v.verify("1", formula).equivalent is None, formula
+    v = Verifier(variables="x,y", completion=True)
+    for prior in ["Only for x>0.", "Angles are in degrees.", "Assume y=1."]:
+        assert v.verify("1", prior + "\nFinal answer: coeff(sin(x),x,0,1)").equivalent is None
+
+
+def test_partial_series_limits_and_sparse_orders():
+    v = Verifier(variables="x,y", degree=10)
+    assert v.verify("y^10/3628800", "coeff(exp(x*y),x,0,10)").equivalent is True
+    assert v.verify("0", "taylor(exp(x*y),x,0,10)").status == "resource_limit_exceeded"
+    v = Verifier(variables="x", degree=128)
+    for n in (0, 1, 2, 4, 11, 16, 32, 64, 128):
+        expected = f"1/{factorial(n // 2)}" if n % 2 == 0 else "0"
+        assert v.verify(expected, f"coeff(exp(x^2),x,0,{n})").equivalent is True
+    for opts, actual in [
+        ({"degree": 128}, "coeff(exp(x),x,0,129)"),
+        ({"degree": 4}, "taylor(exp(x),x,0,5)"),
+        ({"bits": 8}, "coeff(exp(x),x,0,10)"),
+        ({"work": 100}, "taylor(exp(x),x,0,8)"),
+        ({"tokens": 5}, "limit(sin(x),x,0)"),
+        ({"depth": 0}, "coeff(exp(x),x,0,0)"),
+    ]:
+        verdict = Verifier(variables="x", **opts).verify("0", actual)
+        assert verdict.status == "resource_limit_exceeded", actual
+    # Cumulative growth of the coefficient vectors is bounded even when
+    # the largest individual polynomial still fits the per-polynomial cap.
+    v = Verifier(variables="x,y,z,a,b", degree=128, work=4000000)
+    result = v.verify("0", "coeff(exp(x*(y+z+a+b)),x,0,16)")
+    assert result.status == "resource_limit_exceeded"
+    assert "storage" in result.message

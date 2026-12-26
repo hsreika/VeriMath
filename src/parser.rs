@@ -408,7 +408,9 @@ fn lex_expression<'a>(
                         "limit" | "taylor" | "coeff"
                             if matches!(
                                 domain,
-                                Domain::Math(_, AnswerType::Auto) | Domain::RationalFunction(_)
+                                Domain::Math(_, AnswerType::Auto)
+                                    | Domain::Multivariate(_)
+                                    | Domain::RationalFunction(_)
                             ) =>
                         {
                             Call(match &s[..len] {

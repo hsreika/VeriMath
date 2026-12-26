@@ -340,7 +340,9 @@ Division requires a nonzero rational multiple of a real exponential. Variable po
 
 ### Finite limits and Taylor polynomials
 
-Use one real variable with rational coefficients. For a variable denominator, set `answer_type="rational_function"`. Centers and finite limit points must be rational. The limits at `inf` and `-inf` also support a finite result.
+In the polynomial or rational-function rubric, take a limit or expand in one real variable with rational coefficients. For a variable denominator, set `answer_type="rational_function"`. Centers and finite limit points must be rational. This univariate rubric also supports finite results at `inf` or `-inf`.
+
+The [elementary functions](#exponential-and-trigonometric-identities) above and polynomials in several variables support finite points. With `variables="x,y"`, the second argument selects the coordinate to vary. All other declared variables remain symbolic. A nonzero phase at the center stays exact.
 
 | Expression | Result | Reason |
 | --- | --- | --- |
@@ -350,8 +352,17 @@ Use one real variable with rational coefficients. For a variable denominator, se
 | `taylor(1/x,x,2,2)` | `3/2-3*x/4+x^2/8` | Degree two in the original x |
 | `coeff(1/x,x,2,2)` | `1/8` | Coefficient of `(x-2)^2` |
 | `taylor((x^2-1)/(x-1),x,1,2)` | Review | The source is undefined at 1 |
+| `taylor(exp(x),x,1,1)` | `exp(1)*x` | The constant and linear terms combine |
+| `coeff(sin(x),x,0,3)` | `-1/6` | Third derivative divided by 3 factorial |
+| `coeff(exp(x*y),x,0,3)` | `y^3/6` | Hold y fixed |
+| `limit(cos(x+y),x,0)` | `cos(y)` | Preserve the other coordinate |
+| `coeff((x/x)*exp(y),x,0,0)` | Review | Cancellation cannot remove the hole |
 
-A finite limit uses the original function on a punctured neighborhood. A Taylor expansion requires the original function to be defined at its center. Once computed, the Taylor polynomial is defined everywhere, even at a different point where the source had a hole. The coefficient of order n equals the nth derivative at the center divided by n factorial. VeriMath computes it by exact truncated polynomial division. Orders start at zero, include the requested power and cannot exceed the configured degree limit. These operators make no claim about convergence away from the center.
+A finite limit uses the original function on a punctured neighborhood. A Taylor expansion requires the original function to be defined at its center. Once computed, the Taylor polynomial is defined everywhere, even at a different point where the source had a hole. The coefficient of order n equals the nth derivative at the center divided by n factorial. For rational functions VeriMath uses exact truncated polynomial division.
+
+For an elementary term `C exp(H)`, write the phase as a polynomial in `t = x-a` with constant term H₀. Keep `exp(H₀)` symbolic and use `B′ = H′ B` with `B(0) = 1` to compute the coefficients of `exp(H-H₀)`. Multiply by the expansion of C and combine terms with equal phases at the center. For a related approach to exact series, see [SymPy's polynomial ring series](https://docs.sympy.org/latest/modules/polys/ringseries.html).
+
+Orders start at zero, include the requested power and cannot exceed 128 or the configured degree limit. The degree of each intermediate polynomial includes all parameters. A coefficient can fit when the full Taylor polynomial would be too large. Translated amplitudes, phases and exponential coefficient tables share a limit of 4,096 monomials per source term. These operators make no claim about convergence away from the center.
 
 ## Polynomial equations
 

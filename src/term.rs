@@ -94,7 +94,7 @@ impl Term {
         }
     }
 
-    fn into_waves(self, b: &mut Budget) -> Result<Waves, Fault> {
+    pub(crate) fn into_waves(self, b: &mut Budget) -> Result<Waves, Fault> {
         match self {
             Self::Waves(w) => Ok(*w),
             other => other.argument(b).map(Waves::polynomial),

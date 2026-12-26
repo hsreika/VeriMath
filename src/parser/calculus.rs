@@ -80,7 +80,7 @@ impl Parser<'_, '_, '_> {
         self.require(Kind::Comma, "specify the calculus variable")?;
         let axis = self.axis("expected a declared calculus variable")?;
         if matches!(op, Builtin::Limit | Builtin::Taylor | Builtin::Coefficient) {
-            return self.local_series(op, value, depth);
+            return self.local_series(op, value, axis, depth);
         }
         if op == Builtin::Differentiate {
             let order = if self.take(Kind::Comma) {
@@ -150,10 +150,15 @@ impl Parser<'_, '_, '_> {
         })
     }
 
-    fn local_series(&mut self, op: Builtin, value: Term, depth: usize) -> Result<Term, Fault> {
+    fn local_series(
+        &mut self,
+        op: Builtin,
+        value: Term,
+        axis: usize,
+        depth: usize,
+    ) -> Result<Term, Fault> {
         self.require(Kind::Comma, "specify the expansion or limit point")?;
         let at = self.offset();
-        let f = value.into_function()?;
         let signed = matches!(self.peek(), Kind::Plus | Kind::Minus);
         if op == Builtin::Limit
             && self
@@ -161,24 +166,45 @@ impl Parser<'_, '_, '_> {
                 .get(self.cursor + usize::from(signed))
                 .is_some_and(|t| t.kind == Kind::Infinity)
         {
+            let f = value.into_function()?;
             self.cursor += 1 + usize::from(signed);
             self.require(Kind::RParen, "expected limit(expression, variable, point)")?;
             let q = f.limit_at_infinity(self.budget).map_err(|e| e.at(at))?;
             return Ok(Term::Polynomial(Poly::constant(q)));
         }
+
         let center = self.rational_point(depth)?;
-        if op == Builtin::Limit {
+        let order = if op == Builtin::Limit {
             self.require(Kind::RParen, "expected limit(expression, variable, point)")?;
+            0
+        } else {
+            self.require(Kind::Comma, "specify the Taylor order")?;
+            let order_at = self.offset();
+            let order = self.order(op)?;
+            if order > self.budget.limits.degree {
+                return Err(Fault::limit("Taylor order exceeds degree limit").at(order_at));
+            }
+            self.require(Kind::RParen, "expected a closing Taylor parenthesis")?;
+            order
+        };
+        if matches!(
+            value,
+            Term::Waves(_) | Term::Multivariate(_) | Term::Fraction(_)
+        ) {
+            // This path admits only entire expressions, so the limit at
+            // a finite point equals the constant term. Keep the elementary
+            // representation even after cancellation for extraction checks.
+            let sum = value
+                .into_waves(self.budget)?
+                .local_series(axis, center, order, op == Builtin::Coefficient, self.budget)
+                .map_err(|e| e.at(at))?;
+            return Ok(Term::Waves(Box::new(sum)));
+        }
+        let f = value.into_function()?;
+        if op == Builtin::Limit {
             let q = f.limit_at(center, self.budget).map_err(|e| e.at(at))?;
             return Ok(Term::Polynomial(Poly::constant(q)));
         }
-        self.require(Kind::Comma, "specify the Taylor order")?;
-        let order_at = self.offset();
-        let order = self.order(op)?;
-        if order > self.budget.limits.degree {
-            return Err(Fault::limit("Taylor order exceeds degree limit").at(order_at));
-        }
-        self.require(Kind::RParen, "expected a closing Taylor parenthesis")?;
         if op == Builtin::Coefficient {
             let mut coeffs = f
                 .taylor_coefficients_at(center, order, self.budget)
