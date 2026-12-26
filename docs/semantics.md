@@ -258,6 +258,21 @@ The second argument selects a declared variable. The default is the single real 
 
 Definite integration evaluates polynomial terms at exact rational bounds in the supplied order. In the univariate rational-function rubric the reduced integrand must be a polynomial and the original guard must have no real root. For example, `integrate((x^2+1)/(x^2+1),x,0,1)` equals 1. The same expression with `x^2-1` in place of `x^2+1` requires review, even if both integration bounds avoid the holes. Variable bounds, integrands with excluded points, indefinite integrals and general transcendental differentiation require review. The parser accepts the operator spellings above. It does not infer calculus operations from a question or from arbitrary TeX. The same token, depth, degree, coefficient and work limits apply to intermediate expressions and comparisons.
 
+### Finite limits and Taylor polynomials
+
+Use one real variable with rational coefficients. For a variable denominator, set `answer_type="rational_function"`. Centers and finite limit points must be rational. The limits at `inf` and `-inf` also support a finite result.
+
+| Expression | Result | Reason |
+| --- | --- | --- |
+| `limit((x^2-1)/(x-1),x,1)` | `2` | The reduced formula approaches 2 from both sides |
+| `limit(1/x,x,-inf)` | `0` | The denominator has higher degree |
+| `limit(1/x,x,0)` | Review | A pole has no finite two-sided limit |
+| `taylor(1/x,x,2,2)` | `3/2-3*x/4+x^2/8` | Degree two in the original x |
+| `coeff(1/x,x,2,2)` | `1/8` | Coefficient of `(x-2)^2` |
+| `taylor((x^2-1)/(x-1),x,1,2)` | Review | The source is undefined at 1 |
+
+A finite limit uses the original function on a punctured neighborhood. A Taylor expansion requires the original function to be defined at its center. Once computed, the Taylor polynomial is defined everywhere, even at a different point where the source had a hole. The coefficient of order n equals the nth derivative at the center divided by n factorial. VeriMath computes it by exact truncated polynomial division. Orders start at zero, include the requested power and cannot exceed the configured degree limit. These operators make no claim about convergence away from the center.
+
 ## Polynomial equations
 
 With `variables="x,y"`, an equation asks for its zero set over the declared real coordinates. Move both sides to the left and divide by the first nonzero rational coefficient in a fixed monomial order. For example, `(x-1)^2+y^2=4` and `2x^2+2y^2-4x=6` have the same normalized polynomial. This proves equality for equations of any supported degree. A zero polynomial holds everywhere. A nonzero constant has no solutions.

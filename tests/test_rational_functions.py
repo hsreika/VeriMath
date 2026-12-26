@@ -463,3 +463,72 @@ def test_sparse_denominator_elimination_requires_strict_positivity():
                 q = f"({sign})*((x+({a})*y+1)^2+({c}))"
                 candidate = f"integrate((x^2*({q}))/({q}),x,0,1)"
                 assert v.verify("1/3", candidate).equivalent is (True if c > 0 else None)
+
+
+def test_finite_limits_are_distinct_from_evaluation_and_from_taylor_centers():
+    v = Verifier(answer_type="rational_function")
+    for key, actual in [
+        ("2", "limit((x^2-1)/(x-1),x,1)"),
+        ("1", "limit(x/x,x,0)"),
+        ("0", "limit(0/x,x,0)"),
+        ("1/2", "limit(1/x,x,subs(x,x,2))"),
+        ("3", "limit(x,x,coeff(x^3,x,1,2))"),
+        ("2", "limit((2*x^2+3)/(x^2-1),x,+inf)"),
+        ("2", r"limit((2*x^2+3)/(x^2-1),x,-\infty)"),
+        ("0", "limit((x+3)/(x^2+1),x,∞)"),
+        ("1/2", "integrate(x,x,0,subs(x,x,1))"),
+        ("x+1", "taylor((x^2-1)/(x-1),x,0,2)"),
+        ("3/2-3*x/4+x^2/8", "taylor(1/x,x,2,2)"),
+        ("1/8", "coeff(1/x,x,2,2)"),
+        ("16", "coeff(1/(1-x),x,1/2,3)"),
+        ("1/(1+x)", "1/taylor(1/(1-x),x,0,1)"),
+        ("1", "coeff(diff((x^2-1)/(x-1),x),x,0,0)"),
+    ]:
+        assert v.verify(key, actual).equivalent is True, actual
+        assert v.verify(f"({key})+1", actual).equivalent is False, actual
+    assert v.verify("x+1; x!=1", "taylor((x^2-1)/(x-1),x,0,2)").equivalent is False
+    for actual in ["limit(1/x,x,0)", "limit(x,x,inf)", "limit(1/(x-x),x,0)",
+                   "limit(x,x,x/x)", "limit(x,x,1/0)", "limit(x,x,inf+1)",
+                   "integrate(x,x,0,x/x)", "coeff(1/x,x,0,1)", "taylor(0/x,x,0,0)",
+                   "taylor(1/(1/x),x,0,2)", "coeff((x^2-1)/(x-1),x,1,0)",
+                   "taylor((1/x)^0,x,0,1)", "taylor(x,x,1,-1)", "coeff(x,y,0,1)",
+                   "taylor(x,x,0,1/2)", "limit(x,x,0,2)"]:
+        assert v.verify("0", actual).equivalent is None, actual
+    assert Verifier().verify("2*x-1", "taylor(x^2,x,1,1)").equivalent is True
+    assert Verifier().verify("1", "limit(x/x,x,0)").equivalent is None
+    assert Verifier(variables="limit,x").verify("x+limit", "limit+x").equivalent is True
+
+
+def test_series_coefficient_against_exact_derivative_and_truncation():
+    v = Verifier(answer_type="rational_function")
+    x = sp.Symbol("x")
+    f = (x**2 - 2*x + 3) / (1 + x**2)
+    written = str(f).replace("**", "^")
+    for center in (0, -1, sp.Rational(3, 2)):
+        partial = sp.Integer(0)
+        for n in range(6):
+            c = sp.cancel(sp.diff(f, x, n).subs(x, center)/sp.factorial(n))
+            partial += c * (x - center)**n
+            poly = str(sp.expand(partial)).replace("**", "^")
+            assert v.verify(str(c), f"coeff({written},x,{center},{n})").equivalent is True
+            assert v.verify(poly, f"taylor({written},x,{center},{n})").equivalent is True
+
+
+def test_series_uses_shared_resource_limits_and_reports_the_offending_argument():
+    for limits, source in [
+        ({"degree": 2}, "taylor(1/(1-x),x,0,3)"),
+        ({"bits": 8}, "coeff(1/(1-2*x),x,0,9)"),
+        ({"tokens": 6}, "limit(x,x,1)"),
+        ({"depth": 0}, "limit(x,x,1)"),
+        ({"work": 30}, "coeff(1/(1-x),x,0,9)"),
+    ]:
+        verdict = Verifier(answer_type="rational_function", **limits).verify("1", source)
+        assert verdict.status == "resource_limit_exceeded"
+    v = Verifier(variable="θ", answer_type="rational_function")
+    for source, at in [("taylor(θ,θ,0,129)", "129"), ("coeff(1/θ,θ,0,3)", "0"),
+                       ("limit(θ,θ,1/0)", "/")]:
+        verdict = v.verify("1", source)
+        assert verdict.side == "actual" and verdict.offset == source.encode().index(at.encode())
+    comp = Verifier(completion=True, answer_type="rational_function")
+    assert comp.verify("1", r"Final answer: \boxed{limit(x/x,x,0)}").equivalent is True
+    assert comp.verify("1", r"If x>0. Thus \boxed{limit(x/x,x,0)}").equivalent is None

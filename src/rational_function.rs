@@ -1,3 +1,5 @@
+mod local_series;
+
 use num_traits::{One, Zero};
 
 use crate::algebra::{Poly, Q, checked};
@@ -197,7 +199,7 @@ impl RationalFunction {
             Ok(self.numerator)
         } else {
             Err(Fault::unsupported(
-                "integrals require a polynomial without exclusions",
+                "this operation requires a polynomial without real exclusions",
             ))
         }
     }

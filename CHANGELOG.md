@@ -2,6 +2,7 @@
 
 ## In development
 
+- Verify finite limits, Taylor polynomials and individual expansion coefficients for univariate rational functions. Distinguish removable holes from valid expansion centers. [Calculus examples](docs/semantics.md#finite-limits-and-taylor-polynomials)
 - Check whether a multivariate rational expression is a polynomial on its full real domain. Verify definite polynomial integrals after certified cancellation. [Domain checks](docs/semantics.md#rational-expressions-in-several-variables)
 - Compose polynomials and rational functions with simultaneous `subs` replacements. Preserve exclusions from the original expression and every replacement. [Substitution examples](docs/semantics.md#simultaneous-substitution)
 - Verify real solution sets of higher-degree polynomials and rational inequalities when all endpoints can be certified. Keep denominator exclusions and visible restrictions. [Examples and limits](docs/semantics.md)

@@ -1,4 +1,4 @@
-use super::{Fault, Kind, Parser, Term};
+use super::{Builtin, Domain, Fault, Kind, Parser, Poly, Term};
 
 impl Parser<'_, '_, '_> {
     pub(super) fn axis(&mut self, message: &'static str) -> Result<usize, Fault> {
@@ -11,34 +11,72 @@ impl Parser<'_, '_, '_> {
         Ok(axis)
     }
 
+    fn rational_point(&mut self, depth: usize) -> Result<super::Q, Fault> {
+        let at = self.offset();
+        let point = self.sum(depth + 1)?;
+        // A nested calculation may return a constant in the rational
+        // function ring. Its value is usable only on the full real line.
+        let total = match point {
+            Term::Function(f) if matches!(self.domain, Domain::RationalFunction(_)) => {
+                Term::Polynomial(f.into_full_polynomial(self.budget).map_err(|e| e.at(at))?)
+            }
+            term => term,
+        };
+        total.constant().map_err(|e| e.at(at))
+    }
+
+    fn order(&mut self, op: Builtin) -> Result<usize, Fault> {
+        let derivative = op == Builtin::Differentiate;
+        let at = self.offset();
+        let Kind::Number(literal) = self.peek() else {
+            return Err(Fault::unsupported(if derivative {
+                "expected a nonnegative derivative order"
+            } else {
+                "expected a nonnegative Taylor order"
+            })
+            .at(at));
+        };
+        if !literal.bytes().all(|c| c.is_ascii_digit()) {
+            return Err(Fault::unsupported(if derivative {
+                "expected an integer derivative order"
+            } else {
+                "expected an integer Taylor order"
+            })
+            .at(at));
+        }
+        self.cursor += 1;
+        // Never use a user-supplied literal as an unbounded loop count.
+        literal
+            .parse::<usize>()
+            .ok()
+            .filter(|&k| k <= 128)
+            .ok_or_else(|| {
+                Fault::limit(if derivative {
+                    "derivative order exceeds 128"
+                } else {
+                    "Taylor order exceeds 128"
+                })
+                .at(at)
+            })
+    }
+
     // Parse the body in the current ring. The second argument selects
     // a generator, never a point of evaluation or a fresh binding.
-    pub(super) fn calculus(&mut self, depth: usize) -> Result<Term, Fault> {
-        let derivative = self.peek() == Kind::Differentiate;
+    pub(super) fn call(&mut self, op: Builtin, depth: usize) -> Result<Term, Fault> {
+        if op == Builtin::Substitute {
+            return self.substitution(depth);
+        }
         self.cursor += 1;
         self.require(Kind::LParen, "expected a parenthesized calculus expression")?;
         let value = self.sum(depth + 1)?;
         self.require(Kind::Comma, "specify the calculus variable")?;
         let axis = self.axis("expected a declared calculus variable")?;
-        if derivative {
+        if matches!(op, Builtin::Limit | Builtin::Taylor | Builtin::Coefficient) {
+            return self.local_series(op, value, depth);
+        }
+        if op == Builtin::Differentiate {
             let order = if self.take(Kind::Comma) {
-                let at = self.offset();
-                let Kind::Number(literal) = self.peek() else {
-                    return Err(
-                        Fault::unsupported("expected a nonnegative derivative order").at(at),
-                    );
-                };
-                if !literal.bytes().all(|c| c.is_ascii_digit()) {
-                    return Err(Fault::unsupported("expected an integer derivative order").at(at));
-                }
-                self.cursor += 1;
-                // Bound rational quotient recurrences independently of
-                // the caller's work setting and the magnitude of the input.
-                literal
-                    .parse::<usize>()
-                    .ok()
-                    .filter(|&k| k <= 128)
-                    .ok_or_else(|| Fault::limit("derivative order exceeds 128").at(at))?
+                self.order(op)?
             } else {
                 1
             };
@@ -66,8 +104,7 @@ impl Parser<'_, '_, '_> {
         }
         let mut bound = || {
             self.require(Kind::Comma, "supply both rational integration bounds")?;
-            let at = self.offset();
-            self.sum(depth + 1)?.constant().map_err(|e| e.at(at))
+            self.rational_point(depth)
         };
         let lo = bound()?;
         let hi = bound()?;
@@ -92,6 +129,53 @@ impl Parser<'_, '_, '_> {
                     "definite integrals require unrestricted polynomials",
                 ));
             }
+        })
+    }
+
+    fn local_series(&mut self, op: Builtin, value: Term, depth: usize) -> Result<Term, Fault> {
+        self.require(Kind::Comma, "specify the expansion or limit point")?;
+        let at = self.offset();
+        let f = value.into_function()?;
+        let signed = matches!(self.peek(), Kind::Plus | Kind::Minus);
+        if op == Builtin::Limit
+            && self
+                .tokens
+                .get(self.cursor + usize::from(signed))
+                .is_some_and(|t| t.kind == Kind::Infinity)
+        {
+            self.cursor += 1 + usize::from(signed);
+            self.require(Kind::RParen, "expected limit(expression, variable, point)")?;
+            let q = f.limit_at_infinity(self.budget).map_err(|e| e.at(at))?;
+            return Ok(Term::Polynomial(Poly::constant(q)));
+        }
+        let center = self.rational_point(depth)?;
+        if op == Builtin::Limit {
+            self.require(Kind::RParen, "expected limit(expression, variable, point)")?;
+            let q = f.limit_at(center, self.budget).map_err(|e| e.at(at))?;
+            return Ok(Term::Polynomial(Poly::constant(q)));
+        }
+        self.require(Kind::Comma, "specify the Taylor order")?;
+        let order_at = self.offset();
+        let order = self.order(op)?;
+        if order > self.budget.limits.degree {
+            return Err(Fault::limit("Taylor order exceeds degree limit").at(order_at));
+        }
+        self.require(Kind::RParen, "expected a closing Taylor parenthesis")?;
+        if op == Builtin::Coefficient {
+            let mut coeffs = f
+                .taylor_coefficients_at(center, order, self.budget)
+                .map_err(|e| e.at(at))?;
+            return Ok(Term::Polynomial(Poly::constant(
+                coeffs.pop().expect("coefficient zero included"),
+            )));
+        }
+        let p = f.taylor(center, order, self.budget).map_err(|e| e.at(at))?;
+        let promote = matches!(self.domain, Domain::RationalFunction(_)) && p.0.len() > 1;
+        let term = Term::Polynomial(p);
+        Ok(if promote {
+            Term::Function(term.into_function()?)
+        } else {
+            term
         })
     }
 }

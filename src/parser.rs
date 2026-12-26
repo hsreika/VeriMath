@@ -63,9 +63,7 @@ enum Kind<'a> {
     Subscript,
     Variable(char),
     Indeterminate(usize),
-    Differentiate,
-    Integrate,
-    Substitute,
+    Call(Builtin),
     Imaginary,
     MatrixOpen(u8),
     MatrixClose(u8),
@@ -113,6 +111,16 @@ enum Kind<'a> {
     RightBar,
     Relation(Op),
     End,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Builtin {
+    Differentiate,
+    Integrate,
+    Substitute,
+    Limit,
+    Taylor,
+    Coefficient,
 }
 
 #[derive(Clone, Copy)]
@@ -372,6 +380,18 @@ fn lex_expression<'a>(
                         {
                             Indeterminate(index)
                         }
+                        "limit" | "taylor" | "coeff"
+                            if matches!(
+                                domain,
+                                Domain::Math(_, AnswerType::Auto) | Domain::RationalFunction(_)
+                            ) =>
+                        {
+                            Call(match &s[..len] {
+                                "limit" => Builtin::Limit,
+                                "coeff" => Builtin::Coefficient,
+                                _ => Builtin::Taylor,
+                            })
+                        }
                         "diff" | "integrate" | "subs"
                             if matches!(
                                 domain,
@@ -380,11 +400,11 @@ fn lex_expression<'a>(
                                     | Domain::RationalFunction(_)
                             ) =>
                         {
-                            match &s[..len] {
-                                "diff" => Differentiate,
-                                "subs" => Substitute,
-                                _ => Integrate,
-                            }
+                            Call(match &s[..len] {
+                                "diff" => Builtin::Differentiate,
+                                "subs" => Builtin::Substitute,
+                                _ => Builtin::Integrate,
+                            })
                         }
                         _ if len == 1 && variable == Some(bytes[0] as char) => {
                             Variable(bytes[0] as char)
@@ -680,12 +700,7 @@ impl<'a, 'b, 'c> Parser<'a, 'b, 'c> {
                 .tokens
                 .iter()
                 .any(|t| matches!(t.kind, Kind::Comma | Kind::Semicolon))
-            && !self.tokens.iter().any(|t| {
-                matches!(
-                    t.kind,
-                    Kind::Differentiate | Kind::Integrate | Kind::Substitute
-                )
-            })
+            && !self.tokens.iter().any(|t| matches!(t.kind, Kind::Call(_)))
         {
             let last = self.tokens[self.tokens.len() - 2].kind;
             let half_open = matches!(
@@ -1708,11 +1723,7 @@ impl<'a, 'b, 'c> Parser<'a, 'b, 'c> {
         }
         let offset = self.offset();
         let mut base = match self.peek() {
-            Kind::Substitute => self.substitution(depth).map_err(|mut e| {
-                e.offset.get_or_insert(offset);
-                e
-            })?,
-            Kind::Differentiate | Kind::Integrate => self.calculus(depth).map_err(|mut e| {
+            Kind::Call(op) => self.call(op, depth).map_err(|mut e| {
                 e.offset.get_or_insert(offset);
                 e
             })?,
@@ -2511,12 +2522,10 @@ pub(crate) fn parse(
     parser.variable_in_scope = syntax != AnswerType::Set;
     if mode == Extraction::Completion
         && s.contains(',')
-        && parser.tokens.iter().any(|t| {
-            matches!(
-                t.kind,
-                Kind::Differentiate | Kind::Integrate | Kind::Substitute
-            )
-        })
+        && parser
+            .tokens
+            .iter()
+            .any(|t| matches!(t.kind, Kind::Call(_)))
     {
         crate::extraction::standalone_constraint(input, s, domain)?;
     }
