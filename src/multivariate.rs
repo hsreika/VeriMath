@@ -39,7 +39,7 @@ pub(crate) fn declarations(names: &str) -> Result<Fields, &'static str> {
 }
 
 /// Nonzero rational coefficients indexed by the powers of the sorted generators.
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Polynomial(BTreeMap<Powers, Q>);
 
 /// Residual of an equation over all declared real variables. Nonzero
@@ -163,15 +163,20 @@ impl Polynomial {
         Ok(crate::algebra::Poly::normalize(coefficients))
     }
 
-    pub(crate) fn derivative(&self, axis: usize, b: &mut Budget) -> Result<Self, Fault> {
+    pub(crate) fn nth_derivative(
+        &self,
+        axis: usize,
+        order: usize,
+        b: &mut Budget,
+    ) -> Result<Self, Fault> {
         let mut out = Self(BTreeMap::new());
         b.charge(self.len() as u64)?;
         for (key, q) in &self.0 {
             let mut powers = *key;
-            let n = powers[axis];
-            if n != 0 {
-                powers[axis] -= 1;
-                out.accumulate(powers, product(q, &Q::from_integer(n.into()), b)?, b)?;
+            let n = usize::from(powers[axis]);
+            if n >= order {
+                powers[axis] = (n - order) as u8;
+                out.accumulate(powers, crate::algebra::differentiated(q, n, order, b)?, b)?;
             }
         }
         Ok(out)

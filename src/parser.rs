@@ -1634,9 +1634,10 @@ impl<'a> Parser<'a, '_, '_> {
         }
         let offset = self.offset();
         let mut base = match self.peek() {
-            Kind::Differentiate | Kind::Integrate => {
-                self.calculus(depth).map_err(|e| e.at(offset))?
-            }
+            Kind::Differentiate | Kind::Integrate => self.calculus(depth).map_err(|mut e| {
+                e.offset.get_or_insert(offset);
+                e
+            })?,
             Kind::Euler => {
                 self.cursor += 1;
                 self.exponential_base()?
@@ -1807,6 +1808,11 @@ impl<'a> Parser<'a, '_, '_> {
         } else {
             None
         };
+        // A literal exponent skips recursive expression parsing, but its
+        // delimiters still add syntax depth just as in a calculated power.
+        if closing.is_some() && depth >= self.budget.limits.depth {
+            return Err(Fault::limit("syntax depth exceeded").at(self.offset()));
+        }
         // A worked choice can show a substitution before reducing an
         // exponent, e.g. 2^{(5+3)/4}. Evaluate that group with the same
         // limits and feed the result to the usual power checks below.
@@ -1822,6 +1828,9 @@ impl<'a> Parser<'a, '_, '_> {
                 u32::try_from(q.denom()).map_err(limit)?,
             )
         } else if closing.is_some() && self.take(Kind::Frac) {
+            if depth + 1 >= self.budget.limits.depth {
+                return Err(Fault::limit("syntax depth exceeded").at(self.offset()));
+            }
             self.require(Kind::LBrace, "expected a braced exponent numerator")?;
             negative ^= self.negative_sign();
             let n = self.unsigned_exponent()?;

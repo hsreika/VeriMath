@@ -17,12 +17,16 @@ impl Poly {
     }
 
     pub(crate) fn derivative(&self, b: &mut Budget) -> Result<Self, Fault> {
+        self.nth_derivative(1, b)
+    }
+
+    pub(crate) fn nth_derivative(&self, order: usize, b: &mut Budget) -> Result<Self, Fault> {
         let terms = self
             .0
             .iter()
             .enumerate()
-            .skip(1)
-            .map(|(i, c)| checked(c * Q::from_integer(i.into()), b))
+            .skip(order)
+            .map(|(i, c)| crate::algebra::differentiated(c, i, order, b))
             .collect::<Result<_, _>>()?;
         Ok(Poly::normalize(terms))
     }
@@ -166,8 +170,10 @@ impl RationalFunction {
         self.numerator.0.len() + self.denominator.0.len() + self.excluded.0.len()
     }
 
-    pub(crate) fn into_full_polynomial(self) -> Result<Poly, Fault> {
-        if self.excluded.0.len() == 1 && self.denominator.0.len() == 1 {
+    pub(crate) fn into_full_polynomial(self, b: &mut Budget) -> Result<Poly, Fault> {
+        // Cancellation alone is insufficient. Prove that no real input
+        // was removed, even outside the integration interval.
+        if self.denominator.0.len() == 1 && !self.excluded.has_real_root(b)? {
             Ok(self.numerator)
         } else {
             Err(Fault::unsupported(
@@ -176,29 +182,42 @@ impl RationalFunction {
         }
     }
 
-    pub(crate) fn derivative(self, b: &mut Budget) -> Result<Self, Fault> {
-        let Self {
-            numerator: p,
-            denominator: q,
-            excluded,
-        } = self;
-        let dp = p.derivative(b)?;
-        if q.0.len() == 1 {
-            return Ok(Self {
-                numerator: dp,
-                denominator: q,
-                excluded,
-            });
+    pub(crate) fn nth_derivative(mut self, order: usize, b: &mut Budget) -> Result<Self, Fault> {
+        if order == 0 {
+            return Ok(self);
         }
-        let top = dp.mul(&q, b)?.add(&p.mul(&q.derivative(b)?, b)?, true, b)?;
-        // Reuse ordinary fraction reduction. Even a constant derivative
-        // inherits every hole of the differentiated expression.
-        Self {
-            numerator: top,
-            denominator: one(),
-            excluded,
+        if self.denominator.0.len() == 1 {
+            self.numerator = self.numerator.nth_derivative(order, b)?;
+            return Ok(self);
         }
-        .calculate(Arithmetic::Divide, Self::polynomial(q.mul(&q, b)?), b)
+
+        // With a reduced P/Q and D = gcd(Q,Q'), set W = Q/D. A pole
+        // of multiplicity m gains exactly one order on differentiation
+        // in characteristic zero. Hence Q W^k is already reduced after k
+        // steps, and the original exclusions (including holes) stay put.
+        // Differentiating P_k/(Q W^k) gives
+        // P_{k+1} = W P_k' - (Q'/D + k W') P_k.
+        let dq = self.denominator.derivative(b)?;
+        let d = self.denominator.clone().gcd(dq.clone(), b)?;
+        let w = self.denominator.clone().quotient(&d, b)?;
+        let mut factor = dq.quotient(&d, b)?;
+        let dw = if order > 1 {
+            Some(w.derivative(b)?)
+        } else {
+            None
+        };
+        for step in 0..order {
+            self.denominator = self.denominator.mul(&w, b)?;
+            let a = self.numerator.derivative(b)?.mul(&w, b)?;
+            let c = self.numerator.mul(&factor, b)?;
+            self.numerator = a.add(&c, true, b)?;
+            if step + 1 < order
+                && let Some(slope) = &dw
+            {
+                factor = factor.add(slope, false, b)?;
+            }
+        }
+        Ok(self)
     }
 
     pub fn neg(mut self) -> Self {

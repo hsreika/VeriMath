@@ -230,6 +230,59 @@ def test_calculus_preserves_holes_and_rejects_improper_integrals():
         assert v.verify("0", f"integrate({body},x,-1,1)").equivalent is None
 
 
+def test_derivative_orders_and_domain_preserving_rational_recurrence():
+    v = Verifier(answer_type="rational_function")
+    for order in range(7):
+        x = sp.Symbol("x")
+        expr = (x + 2) / (x - 1)**3
+        result = sp.cancel(sp.diff(expr, x, order))
+        written = str(result).replace("**", "^")
+        key = v.prepare(f"diff((x+2)/(x-1)^3,x,{order})")
+        assert key.verify(written).equivalent is True
+        assert key.verify(f"1+({written})").equivalent is False
+    # A reduced denominator of degree nine fits even though squaring the
+    # original denominator as a temporary would have exceeded this limit.
+    low = Verifier(answer_type="rational_function", degree=9)
+    assert low.verify("diff(1/x^8,x)", "-8/x^9").equivalent is True
+    assert low.verify("0", "diff(1/x^8,x,2)").status == "resource_limit_exceeded"
+    for n in (0, 2, 16):
+        derivative = f"diff((x^2-1)/(x-1),x,{n})"
+        formula = "x+1" if n == 0 else "0"
+        assert v.verify(derivative, f"{formula}, x!=1").equivalent is True
+        assert v.verify(derivative, formula).equivalent is False
+    for bad in ["diff(1/0,x,0)", "diff(0,x,1/2)", "diff(x,x,2.0)", "diff(x,x,+1)"]:
+        assert v.verify("0", bad).equivalent is None
+    assert v.verify("0", "diff(x,x,129)").status == "resource_limit_exceeded"
+    text = "diff(θ,θ,129)"
+    large = Verifier(variable="θ").verify("0", text)
+    assert (large.status, large.offset) == ("resource_limit_exceeded", text.encode().index(b"129"))
+
+
+def test_mixed_orders_and_guard_powers():
+    v = Verifier(variables="x,y")
+    assert v.verify("diff(diff(x^3*y^2,x,2),y,2)", "12x").equivalent is True
+    assert v.verify("diff((x+y)^5,y,1)", "5*(x+y)^3").equivalent is False
+    assert v.verify("diff(x^3/y,x,2)", "6x/y").equivalent is True
+    assert v.verify("diff(1/(x-y),x,4)", "24/(x-y)^5").equivalent is True
+    assert v.verify("diff(1/(x-y),x,4)", "25/(x-y)^5").equivalent is False
+    assert v.verify("diff((x-y)/(x-y),x,6)", "0/(x-y)^7").equivalent is True
+    assert v.verify("diff((x-y)/(x-y),x,6)", "0").equivalent is None
+    assert v.verify("0/(x-y)^3", "0/(x^3-y^3+1)").equivalent is None
+    assert v.verify("diff(x/y,y,0)", "x/y").equivalent is True
+    assert Verifier(bits=8).verify("0", "diff(x^8,x,8)").status == "resource_limit_exceeded"
+
+
+def test_definite_integral_proves_original_real_domain():
+    v = Verifier(answer_type="rational_function")
+    for q in ["x^2+1", "(x^2-3)^2+1", "(x^2+1)^3"]:
+        expression = f"integrate(x*({q})/({q}),x,0,2)"
+        assert v.verify("2", expression).equivalent is True
+        assert v.verify("-2", expression).equivalent is False
+    for q in ["x^2-2", "(x-7)^2", "x^2", "x-x"]:
+        assert v.verify("2", f"integrate(x*({q})/({q}),x,0,2)").equivalent is None
+    assert v.verify("1", "integrate(1/(x^2+1),x,0,1)").equivalent is None
+
+
 def test_symbolic_derivatives_and_definite_integrals_against_sympy():
     v = Verifier(variables="y,x", workers=1)
     x, y = sp.symbols("x y")
@@ -267,7 +320,7 @@ def test_calculus_scope_budget_and_prepared_keys():
     assert key.verify("2*width*height").equivalent is True
     assert key.verify("height^2").equivalent is False
     assert key.verify("diff(width*height^2,depth)").equivalent is None
-    for bad in ["diff(1/x,x)", "diff(sin(x),x)", "diff(x,y)", "diff(x,x,1)",
+    for bad in ["diff(1/x,x)", "diff(sin(x),x)", "diff(x,y)", "diff(x,x,-1)",
                 "integrate(x,x)", "integrate(x,x,0,x)", "integrate(1/x,x,-1,1)",
                 "integrate(x,x,1,2,3)", "diff(x,x) + C"]:
         assert v.verify("0", bad).equivalent is None

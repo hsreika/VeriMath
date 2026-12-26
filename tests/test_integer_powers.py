@@ -4,6 +4,18 @@ from hypothesis import given, strategies as st
 from verimath import Verifier, verify
 
 
+def test_literal_exponents_respect_group_depth():
+    assert Verifier(depth=0).verify("4", "2^2").equivalent is True
+    for expected, body, required in [
+        ("4", "2^(2)", 1), ("4", "2^{2}", 1), ("2", "4^{1/2}", 1),
+        ("2", r"4^{\frac{1}{2}}", 2), ("2", "(4^{1/2})", 2),
+    ]:
+        assert Verifier(depth=required).verify(expected, body).equivalent is True
+        limited = Verifier(depth=required-1).verify(expected, body)
+        assert (limited.status, limited.side) == ("resource_limit_exceeded", "actual")
+        assert limited.offset is not None
+
+
 @given(st.integers(1, 19), st.integers(1, 17), st.integers(1, 14), st.booleans())
 def test_negative_powers_against_exact_fractions(numerator, denominator, power, negative_base):
     base = Fraction(-numerator if negative_base else numerator, denominator)

@@ -25,16 +25,27 @@ impl Polynomial {
     // for identical zero sets. In the monomial case only the support matters.
     fn same_zeros(&self, rhs: &Self, b: &mut Budget) -> Result<bool, Fault> {
         let leading = |p: &Self| *p.0.last_key_value().expect("nonzero guard").0;
-        // A quotient-rule derivative retains P != 0. Its written answer
-        // often has P^2 in the denominator. Compare the full expansion.
+        // Repeated quotient rules preserve P != 0 but may write P^k.
+        // The leading monomial only suggests k. Require proportionality
+        // of the entire power before concluding the real zero sets agree.
         if self.len() > 1 && rhs.len() > 1 {
             let (a, c) = if leading(self) < leading(rhs) {
                 (self, rhs)
             } else {
                 (rhs, self)
             };
-            if leading(a).map(|n| n.checked_mul(2)) == leading(c).map(Some) {
-                return a.mul(a, b)?.proportional(c, b);
+            let base = leading(a);
+            let target = leading(c);
+            let i = base
+                .iter()
+                .position(|&v| v != 0)
+                .expect("nonconstant guard");
+            let n = target[i] / base[i];
+            if n >= 2 && base.map(|v| v.checked_mul(n)) == target.map(Some) {
+                if n == 2 {
+                    return a.mul(a, b)?.proportional(c, b);
+                }
+                return a.clone().pow(n.into(), b)?.proportional(c, b);
             }
         }
         self.proportional(rhs, b)
@@ -78,14 +89,38 @@ impl Fraction {
         }
     }
 
-    pub(crate) fn derivative(self, axis: usize, b: &mut Budget) -> Result<Self, Fault> {
-        let a = self.top.derivative(axis, b)?.mul(&self.bottom, b)?;
-        let c = self.top.mul(&self.bottom.derivative(axis, b)?, b)?;
-        Ok(Self {
-            top: a.calculate(Arithmetic::Subtract, c, b)?,
-            bottom: self.bottom.mul(&self.bottom, b)?,
-            guard: self.guard,
-        })
+    pub(crate) fn nth_derivative(
+        mut self,
+        axis: usize,
+        order: usize,
+        b: &mut Budget,
+    ) -> Result<Self, Fault> {
+        if order == 0 {
+            return Ok(self);
+        }
+        let dq = self.bottom.nth_derivative(axis, 1, b)?;
+        if dq.0.is_empty() {
+            self.top = self.top.nth_derivative(axis, order, b)?;
+            return Ok(self);
+        }
+
+        // Differentiate T_k / Q^(k+1) without repeatedly squaring the
+        // denominator. Domain guards remain mandatory even for T_k = 0.
+        let q = self.bottom.clone();
+        for k in 1..=order {
+            let a = self.top.nth_derivative(axis, 1, b)?.mul(&q, b)?;
+            let mut c = self.top.mul(&dq, b)?;
+            if k > 1 {
+                c = c.mul(&Polynomial::constant(Q::from_unsigned(k as u64, 1)), b)?;
+            }
+            self.top = a.calculate(Arithmetic::Subtract, c, b)?;
+            if self.top.0.is_empty() {
+                self.bottom = one();
+                break;
+            }
+            self.bottom = self.bottom.mul(&q, b)?;
+        }
+        Ok(self)
     }
 
     pub(crate) fn pow(self, n: u32, b: &mut Budget) -> Result<Self, Fault> {

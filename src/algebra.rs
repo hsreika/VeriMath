@@ -15,6 +15,18 @@ pub(crate) fn quotient(a: &Q, c: &Q, b: &mut Budget) -> Result<Q, Fault> {
     checked(a / c, b)
 }
 
+// One monomial survives the k-th derivative exactly when its exponent
+// n >= k. Multiply its rational coefficient by the falling factorial
+// stepwise, so every intermediate is subject to the ordinary bit limit.
+pub(crate) fn differentiated(c: &Q, n: usize, k: usize, b: &mut Budget) -> Result<Q, Fault> {
+    debug_assert!(k <= n);
+    let mut out = c.clone();
+    for j in 0..k {
+        out = checked(out * Q::from_unsigned((n - j) as u64, 1), b)?;
+    }
+    Ok(out)
+}
+
 pub(crate) fn factorial(n: Q, budget: &mut Budget) -> Result<Q, Fault> {
     if !n.is_integer() || n.is_negative() {
         return Err(Fault::unsupported(

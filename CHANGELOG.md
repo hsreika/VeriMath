@@ -2,6 +2,9 @@
 
 ## In development
 
+- Differentiate polynomials and rational functions repeatedly with `diff(expr, variable, order)`. Preserve the original domain, including at order zero. Verify integrals of reduced polynomials once every real input is proved admissible. [Calculus examples](docs/semantics.md)
+- Count grouped exponent delimiters toward the syntax-depth limit.
+
 - Keep tentative boxed values and visible qualifications on polynomial, rational and periodic answers in review. The checker now detects conditions across sentence and heading breaks, including in final-line mode. [Completion semantics](docs/semantics.md)
 
 ## [0.3.0](https://github.com/hsreika/VeriMath/releases/tag/v0.3.0) · 2026-12-18

@@ -226,9 +226,13 @@ Automatic mode can confirm a narrower class of identities such as `(a+b)^2` and 
 | `diff((x+1)^3,x)` | `3x^2+6x+3` | Ordinary polynomial derivative |
 | `diff(x/(x+y),x)` | `y/(x+y)^2` | Declare `variables="x,y"` to hold y constant |
 | `diff((x^2-1)/(x-1),x)` | `1, x!=1` | Use `answer_type="rational_function"` to preserve the hole |
+| `diff(1/(x+1),x,3)` | `-6/(x+1)^4` | Use `answer_type="rational_function"` for a repeated quotient rule |
+| `diff(diff(x^3*y^2,x,2),y,2)` | `12x` | Declare `variables="x,y"` for mixed partial derivatives |
 | `integrate(x*y,x,-1,2)` | `3*y/2` | Declare `variables="x,y"` for a polynomial result in y |
 
-The second argument selects a declared variable. The default is the single real variable x. Nest calls for higher derivatives or repeated integrals. Definite integration evaluates polynomial terms at exact rational bounds in the supplied order. Variable bounds, integrands with excluded points, indefinite integrals and general transcendental differentiation require review. The parser accepts the operator spellings above. It does not infer calculus operations from a question or from arbitrary TeX. The same token, depth, degree, coefficient and work limits apply to intermediate expressions and comparisons.
+The second argument selects a declared variable. The default is the single real variable x. An optional third argument in `diff` sets a nonnegative integer order through 128. Omitting the order gives the first derivative. Order zero evaluates the operand and retains its domain. Nest calls for mixed derivatives or repeated integrals. A rational derivative keeps excluded inputs even if its reduced value is zero.
+
+Definite integration evaluates polynomial terms at exact rational bounds in the supplied order. In the univariate rational-function rubric the reduced integrand must be a polynomial and the original guard must have no real root. For example, `integrate((x^2+1)/(x^2+1),x,0,1)` equals 1. The same expression with `x^2-1` in place of `x^2+1` requires review, even if both integration bounds avoid the holes. Variable bounds, integrands with excluded points, indefinite integrals and general transcendental differentiation require review. The parser accepts the operator spellings above. It does not infer calculus operations from a question or from arbitrary TeX. The same token, depth, degree, coefficient and work limits apply to intermediate expressions and comparisons.
 
 ## Polynomial equations
 
