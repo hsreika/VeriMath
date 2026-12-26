@@ -203,6 +203,7 @@ enum Value {
     Measurement(Unit, tolerance::Magnitude),
     Binary(parser::binary::Family, bool),
     Definition(parser::definition::Output, Poly),
+    RationalDefinition(char, Box<rational_function::RationalFunction>),
     Log(Box<logarithm::Logarithm>),
     Angle(Box<trig::Angle>),
     Periodic(periodic::Periodic),
@@ -538,6 +539,20 @@ impl Domain {
     }
 }
 
+// Automatic rules can have an unstated input restriction. Failure to
+// match as functions on the entire real domain need not refute them on
+// that restriction. Preserve proof failures and discard negative witnesses.
+fn confirm_identity(result: Result<Verdict, Fault>) -> Verdict {
+    match result {
+        Ok(v) if v.status == Status::NotEquivalent => Verdict::new(
+            Status::Inconclusive,
+            "the automatic rules may agree on a restricted input domain",
+        ),
+        Ok(v) => v,
+        Err(fault) => fault.on("comparison"),
+    }
+}
+
 fn compare(a: &Value, b: &Value, domain: &Domain, budget: &mut Budget) -> Verdict {
     match (a, b) {
         (Value::Measurement(u, p), Value::Measurement(v, q)) if u == v && p == q => Verdict::new(
@@ -722,6 +737,15 @@ fn compare(a: &Value, b: &Value, domain: &Domain, budget: &mut Budget) -> Verdic
                 },
             )
         }
+        (Value::Symbolic(names, p), Value::NamedPolynomial(name, q))
+        | (Value::NamedPolynomial(name, q), Value::Symbolic(names, p))
+            if name.is_ascii_lowercase() && *names == 1 << (*name as u8 - b'a') =>
+        {
+            confirm_identity(
+                multivariate::Polynomial::from_dense(q, budget)
+                    .and_then(|q| p.compare_polynomial(&q, budget)),
+            )
+        }
         (Value::NamedPolynomial(..), _) | (_, Value::NamedPolynomial(..)) => Verdict::new(
             Status::Inconclusive,
             "no identical polynomial in the same named parameter",
@@ -780,6 +804,24 @@ fn compare(a: &Value, b: &Value, domain: &Domain, budget: &mut Budget) -> Verdic
         ) => Fault::unsupported("unexpected third coordinate in a planar graph")
             .at(*at)
             .on("actual"),
+        (Value::RationalDefinition(f, p), Value::RationalDefinition(g, q)) if f == g => {
+            confirm_identity(p.compare(q, 'x', budget))
+        }
+        (
+            Value::RationalDefinition(f, p),
+            Value::Definition(parser::definition::Output::Function(g), q),
+        )
+        | (
+            Value::Definition(parser::definition::Output::Function(g), q),
+            Value::RationalDefinition(f, p),
+        ) if f == g => {
+            let polynomial = rational_function::RationalFunction::polynomial(q.clone());
+            confirm_identity(p.compare(&polynomial, 'x', budget))
+        }
+        (Value::RationalDefinition(..), _) | (_, Value::RationalDefinition(..)) => Verdict::new(
+            Status::Inconclusive,
+            "expected two rules for the same named function",
+        ),
         (Value::Definition(..), _) | (_, Value::Definition(..)) => Verdict::new(
             Status::Inconclusive,
             "expected polynomial rules for the same output",
@@ -1513,7 +1555,9 @@ impl Prepared {
             Value::Waves(w) => w.size(),
             Value::Symbolic(_, p) => p.size(),
             Value::MultivariateEquation(e, _) => e.residual.len(),
-            Value::Function(f) | Value::Exponential(f) => f.size(),
+            Value::Function(f) | Value::Exponential(f) | Value::RationalDefinition(_, f) => {
+                f.size()
+            }
             Value::Predicate(s, _) | Value::OpenRange(s) | Value::ParameterRange(_, s) => s.size(),
             Value::NamedTuple(v) => v.iter().map(|(_, r)| 1 + r.0.len()).sum(),
             Value::NamedPoint(_, v)

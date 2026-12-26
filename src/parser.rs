@@ -649,10 +649,14 @@ impl<'a, 'b, 'c> Parser<'a, 'b, 'c> {
         }
     }
 
-    fn rational_function_answer(&mut self) -> Result<Value, Fault> {
-        let start = self.offset();
-        let mut value = *self.sum(0)?.into_function().map_err(|e| e.at(start))?;
+    fn restricted_function(
+        &mut self,
+        body: Term,
+        start: usize,
+    ) -> Result<Box<crate::rational_function::RationalFunction>, Fault> {
+        let mut value = body.into_function().map_err(|e| e.at(start))?;
         while self.take(Kind::Comma) || self.take(Kind::Semicolon) {
+            let first = self.cursor;
             let clause = self.offset();
             let left = self.sum(0)?;
             let relation = self.offset();
@@ -664,23 +668,32 @@ impl<'a, 'b, 'c> Parser<'a, 'b, 'c> {
             let difference = left
                 .calculate(Arithmetic::Subtract, right, self.budget)
                 .map_err(|e| e.at(relation))?;
-            let Term::Function(difference) = difference else {
+            // Named function definitions initially represent a bound
+            // variable as a polynomial, also when it later cancels.
+            if !matches!(difference, Term::Function(_))
+                && !self.tokens[first..self.cursor]
+                    .iter()
+                    .any(|t| matches!(t.kind, Kind::Variable(_)))
+            {
                 return Err(Fault::unsupported(
                     "a domain restriction must use the declared variable",
                 )
                 .at(clause));
-            };
-            value = value
+            }
+            let difference = difference.into_function().map_err(|e| e.at(clause))?;
+            *value = value
                 .restrict_nonzero(*difference, self.budget)
                 .map_err(|e| e.at(relation))?;
         }
         self.end()?;
-        Ok(Value::Function(Box::new(value)))
+        Ok(value)
     }
 
     fn answer(&mut self, answer_type: AnswerType) -> Result<Value, Fault> {
         if matches!(self.domain, Domain::RationalFunction(_)) {
-            return self.rational_function_answer();
+            let start = self.offset();
+            let body = self.sum(0)?;
+            return self.restricted_function(body, start).map(Value::Function);
         }
         if answer_type == AnswerType::Count {
             let start = self.offset();
@@ -2360,28 +2373,28 @@ pub(crate) fn parse(
         {
             return power::indexed_power(input, body, at, Some((name, count)), budget);
         }
-        let (output, polynomial, _) =
-            definition::Signature::sequence(name, count, body).parse(input, budget)?;
-        return Ok(Value::Definition(output, polynomial));
+        let (value, _) = definition::Signature::sequence(name, count, body).parse(input, budget)?;
+        return Ok(value);
     }
     if let Domain::Math(ambient, AnswerType::Auto) = domain
         && suffix.found.is_none()
         && !spatial
         && let Some(signature) = definition::Signature::read(s, *ambient)
     {
-        let (output, polynomial, used) = signature.parse(input, budget)?;
+        let (value, used) = signature.parse(input, budget)?;
         if mode != Extraction::Strict {
-            match output {
-                definition::Output::Function(_) => {
-                    crate::extraction::check_definition(input, s, domain)?
-                }
-                definition::Output::Sequence(_) => {
-                    unreachable!("sequence rules are parsed separately")
-                }
-                definition::Output::CartesianLine => {
+            match &value {
+                Value::Definition(definition::Output::Function(_), _)
+                | Value::RationalDefinition(..) => crate::extraction::check_definition(
+                    input,
+                    s,
+                    domain,
+                    matches!(value, Value::Definition(..)),
+                )?,
+                Value::Definition(definition::Output::CartesianLine, _) => {
                     crate::extraction::check_cartesian_line(input, s, domain)?
                 }
-                definition::Output::PolynomialGraph => {
+                Value::Definition(definition::Output::PolynomialGraph, polynomial) => {
                     if let Some(earlier) =
                         crate::extraction::check_graph(input, s, domain, polynomial.0.len() - 1)?
                     {
@@ -2393,7 +2406,7 @@ pub(crate) fn parse(
                             )
                             .at(at)
                         };
-                        let (kind, previous, count) = definition::Signature::read(earlier, 'x')
+                        let (previous, count) = definition::Signature::read(earlier, 'x')
                             .ok_or_else(conflict)?
                             .parse(input, budget)?;
                         if used + count > budget.limits.tokens {
@@ -2402,14 +2415,15 @@ pub(crate) fn parse(
                             )
                             .at(at));
                         }
-                        if kind != output || previous != polynomial {
+                        if previous != value {
                             return Err(conflict());
                         }
                     }
                 }
+                _ => unreachable!("expected a function or graph signature"),
             }
         }
-        return Ok(Value::Definition(output, polynomial));
+        return Ok(value);
     }
     // Equality up to nonzero rational scale is independent of any restriction
     // on the coordinates. An automatic comparison can only confirm this identity.

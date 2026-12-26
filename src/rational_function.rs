@@ -106,6 +106,24 @@ impl Poly {
         monic.quotient(&repeated, b)
     }
 
+    /// Nonzero guards in a common coordinate. All multiplicities are
+    /// irrelevant to the excluded points of the original expressions.
+    pub(crate) fn same_real_zeros(self, other: Self, b: &mut Budget) -> Result<bool, Fault> {
+        self.square_free(b)?
+            .same_square_free_zeros(other.square_free(b)?, b)
+    }
+
+    /// For square-free guards the gcd removes all shared roots. The
+    /// two coprime quotients can now only contribute unshared real roots.
+    fn same_square_free_zeros(self, other: Self, b: &mut Budget) -> Result<bool, Fault> {
+        if self == other {
+            return Ok(true);
+        }
+        let common = self.clone().gcd(other.clone(), b)?;
+        Ok(!self.quotient(&common, b)?.has_real_root(b)?
+            && !other.quotient(&common, b)?.has_real_root(b)?)
+    }
+
     /// Nonzero square-free polynomial. Sturm's theorem counts distinct real
     /// roots by the loss of sign variations from minus to plus infinity.
     pub(crate) fn has_real_root(mut self, b: &mut Budget) -> Result<bool, Fault> {
@@ -379,14 +397,15 @@ impl RationalFunction {
                 verdict.witness = crate::variable::at_zero(variable);
                 return Ok(verdict);
             }
-            let common = self.excluded.clone().gcd(other.excluded.clone(), b)?;
-            for guard in [&self.excluded, &other.excluded] {
-                if guard.clone().quotient(&common, b)?.has_real_root(b)? {
-                    return Ok(Verdict::new(
-                        Status::NotEquivalent,
-                        "rational-function real domains differ",
-                    ));
-                }
+            if !self
+                .excluded
+                .clone()
+                .same_square_free_zeros(other.excluded.clone(), b)?
+            {
+                return Ok(Verdict::new(
+                    Status::NotEquivalent,
+                    "rational-function real domains differ",
+                ));
             }
         }
         Ok(Verdict::new(

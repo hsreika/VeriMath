@@ -964,19 +964,20 @@ pub(crate) fn check_elementary(
 
 /// A function rule can be one branch, an example or an intermediate definition.
 /// Only accept a whole visible answer with an unconditional result heading.
-pub(crate) fn check_definition(input: &str, answer: &str, domain: &Domain) -> Result<(), Fault> {
+pub(crate) fn check_definition(
+    input: &str,
+    answer: &str,
+    domain: &Domain,
+    polynomial: bool,
+) -> Result<(), Fault> {
     let heading = without_connector(record_prefix(input, answer)?.trim()).trim();
     if heading.is_empty() || declaration(heading, domain) == Some("") {
         return Ok(());
     }
     let label = heading.trim_end_matches(':').trim_end();
-    if [
-        "the function is",
-        "the polynomial is",
-        "the only solution is",
-    ]
-    .iter()
-    .any(|s| label.eq_ignore_ascii_case(s))
+    if label.eq_ignore_ascii_case("the function is")
+        || label.eq_ignore_ascii_case("the only solution is")
+        || polynomial && label.eq_ignore_ascii_case("the polynomial is")
     {
         return Ok(());
     }

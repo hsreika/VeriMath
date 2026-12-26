@@ -59,19 +59,52 @@ impl Polynomial {
         if self.same_zeros(other, b)? {
             return Ok(true);
         }
+        // Check the origin before trying more expensive proofs.
+        if self.0.contains_key(&CONSTANT) != other.0.contains_key(&CONSTANT) {
+            return Ok(false);
+        }
         if self.provably_nonzero(b)? && other.provably_nonzero(b)? {
             return Ok(true);
         }
-        let leading = |p: &Self| *p.0.last_key_value().expect("nonzero guard").0;
-        let (large, small) = match leading(self).cmp(&leading(other)) {
-            std::cmp::Ordering::Greater => (self, other),
-            std::cmp::Ordering::Less => (other, self),
-            std::cmp::Ordering::Equal => return Ok(false),
-        };
-        if let Some(extra) = large.exact_quotient(small, b)? {
-            return extra.provably_nonzero(b);
+        if !self.nonconstant() || !other.nonconstant() {
+            return Ok(false);
         }
-        Ok(false)
+        let leading = |p: &Self| *p.0.last_key_value().expect("nonzero guard").0;
+        let pair = match leading(self).cmp(&leading(other)) {
+            std::cmp::Ordering::Greater => Some((self, other)),
+            std::cmp::Ordering::Less => Some((other, self)),
+            std::cmp::Ordering::Equal => None,
+        };
+        if let Some((large, small)) = pair
+            && let Some(extra) = large.exact_quotient(small, b)?
+            && extra.provably_nonzero(b)?
+        {
+            return Ok(true);
+        }
+        // If the cheap certificates fail, guards in one common real
+        // variable admit an exact gcd/Sturm comparison. This covers
+        // unequal multiplicities and independent nonvanishing factors.
+        let Some(axis) = self.common_axis(other, b)? else {
+            return Ok(false);
+        };
+        self.univariate_on_axis(axis, b)?
+            .same_real_zeros(other.univariate_on_axis(axis, b)?, b)
+    }
+
+    fn common_axis(&self, rhs: &Self, b: &mut Budget) -> Result<Option<usize>, Fault> {
+        let mut axis = None;
+        for powers in self.0.keys().chain(rhs.0.keys()) {
+            b.charge(1)?;
+            for (i, &power) in powers.iter().enumerate() {
+                if power != 0 {
+                    if axis.is_some_and(|a| a != i) {
+                        return Ok(None);
+                    }
+                    axis = Some(i);
+                }
+            }
+        }
+        Ok(axis)
     }
 
     fn proportional(&self, rhs: &Self, b: &mut Budget) -> Result<bool, Fault> {

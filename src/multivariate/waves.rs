@@ -747,25 +747,6 @@ fn affine_phase_derivative(
     Ok(out)
 }
 
-impl Polynomial {
-    /// The automatic polynomial grammar has exactly one generator. Its
-    /// index is zero in the sparse representation, regardless of spelling.
-    pub(crate) fn from_dense(p: &crate::algebra::Poly, b: &mut Budget) -> Result<Self, Fault> {
-        use num_traits::Zero;
-        b.charge(1 + p.0.len() as u64)?;
-        let mut terms = BTreeMap::new();
-        for (i, c) in p.0.iter().enumerate() {
-            if !c.is_zero() {
-                let mut powers = CONSTANT;
-                powers[0] = u8::try_from(i)
-                    .map_err(|_| Fault::limit("polynomial degree limit exceeded"))?;
-                terms.insert(powers, c.clone());
-            }
-        }
-        Ok(Self(terms))
-    }
-}
-
 impl Waves {
     pub(crate) fn compare_polynomial(
         &self,

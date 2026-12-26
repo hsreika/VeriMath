@@ -97,3 +97,27 @@ def test_symbolic_completion_rejects_conflicts_and_hidden_restrictions():
     assert key.verify(last.replace("b^2", "b^3")).equivalent is None
     assert comp.verify("a/b", "If b=1.\nFinal answer: a/b").equivalent is None
     assert comp.verify("a/b", "Answer: 3.\nFinal answer: a/b").equivalent is None
+
+
+def test_fraction_against_independently_inferred_polynomial():
+    v = Verifier()
+    full = v.prepare("(t^2+1)*(t+1)/(t^2+1)")
+    poly = v.prepare("t+1")
+    assert poly.compare(full).equivalent is True
+    assert full.compare(poly).equivalent is True
+    for text in ("t+2", "u+1", "t", "t+1+0/t"):
+        assert full.verify(text).equivalent is None
+    assert poly.verify("(t^2-1)/(t-1)").equivalent is None
+
+
+def test_real_exclusions_use_a_common_axis_and_ignore_multiplicity():
+    v = Verifier(variables="x,y")
+    a = "x+1/y+0/((y^3-2)^2*(y^2+1))"
+    b = "x+1/y+0/((y^3-2)*(y^2+2))"
+    assert v.verify(a, b).equivalent is True
+    assert v.verify(a, b + "+1").equivalent is False
+    assert v.verify(a, b.replace("y^3-2", "y^3-3")).equivalent is None
+    assert v.verify("1+0/x", "1+0/y").equivalent is None
+    assert v.verify("1+0/(x^2-2)", "1+0/(y^2-2)").equivalent is None
+    assert v.verify("x/x", "(x^2+1)/(x^2+1)").equivalent is None
+    assert v.verify("x/x", "x^3/x^3").equivalent is True

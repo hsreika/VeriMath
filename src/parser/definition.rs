@@ -1,5 +1,5 @@
-use super::{Kind, Parser, lex};
-use crate::{AnswerType, Budget, Domain, Fault, Poly};
+use super::{Kind, Parser, Term, lex};
+use crate::{AnswerType, Budget, Domain, Fault, Value};
 
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) enum Output {
@@ -91,11 +91,7 @@ impl<'a> Signature<'a> {
         })
     }
 
-    pub(super) fn parse(
-        self,
-        input: &str,
-        budget: &mut Budget,
-    ) -> Result<(Output, Poly, usize), Fault> {
+    pub(super) fn parse(self, input: &str, budget: &mut Budget) -> Result<(Value, usize), Fault> {
         let offset = self.body.as_ptr() as usize - input.as_ptr() as usize;
         if matches!(self.output, Output::Function(_)) && budget.limits.depth == 0 {
             return Err(Fault::limit("syntax depth exceeded by function parameter").at(offset));
@@ -147,6 +143,8 @@ impl<'a> Signature<'a> {
             match token.kind {
                 Number(_) | Variable(_) | Plus | Minus | Mul | Div | LParen | RParen | LBrace
                 | RBrace | Frac | LeftSize | RightSize | End => {}
+                Comma | Semicolon | Relation(super::Op::Ne)
+                    if matches!(self.output, Output::Function(_)) => {}
                 Pow => {
                     let positive = |s: &str| {
                         s.bytes().all(|n| n.is_ascii_digit()) && s.bytes().any(|n| n != b'0')
@@ -168,22 +166,40 @@ impl<'a> Signature<'a> {
                     }
                 }
                 _ => {
-                    return Err(
-                        Fault::unsupported("expected a rational polynomial function body")
-                            .at(token.offset),
-                    );
+                    return Err(Fault::unsupported(
+                        "expected a supported polynomial or rational rule",
+                    )
+                    .at(token.offset));
                 }
             }
         }
         let mut parser = Parser::new(input, &domain, tokens, budget);
-        let polynomial = parser.sum(0)?.polynomial().map_err(|e| e.at(offset))?;
+        // Only a function binds a free real input. Sequence and graph
+        // signatures retain their existing polynomial grammar.
+        if matches!(self.output, Output::Function(_)) {
+            parser.real_fraction = Some(true);
+        }
+        let body = parser.sum(0)?;
+        if let Output::Function(name) = self.output
+            && matches!(parser.peek(), Kind::Comma | Kind::Semicolon)
+        {
+            let rule = parser.restricted_function(body, offset)?;
+            parser.budget.charge(0)?;
+            return Ok((Value::RationalDefinition(name, rule), used));
+        }
         parser.end()?;
         parser.budget.charge(0)?;
+        if let Output::Function(name) = self.output
+            && let Term::Function(rule) = body
+        {
+            return Ok((Value::RationalDefinition(name, rule), used));
+        }
+        let polynomial = body.polynomial().map_err(|e| e.at(offset))?;
         let output = if self.output == Output::CartesianLine && polynomial.0.len() > 2 {
             Output::PolynomialGraph
         } else {
             self.output
         };
-        Ok((output, polynomial, used))
+        Ok((Value::Definition(output, polynomial), used))
     }
 }
