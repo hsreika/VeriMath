@@ -563,3 +563,48 @@ def test_reduced_operations_keep_domain_degree_and_undefined_inputs_bounded():
         assert v.verify("1", expr).status == "resource_limit_exceeded", expr
     for expr in ("0/(1/x-1/x)", "(1/(x-x))^0", "(0/(x-x))*(x-x)"):
         assert v.verify("0", expr).equivalent is None, expr
+
+
+@pytest.mark.parametrize("options", [{}, {"variables": "x,y"}, {"answer_type": "rational_function"}])
+@pytest.mark.parametrize("mode", ["completion", "final_line"])
+def test_restriction_after_a_quantifier_or_attached_to_the_variable(options, mode):
+    v = Verifier(extraction=mode, **options)
+    for prior in [
+        "Assume that x > 0.", "For all x > 0.", "For every strictly positive x.",
+        "Let x be a positive integer.", "Take x to be negative.", "Only for x=1.",
+        "x cannot equal zero.", "0 < x is required.", "x is strictly greater than zero.",
+        r"For any real \(x \leq 2\).", "x must satisfy x > 0.", "x is positive.",
+        "x > 0 is required.", "x is never 0.", "x is never zero.", "x = 1 only.",
+        "Assume that x = 1.", "x must be a positive integer.", r"\(x\) is negative.",
+        "x belongs to positive real numbers.", r"x \in (0,\infty).", "x in (0,inf).",
+        "x ∈ ℤ.", r"x \notin \{0\}.", "x is required to be strictly negative.",
+    ]:
+        text = "π\n" + prior + "\nWe simplify.\nFinal answer: " + r"\boxed{x+1}"
+        for key in ("x+1", "x-1"):
+            result = v.verify(key, text)
+            assert (result.status, result.side, result.offset) == (
+                "inconclusive", "actual", text.encode().rindex(b"x+1")), (prior, result)
+    for prior in [
+        "For all real x.", "For x=2 we get 3.", "The value of f(x) is positive.",
+        "For every real x the square is nonnegative.", "If x=2 we get 3.",
+        r"To check if \(x=1\) is a root we substitute it.",
+        r"The identity holds for every \(x \in \mathbb{R}\).",
+        r"\(x=1\) is the only fixed point.",
+        "The exponent of x^4 is an integer.", r"Use \(x=3\) to check.",
+        "We look up x in the table.", "The earlier value h is positive.",
+        "The coefficient of x is positive.", "The slope at x is negative.",
+        "Solving for x gives a rational function.", "Solving for x gives the integral.",
+        "The exponent of x is even.", "The sum y+x is an integer.",
+    ]:
+        text = prior + "\nWe simplify.\nFinal answer: x+1"
+        assert v.verify("x+1", text).equivalent is True, prior
+        assert v.verify("x-1", text).equivalent is False, prior
+
+
+def test_a_simplification_to_a_constant_does_not_remove_the_declared_domain():
+    for cfg in [{"answer_type": "rational_function"}, {"variables": "x,y"}]:
+        v = Verifier(completion=True, **cfg)
+        assert v.verify("1", "For all x > 0.\nWe simplify.\nFinal answer: 1").equivalent is None
+        assert v.verify("1", "For all real x.\nWe simplify.\nFinal answer: 1").equivalent is True
+    v = Verifier(answer_type="rational_function", completion=True)
+    assert v.verify("2/x", "Assume that x > 0.\nDifferentiate.\nFinal answer: 2/x").equivalent is None

@@ -3,44 +3,49 @@
 use crate::algebra::{Poly, decimal};
 use crate::{Budget, Fault};
 
-// Fractions of two unsigned integers. Fall back for mixed numbers, internal
-// signs, whitespace, units, extra operators or missing braces. In particular
-// never consume a prefix of a larger expression.
-fn short_fraction(s: &str, offset: usize, b: &mut Budget) -> Result<Option<(Poly, usize)>, Fault> {
+// Fractions of two unsigned integers with one optional leading ASCII sign.
+// Fall back for mixed numbers, internal signs, whitespace, units, extra
+// operators or missing braces. Never consume a prefix of a larger expression.
+fn short_fraction(
+    s: &str,
+    unsigned: &str,
+    offset: usize,
+    b: &mut Budget,
+) -> Result<Option<(Poly, usize)>, Fault> {
     if !(3..=48).contains(&s.len()) {
         return Ok(None);
     }
-    let (n, d, op, tex) = if s.starts_with('\\') {
-        let body = s
+    let sign = s.len() - unsigned.len();
+    let negative = s.starts_with('-');
+    let (n, d, op, tex) = if unsigned.starts_with('\\') {
+        let body = unsigned
             .strip_prefix(r"\frac{")
-            .or_else(|| s.strip_prefix(r"\dfrac{"))
-            .or_else(|| s.strip_prefix(r"\tfrac{"));
+            .or_else(|| unsigned.strip_prefix(r"\dfrac{"))
+            .or_else(|| unsigned.strip_prefix(r"\tfrac{"));
         let Some((n, d)) = body
             .and_then(|v| v.strip_suffix('}'))
             .and_then(|v| v.split_once("}{"))
         else {
             return Ok(None);
         };
-        if b.limits.depth == 0 {
-            return Ok(None);
-        }
-        (n, d, offset, true)
-    } else if let Some((n, d)) = s.split_once('/') {
-        (n, d, offset + n.len(), false)
+        (n, d, offset + sign, true)
+    } else if let Some((n, d)) = unsigned.split_once('/') {
+        (n, d, offset + sign + n.len(), false)
     } else {
         return Ok(None);
     };
-    let tokens = if tex { 7 } else { 3 };
-    if tokens > b.limits.tokens
+    let tokens = (if tex { 7 } else { 3 }) + sign;
+    if b.limits.depth < sign + usize::from(tex)
+        || tokens > b.limits.tokens
         || ![n, d]
             .iter()
             .all(|v| (1..=19).contains(&v.len()) && v.bytes().all(|c| c.is_ascii_digit()))
     {
         return Ok(None);
     }
-    // Visit each token, the optional TeX command and both operands in the
-    // usual order. Poly::div retains the zero dividend and divisor rules.
-    for _ in 0..tokens + usize::from(tex) {
+    // All lexer visits precede the optional unary sign, TeX command and
+    // both numerical operand visits, just as in the general parser.
+    for _ in 0..tokens + sign + usize::from(tex) {
         b.charge(1)?;
     }
     let mut operand = |digits: &str| {
@@ -50,9 +55,16 @@ fn short_fraction(s: &str, offset: usize, b: &mut Budget) -> Result<Option<(Poly
             .map_err(|e| e.at(offset + crate::extraction::pos(s, digits)))
     };
     let numerator = operand(n)?;
+    // A slash follows the signed numerator. An outer TeX sign instead
+    // applies after the fraction has been divided and normalized.
+    let numerator = if negative && !tex {
+        numerator.neg()
+    } else {
+        numerator
+    };
     let denominator = operand(d)?;
     let q = numerator.div(denominator, b).map_err(|e| e.at(op))?;
-    Ok(Some((q, tokens)))
+    Ok(Some((if negative && tex { q.neg() } else { q }, tokens)))
 }
 
 // Recognize just one short Number token and an optional ASCII sign. A
@@ -63,16 +75,16 @@ pub(super) fn short_number(
     offset: usize,
     b: &mut Budget,
 ) -> Result<Option<(Poly, usize)>, Fault> {
+    let digits = s.strip_prefix(['+', '-']).unwrap_or(s);
     if s.len() <= 48
-        && (s.starts_with('\\')
-            || s.as_bytes().first().is_some_and(u8::is_ascii_digit) && s.contains('/'))
+        && (digits.starts_with('\\')
+            || digits.as_bytes().first().is_some_and(u8::is_ascii_digit) && digits.contains('/'))
     {
-        return short_fraction(s, offset, b);
+        return short_fraction(s, digits, offset, b);
     }
     if !(1..=19).contains(&s.len()) {
         return Ok(None);
     }
-    let digits = s.strip_prefix(['+', '-']).unwrap_or(s);
     let sign = s.len() - digits.len();
     let tokens = 1 + sign;
     if digits.is_empty() || b.limits.tokens < tokens || b.limits.depth < sign {
@@ -130,6 +142,20 @@ mod tests {
             "-0.625",
             "-92233720368547758",
             "1/2",
+            "+1/2",
+            "-1/2",
+            "-0/3",
+            "-3/0",
+            "-9223372036854775808/1",
+            "-9223372036854775808/9223372036854775807",
+            r"-\frac{1}{2}",
+            r"+\frac{1}{2}",
+            r"-\frac{9223372036854775808}{1}",
+            r"-\dfrac{3}{0}",
+            r"-\frac{1}{}",
+            r"--\frac{1}{2}",
+            "−1/2",
+            "-1/2+3",
             "0/3",
             "3/0",
             r"\frac{1}{2}",
@@ -149,10 +175,15 @@ mod tests {
                 (1, 1, 64),
                 (2, 0, 64),
                 (3, 1, 64),
+                (4, 0, 64),
+                (4, 1, 64),
                 (6, 1, 64),
                 (7, 0, 64),
                 (7, 1, 3),
                 (8, 1, 64),
+                (8, 2, 64),
+                (8, 2, 63),
+                (8, 2, 3),
             ] {
                 for work in s.len() as u64..=s.len() as u64 + 18 {
                     let limits = Limits {

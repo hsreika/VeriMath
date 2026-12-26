@@ -627,6 +627,46 @@ fn intro_scan_matches_sentence_boundaries_and_lowercasing() {
     }
 }
 
+// Match the rightmost comma or line break without walking the entire
+// history to classify its encoding. A UTF-8 comma can straddle a window,
+// so look up the two preceding bytes in the original slice.
+fn last_clause_start(tail: &str) -> usize {
+    const COMMA: &[u8] = "，".as_bytes();
+    let bytes = tail.as_bytes();
+    let mut end = bytes.len();
+    while end > 0 {
+        let start = end.saturating_sub(256);
+        let ascii = memchr::memrchr3(b',', b'\n', b'\r', &bytes[start..end]).map(|i| start + i + 1);
+        let from = ascii.unwrap_or(start);
+        for hit in memchr::memchr_iter(COMMA[2], &bytes[from..end]).rev() {
+            let after = from + hit + 1;
+            if bytes[..after].ends_with(COMMA) {
+                return after;
+            }
+        }
+        if let Some(after) = ascii {
+            return after;
+        }
+        end = start;
+    }
+    0
+}
+
+#[test]
+fn clause_boundaries_match_unicode_split_across_windows() {
+    for prefix in ["", "ASCII", "αβ\u{8c}𐀌", "甲，乙", "\r\n", "one，two,three"] {
+        for delimiter in ["", ",", "\r", "\n", "，", "、", "\u{8c}", "𐀌"] {
+            for width in [
+                0, 1, 31, 127, 128, 253, 254, 255, 256, 257, 509, 510, 511, 512,
+            ] {
+                let s = format!("{prefix}{delimiter}{}", "a".repeat(width));
+                let expected = s.rsplit([',', '\n', '\r', '，']).next().unwrap();
+                assert_eq!(&s[last_clause_start(&s)..], expected);
+            }
+        }
+    }
+}
+
 fn qualified_intro(context: &str, domain: &Domain) -> bool {
     // Walk backwards over the words that can introduce the boxed value.
     // A qualifier inside the question's subject (e.g. "numbers that are
@@ -670,12 +710,7 @@ fn qualified_intro(context: &str, domain: &Domain) -> bool {
                 bridge.get_or_insert_with(|| {
                     let tail = sentence
                         .trim_end_matches(|c: char| c.is_whitespace() || matches!(c, ',' | '，'));
-                    if tail.is_ascii() {
-                        return memchr::memrchr3(b',', b'\n', b'\r', tail.as_bytes())
-                            .map_or(0, |i| i + 1);
-                    }
-                    let clause = tail.rsplit([',', '\n', '\r', '，']).next().unwrap_or("");
-                    pos(sentence, clause)
+                    last_clause_start(tail)
                 });
             }
             "about" if bridge.is_some() => return false,

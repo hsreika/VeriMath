@@ -127,20 +127,203 @@ pub(crate) fn check_domain_history(
     Ok(())
 }
 
+fn sign_predicate(word: &str) -> bool {
+    matches!(
+        word,
+        "positive"
+            | "negative"
+            | "nonnegative"
+            | "nonpositive"
+            | "nonzero"
+            | "even"
+            | "odd"
+            | "natural"
+            | "integer"
+            | "integral"
+            | "prime"
+            | "rational"
+            | "irrational"
+    )
+}
+
+// Check that the variable is the subject of the predicate. A statement
+// about "the coefficient of x" or "the slope at x" does not constrain x.
+// Looking back at most one short phrase keeps repeated checks linear.
+fn variable_subject(before: &str) -> bool {
+    let window = &before[before.ceil_char_boundary(before.len().saturating_sub(96))..];
+    let lead = window.rsplit(['\r', '\n']).next().unwrap_or("").trim();
+    let lead = lead.strip_suffix('\\').unwrap_or(lead);
+    let lead = lead
+        .strip_suffix(r"\(")
+        .or_else(|| lead.strip_suffix(r"\["))
+        .unwrap_or(lead)
+        .trim_end_matches('$')
+        .trim_end();
+    if lead.is_empty() || lead.ends_with([':', '<', '>', '≤', '≥']) {
+        return true;
+    }
+    let mut buf = [0; 96];
+    let intro = super::lowercase(lead, &mut buf);
+    matches!(
+        intro.as_ref(),
+        "let"
+            | "take"
+            | "the variable"
+            | "the parameter"
+            | "we require"
+            | "we require that"
+            | "we know"
+            | "we know that"
+            | "given"
+            | "given that"
+            | "since"
+            | "here"
+            | "because"
+    )
+}
+
+// Look only at a short predicate immediately attached to the variable.
+// In particular the ')' in f(x) and the '^' in x^2 cannot be skipped.
+// TeX closing delimiters are allowed directly after a single symbol.
+fn variable_predicate(tail: &str, scoped: bool) -> bool {
+    let tail = tail
+        .strip_prefix(r"\)")
+        .or_else(|| tail.strip_prefix(r"\]"))
+        .or_else(|| tail.strip_prefix("$$"))
+        .or_else(|| tail.strip_prefix('$'))
+        .unwrap_or(tail)
+        .trim_start();
+    let Some(&first) = tail.as_bytes().first() else {
+        return false;
+    };
+    if first.is_ascii()
+        && !matches!(
+            first.to_ascii_lowercase(),
+            b'i' | b'm' | b'c' | b'b' | b't' | b'=' | b'<' | b'>' | b'\\'
+        )
+    {
+        return false;
+    }
+    let boundary = tail.floor_char_boundary(128.min(tail.len()));
+    let line = tail[..boundary].lines().next().unwrap_or("");
+    if line.starts_with(['=', '<', '>', '≤', '≥', '⩽', '⩾'])
+        || line.strip_prefix('\\').is_some_and(|cmd| {
+            matches!(
+                cmd.split(|c: char| !c.is_ascii_alphabetic()).next(),
+                Some("le" | "leq" | "leqslant" | "ge" | "geq" | "geqslant")
+            )
+        })
+    {
+        if scoped && !line.starts_with('=') {
+            return true;
+        }
+        // In a substitution only an explicit requirement can narrow the
+        // domain. Check the last word before normalizing any other text.
+        let end = line.trim_end_matches(|c: char| !c.is_alphabetic());
+        let last = end
+            .rsplit(|c: char| !c.is_alphabetic())
+            .next()
+            .unwrap_or("");
+        return ["required", "mandatory", "necessary", "only"]
+            .iter()
+            .any(|word| last.eq_ignore_ascii_case(word));
+    }
+    let mut buf = [0; 128];
+    let fragment = super::lowercase(line, &mut buf);
+    let s = fragment.as_ref();
+    if let Some(set) = s
+        .strip_prefix('∈')
+        .or_else(|| {
+            s.strip_prefix(r"\in")
+                .filter(|r| !r.starts_with(char::is_alphabetic))
+        })
+        .or_else(|| s.strip_prefix("in "))
+    {
+        let set = set.trim_start();
+        return set.starts_with(['(', '[', '{', 'ℕ', 'ℤ', 'ℚ'])
+            || set.starts_with(r"\{")
+            || set.strip_prefix(r"\mathbb").is_some_and(|r| {
+                ["{n}", "{q}", "{z}"]
+                    .iter()
+                    .any(|k| r.trim_start().starts_with(k))
+            })
+            || set.starts_with(r"\left")
+            || matches!(set.split_whitespace().next(), Some("z" | "n" | "q"));
+    }
+    if super::after_lead(s, &["must satisfy"]).is_some_and(|rest| !rest.is_empty()) {
+        return true;
+    }
+    if s.starts_with('∉')
+        || s.strip_prefix(r"\notin")
+            .is_some_and(|r| !r.starts_with(char::is_alphabetic))
+        || super::after_lead(
+            s,
+            &[
+                "is never",
+                "cannot be",
+                "cannot equal",
+                "is required",
+                "may not be",
+                "belongs to",
+                "must not",
+                "is not equal to",
+            ],
+        )
+        .is_some()
+    {
+        return true;
+    }
+    if let Some(rest) = super::after_lead(s, &["is", "must be", "can only be", "be", "to be"]) {
+        let mut words = rest
+            .split(|c: char| !c.is_alphabetic())
+            .filter(|w| !w.is_empty());
+        let noun = words.find(|w| {
+            !matches!(
+                *w,
+                "strictly" | "an" | "a" | "always" | "not" | "non" | "be" | "only"
+            )
+        });
+        return noun.is_some_and(|w| {
+            sign_predicate(w) || matches!(w, "greater" | "less" | "above" | "below")
+        }) || rest.starts_with("not zero")
+            || rest.starts_with("not 0");
+    }
+    false
+}
+
+// Only the words immediately introducing a variable can bind it. Keep an
+// assumption distinct from a numerical substitution ("for x = 2").
+#[derive(Clone, Copy, Default, Eq, PartialEq)]
+enum Intro {
+    #[default]
+    None,
+    Solving,
+    SolveFor,
+    Condition,
+    Assumption,
+    Signed,
+}
+
+impl Intro {
+    fn conditional(self) -> bool {
+        matches!(self, Self::Condition | Self::Assumption | Self::SolveFor)
+    }
+}
+
 fn restricted_clause(clause: &str, domain: &Domain) -> bool {
-    let mut conditional = false;
-    let mut solving = false;
-    let mut solving_for = false;
-    let mut signed = false;
+    let mut intro = Intro::None;
+    let mut quantified = false;
     let mut qualified = false;
     let explicit = super::any_word(clause, false, |word| {
         if variable(domain, word) {
-            let tail = clause[super::pos(clause, word) + word.len()..].trim_start();
+            let start = super::pos(clause, word);
+            let tail = clause[start + word.len()..].trim_start();
             // A worked example ("for x=2 ...") is distinct from a restriction.
             // A bare exclusion can also occur without an introductory word.
             // "Solve for x: ..." introduces a calculation. A restriction
             // on the variable itself ("solve for x > 0") still applies.
-            let subject = solving_for && {
+            let marker = std::mem::take(&mut intro);
+            let subject = marker == Intro::SolveFor && {
                 let rest = tail
                     .strip_prefix(r"\)")
                     .or_else(|| tail.strip_prefix('$'))
@@ -148,11 +331,16 @@ fn restricted_clause(clause: &str, domain: &Domain) -> bool {
                     .trim_start();
                 rest.starts_with(':') || rest.starts_with("by ")
             };
-            qualified |= conditional && !subject && !tail.starts_with('=');
-            solving = false;
-            solving_for = false;
-            conditional = false;
-            return signed
+            let scoped = marker.conditional() && !subject;
+            // A theorem valid "for every real x" may contain a comparison
+            // elsewhere in the same sentence. A quantifier needs a predicate
+            // on the variable itself to narrow the domain.
+            qualified |= scoped && !quantified && !tail.starts_with('=');
+            quantified = false;
+            return marker == Intro::Signed
+                || (marker == Intro::Assumption && tail.starts_with('='))
+                || (variable_predicate(tail, scoped)
+                    && (scoped || variable_subject(&clause[..start])))
                 || tail.starts_with("!=")
                 || tail.starts_with('≠')
                 || tail.strip_prefix(r"\ne").is_some_and(|s| {
@@ -169,42 +357,34 @@ fn restricted_clause(clause: &str, domain: &Domain) -> bool {
         } else {
             word
         };
-        let sign = matches!(
-            word,
-            "positive"
-                | "negative"
-                | "nonnegative"
-                | "nonpositive"
-                | "even"
-                | "odd"
-                | "natural"
-                | "integer"
-                | "prime"
-        );
-        // "For positive x" and "when x is positive" both qualify the
-        // argument. "f(x) is even" only describes a function.
-        solving_for = solving && word == "for";
-        solving = matches!(word, "solve" | "solving" | "solved");
-        signed = conditional && sign;
-        if sign && qualified {
+        // Carry a condition across a quantifier. "For all real x" alone
+        // imposes no new restriction.
+        let sign = (qualified || intro.conditional()) && sign_predicate(word);
+        intro = match word {
+            "solve" | "solving" | "solved" => Intro::Solving,
+            "for" if intro == Intro::Solving => Intro::SolveFor,
+            "for" | "allow" | "when" | "require" | "if" if intro == Intro::Assumption => {
+                return false;
+            }
+            "real" if intro == Intro::Signed => return false,
+            "that" | "strictly" | "a" | "an" if intro.conditional() => return false,
+            "all" | "every" | "any" | "each" | "real" if intro.conditional() => {
+                quantified = true;
+                return false;
+            }
+            "assume" | "suppose" | "assuming" | "provided" | "unless" | "only" => Intro::Assumption,
+            "if" | "for" | "when" | "where" | "whenever" | "except" | "excluding" => {
+                Intro::Condition
+            }
+            _ if intro.conditional() && sign => Intro::Signed,
+            _ => Intro::None,
+        };
+        quantified = false;
+        // "A rational function" or "the integral" in a later step is not
+        // a sign condition. Read these terms only in a direct predicate.
+        if sign && qualified && !matches!(word, "integral" | "rational" | "irrational") {
             return true;
         }
-        conditional = matches!(
-            word,
-            "for"
-                | "assume"
-                | "suppose"
-                | "when"
-                | "where"
-                | "if"
-                | "whenever"
-                | "unless"
-                | "provided"
-                | "assuming"
-                | "except"
-                | "excluding"
-                | "only"
-        );
         matches!(
             word,
             "undefined"
