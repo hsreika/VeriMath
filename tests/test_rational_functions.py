@@ -532,3 +532,34 @@ def test_series_uses_shared_resource_limits_and_reports_the_offending_argument()
     comp = Verifier(completion=True, answer_type="rational_function")
     assert comp.verify("1", r"Final answer: \boxed{limit(x/x,x,0)}").equivalent is True
     assert comp.verify("1", r"If x>0. Thus \boxed{limit(x/x,x,0)}").equivalent is None
+
+
+@pytest.mark.parametrize(("degree", "written", "reduced"), [
+    (4, "1/(x-1)^4 + 1/(x-1)^3", "x/(x-1)^4"),
+    (4, "1/(x-1)^3 - 1/(x-1)^4", "(x-2)/(x-1)^4"),
+    (3, "1/((x-1)*(x-2))-2/((x-1)*(x-3))", "-1/((x-2)*(x-3)), x!=1"),
+    (3, "((x-1)^3/(x+1)^3)*((x+1)^3/(x-1)^3)", "1, x^2!=1"),
+    (3, "((x-1)^3/(x+1)^3)/((1-x)^3/(x+1)^3)", "-1, x^2!=1"),
+    (3, "(x^3/(x-2)^3)/(-2*x^3/(x-2)^3)", "-1/2, x!=0, x!=2"),
+    (2, "(x+1)/(x-1)+(-x-1)/(x-1)", "0, x!=1"),
+    (2, "0/((x+1)/(x-1))", "0, x^2!=1"),
+])
+def test_cancel_before_expansion_without_erasing_the_original_domain(degree, written, reduced):
+    v = Verifier(answer_type="rational_function", degree=degree)
+    form = v.prepare(written)
+    assert form.compare(v.prepare(reduced)).equivalent is True
+    assert v.verify(reduced, written).equivalent is True
+    assert form.verify(f"({written})+1").equivalent is False
+    if "," in reduced:
+        assert form.verify(reduced.split(",")[0]).equivalent is False
+
+
+def test_reduced_operations_keep_domain_degree_and_undefined_inputs_bounded():
+    v = Verifier(answer_type="rational_function", degree=3)
+    for expr in (
+        "1/(x-1)^3+1/(x+1)^3", "x^3*x", "(1/x^2)*(1/x^2)",
+        "0/(x-1)+0/(x-2)+0/(x-3)+0/(x-4)",
+    ):
+        assert v.verify("1", expr).status == "resource_limit_exceeded", expr
+    for expr in ("0/(1/x-1/x)", "(1/(x-x))^0", "(0/(x-x))*(x-x)"):
+        assert v.verify("0", expr).equivalent is None, expr

@@ -247,6 +247,12 @@ Each reference preparation and each candidate evaluation has an independent work
 
 These examples require a build from `development/v0.4`. The published v0.3.0 packages and playground use the earlier grammar.
 
+### Rational functions in one variable
+
+Use `answer_type="rational_function"` to compare a formula and all of its excluded inputs. For example, `1/((x-1)*(x-2))-2/((x-1)*(x-3))` agrees with `-1/((x-2)*(x-3)), x!=1`. Omitting the restriction changes the domain at 1.
+
+Before adding two reduced fractions, VeriMath removes the common factor of their denominators to form a common denominator of least degree. Only that shared factor can then cancel with the new numerator. For multiplication and division the verifier cancels opposing factors before multiplying. All original exclusions survive. Under a degree limit of four, `1/(x-1)^4+1/(x-1)^3` can therefore be checked against `x/(x-1)^4` without building a degree-seven denominator. The limits still apply to every computed polynomial, including the one recording excluded inputs.
+
 ### Rational expressions in several variables
 
 Declare up to eight independent real variables with `variables`. For example, with `variables="x,y"`, the expressions `1/x+1/y` and `(x+y)/(x*y)` agree wherever both x and y are nonzero. Replacing the plus with a minus changes the function on that domain. The verifier compares exact rational coefficients after cross multiplication.

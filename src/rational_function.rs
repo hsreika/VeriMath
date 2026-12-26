@@ -107,6 +107,38 @@ impl Poly {
         monic.quotient(&repeated, b)
     }
 
+    /// Remove the common monic factor of two nonzero polynomials.
+    /// The returned pair may still have a non-unit leading coefficient.
+    fn cancel(self, other: Self, b: &mut Budget) -> Result<(Self, Self), Fault> {
+        debug_assert!(!self.0.is_empty() && !other.0.is_empty());
+        if self.0.len() == 1 || other.0.len() == 1 {
+            return Ok((self, other));
+        }
+        b.charge((self.0.len() + other.0.len()) as u64)?;
+        if self == other {
+            return Ok((one(), one()));
+        }
+        let common = self.clone().gcd(other.clone(), b)?;
+        if common.0.len() == 1 {
+            Ok((self, other))
+        } else {
+            Ok((self.quotient(&common, b)?, other.quotient(&common, b)?))
+        }
+    }
+
+    /// Multiplication by a monic unit does not require a coefficient copy.
+    fn times(self, other: Self, b: &mut Budget) -> Result<Self, Fault> {
+        if self.0.len() == 1 && self.0[0].is_one() {
+            b.charge(1)?;
+            return Ok(other);
+        }
+        if other.0.len() == 1 && other.0[0].is_one() {
+            b.charge(1)?;
+            return Ok(self);
+        }
+        self.mul(&other, b)
+    }
+
     /// Nonzero guards in a common coordinate. All multiplicities are
     /// irrelevant to the excluded points of the original expressions.
     pub(crate) fn same_real_zeros(self, other: Self, b: &mut Budget) -> Result<bool, Fault> {
@@ -311,70 +343,92 @@ impl RationalFunction {
         Ok(self)
     }
 
+    /// Sum of two reduced fractions p/a and q/d. Write a = g*u,
+    /// d = g*v for the monic gcd g. Then p*v ± q*u is coprime to
+    /// both u and v, so only g can cancel. In particular there is
+    /// no need for a gcd with the expanded denominator g*u*v.
+    fn sum(
+        p: Poly,
+        a: Poly,
+        q: Poly,
+        d: Poly,
+        subtract: bool,
+        b: &mut Budget,
+    ) -> Result<(Poly, Poly), Fault> {
+        if a == d {
+            let top = p.add(&q, subtract, b)?;
+            return if top.0.is_empty() {
+                Ok((top, one()))
+            } else {
+                top.cancel(a, b)
+            };
+        }
+        // A constant monic denominator is one.
+        if a.0.len() == 1 {
+            return Ok((p.mul(&d, b)?.add(&q, subtract, b)?, d));
+        }
+        if d.0.len() == 1 {
+            return Ok((p.add(&q.mul(&a, b)?, subtract, b)?, a));
+        }
+        b.charge((a.0.len() + d.0.len()) as u64)?;
+        let g = a.clone().gcd(d.clone(), b)?;
+        let u = a.quotient(&g, b)?;
+        let v = d.quotient(&g, b)?;
+        let top = p.mul(&v, b)?.add(&q.mul(&u, b)?, subtract, b)?;
+        // Distinct reduced monic denominators rule out a zero sum.
+        let (top, rest) = top.cancel(g, b)?;
+        Ok((top, u.times(v, b)?.times(rest, b)?))
+    }
+
     pub fn calculate(self, op: Arithmetic, rhs: Self, b: &mut Budget) -> Result<Self, Fault> {
         let mut excluded = Self::union(self.excluded, rhs.excluded, b)?;
-        let (num, den) = match op {
-            Arithmetic::Add | Arithmetic::Subtract if self.denominator == rhs.denominator => (
-                self.numerator
-                    .add(&rhs.numerator, matches!(op, Arithmetic::Subtract), b)?,
+        let (mut numerator, mut denominator) = match op {
+            Arithmetic::Add | Arithmetic::Subtract => Self::sum(
+                self.numerator,
                 self.denominator,
-            ),
-            Arithmetic::Add | Arithmetic::Subtract => {
-                let left = self.numerator.mul(&rhs.denominator, b)?;
-                let right = rhs.numerator.mul(&self.denominator, b)?;
-                (
-                    left.add(&right, matches!(op, Arithmetic::Subtract), b)?,
-                    self.denominator.mul(&rhs.denominator, b)?,
-                )
-            }
-            Arithmetic::Multiply => (
-                self.numerator.mul(&rhs.numerator, b)?,
-                self.denominator.mul(&rhs.denominator, b)?,
-            ),
-            Arithmetic::Divide => {
-                excluded = Self::exclude_zeros(
-                    excluded,
-                    &rhs.numerator,
-                    "division by the zero rational function",
-                    b,
-                )?;
-                (
-                    self.numerator.mul(&rhs.denominator, b)?,
-                    self.denominator.mul(&rhs.numerator, b)?,
-                )
+                rhs.numerator,
+                rhs.denominator,
+                matches!(op, Arithmetic::Subtract),
+                b,
+            )?,
+            Arithmetic::Multiply | Arithmetic::Divide => {
+                let (top, bottom) = if matches!(op, Arithmetic::Divide) {
+                    // The original divisor must be defined and nonzero,
+                    // even if the dividend is zero or all factors cancel.
+                    excluded = Self::exclude_zeros(
+                        excluded,
+                        &rhs.numerator,
+                        "division by the zero rational function",
+                        b,
+                    )?;
+                    (rhs.denominator, rhs.numerator)
+                } else {
+                    (rhs.numerator, rhs.denominator)
+                };
+                if self.numerator.0.is_empty() || top.0.is_empty() {
+                    return Ok(Self {
+                        numerator: Poly::constant(Q::zero()),
+                        denominator: one(),
+                        excluded,
+                    });
+                }
+                // Both input pairs are coprime. Only cross factors can
+                // cancel, and removing them before multiplication avoids
+                // both temporary degree growth and large gcd remainders.
+                let (p, d) = self.numerator.cancel(bottom, b)?;
+                let (q, a) = top.cancel(self.denominator, b)?;
+                (p.times(q, b)?, a.times(d, b)?)
             }
         };
-        if num.0.is_empty() {
-            return Ok(Self {
-                numerator: num,
-                denominator: one(),
-                excluded,
-            });
+        // Only reciprocation can introduce a nonmonic denominator.
+        let leading = denominator.0.last().expect("nonzero denominator");
+        if !leading.is_one() {
+            numerator = numerator.div(Poly::constant(leading.clone()), b)?;
+            denominator = denominator.scaled_to_monic(b)?;
         }
-        if den.0.len() == 1 {
-            let numerator = if den.0[0].is_one() {
-                num
-            } else {
-                num.div(den, b)?
-            };
-            return Ok(Self {
-                numerator,
-                denominator: one(),
-                excluded,
-            });
-        }
-        let common = num.clone().gcd(den.clone(), b)?;
-        let numerator = num.quotient(&common, b)?;
-        let denominator = den.quotient(&common, b)?;
-        let leading = denominator.0.last().expect("nonzero denominator").clone();
-        let numerator = if leading.is_one() {
-            numerator
-        } else {
-            numerator.div(Poly::constant(leading), b)?
-        };
         Ok(Self {
             numerator,
-            denominator: denominator.scaled_to_monic(b)?,
+            denominator,
             excluded,
         })
     }
