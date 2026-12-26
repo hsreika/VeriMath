@@ -22,7 +22,11 @@ def test_real_identities_distinguish_functions_even_at_equal_sample_points():
     # Division by an arbitrary sum of exponentials is outside this fragment.
     assert v.verify("1/(ⅇ+1)", "(exp(x)-exp(x)+1)/(exp(1)+1)").equivalent is None
     assert v.verify("sin(x)", "x").equivalent is False
-    assert v.verify("exp(1)/(ⅇ+1)", "exp(x)").equivalent is False
+    for scalar in ("exp(1)", "exp(1)/(ⅇ+1)"):
+        for formula in ("exp(x)", "x*exp(1)", "sin(x)"):
+            assert v.verify(scalar, formula).equivalent is None
+            assert v.verify(formula, scalar).equivalent is None
+    assert Verifier(variables="x").verify("exp(1)", "exp(x)").equivalent is False
     assert v.verify("exp(x)", "exp(x)+x*(x-1)*(x+1)").equivalent is False
     assert v.verify("1", "sin(x)^2+cos(2*x)^2").equivalent is False
 
@@ -97,3 +101,40 @@ def test_elementary_limits_and_extraction():
             verdict = v.verify("sin(x)", bad)
             assert verdict.equivalent is None and verdict.side == "actual", bad
             assert verdict.offset is not None and verdict.offset in range(len(bad.encode()))
+
+
+def test_exact_polynomial_primitives_for_nonlinear_phases():
+    v = Verifier(variables="x,y")
+    for expected, integrand in [
+        ("exp(1)-1", "2*x*exp(x^2)"),
+        ("sin(1)/2", "x*cos(x^2)"),
+        ("1-cos(1)", "2*x*sin(x^2)"),
+        ("exp(y)-1", "y*exp(x*y)"),
+        ("sin(y^2)", "2*x*y^2*cos(x^2*y^2)"),
+        ("exp(y)*cos(y)-1", "2*x*y*exp(x^2*y)*(cos(x^2*y)-sin(x^2*y))"),
+        ("exp(1+y)", "(1+2*x^2)*exp(x^2+y)"),
+        ("cos(1+y)", "cos(x^3+y)-3*x^3*sin(x^3+y)"),
+    ]:
+        ans = f"integrate({integrand},x,0,1)"
+        assert v.verify(expected, ans).equivalent is True, integrand
+        assert v.verify(expected + "+y", ans).equivalent is False, integrand
+        assert v.verify(f"-({expected})", f"integrate({integrand},x,1,0)").equivalent is True
+
+    # Leading powers need not be ordered by the integration variable.
+    for order in ("x,y", "y,x"):
+        grader = Verifier(variables=order)
+        primitive = "(x*y^2+x^2)*exp(x^2*y+y^3)*sin(x*y)"
+        actual = f"integrate(diff({primitive},y),y,-1,1)"
+        expected = "(x+x^2)*sin(x)*(exp(x^2+1)+exp(-x^2-1))"
+        assert grader.verify(expected, actual).equivalent is True
+        assert grader.verify(expected + "+x", actual).equivalent is False
+
+
+def test_incomplete_antiderivatives_never_survive_a_remainder():
+    v = Verifier(variables="x,y")
+    for integrand in ("exp(x^2)", "exp(x*y)", "sin(x*y)", "(2*x+1)*exp(x^2)",
+                      "(2*x*y+1)*exp(x^2*y)", "exp(x^2)*(1+x^2)",
+                      "sin(x^2)+2*x*cos(x^2)", "x*cos(x^2+y)+exp(x^3)"):
+        assert v.verify("exp(1)-1", f"integrate({integrand},x,0,1)").equivalent is None
+    assert v.verify("0", "integrate(sin(x^2),x,1/3,1/3)").equivalent is True
+    assert v.verify("0", "integrate(sin(x/x),x,1/3,1/3)").equivalent is None

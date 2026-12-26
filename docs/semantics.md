@@ -273,11 +273,20 @@ assert v.verify("1", "sin(x)/sin(x)").equivalent is None
 assert v.verify("sin(1)-cos(1)", "integrate(x*sin(x),x,0,1)").equivalent is True
 ```
 
-The default variable x supports `diff(sin(x^2),x)` and `exp(x)/exp(x)`. Use `variables="x"` to specify radians for ordinary rational numbers such as `sin(1)`. Automatic mode leaves ambiguous unmarked numerical angles such as `sin(30)` for review. The existing marked degree and special π angles keep their meanings. Write `exp(x)` for the natural exponential. An ordinary letter e carries no implicit value.
+The default variable x supports `diff(sin(x^2),x)` and `exp(x)/exp(x)`. Use `variables="x"` to specify radians for ordinary rational numbers such as `sin(1)`. Automatic mode leaves ambiguous unmarked numerical angles such as `sin(30)` for review. The existing marked degree and special π angles keep their meanings. Write `exp(x)` for the natural exponential. An ordinary letter e carries no implicit value. In automatic mode, a scalar exponential value such as `exp(1)` compared with a nonconstant expression such as `exp(x)` requires review. Declare `variables="x"` to compare them as functions.
 
 Internally each summand has the form C exp(H). The coefficient C and exponent H are polynomials with Gaussian rational coefficients. Euler’s formulas express sine and cosine using opposite imaginary exponents. Multiplication adds exponents and differentiation replaces C by C′ + C H′. Equal exponents merge. To see why unequal sums prove distinct functions, choose a rational input avoiding all phase collisions and the zeros of one nonzero coefficient in their difference. Such an input exists because a finite product of nonzero polynomials cannot vanish on every rational tuple. At this input the exponents are distinct algebraic numbers. The [Lindemann–Weierstrass theorem](https://github.com/leanprover-community/mathlib4/blob/28937b8d861110361b10e1743d8059f5ce64e728/Mathlib/NumberTheory/Transcendental/Lindemann/Basic.lean#L86) gives linear independence of their exponentials over the algebraic numbers.
 
-Definite integration accepts rational endpoints and a constant slope for each exponent in the integration variable. Repeated integration by parts terminates when the polynomial coefficient’s derivatives vanish. Other declared variables may appear in the coefficient and the exponent’s constant term. Division requires a nonzero rational multiple of a real exponential. Variable poles, general nested functions, symbolic tangent and transcendental equations require review. Each intermediate sum allows up to 128 distinct exponents and 4,096 combined entries, including exponents and coefficient monomials. The existing work and size limits may stop a calculation earlier.
+For rational endpoints, the verifier looks for a polynomial A with A′ + H′ A = C. Then A exp(H) is an antiderivative of C exp(H). For constant nonzero slope, repeated integration by parts terminates. More generally, the leading monomial of H′ A determines the next term of A, since differentiation strictly lowers a monomial. Only a zero remainder certifies the antiderivative. This is a restricted case of the [polynomial Risch differential equation](https://github.com/sympy/sympy/blob/25840cae62b70c4f3cd5ed6f534f0d377718a561/sympy/integrals/rde.py#L463-L496).
+
+| Integral | Result | Reason |
+| --- | --- | --- |
+| `integrate(2*x*exp(x^2),x,0,1)` | `exp(1)-1` | The polynomial coefficient A is 1 |
+| `integrate(y*exp(x*y),x,0,1)` | `exp(y)-1` | With `variables="x,y"`, the identity includes y = 0 |
+| `integrate(exp(x*y),x,0,1)` | Review | A would have to divide by y |
+| `integrate(exp(x^2),x,0,1)` | Review | No polynomial A satisfies the equation |
+
+Division requires a nonzero rational multiple of a real exponential. Variable poles, general nested functions, symbolic tangent and transcendental equations require review. Each intermediate sum allows up to 128 distinct exponents and 4,096 combined entries, including exponents and coefficient monomials. The existing work and size limits may stop a calculation earlier.
 
 ### Finite limits and Taylor polynomials
 
