@@ -1,6 +1,16 @@
 use super::{Fault, Kind, Parser, Term};
 
 impl Parser<'_, '_, '_> {
+    pub(super) fn axis(&mut self, message: &'static str) -> Result<usize, Fault> {
+        let axis = match self.peek() {
+            Kind::Variable(_) if self.variable_in_scope => 0,
+            Kind::Indeterminate(i) => i,
+            _ => return Err(Fault::unsupported(message).at(self.offset())),
+        };
+        self.cursor += 1;
+        Ok(axis)
+    }
+
     // Parse the body in the current ring. The second argument selects
     // a generator, never a point of evaluation or a fresh binding.
     pub(super) fn calculus(&mut self, depth: usize) -> Result<Term, Fault> {
@@ -9,16 +19,7 @@ impl Parser<'_, '_, '_> {
         self.require(Kind::LParen, "expected a parenthesized calculus expression")?;
         let value = self.sum(depth + 1)?;
         self.require(Kind::Comma, "specify the calculus variable")?;
-        let axis = match self.peek() {
-            Kind::Variable(_) => 0,
-            Kind::Indeterminate(i) => i,
-            _ => {
-                return Err(
-                    Fault::unsupported("expected a declared calculus variable").at(self.offset())
-                );
-            }
-        };
-        self.cursor += 1;
+        let axis = self.axis("expected a declared calculus variable")?;
         if derivative {
             let order = if self.take(Kind::Comma) {
                 let at = self.offset();

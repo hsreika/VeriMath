@@ -337,3 +337,91 @@ def test_calculus_scope_budget_and_prepared_keys():
     assert comp.verify("2x", r"Final answer: \boxed{diff(x^2,x)}").equivalent is True
     assert comp.verify("2x", "If x>0.\nFinal answer: diff(x^2,x)").equivalent is None
     assert comp.verify("2x", "Answer: x.\nFinal answer: diff(x^2,x)").equivalent is None
+
+
+def test_substitutions_are_simultaneous_and_do_not_capture_other_images():
+    v = Verifier(variables="x,y")
+    for key, actual in [
+        ("y-x", "subs(x-y,x,y,y,x)"),
+        ("y", "subs(x,x,y,y,1)"),
+        ("3*x", "subs(subs(x+y,x,2*y),y,x)"),
+        ("1/y", "subs(x,x,1/y,y,0)"),
+        ("y/x", "subs(x/y,x,y,y,x)"),
+        ("(x+y)^2/(x*y)^2", "subs((x+y)^2,x,1/y,y,1/x)"),
+        ("x/(x+y)", "subs(x/(x+y),x,2*x,y,2*y)"),
+        ("2*y*(x+1)", "diff(subs(x*y,x,y^2,y,x+1),y)"),
+        ("(x+1)/y", "subs(x+1,y,1/y)/y"),
+    ]:
+        assert v.verify(key, actual).equivalent is True
+    assert v.verify("1", "subs(x,x,y,y,1)").equivalent is False
+    assert v.verify("0", "subs(1/(x-y),x,y)").equivalent is None
+    assert v.verify("x", "subs(x,y,1/y)").equivalent is None
+    assert v.verify("x*y/y", "subs(x,y,1/y)").equivalent is True
+    assert v.verify("x", "subs(x,y,1/(x-x))").equivalent is None
+    assert Verifier(variables="subs,x").verify("x+subs", "subs+x").equivalent is True
+    assert Verifier(variables="θ,y").verify("θ+y+1", "subs(θ+y,θ,y,y,θ+1)").equivalent is True
+
+
+def test_composition_maps_holes_and_checks_even_unused_replacements():
+    v = Verifier(answer_type="rational_function")
+    for key, restricted, formula in [
+        ("x", "x; x!=0", "subs(1/x,x,1/x)"),
+        ("x^2+1", "x^2+1; x^2!=1", "subs((x^2-1)/(x-1),x,x^2)"),
+        ("0", "0; x!=1", "subs(0,x,1/(x-1))"),
+        ("0", "0; x!=1", "subs(0*(1/x),x,x-1)"),
+        ("1/(x+2)", "1/(x+2); x!=1", "subs(1/(x+1),x,(x^2-1)/(x-1))"),
+        ("2*x", "2*x; x^2!=1", "diff(subs((x^2-1)/(x-1),x,x^2),x)"),
+    ]:
+        assert v.verify(key, formula).equivalent is False
+        assert v.verify(restricted, formula).equivalent is True
+    for arg in ["0", "x-x", "0/x"]:
+        assert v.verify("1", f"subs((1/x)^0,x,{arg})").status == "inconclusive"
+    assert v.verify("0", "subs(0*(1/x),x,x^2+1)").equivalent is True
+    assert v.verify("1", "subs(x/x,x,x^2+1)").equivalent is True
+    assert v.verify("0", "subs(x/x,x,0)").equivalent is None
+
+
+def test_substitution_composes_before_or_after_differentiation_and_preserves_diagnostics():
+    v = Verifier()
+    assert v.verify("24*x^2", "diff(subs(x^3,x,2*x),x)").equivalent is True
+    assert v.verify("12*x^2", "subs(diff(x^3,x),x,2*x)").equivalent is True
+    assert v.verify("12*x^2", "diff(subs(x^3,x,2*x),x)").equivalent is False
+    assert v.verify("13/3", "integrate(subs(x^2,x,2*x+1),x,0,1)").equivalent is True
+    assert v.prepare("(x+1)^2").verify("(subs(x^2,x,x+1))").equivalent is True
+    for bad in ["subs(x,y,2)", "subs(x,2,1)", "subs(x,x+1,1)", "subs(x,x,1,)",
+                "subs(x)", "subs(x,x)", "subs(x,x,1,x,2)", "subs(x,x,1/x)"]:
+        assert v.verify("1", bad).equivalent is None
+    duplicate = "subs(θ,θ,2,θ,1)"
+    result = Verifier(variable="θ").verify("2", duplicate)
+    assert result.side == "actual" and result.offset == len("subs(θ,θ,2,".encode())
+    for limits, expr in [
+        ({"bits": 8}, "subs(x^8,x,2*x)"),
+        ({"degree": 8}, "subs(x^3,x,x^3)"),
+        ({"degree": 8, "variables": "x,y"}, "subs(x^3*y,x,y^3)"),
+        ({"depth": 0}, "subs(x,x,1)"),
+        ({"tokens": 7}, "subs(x,x,1)"),
+        ({"work": 12}, "subs(x,x,1)"),
+    ]:
+        assert Verifier(**limits).verify("1", expr).status == "resource_limit_exceeded"
+    comp = Verifier(completion=True)
+    assert comp.verify("3", r"Final answer: \boxed{subs(x+1,x,2)}").equivalent is True
+    assert comp.verify("3", "If x>0.\nFinal answer: subs(x+1,x,2)").equivalent is None
+    assert comp.verify("3", "Answer: 2.\nFinal answer: subs(x+1,x,2)").equivalent is None
+
+
+def test_composed_sparse_polynomials_against_independent_sympy_expansion():
+    x, y = sp.symbols("x y")
+    rng = random.Random(25071)
+    v = Verifier(variables="x,y", cache_size=0)
+
+    def show(p):
+        return str(p).replace("**", "^")
+
+    for _ in range(40):
+        a, b, c, d = (rng.randint(-4, 4) for _ in range(4))
+        f = (x + a*y)**3 + b*x*y - y**2 + c
+        left, right = y + c*x, x**2 + d
+        expanded = sp.expand(f.subs({x: left, y: right}, simultaneous=True))
+        actual = f"subs({show(f)},x,{show(left)},y,{show(right)})"
+        assert v.verify(show(expanded), actual).equivalent is True
+        assert v.verify(show(expanded + 1), actual).equivalent is False

@@ -2,6 +2,7 @@
 
 ## In development
 
+- Compose polynomials and rational functions with simultaneous `subs` replacements. Preserve exclusions from the original expression and every replacement. [Substitution examples](docs/semantics.md#simultaneous-substitution)
 - Verify real solution sets of higher-degree polynomials and rational inequalities when all endpoints can be certified. Keep denominator exclusions and visible restrictions. [Examples and limits](docs/semantics.md)
 - Differentiate polynomials and rational functions repeatedly with `diff(expr, variable, order)`. Preserve the original domain, including at order zero. Verify integrals of reduced polynomials once every real input is proved admissible. [Calculus examples](docs/semantics.md)
 - Count grouped exponent delimiters toward the syntax-depth limit.

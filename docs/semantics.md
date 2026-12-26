@@ -227,6 +227,20 @@ Every division retains a nonzero condition on the divisor’s numerator, in addi
 
 Automatic mode can confirm a narrower class of identities such as `(a+b)^2` and `a^2+2*a*b+b^2`. Each expression must independently identify the same lowercase parameters. A fraction, explicit multiplication, grouped product or power supplies evidence of algebraic notation. A bare sum, joined name or possible unit can require a declaration. Automatic inference cannot prove a mismatch on an unspecified domain. Use an explicit multiplication sign between names. In completion mode use a standalone expression or an unambiguous final heading. Competing conclusions, parameter bindings and possible domain restrictions can prevent extraction. When a preceding display supplies a result, the verifier checks it independently of the key. The derivation itself is outside the grading contract.
 
+### Simultaneous substitution
+
+Use `subs(expression, variable, value[, variable, value ...])` for polynomials or rational functions. Each target must be a distinct declared variable. All replacements use the original variables, so `subs(x-y,x,y,y,x)` gives `y-x` with `variables="x,y"`. Omitted variables keep their values. Nest calls for sequential substitutions.
+
+| Expression | Result | Scope |
+| --- | --- | --- |
+| `subs(x^2,x,x+1)` | `x^2+2*x+1` | Default x |
+| `diff(subs(x^3,x,2*x),x)` | `24*x^2` | Differentiate after composition |
+| `subs(diff(x^3,x),x,2*x)` | `12*x^2` | Differentiate before composition |
+| `subs(1/x,x,1/x)` | `x, x!=0` | Set `answer_type="rational_function"` |
+| `subs((x^2-1)/(x-1),x,x^2)` | `x^2+1, x^2!=1` | Both preimages of the hole remain excluded |
+
+Every supplied expression must be defined at the input, including an unused replacement. The body must also be defined at the resulting point. For example, `subs(x/x,x,0)` under the rational-function rubric is undefined everywhere and requires review. Cancellation cannot make it equal to 1. Intermediate degrees, coefficients, sparse terms and work all count toward the usual limits.
+
 ### Exact calculus operators
 
 | Expression | Result | Scope |

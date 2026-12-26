@@ -16,7 +16,7 @@ The table describes VeriMath v0.3.0. Use the question’s declared answer type w
 
 ## Development preview
 
-The v0.4 branch adds rational expressions in several declared variables, ordinary and partial derivatives, and definite polynomial integrals with rational endpoints. See the [symbolic algebra and calculus examples](semantics.md#symbolic-fractions-and-calculus-on-the-v04-development-branch) for the syntax and domain checks. These examples require a development build. Development builds also extend one-variable [real predicates](semantics.md#mathematical-contract) to rational expressions and to higher-degree polynomials whenever a complete proof succeeds using rational or quadratic irrational endpoints.
+The v0.4 branch adds rational expressions in several declared variables, simultaneous substitutions, ordinary and partial derivatives, and definite polynomial integrals with rational endpoints. See the [symbolic algebra and calculus examples](semantics.md#symbolic-fractions-and-calculus-on-the-v04-development-branch) for the syntax and domain checks. These examples require a development build. Development builds also extend one-variable [real predicates](semantics.md#mathematical-contract) to rational expressions and to higher-degree polynomials whenever a complete proof succeeds using rational or quadratic irrational endpoints.
 
 ## Limits
 

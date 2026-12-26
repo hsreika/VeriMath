@@ -1,6 +1,8 @@
 //! Rational arithmetic in the declared polynomial ring. A separate product
 //! records every nonzero condition, including those hidden by reciprocation,
 //! zero factors and zero powers. Its factors need not be irreducible.
+mod substitution;
+
 use super::{Arithmetic, Budget, CONSTANT, Fault, Polynomial, Q, Status, product};
 use crate::Verdict;
 use num_traits::One;

@@ -377,3 +377,74 @@ impl RationalFunction {
         ))
     }
 }
+
+impl Poly {
+    /// Homogenize to the requested degree before composition. For p/q this
+    /// gives q^degree f(p/q), including lower-degree or constant inputs.
+    fn homogeneous(
+        &self,
+        p: &Poly,
+        q: &Poly,
+        degree: usize,
+        b: &mut Budget,
+    ) -> Result<Poly, Fault> {
+        let Some((lead, rest)) = self.0.split_last() else {
+            return Ok(Poly::constant(Q::zero()));
+        };
+        b.charge(degree as u64 + 1)?;
+        let unit = q.0.len() == 1 && q.0[0].is_one();
+        let mut power = one();
+        let mut out = Poly::constant(lead.clone());
+        for coefficient in rest.iter().rev() {
+            out = out.mul(p, b)?;
+            if !unit {
+                power = power.mul(q, b)?;
+            }
+            if !coefficient.is_zero() {
+                let mut term = Poly::constant(coefficient.clone());
+                if !unit {
+                    term = term.mul(&power, b)?;
+                }
+                out = out.add(&term, false, b)?;
+            }
+        }
+        if !unit && degree > rest.len() {
+            out = out.mul(&q.clone().pow((degree - rest.len()) as u32, b)?, b)?;
+        }
+        Ok(out)
+    }
+
+    pub(crate) fn substitute(&self, p: &Poly, b: &mut Budget) -> Result<Poly, Fault> {
+        self.homogeneous(p, &one(), self.0.len().saturating_sub(1), b)
+    }
+}
+
+impl RationalFunction {
+    pub(crate) fn substitute(&self, arg: Self, b: &mut Budget) -> Result<Self, Fault> {
+        let Self {
+            numerator: p,
+            denominator: q,
+            excluded,
+        } = arg;
+        // Map even cancelled factors, and keep the argument's own holes
+        // even when the body is constant. A zero guard has empty domain.
+        let mapped = self
+            .excluded
+            .homogeneous(&p, &q, self.excluded.0.len() - 1, b)?;
+        let excluded = Self::exclude_zeros(
+            excluded,
+            &mapped,
+            "substitution leaves no admissible real input",
+            b,
+        )?;
+        let degree = self.numerator.0.len().max(self.denominator.0.len()) - 1;
+        let numerator = self.numerator.homogeneous(&p, &q, degree, b)?;
+        let denominator = self.denominator.homogeneous(&p, &q, degree, b)?;
+        Self {
+            numerator,
+            denominator: one(),
+            excluded,
+        }
+        .calculate(Arithmetic::Divide, Self::polynomial(denominator), b)
+    }
+}

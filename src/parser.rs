@@ -13,6 +13,7 @@ mod parameter_range;
 pub(crate) mod periodic;
 mod point;
 pub(crate) mod power;
+mod substitution;
 mod symbolic;
 
 use crate::algebra::{Poly, Q, binomial, checked, decimal, factorial};
@@ -64,6 +65,7 @@ enum Kind<'a> {
     Indeterminate(usize),
     Differentiate,
     Integrate,
+    Substitute,
     Imaginary,
     MatrixOpen(u8),
     MatrixClose(u8),
@@ -370,7 +372,7 @@ fn lex_expression<'a>(
                         {
                             Indeterminate(index)
                         }
-                        "diff" | "integrate"
+                        "diff" | "integrate" | "subs"
                             if matches!(
                                 domain,
                                 Domain::Math(_, AnswerType::Auto)
@@ -378,10 +380,10 @@ fn lex_expression<'a>(
                                     | Domain::RationalFunction(_)
                             ) =>
                         {
-                            if len == 4 {
-                                Differentiate
-                            } else {
-                                Integrate
+                            match &s[..len] {
+                                "diff" => Differentiate,
+                                "subs" => Substitute,
+                                _ => Integrate,
                             }
                         }
                         _ if len == 1 && variable == Some(bytes[0] as char) => {
@@ -678,10 +680,12 @@ impl<'a, 'b, 'c> Parser<'a, 'b, 'c> {
                 .tokens
                 .iter()
                 .any(|t| matches!(t.kind, Kind::Comma | Kind::Semicolon))
-            && !self
-                .tokens
-                .iter()
-                .any(|t| matches!(t.kind, Kind::Differentiate | Kind::Integrate))
+            && !self.tokens.iter().any(|t| {
+                matches!(
+                    t.kind,
+                    Kind::Differentiate | Kind::Integrate | Kind::Substitute
+                )
+            })
         {
             let last = self.tokens[self.tokens.len() - 2].kind;
             let half_open = matches!(
@@ -1704,6 +1708,10 @@ impl<'a, 'b, 'c> Parser<'a, 'b, 'c> {
         }
         let offset = self.offset();
         let mut base = match self.peek() {
+            Kind::Substitute => self.substitution(depth).map_err(|mut e| {
+                e.offset.get_or_insert(offset);
+                e
+            })?,
             Kind::Differentiate | Kind::Integrate => self.calculus(depth).map_err(|mut e| {
                 e.offset.get_or_insert(offset);
                 e
@@ -2503,10 +2511,12 @@ pub(crate) fn parse(
     parser.variable_in_scope = syntax != AnswerType::Set;
     if mode == Extraction::Completion
         && s.contains(',')
-        && parser
-            .tokens
-            .iter()
-            .any(|t| matches!(t.kind, Kind::Differentiate | Kind::Integrate))
+        && parser.tokens.iter().any(|t| {
+            matches!(
+                t.kind,
+                Kind::Differentiate | Kind::Integrate | Kind::Substitute
+            )
+        })
     {
         crate::extraction::standalone_constraint(input, s, domain)?;
     }
