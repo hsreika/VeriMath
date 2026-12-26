@@ -5,6 +5,17 @@ use crate::Domain;
 // the model to select. Require an explicit selection criterion as well as a
 // complete review of the supplied alphabet.
 pub(super) fn selection(line: &str) -> Option<(bool, &str)> {
+    selection_criterion(line, false)
+}
+
+// A framed truth judgment requires the complete ballot below. Keep it
+// separate from the framed answer form used by choices::conclusion, which
+// can extract an explicit answer after unambiguous prose without a ballot.
+pub(super) fn ballot_selection(line: &str) -> Option<(bool, &str)> {
+    selection_criterion(line, true)
+}
+
+fn selection_criterion(line: &str, full_ballot: bool) -> Option<(bool, &str)> {
     let line = without_connector(line.trim());
     let framed = match line.as_bytes().first()?.to_ascii_lowercase() {
         b't' => None,
@@ -53,48 +64,53 @@ pub(super) fn selection(line: &str) -> Option<(bool, &str)> {
         return None;
     }
     let (word, rest) = adjective.split_once(' ')?;
-    let wants_true = if word.eq_ignore_ascii_case("correct")
-        || (framed.is_none() && word.eq_ignore_ascii_case("true"))
-    {
+    let wants_true = if word.eq_ignore_ascii_case("correct") || word.eq_ignore_ascii_case("true") {
         true
-    } else if framed.is_none()
-        && (word.eq_ignore_ascii_case("incorrect") || word.eq_ignore_ascii_case("false"))
-    {
+    } else if word.eq_ignore_ascii_case("incorrect") || word.eq_ignore_ascii_case("false") {
         false
     } else {
         return None;
     };
-    let nouns: &[&str] = if framed.is_none() {
-        &[
-            "statement is",
-            "proposition is",
-            "conclusion is",
-            "operation is",
-            "calculation is",
-            "equation is",
-            "expression is",
-            "comparison is",
-            "inequality is",
-            "factorization is",
-            "transformation is",
-            "judgment is",
-            "relationship is",
-        ]
-    } else {
-        &["answer is", "choice is", "option is"]
-    };
-    Some((wants_true, after_lead(rest, nouns)?))
+    if (framed.is_none() || full_ballot)
+        && let Some(field) = after_lead(
+            rest,
+            &[
+                "statement is",
+                "proposition is",
+                "conclusion is",
+                "operation is",
+                "calculation is",
+                "equation is",
+                "expression is",
+                "comparison is",
+                "inequality is",
+                "factorization is",
+                "transformation is",
+                "judgment is",
+                "relationship is",
+            ],
+        )
+    {
+        return Some((wants_true, field));
+    }
+    if framed.is_some() && word.eq_ignore_ascii_case("correct") {
+        return Some((
+            true,
+            after_lead(rest, &["answer is", "choice is", "option is"])?,
+        ));
+    }
+    None
 }
 
-fn named_field(text: &str) -> &str {
+fn named_field(text: &str) -> Option<&str> {
     for name in ["option ", "choice ", "statement ", "proposition "] {
         if let Some((head, tail)) = text.split_at_checked(name.len())
             && head.eq_ignore_ascii_case(name)
         {
-            return tail.trim_start();
+            return Some(tail.trim_start());
         }
     }
-    text
+    None
 }
 
 fn label(text: &str) -> Option<(u32, &str)> {
@@ -103,12 +119,48 @@ fn label(text: &str) -> Option<(u32, &str)> {
     b.is_ascii_uppercase().then(|| (1 << (b - b'A'), rest))
 }
 
-fn row_heading(line: &str) -> Option<(u32, &str)> {
+fn parenthesized_label(text: &str) -> Option<(u32, &str)> {
+    let (bit, rest) = label(text.strip_prefix('(')?)?;
+    Some((bit, rest.strip_prefix(')')?))
+}
+
+// A named option heading or an explicit review of each option supplies
+// the role needed for a punctuation separator. Otherwise a bare letter
+// may name an ordinary calculation. Require both a complete label and a
+// space before a nonempty row body, never a decimal or a missing wrapper.
+fn punctuated_body(rest: &str, parenthesized: bool, bold: bool) -> Option<&str> {
+    let marks: &[&str] = match (parenthesized, bold) {
+        (true, true) => &["**"],
+        (false, true) => &[".**", ")**"],
+        (true, false) => &[""],
+        (false, false) => &[".", ")"],
+    };
+    let body = marks.iter().find_map(|mark| {
+        let tail = rest.strip_prefix(mark)?;
+        tail.starts_with(char::is_whitespace)
+            .then_some(tail.trim_start())
+    })?;
+    let body = if parenthesized && let Some(tail) = body.strip_prefix('—') {
+        if !tail.starts_with(char::is_whitespace) {
+            return None;
+        }
+        tail.trim_start()
+    } else {
+        body
+    };
+    // A parenthesized explicit assertion ("Statement (A) is true") is a
+    // verdict in its own right, not the opening of a pending row.
+    (!body.is_empty() && after_lead(body, &["is"]).is_none()).then_some(body)
+}
+
+fn row_heading(line: &str, explicit_options: bool) -> Option<(u32, &str)> {
     let bold = line.strip_prefix("**");
-    let field = named_field(bold.unwrap_or(line));
-    let (bit, rest) = if let Some(parenthesized) = field.strip_prefix('(') {
-        let (bit, tail) = label(parenthesized)?;
-        (bit, tail.strip_prefix(')')?)
+    let text = bold.unwrap_or(line);
+    let named = named_field(text);
+    let field = named.unwrap_or(text);
+    let parenthesized = field.starts_with('(');
+    let (bit, rest) = if parenthesized {
+        parenthesized_label(field)?
     } else {
         label(field)?
     };
@@ -119,15 +171,26 @@ fn row_heading(line: &str) -> Option<(u32, &str)> {
                 rest.strip_prefix(':')?
                     .strip_suffix("**")
                     .filter(|s| !s.contains("**"))
-            })?
+            })
     } else {
-        rest.strip_prefix(':')?
-    };
+        rest.strip_prefix(':')
+    }
+    .or_else(|| {
+        if named.is_some() || explicit_options {
+            punctuated_body(rest, parenthesized, bold.is_some())
+        } else {
+            None
+        }
+    })?;
     Some((bit, body.trim_start()))
 }
 
 fn verdict_word(text: &str) -> Option<bool> {
     let text = text.trim().strip_suffix('.').unwrap_or(text.trim());
+    let text = ["**", "__", "*", "_"]
+        .iter()
+        .find_map(|mark| text.strip_prefix(mark)?.strip_suffix(mark))
+        .unwrap_or(text);
     if text.eq_ignore_ascii_case("correct") || text.eq_ignore_ascii_case("true") {
         Some(true)
     } else if text.eq_ignore_ascii_case("incorrect") || text.eq_ignore_ascii_case("false") {
@@ -138,7 +201,12 @@ fn verdict_word(text: &str) -> Option<bool> {
 }
 
 fn assertion(sentence: &str) -> Option<(u32, bool)> {
-    let (bit, rest) = label(named_field(without_connector(sentence)))?;
+    let sentence = without_connector(sentence);
+    let (bit, rest) = if let Some(field) = named_field(sentence) {
+        parenthesized_label(field).or_else(|| label(field))?
+    } else {
+        label(sentence)?
+    };
     let (verb, value) = rest.split_at_checked(4)?;
     verb.eq_ignore_ascii_case(" is ").then_some(())?;
     Some((bit, verdict_word(value)?))
@@ -170,6 +238,8 @@ fn row_verdict(sentence: &str) -> Option<bool> {
             "the proposition is",
             "the inequality is",
             "conclusion:",
+            "verdict:",
+            "judgment:",
         ],
     )
     .unwrap_or(line);
@@ -221,14 +291,11 @@ pub(super) fn confirms(prior: &str, line: &str, answer: &str, domain: &Domain) -
     }
     // A framed statement identifies the requested polarity only when
     // the complete set of rows below supplies that unique judgment.
-    let criterion = selection(line).or_else(|| {
-        let field = after_lead(line.trim(), &["**conclusion**:", "**conclusion:**"])?;
-        field.get(..4)?.eq_ignore_ascii_case("the ").then_some(())?;
-        selection(field)
-    });
+    let criterion = ballot_selection(line);
     let Some((wants_true, "")) = criterion else {
         return false;
     };
+    let mut explicit_options = false;
     let mut reviewed = 0;
     let mut pending = None;
     let mut requires_label = false;
@@ -245,7 +312,7 @@ pub(super) fn confirms(prior: &str, line: &str, answer: &str, domain: &Domain) -
             .strip_prefix("- ")
             .or_else(|| line.strip_prefix("* "))
             .unwrap_or(line);
-        let heading = row_heading(text);
+        let heading = row_heading(text, explicit_options);
         if let Some((bit, body)) = heading {
             if alphabet & bit == 0 || reviewed & bit != 0 || pending.replace(bit).is_some() {
                 return false;
@@ -289,6 +356,12 @@ pub(super) fn confirms(prior: &str, line: &str, answer: &str, domain: &Domain) -
                 if index != 0 || !introduction || sentence_starts(text).next().is_some() {
                     return false;
                 }
+                // A bare ordinal ("A." or "(B)") is unambiguous only after
+                // the speaker has explicitly introduced a review of options.
+                explicit_options = matches!(
+                    lower.as_str(),
+                    "let's analyze each option:" | "let's evaluate each option:"
+                );
                 let opposite = if wants_true {
                     ["incorrect", "false"]
                 } else {
@@ -340,7 +413,12 @@ pub(super) fn confirms(prior: &str, line: &str, answer: &str, domain: &Domain) -
             &lower
         };
         if super::any_word(scope, false, |word| {
+            // A counterexample or a numerical approximation can support a
+            // later exact judgment. A retraction or a guess cannot.
             qualified(word)
+                || (super::binding::uncertain_result(word)
+                    && !matches!(word, "counterexample" | "approximate"))
+                || matches!(word, "might" | "hypothesis" | "tentatively" | "probably")
                 || super::binding::disowns_calculation(&lower, word)
                 || (matches!(word, "part" | "parts")
                     && !super::binding::mathematical_part(&lower, word))
@@ -348,6 +426,15 @@ pub(super) fn confirms(prior: &str, line: &str, answer: &str, domain: &Domain) -
             "do not read",
             "not sure",
             "not certain",
+            "not convinced",
+            "not confident",
+            "not reliable",
+            "not verified",
+            "may be wrong",
+            "could be wrong",
+            "will lie",
+            "am lying",
+            "are lying",
             "do not use",
             "do not choose",
             "do not select",
@@ -445,4 +532,151 @@ pub(super) fn confirms(prior: &str, line: &str, answer: &str, domain: &Domain) -
         }
     }
     reviewed == *alphabet && pending.is_none()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn named_punctuation_preserves_label_and_body_boundaries() {
+        for text in [
+            "Option A. A complete statement.",
+            "Choice A) A complete statement.",
+            "Statement (A) A complete statement.",
+            "Proposition (A) — A complete statement.",
+            "**Option A.** A complete statement.",
+            "**Statement (A)** A complete statement.",
+            "A: A complete statement.",
+        ] {
+            assert_eq!(
+                row_heading(text, false),
+                Some((1, "A complete statement.")),
+                "{text}"
+            );
+        }
+        for text in [
+            "A. A complete statement.",
+            "(A) A complete statement.",
+            "Option A.",
+            "Option A.2",
+            "Option A)missing space",
+            "Option (A) —missing space",
+            "Option (AB) statement.",
+            "Option (A statement.",
+            "**Option A. statement.**",
+            "Statement (A) is true.",
+            "Option A. is true.",
+        ] {
+            assert_eq!(row_heading(text, false), None, "{text}");
+        }
+        assert_eq!(row_heading("Option A:", false), Some((1, "")));
+    }
+
+    #[test]
+    fn wrapped_verdicts_are_whole_written_judgments() {
+        for text in ["true.", "**true**.", "__true__.", "*True*.", "_CORRECT_."] {
+            assert_eq!(verdict_word(text), Some(true), "{text}");
+        }
+        for text in ["false.", "**false**.", "_incorrect_."] {
+            assert_eq!(verdict_word(text), Some(false), "{text}");
+        }
+        for text in [
+            "**true*.",
+            "**not true**.",
+            "true if x=2.",
+            "**true** and false.",
+            "probably **true**.",
+            "\"true\".",
+        ] {
+            assert_eq!(verdict_word(text), None, "{text}");
+        }
+        assert_eq!(assertion("Option (A) is **true**."), Some((1, true)));
+        assert_eq!(assertion("Statement (B) is _false_."), Some((2, false)));
+        assert_eq!(assertion("(A) is true."), None);
+        assert_eq!(row_verdict("Verdict: **false**."), Some(false));
+        assert_eq!(row_verdict("Judgment: _true_."), Some(true));
+    }
+
+    #[test]
+    fn framed_truth_is_only_a_complete_ballot_criterion() {
+        for frame in [
+            "After checking all options, ",
+            "Checking the choices, ",
+            "**Conclusion:** ",
+        ] {
+            for (noun, wants_true) in [("correct proposition", true), ("false statement", false)] {
+                let line = format!("{frame}the {noun} is");
+                assert_eq!(selection(&line), None, "{line}");
+                assert_eq!(ballot_selection(&line), Some((wants_true, "")), "{line}");
+            }
+        }
+        assert_eq!(
+            selection("After reviewing all options, the correct answer is"),
+            Some((true, ""))
+        );
+        assert_eq!(
+            ballot_selection("After checking all options, the incorrect answer is"),
+            None
+        );
+        assert_eq!(
+            ballot_selection("After checking some options, the false statement is"),
+            None
+        );
+    }
+
+    #[test]
+    fn punctuated_complete_ballot_keeps_unique_polarity_and_scope() {
+        let domain = Domain::Choices(0b1111);
+        let rows = [
+            r"Option A. \(2+2=4\). This statement is **true**.",
+            r"Statement (B) — \(3+3=7\). Verdict: _false_.",
+            r"**Proposition C.** \(4+4=8\). Therefore, this is true.",
+            "Option (D) is **true**.",
+        ];
+        let prior = rows.join("\n");
+        let end = "After checking all options, the false statement is";
+        assert!(confirms(&prior, end, "B", &domain));
+        assert!(confirms(
+            &[rows[3], rows[1], rows[0], rows[2]].join("\n"),
+            end,
+            "B",
+            &domain
+        ));
+        assert!(confirms(
+            &prior,
+            "**Conclusion:** The false statement is",
+            "B",
+            &domain
+        ));
+        assert!(!confirms(&prior, end, "A", &domain));
+        assert!(!confirms(&prior, end, "Z", &domain));
+        assert!(!confirms(
+            &prior,
+            "After checking all options, the true statement is",
+            "B",
+            &domain
+        ));
+        for altered in [
+            rows[..3].join("\n"),
+            [rows[0], rows[1], rows[1], rows[3]].join("\n"),
+            format!("{prior}\nOption Z is true."),
+            prior.replace("Option A.", "Option A.2"),
+            prior.replace("Statement (B)", "Statement (AB)"),
+            prior.replace("_false_", "_false"),
+            prior.replace("_false_", "_not true_"),
+            prior.replace("_false_.", "_false_ if x=2."),
+            prior.replace("_false_.", "_false_. I retract this."),
+            prior.replace("_false_.", "_false_. This statement is true."),
+            prior.replace("_false_", "_true_"),
+            prior.replace("**true**", "**false**"),
+            prior.replace("Verdict: _false_.", ""),
+            prior.replace("Verdict: _false_.", "Option A is false."),
+            format!("For example:\n{prior}"),
+            format!("Part II.\n{prior}"),
+            format!("{prior}\nI withdraw this."),
+        ] {
+            assert!(!confirms(&altered, end, "B", &domain), "{altered}");
+        }
+    }
 }

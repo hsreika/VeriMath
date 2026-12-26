@@ -156,6 +156,102 @@ pub(super) fn conflicting_link(prior: &str, final_field: &str, domain: &crate::D
     link && written_label(field).is_some_and(|label| Some(label) != written_label(final_field))
 }
 
+// A first-person verb alone can bind a mathematical object. In the
+// terminal record it must explicitly select an option. An unqualified
+// first-person selection still counts as a possible conflict in history.
+fn personal_selection(intro: &str) -> Option<&str> {
+    let verb = word(intro, "I").or_else(|| word(intro, "we"))?;
+    ["choose", "chose", "select", "selected", "pick", "picked"]
+        .iter()
+        .find_map(|v| word(verb, v))
+}
+
+/// An entire final line only. Do not promote these to general declarations
+/// where they would lose the stronger scope checks or become split headings.
+pub(super) fn terminal_selection<'a>(
+    prior: &str,
+    line: &'a str,
+    domain: &crate::Domain,
+) -> Option<&'a str> {
+    let crate::Domain::Choices(labels) = domain else {
+        return None;
+    };
+    let intro = super::without_connector(line.trim());
+    let option = |s| word(s, "option").or_else(|| word(s, "choice"));
+    let field = match intro.as_bytes().first()?.to_ascii_lowercase() {
+        b'i' | b'w' => option(personal_selection(intro)?)?,
+        b'm' | b'o' => {
+            let role = word(intro, "my").or_else(|| word(intro, "our"))?;
+            let noun = word(role, "final")?;
+            selection_verb(
+                option(noun)
+                    .or_else(|| word(noun, "selection"))
+                    .or_else(|| word(noun, "pick"))?,
+            )?
+        }
+        b't' => {
+            let role = word(intro, "the")?;
+            let adj = word(role, "only").or_else(|| word(role, "unique"))?;
+            selection_verb(option(word(adj, "correct")?)?)?
+        }
+        _ => return None,
+    };
+    if option(field).is_some()
+        || !unambiguous_history(prior, *labels)
+        || !unqualified_intro(prior)
+        || !super::may_introduce_answer(prior, domain)
+    {
+        return None;
+    }
+    prior.lines().all(computation_line).then_some(field)
+}
+
+// Recognize the role of the visible work, independently of the supplied
+// labels. Unrecognized prose can change the scope ("Here is a bad pick").
+// Requiring complete calculation lines also rejects mixed quotations.
+fn computation_line(line: &str) -> bool {
+    let line = line.trim();
+    if line.is_empty() {
+        return true;
+    }
+    let statement = line.strip_suffix('.').unwrap_or(line);
+    let lower = statement.to_ascii_lowercase();
+    if super::any_word(&lower, false, |w| {
+        super::option_review::qualified(w)
+            || super::disclaims_answer(w)
+            || super::binding::disowns_calculation(&lower, w)
+    }) {
+        return false;
+    }
+    if math_field(statement)
+        || calculated_result(statement, &lower)
+        || lower
+            .strip_prefix("the numerical value is ")
+            .is_some_and(math_field)
+    {
+        return true;
+    }
+    let subject = |s: &str| {
+        matches!(s, "the calculation" | "the arithmetic" | "the result")
+            || (s.chars().count() == 1 && s.starts_with(char::is_alphabetic))
+            || math_field(s)
+    };
+    let verb = |s: &str| {
+        matches!(
+            s,
+            "computed" | "calculated" | "checked" | "verified" | "evaluated"
+        )
+    };
+    if let Some((expr, action)) = lower.rsplit_once(" was ") {
+        return subject(expr) && verb(action);
+    }
+    lower
+        .strip_prefix("we ")
+        .or_else(|| lower.strip_prefix("i "))
+        .and_then(|body| body.split_once(' '))
+        .is_some_and(|(action, expr)| verb(action) && subject(expr))
+}
+
 fn claimed_selection(intro: &str) -> Option<&str> {
     let lead = super::after_lead(intro, &["my", "our", "the"])?;
     let phrase = super::after_lead(lead, &["only", "unique", "final"]).unwrap_or(lead);
@@ -188,19 +284,9 @@ fn earlier_answer(line: &str) -> Option<&str> {
 // labelled assertion. Other calculations keep the usual single history pass.
 pub(super) fn conflicting_statement(line: &str, final_field: &str) -> bool {
     let intro = super::without_connector(line.trim());
-    let personal = word(intro, "I")
-        .or_else(|| word(intro, "we"))
-        .and_then(|s| {
-            word(s, "choose")
-                .or_else(|| word(s, "chose"))
-                .or_else(|| word(s, "select"))
-                .or_else(|| word(s, "selected"))
-                .or_else(|| word(s, "pick"))
-                .or_else(|| word(s, "picked"))
-        });
-    let Some(field) = personal
+    let Some(field) = personal_selection(intro)
         .or_else(|| claimed_selection(intro))
-        .or_else(|| super::option_review::selection(line).map(|(_, f)| f))
+        .or_else(|| super::option_review::ballot_selection(line).map(|(_, f)| f))
         .or_else(|| linked_option(line).map(|(_, f)| f))
         .or_else(|| earlier_answer(line))
     else {

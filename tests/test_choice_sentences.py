@@ -1156,3 +1156,141 @@ def test_complete_option_review_requires_exactly_one_matching_judgment(order, se
         assert reference.verify("\n".join([*shortened, reversed_judgment, answer])).equivalent is None
     limited = Verifier(completion=True, choices="ABCDE", input_bytes=32).verify(key, text)
     assert (limited.status, limited.side) == ("resource_limit_exceeded", "actual")
+
+
+@pytest.mark.parametrize("frame", ["Thus, ", "**Conclusion:** ", "After checking all options, ",
+                                   "Checking the choices, "])
+def test_named_punctuated_ballots_and_exact_wrapped_verdicts(frame):
+    grader = Verifier(completion=True, choices="BCXZ")
+    rows = [
+        r"Option B. \(2+2=4\). This statement is **true**.",
+        r"Statement (C) — \(2+2=5\). Verdict: _false_.",
+        r"**Proposition X.** \(3+3=6\). Therefore, this is true.",
+        "Option (Z) is **true**.",
+    ]
+    end = frame + r"the false proposition is \(\boxed{C}\)."
+    text = "\n".join([*rows, end])
+    assert [grader.verify(key, text).equivalent for key in "BCXZ"] == [False, True, False, False]
+    permuted = "\n".join([rows[3], rows[1], rows[0], rows[2], end])
+    assert grader.prepare("C").verify(permuted).equivalent is True
+    for bad in [
+        text.replace(rows[0] + "\n", ""),
+        text.replace(rows[2], rows[1]),
+        text.replace("Option B.", "B."),
+        text.replace("Option B.", "Option B.2"),
+        text.replace("Statement (C) —", "Statement (C) —bad"),
+        text.replace("Statement (C)", "Statement (CZ)"),
+        text.replace("_false_", "_false"),
+        text.replace("_false_", "_not true_"),
+        text.replace("_false_.", "_false_ if x>0."),
+        text.replace("_false_.", "_false_. This statement is true."),
+        text.replace("_false_.", "_false_. I choose X."),
+        text.replace("_false_", "_true_"),
+        text.replace("**true**", "**false**"),
+        text.replace("Verdict: _false_.", ""),
+        text.replace("Verdict: _false_.", "Option B is false."),
+        text.replace("{C}", "{B}"),
+        text.replace("false proposition", "true proposition"),
+        "For example:\n" + text,
+        "Part II.\n" + text,
+        text.replace("\n" + end, "\nOption A is true.\n" + end),
+        text.replace("\n" + end, "\nI withdraw this.\n" + end),
+        text + " or X.",
+    ]:
+        assert grader.verify("C", bad).equivalent is None, bad
+    assert Verifier(choices="BCXZ").verify("C", text).equivalent is None
+    assert Verifier(completion=True).verify("C", text).equivalent is None
+
+
+@pytest.mark.parametrize("frame", ["After checking all options, ", "After evaluating all options, ",
+                                   "Checking the choices, ", "**Conclusion:** "])
+@pytest.mark.parametrize("criterion", ["true statement", "false statement", "correct proposition",
+                                      "incorrect calculation"])
+def test_framed_truth_criterion_cannot_bypass_ballot_or_history(frame, criterion):
+    grader = Verifier(completion=True, choices="ABCD")
+    end = frame + "the " + criterion + r" is \(\boxed{B}\)."
+    for prior in ("", "We checked.\n", "Option A is true.\nOption B is false.\n"):
+        assert grader.verify("B", prior + end).equivalent is None
+    for payload in ["A", "(A)", r"\(A\)", "**A**"]:
+        earlier = "π checked。" + frame + "the " + criterion + " is " + payload + "."
+        for later in (r"Final answer: \boxed{B}", "Final answer: B", r"\boxed{B}"):
+            text = earlier + "\nWe checked the arithmetic.\n" + later
+            assert grader.verify("B", text).equivalent is None, text
+    # The ordinary already-supported framed answer keeps its distinct role.
+    ordinary = r"After checking all options, the correct answer is \(\boxed{B}\)."
+    assert grader.verify("B", ordinary).equivalent is True
+
+
+@pytest.mark.parametrize("lead", [
+    "I choose option", "So, we selected choice", "I picked choice", "My final pick is",
+    "Our final selection was", "The only correct option is", "The unique correct choice is",
+])
+def test_terminal_personal_selection_has_a_role_and_uses_the_whole_label(lead):
+    v = Verifier(completion=True, choices="ACH")
+    for field in ["A", "(A)", r"\boxed{A}", r"\(\boxed{\text{A}}\)", r"$\mathrm{A}$"]:
+        line = f"{lead} {field}."
+        text = "π was computed.\n" + line
+        assert [v.prepare(k).verify(text).equivalent for k in "ACH"] == [True, False, False]
+        assert Verifier(choices="ACH").verify("A", line).equivalent is None
+        assert Verifier(completion=True).verify("A", line).equivalent is None
+        assert v.verify("A", line + " Or H.").equivalent is None
+        conflict = f"{lead} C.\nSome more work.\nFinal answer: A."
+        assert v.verify("A", conflict).equivalent is None
+    bad = f"π was computed.\n{lead} Z."
+    result = v.verify("A", bad)
+    assert result.equivalent is None
+    assert (result.side, result.offset) == ("actual", bad.encode().index(b"Z"))
+
+
+def test_selection_in_a_conditional_example_or_another_mathematical_role_is_ambiguous():
+    v = Verifier(completion=True, choices="ABCD")
+    for prior in [
+        "Part II.", "If this is allowed:", "No.", "What follows is false.", "I withdraw this.",
+        "A.", "Consider option A.", "I chose option C.\nWe calculate.", "For example:",
+        "Do not submit this.\nWe calculate.", "I am not sure.\nMore work.", "Example follows.",
+    ]:
+        for field in ("B.", r"\boxed{B}."):
+            assert v.verify("B", prior + "\nI choose option " + field).equivalent is None, prior
+    for last in [
+        "I choose B.", "I chose the variable B.", "My final pick might be B.",
+        "My final choice is not B.", "We select choice B?", "I choose option B if x=2.",
+        r"I choose option \boxed{B}+1.", r"I choose option \boxed{B} or A.",
+        r"Part 2: We selected choice \boxed{B}.", r"I choose option 3\boxed{B}.",
+        "I choose option choice B.", "I choose option B and C.", "We select option\nB.",
+    ]:
+        assert v.verify("B", last).equivalent is None, last
+
+
+@pytest.mark.parametrize("opening", ["Let's analyze each option:", "Let's evaluate each option:"])
+def test_bare_option_ordinals_require_an_explicit_review_and_unique_judgments(opening):
+    v = Verifier(completion=True, choices="ADZ")
+    rows = [
+        r"(D) \(1+1=2\). This statement is true.",
+        r"A. \(2+2=5\). Verdict: **false**.",
+        r"Z. \(3+3=6\). Verdict: true.",
+    ]
+    end = r"Thus, the incorrect statement is \boxed{A}."
+    body = "\n".join(rows + [end])
+    assert [v.verify(k, opening + "\n" + body).equivalent for k in "ADZ"] == [True, False, False]
+    for lead in ["", "For example:", "Let's analyze each statement:", "Let's analyze each option if x > 0:"]:
+        assert v.verify("A", lead + "\n" + body).equivalent is None
+    for disclaimer in ("I am not convinced.", "I will lie.", "I am guessing.", "We might be wrong."):
+        marked = body.replace("Verdict: **false**.", f"{disclaimer} Verdict: **false**.")
+        assert v.verify("A", opening + "\n" + marked).equivalent is None
+    for bad in [rows[:-1], rows * 2, rows[:1] + rows[2:], [*rows, "Do not rely on this."]]:
+        assert v.verify("A", "\n".join([opening, *bad, end])).equivalent is None
+
+
+def test_a_personal_selection_cannot_be_scoped_by_unrecognized_prose():
+    v = Verifier(completion=True, choices="ABC")
+    for intro in ["I will lie.", "Here is a bad selection.", "As a joke.", "One possibility."]:
+        assert v.verify("A", intro + "\nWe checked the result.\nI choose option A.").equivalent is None
+
+
+def test_work_in_a_row_may_support_an_unqualified_judgment():
+    v = Verifier(completion=True, choices="AB")
+    for work in [r"Counterexample: \(2+2=4\).", r"Compute the approximate values: \(3.14\)."]:
+        record = f"Option A: {work} Therefore, A is false.\nOption B is true."
+        text = record + "\n" + r"Thus, the incorrect calculation is \(\boxed{A}\)."
+        assert v.verify("A", text).equivalent is True
+        assert v.verify("B", text).equivalent is False

@@ -424,7 +424,7 @@ fn scan_declarations(
             sentence_starts(line.trim_end()).find_map(|(_, tail)| {
                 let tail = without_connector(tail);
                 if tail.starts_with("**") || tail.starts_with('#') {
-                    markdown_declaration(tail)
+                    markdown_declaration(tail).or_else(|| conflicts(tail).then_some(tail))
                 } else {
                     plain_declaration(tail, domain)
                         .or_else(|| assignment_declaration(tail, domain))
@@ -1573,6 +1573,7 @@ fn boxed_completion<'a>(
         && !choice_heading
         && inline.is_none()
         && (choices::result_then_selection(prior, line, domain)
+            || choices::terminal_selection(prior, line, domain) == Some("")
             || choices::boxed_statement(prior, line, answer, domain)
             || choices::conclusion(prior, line, answer, domain)
             || option_review::confirms(prior, line, answer, domain));
@@ -1945,6 +1946,9 @@ fn extract_visible<'a>(
         .unwrap_or(("", previous_trimmed));
     let declared = completion_declaration(last, domain)
         .map(|(v, approx)| (v, approx, previous))
+        .or_else(|| {
+            choices::terminal_selection(previous, last, domain).map(|v| (v, false, previous))
+        })
         .or_else(|| inline_choice(s, last, domain).map(|(v, prior)| (v, false, prior)))
         .or_else(|| {
             let ("", approximate) = completion_declaration(heading, domain)? else {
