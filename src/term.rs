@@ -111,10 +111,8 @@ impl Term {
 
     pub fn constant(self) -> Result<Q, Fault> {
         let p = self.polynomial()?;
-        if p.0.len() > 1 {
-            return Err(Fault::unsupported("a rational constant is required here"));
-        }
-        Ok(p.0.into_iter().next().unwrap_or_default())
+        p.into_constant()
+            .ok_or_else(|| Fault::unsupported("a rational constant is required here"))
     }
 
     pub(crate) fn into_constant(self) -> Result<Constant, Fault> {

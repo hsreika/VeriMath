@@ -160,7 +160,7 @@ impl Polynomial {
             coefficients.resize(i + 1, Q::zero());
             coefficients[i] = q.clone();
         }
-        Ok(crate::algebra::Poly(coefficients))
+        Ok(crate::algebra::Poly::normalize(coefficients))
     }
 
     pub(crate) fn derivative(&self, axis: usize, b: &mut Budget) -> Result<Self, Fault> {

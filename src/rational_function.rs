@@ -24,11 +24,11 @@ impl Poly {
             .skip(1)
             .map(|(i, c)| checked(c * Q::from_integer(i.into()), b))
             .collect::<Result<_, _>>()?;
-        Ok(Poly(terms))
+        Ok(Poly::normalize(terms))
     }
 
     /// Euclidean division over Q. Inputs have already passed the degree bound.
-    fn div_rem(mut self, divisor: &Self, b: &mut Budget) -> Result<(Self, Self), Fault> {
+    fn div_rem(self, divisor: &Self, b: &mut Budget) -> Result<(Self, Self), Fault> {
         let Some(leading) = divisor.0.last() else {
             return Err(Fault::new(
                 Status::Inconclusive,
@@ -36,7 +36,7 @@ impl Poly {
             ));
         };
         if self.0.len() < divisor.0.len() {
-            return Ok((Poly(vec![]), self));
+            return Ok((Poly::constant(Q::zero()), self));
         }
         if divisor.0.len() == 1 {
             let quotient = if leading.is_one() {
@@ -44,25 +44,28 @@ impl Poly {
             } else {
                 self.div(divisor.clone(), b)?
             };
-            return Ok((quotient, Poly(vec![])));
+            return Ok((quotient, Poly::constant(Q::zero())));
         }
         let mut quotient = vec![Q::zero(); self.0.len() - divisor.0.len() + 1];
-        while self.0.len() >= divisor.0.len() {
-            let shift = self.0.len() - divisor.0.len();
-            let factor = checked(self.0.pop().expect("nonzero dividend") / leading, b)?;
+        let crate::algebra::Coefficients::Dense(mut remainder) = self.0 else {
+            unreachable!("dividend has at least the positive degree of the divisor");
+        };
+        while remainder.len() >= divisor.0.len() {
+            let shift = remainder.len() - divisor.0.len();
+            let factor = checked(remainder.pop().expect("nonzero dividend") / leading, b)?;
             for (c, target) in divisor.0[..divisor.0.len() - 1]
                 .iter()
-                .zip(&mut self.0[shift..])
+                .zip(&mut remainder[shift..])
             {
                 let product = checked(c * &factor, b)?;
                 *target = checked(&*target - product, b)?;
             }
             quotient[shift] = factor;
-            while self.0.last().is_some_and(Zero::is_zero) {
-                self.0.pop();
+            while remainder.last().is_some_and(Zero::is_zero) {
+                remainder.pop();
             }
         }
-        Ok((Poly(quotient), self))
+        Ok((Poly::normalize(quotient), Poly::normalize(remainder)))
     }
 
     fn quotient(self, divisor: &Self, b: &mut Budget) -> Result<Self, Fault> {

@@ -1214,12 +1214,10 @@ impl<'a> Parser<'a, '_, '_> {
                 .map_err(|e| e.at(pos));
         }
         let p = term.polynomial().map_err(|e| e.at(pos))?;
-        if p.0.len() > 1 {
-            return Err(Fault::unsupported("interval endpoints must be constants").at(pos));
-        }
-        Ok(Some(Point::Rational(
-            p.0.into_iter().next().unwrap_or_default(),
-        )))
+        let value = p
+            .into_constant()
+            .ok_or_else(|| Fault::unsupported("interval endpoints must be constants").at(pos))?;
+        Ok(Some(Point::Rational(value)))
     }
 
     fn end(&self) -> Result<(), Fault> {
@@ -2639,17 +2637,13 @@ pub(crate) fn parse(
     }
     parser.budget.charge(0)?;
     if let Domain::Numeric { unit, .. } = domain {
+        let non_numeric =
+            || Fault::unsupported("a numerical rubric requires a real constant").at(offset);
         let magnitude = match value {
             Value::Rational(q) => Magnitude::Rational(q),
-            Value::Scalar(mut p) if p.0.len() <= 1 => {
-                Magnitude::Rational(p.0.pop().unwrap_or_default())
-            }
+            Value::Scalar(p) => Magnitude::Rational(p.into_constant().ok_or_else(non_numeric)?),
             Value::Constant(c) => Magnitude::Irrational(c),
-            _ => {
-                return Err(
-                    Fault::unsupported("a numerical rubric requires a real constant").at(offset),
-                );
-            }
+            _ => return Err(non_numeric()),
         };
         return Ok(Value::Quantity {
             magnitude,

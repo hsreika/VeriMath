@@ -866,3 +866,37 @@ fn exact_coefficients_cross_the_inline_boundary_in_both_directions() {
         Status::ResourceLimitExceeded
     );
 }
+
+#[test]
+fn normalization_keeps_constant_and_zero_polynomials_canonical() {
+    for (key, actual) in [
+        ("0", "(x^2 - x^2) * (x+3)"),
+        ("1", "(x+1)-x"),
+        ("1/2", "((x+1)-x)/2"),
+        ("0", "((x+1)-x)^3 - 1"),
+        ("x^2+3", "(x+1)-x + x^2 + 2"),
+    ] {
+        assert_eq!(
+            verify(key, actual).equivalent(),
+            Some(true),
+            "{key} vs {actual}"
+        );
+    }
+    assert_eq!(verify("0", "(x+1)-x").equivalent(), Some(false));
+    assert_eq!(verify("1", "1/(x-x)").status, Status::Inconclusive);
+    let functions = Verifier::with_rubric(
+        Config::default(),
+        verimath::Rubric {
+            answer_type: Some("rational_function"),
+            ..verimath::Rubric::default()
+        },
+    )
+    .unwrap();
+    for (key, answer, same) in [
+        ("1", "(x+1-x)/(x+1-x)", true),
+        ("x+1", "(x^2-1)/(x-1)", false),
+        ("x+1, x!=1", "(x^2-1)/(x-1)", true),
+    ] {
+        assert_eq!(functions.verify(key, answer).equivalent(), Some(same));
+    }
+}

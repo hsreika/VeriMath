@@ -67,9 +67,42 @@ pub(crate) fn binomial(n: Q, k: Q, budget: &mut Budget) -> Result<Q, Fault> {
     checked(Q::from_integer(value), budget)
 }
 
-// The empty vector is zero. All other vectors end in a nonzero coefficient.
+// Ascending powers with no trailing zeros. Storage depends on the degree.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) struct Poly(pub Vec<Q>);
+pub(crate) struct Poly(pub Coefficients);
+
+// Zero is the empty coefficient slice. Keep constants in the value itself,
+// and use the existing dense representation only at positive degree.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum Coefficients {
+    Constant(Q),
+    Dense(Vec<Q>),
+}
+
+impl Coefficients {
+    pub(crate) fn as_slice(&self) -> &[Q] {
+        match self {
+            Self::Constant(q) if q.is_zero() => &[],
+            Self::Constant(q) => std::slice::from_ref(q),
+            Self::Dense(v) => v,
+        }
+    }
+
+    fn as_mut_slice(&mut self) -> &mut [Q] {
+        match self {
+            Self::Constant(q) if q.is_zero() => &mut [],
+            Self::Constant(q) => std::slice::from_mut(q),
+            Self::Dense(v) => v,
+        }
+    }
+}
+
+impl std::ops::Deref for Coefficients {
+    type Target = [Q];
+    fn deref(&self) -> &[Q] {
+        self.as_slice()
+    }
+}
 
 pub(crate) fn checked(value: Q, budget: &mut Budget) -> Result<Q, Fault> {
     budget.charge(1)?;
@@ -162,18 +195,24 @@ impl Poly {
         Ok(Self::constant(sum))
     }
 
-    fn normalize(mut coefficients: Vec<Q>) -> Self {
+    pub(crate) fn normalize(mut coefficients: Vec<Q>) -> Self {
         while coefficients.last().is_some_and(Zero::is_zero) {
             coefficients.pop();
         }
-        Self(coefficients)
+        if coefficients.len() <= 1 {
+            return Self::constant(coefficients.pop().unwrap_or_default());
+        }
+        Self(Coefficients::Dense(coefficients))
     }
 
     pub fn constant(q: Q) -> Self {
-        if q.is_zero() {
-            Self(Vec::new())
-        } else {
-            Self(vec![q])
+        Self(Coefficients::Constant(q))
+    }
+
+    pub fn into_constant(self) -> Option<Q> {
+        match self.0 {
+            Coefficients::Constant(q) => Some(q),
+            Coefficients::Dense(_) => None,
         }
     }
 
@@ -181,38 +220,54 @@ impl Poly {
         if b.limits.degree == 0 {
             return Err(Fault::limit("degree limit exceeded"));
         }
-        Ok(Self(vec![Q::zero(), checked(Q::one(), b)?]))
+        Ok(Self(Coefficients::Dense(vec![
+            Q::zero(),
+            checked(Q::one(), b)?,
+        ])))
     }
 
     pub fn neg(mut self) -> Self {
-        for q in &mut self.0 {
+        for q in self.0.as_mut_slice() {
             *q = -std::mem::take(q);
         }
         self
     }
 
-    pub fn add(mut self, rhs: &Self, subtract: bool, b: &mut Budget) -> Result<Self, Fault> {
-        self.0.resize_with(self.0.len().max(rhs.0.len()), Q::zero);
-        for (slot, term) in self.0.iter_mut().zip(&rhs.0) {
-            *slot = checked(
-                if subtract {
-                    &*slot - term
-                } else {
-                    &*slot + term
-                },
-                b,
-            )?;
+    pub fn add(self, rhs: &Self, subtract: bool, b: &mut Budget) -> Result<Self, Fault> {
+        if rhs.0.is_empty() {
+            return Ok(self);
         }
-        Ok(Self::normalize(self.0))
+        let combine = |a: &Q, c: &Q| if subtract { a - c } else { a + c };
+        let mut out = match self.0 {
+            Coefficients::Constant(a) => {
+                if let Coefficients::Constant(c) = &rhs.0 {
+                    return Ok(Self::constant(checked(combine(&a, c), b)?));
+                }
+                let mut v = Vec::with_capacity(rhs.0.len());
+                v.push(a);
+                v
+            }
+            Coefficients::Dense(terms) => terms,
+        };
+        out.resize_with(out.len().max(rhs.0.len()), Q::zero);
+        for (slot, term) in out.iter_mut().zip(rhs.0.iter()) {
+            *slot = checked(combine(slot, term), b)?;
+        }
+        Ok(Self::normalize(out))
     }
 
     pub fn mul(&self, rhs: &Self, b: &mut Budget) -> Result<Self, Fault> {
         if self.0.is_empty() || rhs.0.is_empty() {
-            return Ok(Self(vec![]));
+            return Ok(Self::constant(Q::zero()));
         }
         let len = self.0.len() + rhs.0.len() - 1;
         if len > b.limits.degree + 1 {
             return Err(Fault::limit("degree limit exceeded"));
+        }
+        if let (Coefficients::Constant(a), Coefficients::Constant(c)) = (&self.0, &rhs.0) {
+            let q = product(a, c, b)?;
+            b.charge(1)?;
+            return Ok(Self::constant(q));
         }
         let mut out = vec![Q::zero(); len];
         for (i, a) in self.0.iter().enumerate() {
@@ -243,7 +298,7 @@ impl Poly {
         match rhs.0.as_slice() {
             [] => Err(Fault::new(Status::Inconclusive, "division by zero")),
             [denom] => {
-                for q in &mut self.0 {
+                for q in self.0.as_mut_slice() {
                     *q = quotient(q, denom, b)?;
                 }
                 Ok(self)
