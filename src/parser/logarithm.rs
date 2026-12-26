@@ -1,4 +1,4 @@
-use super::{Kind, Parser};
+use super::{Domain, Kind, Parser};
 use crate::algebra::{Q, decimal};
 use crate::term::{Arithmetic, Term};
 use crate::{Fault, logarithm::Logarithm};
@@ -7,6 +7,12 @@ impl Parser<'_, '_, '_> {
     pub(super) fn logarithm(&mut self, depth: usize) -> Result<Term, Fault> {
         let call = self.offset();
         let based = self.peek() == Kind::Log;
+        if matches!(self.domain, Domain::RationalFunction(_)) && !self.rational_log_derivative {
+            return Err(Fault::unsupported(
+                "a natural logarithm in a rational function requires differentiation",
+            )
+            .at(call));
+        }
         self.cursor += 1;
         let base = if based {
             if !self.follows_on_same_line() || !self.take(Kind::Subscript) {
@@ -41,8 +47,8 @@ impl Parser<'_, '_, '_> {
             );
         }
         let at = self.offset();
-        let arg = if self.peek() == Kind::LBrace {
-            self.group(depth)?.constant()
+        let grouped = if self.peek() == Kind::LBrace {
+            Some(self.group(depth)?)
         } else if self.opens_parenthesis() {
             let sized = self.take(Kind::LeftSize);
             self.cursor += 1;
@@ -51,9 +57,29 @@ impl Parser<'_, '_, '_> {
                 self.require(Kind::RightSize, "expected a matching TeX right delimiter")?;
             }
             self.require(Kind::RParen, "expected closing logarithm parenthesis")?;
-            arg.constant()
+            Some(arg)
         } else {
-            self.bare_log_argument(depth)
+            None
+        };
+        if self.rational_log_derivative && !based {
+            // Certify the original domain before an outer sum or zero
+            // multiplier can cancel this operand. Its value is not known.
+            let (argument, absolute) = match grouped {
+                Some(Term::RationalMagnitude(argument)) => (argument, true),
+                Some(Term::Magnitude(p)) => (Term::Polynomial(p).into_function()?, true),
+                Some(arg) => (arg.into_function().map_err(|e| e.at(at))?, false),
+                None => {
+                    return Err(Fault::unsupported("group the natural logarithm argument").at(at));
+                }
+            };
+            let slope = argument
+                .logarithmic_derivative(absolute, self.budget)
+                .map_err(|e| e.at(call))?;
+            return Ok(Term::KnownDerivative(Box::new(slope)));
+        }
+        let arg = match grouped {
+            Some(arg) => arg.constant(),
+            None => self.bare_log_argument(depth),
         }
         .map_err(|e| if e.offset.is_some() { e } else { e.at(at) })?;
         Logarithm::evaluate(arg, base, self.budget).map_err(|e| e.at(call))

@@ -446,7 +446,14 @@ fn lex_expression<'a>(
                         "abs" => Abs,
                         r"\boxed" if inline_members && s[len..].starts_with('{') => Boxed,
                         "and" if fields.is_some() => And,
-                        "ln" | r"\ln" if matches!(domain, Domain::Math(_, AnswerType::Auto)) => Ln,
+                        "ln" | r"\ln"
+                            if matches!(
+                                domain,
+                                Domain::Math(_, AnswerType::Auto) | Domain::RationalFunction(_)
+                            ) =>
+                        {
+                            Ln
+                        }
                         "log" | r"\log" if matches!(domain, Domain::Math(_, AnswerType::Auto)) => {
                             Log
                         }
@@ -602,6 +609,7 @@ struct Parser<'a, 'b, 'c> {
     cursor: usize,
     variable_in_scope: bool,
     real_fraction: Option<bool>,
+    rational_log_derivative: bool,
     budget: &'b mut Budget<'c>,
 }
 
@@ -619,6 +627,7 @@ impl<'a, 'b, 'c> Parser<'a, 'b, 'c> {
             cursor: 0,
             variable_in_scope: true,
             real_fraction: None,
+            rational_log_derivative: false,
             budget,
         }
     }
@@ -1907,7 +1916,8 @@ impl<'a, 'b, 'c> Parser<'a, 'b, 'c> {
                     )
                 } else {
                     let real_fraction = matches!(&inner, Term::Function(_))
-                        && self.allows_real_fraction().map_err(|e| e.at(offset))?;
+                        && (self.rational_log_derivative
+                            || self.allows_real_fraction().map_err(|e| e.at(offset))?);
                     inner.absolute(real_fraction).map_err(|e| e.at(offset))?
                 }
             }

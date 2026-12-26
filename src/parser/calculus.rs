@@ -68,7 +68,15 @@ impl Parser<'_, '_, '_> {
         }
         self.cursor += 1;
         self.require(Kind::LParen, "expected a parenthesized calculus expression")?;
-        let value = self.sum(depth + 1)?;
+        // A symbolic natural logarithm is admissible only as the body of a
+        // declared univariate rational derivative. Restore this scope before
+        // parsing the remaining arguments, even when parsing the body fails.
+        let previous = self.rational_log_derivative;
+        self.rational_log_derivative =
+            op == Builtin::Differentiate && matches!(self.domain, Domain::RationalFunction(_));
+        let value = self.sum(depth + 1);
+        self.rational_log_derivative = previous;
+        let value = value?;
         self.require(Kind::Comma, "specify the calculus variable")?;
         let axis = self.axis("expected a declared calculus variable")?;
         if matches!(op, Builtin::Limit | Builtin::Taylor | Builtin::Coefficient) {
@@ -97,6 +105,12 @@ impl Parser<'_, '_, '_> {
                 }
                 Term::Function(f) => {
                     Term::Function(Box::new(f.nth_derivative(order, self.budget)?))
+                }
+                Term::KnownDerivative(slope) => {
+                    let remaining = order.checked_sub(1).ok_or_else(|| {
+                        Fault::unsupported("a logarithmic sum requires a positive derivative order")
+                    })?;
+                    Term::Function(Box::new(slope.nth_derivative(remaining, self.budget)?))
                 }
                 _ => {
                     return Err(Fault::unsupported(

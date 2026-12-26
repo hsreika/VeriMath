@@ -23,6 +23,9 @@ pub(crate) enum Term {
     Multivariate(crate::multivariate::Polynomial),
     Fraction(Box<crate::multivariate::Fraction>),
     Function(Box<RationalFunction>),
+    // Inside diff only. This stores dF/dx with the domain of F.
+    // It must never be coerced to the value of F.
+    KnownDerivative(Box<RationalFunction>),
     Waves(Box<Waves>),
     Magnitude(Poly),
     RationalMagnitude(Box<RationalFunction>),
@@ -45,6 +48,9 @@ impl Term {
             )),
             Self::Function(_) => Err(Fault::unsupported(
                 "this operation requires a polynomial without domain restrictions",
+            )),
+            Self::KnownDerivative(_) => Err(Fault::unsupported(
+                "a variable natural logarithm requires differentiation",
             )),
             Self::Waves(_) => Err(Fault::unsupported(
                 "an elementary function is not a polynomial operand",
@@ -181,6 +187,47 @@ impl Term {
         .map(Self::from_constant)
     }
 
+    /// Only linear operations are determined by derivatives alone.
+    /// A constant scale can have holes, so keep its original guard.
+    fn derivative_arithmetic(
+        self,
+        op: Arithmetic,
+        rhs: Self,
+        b: &mut Budget,
+    ) -> Result<Self, Fault> {
+        use Arithmetic::*;
+        let derivative = |term: Self, b: &mut Budget| -> Result<_, Fault> {
+            Ok(match term {
+                Self::KnownDerivative(slope) => slope,
+                value => Box::new(value.into_function()?.nth_derivative(1, b)?),
+            })
+        };
+        let scale = |term: Self| {
+            let f = term.into_function()?;
+            if !f.constant_on_domain() {
+                return Err(Fault::unsupported(
+                    "a logarithmic term requires a constant scale",
+                ));
+            }
+            Ok(f)
+        };
+        let (p, q) = match op {
+            Add | Subtract => (derivative(self, b)?, derivative(rhs, b)?),
+            Multiply | Divide => match (self, rhs) {
+                (Self::KnownDerivative(slope), value) => (slope, scale(value)?),
+                (value, Self::KnownDerivative(slope)) if matches!(op, Multiply) => {
+                    (slope, scale(value)?)
+                }
+                _ => {
+                    return Err(Fault::unsupported(
+                        "division by a logarithmic term is unsupported",
+                    ));
+                }
+            },
+        };
+        Ok(Self::KnownDerivative(Box::new(p.calculate(op, *q, b)?)))
+    }
+
     pub fn calculate(self, op: Arithmetic, rhs: Self, b: &mut Budget) -> Result<Self, Fault> {
         use Arithmetic::*;
         match (self, rhs) {
@@ -189,6 +236,9 @@ impl Term {
                 Multiply => p.mul(&q, b)?,
                 Divide => p.div(q, b)?,
             })),
+            (a @ Self::KnownDerivative(_), z) | (a, z @ Self::KnownDerivative(_)) => {
+                a.derivative_arithmetic(op, z, b)
+            }
             (Self::Angle(a), Self::Angle(c)) => a.combine(op, *c, b),
             (Self::Angle(a), rhs) if matches!(op, Add | Subtract) => {
                 a.shift(rhs, matches!(op, Subtract), b)
@@ -244,6 +294,7 @@ impl Term {
         match self {
             Self::Angle(a) => Ok(Self::Angle(Box::new(a.neg(b)?))),
             Self::Log(p) => Ok(Self::Log(Box::new(p.neg()))),
+            Self::KnownDerivative(p) => Ok(Self::KnownDerivative(Box::new(p.neg()))),
             Self::Complex(z) => Ok(Self::from_complex(z.neg())),
             Self::Multivariate(p) => Ok(Self::Multivariate(p.neg())),
             Self::Waves(w) => {

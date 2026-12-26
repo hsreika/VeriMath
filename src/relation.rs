@@ -384,7 +384,8 @@ impl Conjunction {
             (Term::Angle(_), _) | (_, Term::Angle(_)) => Err(Fault::unsupported(
                 "inverse angles as relation bounds are unsupported",
             )),
-            (Term::Log(_), _) | (_, Term::Log(_)) => Err(Fault::unsupported(
+            (Term::Log(_) | Term::KnownDerivative(_), _)
+            | (_, Term::Log(_) | Term::KnownDerivative(_)) => Err(Fault::unsupported(
                 "logarithmic relation bounds require a certified ordering",
             )),
             (Term::Complex(_), _) | (_, Term::Complex(_)) => Err(Fault::unsupported(

@@ -1,4 +1,5 @@
 mod local_series;
+mod log_derivative;
 
 use num_traits::{One, Zero};
 

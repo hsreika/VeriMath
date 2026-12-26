@@ -284,6 +284,18 @@ Every supplied expression must be defined at the input, including an unused repl
 
 The second argument selects a declared variable. The default is the single real variable x. An optional third argument in `diff` sets a nonnegative integer order through 128. Omitting the order gives the first derivative. Order zero evaluates the operand and retains its domain. Nest calls for mixed derivatives or repeated integrals. A rational derivative keeps excluded inputs even if its reduced value is zero.
 
+With `answer_type="rational_function"`, differentiate grouped natural logarithms of rational expressions. Use strict extraction or a standalone conclusion such as `Final answer: \boxed{diff(ln(x^2),x)}`. Earlier conditions or calculations can require review. For `ln(P)`, the verifier proves that the reduced numerator and denominator are nonnegative on the real line. It excludes every zero of P and retains poles and canceled holes. A sign-changing input such as `ln(x)` requires review because an interval restriction cannot be represented by a finite set of excluded points. For `ln(abs(P))` or `ln(|P|)`, either sign is allowed. An identically zero argument cannot be used in either form.
+
+| Derivative | Result |
+| --- | --- |
+| `diff(ln(x^2),x)` | `2/x` |
+| `diff(ln(x/x),x)` | `0, x!=0` |
+| `diff(x^2-2*ln(abs(x-1)),x)` | `2*x-2/(x-1)` |
+| `diff(ln((x-1)^4),x,4)` | `-24/(x-1)^4` |
+| `diff(ln(x^2)-ln(x^2),x)` | `0, x!=0` |
+
+The first derivative of each supported logarithm is P′/P. VeriMath combines these derivatives linearly with derivatives of rational terms, then differentiates further on the same domain. A logarithmic term needs a positive derivative order and can be scaled by a rational constant. Products with a nonconstant factor, division by a logarithm and ungrouped arguments require review.
+
 Definite integration evaluates polynomial terms at exact rational bounds in the supplied order. In the univariate rational-function rubric the reduced integrand must be a polynomial and the original guard must have no real root. For example, `integrate((x^2+1)/(x^2+1),x,0,1)` equals 1. The same expression with `x^2-1` in place of `x^2+1` requires review, even if both integration bounds avoid the holes. Variable bounds, integrands with excluded points, indefinite integrals and general transcendental differentiation require review. The parser accepts the operator spellings above. It does not infer calculus operations from a question or from arbitrary TeX. The same token, depth, degree, coefficient and work limits apply to intermediate expressions and comparisons.
 
 ### Exponential and trigonometric identities
