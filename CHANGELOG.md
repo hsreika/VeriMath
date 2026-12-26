@@ -2,6 +2,7 @@
 
 ## In development
 
+- Compare absolute values of real polynomials and rational functions in equations, inequalities and chains. Preserve every excluded input when factors cancel. [Examples](docs/semantics.md#absolute-values-in-real-predicates)
 - Verify identities, higher and mixed derivatives, and definite integrals with certified polynomial antiderivative coefficients of real exponential, sine and cosine expressions with polynomial arguments. [Examples and limits](docs/semantics.md#exponential-and-trigonometric-identities)
 - Verify finite limits, Taylor polynomials and individual expansion coefficients for univariate rational functions. Distinguish removable holes from valid expansion centers. [Calculus examples](docs/semantics.md#finite-limits-and-taylor-polynomials)
 - Check whether a multivariate rational expression is a polynomial on its full real domain. Verify definite polynomial integrals after certified cancellation. [Domain checks](docs/semantics.md#rational-expressions-in-several-variables)

@@ -1,4 +1,4 @@
-use verimath::{AnswerType, Config, Limits, Status, Verifier, verify};
+use verimath::{AnswerType, Config, Extraction, Limits, Rubric, Status, Verifier, verify};
 
 fn interval_verifier() -> Verifier {
     Verifier::with_answer_type(Config::default(), 'x', AnswerType::Interval).unwrap()
@@ -351,6 +351,508 @@ fn differential_sign_charts_against_rational_cell_oracle() {
                 Some(true),
                 "{expected} vs {rational}: {verdict:?}"
             );
+        }
+    }
+}
+
+#[test]
+fn higher_polynomial_absolute_relations_preserve_signs_and_endpoints() {
+    let v = interval_verifier();
+    for (expected, actual, equivalent) in [
+        ("[-sqrt(2),sqrt(2)]", "|x^2-1|<=1", Some(true)),
+        ("(-sqrt(2),0) ∪ (0,sqrt(2))", "|x^2-1|<1", Some(true)),
+        (
+            "[-sqrt(2),-sqrt(2)] ∪ [0,0] ∪ [sqrt(2),sqrt(2)]",
+            "|x^2-1|=1",
+            Some(true),
+        ),
+        (
+            "(-inf,-sqrt(2)) ∪ (-sqrt(2),0) ∪ (0,sqrt(2)) ∪ (sqrt(2),inf)",
+            "|x^2-1|!=1",
+            Some(true),
+        ),
+        ("[-sqrt(2),sqrt(2)]", "-1<|x^2-1|<=1", Some(true)),
+        ("[-sqrt(2),sqrt(2)]", "1>=|x^2-1|>-1", Some(true)),
+        (
+            "[-sqrt(2),sqrt(2)]",
+            r"\lvert x^2-1\rvert \leq 1",
+            Some(true),
+        ),
+        ("[-sqrt(2),sqrt(2)]", r"\left|x^2-1\right|\le 1", Some(true)),
+        ("[-sqrt(2),sqrt(2)]", "abs(abs(x^2-1))<=1", Some(true)),
+        ("((sqrt(5)-1)/2,(sqrt(5)+1)/2)", "|x^2-1|<x", Some(true)),
+        ("[(sqrt(5)-1)/2,(sqrt(5)+1)/2]", "x>=|x^2-1|", Some(true)),
+        ("(-inf,-2] ∪ [1,inf)", "|x-1|<=x^2-1", Some(true)),
+        ("(-inf,-2) ∪ (1,inf)", "x^2-1>|x-1|", Some(true)),
+        (
+            "[(-1-sqrt(5))/2,(1-sqrt(5))/2] ∪ [(sqrt(5)-1)/2,(sqrt(5)+1)/2]",
+            "|x^2-1|<=|x|",
+            Some(true),
+        ),
+        (
+            "(-inf,-sqrt(5/2)] ∪ [sqrt(5/2),inf)",
+            "|x^2-4|<=|x^2-1|",
+            Some(true),
+        ),
+        (
+            "[-sqrt(2),-sqrt(2)] ∪ [0,inf)",
+            "|(x^2-2)*(x-1)|<=|(x^2-2)*(x+1)|",
+            Some(true),
+        ),
+        (
+            "(0,sqrt(2)) ∪ (sqrt(2),inf)",
+            "|(x^2-2)*(x-1)|<|(x^2-2)*(x+1)|",
+            Some(true),
+        ),
+        ("[-sqrt(2),sqrt(2)]", "|x^2-1|<1", Some(false)),
+        ("(-inf,-2] ∪ [1,inf)", "|x-1|<x^2-1", Some(false)),
+        ("x=x", "|x^4-2|=0", None),
+        ("x=x", "|x^3-2|<1", None),
+        ("x=x", "|x^2|<=sqrt(2)", None),
+        ("x=x", "|1/x|>0", Some(false)),
+        ("x=x", "|x^2-1|+1>=0", None),
+    ] {
+        let verdict = v.verify(expected, actual);
+        assert_eq!(
+            verdict.equivalent(),
+            equivalent,
+            "{expected} vs {actual}: {verdict:?}"
+        );
+    }
+    // Standalone absolute-value functions and arithmetic remain unsupported.
+    assert_eq!(verify("|x^2-1|", "|x^2-1|").equivalent(), None);
+    assert_eq!(verify("|x^2-1|+1", "|x^2-1|+1").equivalent(), None);
+    let (verdict, witness) = v.inspect("(-inf,-sqrt(5/2)] ∪ [sqrt(5/2),inf)", "|x^2-4|<|x^2-1|");
+    assert_eq!(verdict.equivalent(), Some(false));
+    // The only missing endpoints are irrational.
+    assert!(witness.is_none());
+}
+
+#[test]
+fn absolute_sign_identities_do_not_require_irrelevant_roots() {
+    let v = interval_verifier();
+    for (expected, actual, equivalent) in [
+        ("x=x", "|x^3-2|>=0", Some(true)),
+        ("x!=x", "|x^3-2|<0", Some(true)),
+        ("x=x", "|x^3-2|>0", None),
+        ("x=x", "|x^3-2|=|2-x^3|", Some(true)),
+        ("x!=x", "|x^3-2|<|x^3-2|", Some(true)),
+        ("x=x", "|x^3-2|>=x^3-2", Some(true)),
+        ("x!=x", "|x^3-2|<2-x^3", Some(true)),
+        ("x=x", "|x^3-2|=x^3-2", None),
+        ("x=x", "|x^3-2|>-1", Some(true)),
+        ("x!=x", "|x^3-2|<=-1", Some(true)),
+        ("x=x", "|x^3-2|>-(x^4+1)", Some(true)),
+        ("x!=x", "|x^3-2|=-(x^4+1)", Some(true)),
+        ("x=x", "|x^3-2|>-(x^2-x+1)", Some(true)),
+        ("x!=x", "|x^3-2|<=-(x^2-x+1)", Some(true)),
+        ("x=x", "|x^3-2|>-x^4", Some(true)),
+        ("x!=0", "|x*(x^3-2)|>-x^4", Some(true)),
+        ("x=0", "|x*(x^3-2)|=-x^4", Some(true)),
+        ("x=0", "-x^4>=|x*(x^3-2)|", Some(true)),
+        ("x=x", "|x*(x^3-2)|>=-x^4", Some(true)),
+        ("x!=x", "|x*(x^3-2)|>-x^4", Some(false)),
+    ] {
+        let verdict = v.verify(expected, actual);
+        assert_eq!(
+            verdict.equivalent(),
+            equivalent,
+            "{expected} vs {actual}: {verdict:?}"
+        );
+    }
+    assert_eq!(verify("x=x", "|x^3-2|>=0").equivalent(), Some(true));
+}
+
+#[test]
+fn magnitude_sign_charts_against_independent_rational_cell_oracle() {
+    type Comparison = (&'static str, &'static str, fn(i64) -> bool);
+    const OPS: [Comparison; 6] = [
+        ("=", "=", |s| s == 0),
+        ("!=", "!=", |s| s != 0),
+        ("<", ">", |s| s < 0),
+        ("<=", ">=", |s| s <= 0),
+        (">", "<", |s| s > 0),
+        (">=", "<=", |s| s >= 0),
+    ];
+    let v = interval_verifier();
+    for i in 0..12 {
+        // P and Q share (x-a)*(x-d)^2. Their remaining linear factors
+        // differ, so P+-Q only need the common roots and the midpoint
+        // of b and c. All cuts are independently known half-integers.
+        let a = i % 5 - 2;
+        let b = (i / 2) % 7 - 3;
+        let c = 2 - i % 4;
+        let d = (i / 3) % 5 - 2;
+        let scale = if i % 2 == 0 { 1 } else { -1 };
+        let p = format!("(x-({a}))*(x-({d}))^2*(x-({b}))");
+        let q = format!("{scale}*(x-({a}))*(x-({d}))^2*(x-({c}))");
+        let cuts = vec![2 * a, 2 * d, 2 * b, 2 * c, b + c];
+        // Evaluate original expressions directly in units of fourths;
+        // both sides share a positive denominator 4^4.
+        let value = |x: i32, r: i32| {
+            let factor = |root| i64::from(x - 4 * root);
+            factor(a) * factor(d).pow(2) * factor(r)
+        };
+        for (op, reverse, holds) in OPS {
+            for both_absolute in [false, true] {
+                let expected = exact_cells(cuts.clone(), |x| {
+                    let lhs = value(x, b).abs();
+                    let rhs = i64::from(scale) * value(x, c);
+                    holds(lhs - if both_absolute { rhs.abs() } else { rhs })
+                });
+                let rhs = if both_absolute {
+                    format!("|{q}|")
+                } else {
+                    format!("({q})")
+                };
+                for relation in [format!("|{p}|{op}{rhs}"), format!("{rhs}{reverse}|{p}|")] {
+                    let verdict = v.verify(&expected, &relation);
+                    assert_eq!(
+                        verdict.equivalent(),
+                        Some(true),
+                        "{expected} vs {relation}: {verdict:?}"
+                    );
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn higher_magnitudes_respect_budgets_and_finite_filters() {
+    let set = Verifier::with_answer_type(Config::default(), 'x', AnswerType::Set).unwrap();
+    assert_eq!(
+        set.verify("{-1,1}", "{x in {-2,-1,0,1,2}| |x^2-1|<1}")
+            .equivalent(),
+        Some(true)
+    );
+
+    let limited = |limits| {
+        Verifier::with_answer_type(
+            Config {
+                limits,
+                ..Config::default()
+            },
+            'x',
+            AnswerType::Interval,
+        )
+        .unwrap()
+    };
+    let degree_two = limited(Limits {
+        degree: 2,
+        ..Limits::default()
+    });
+    // Squaring either operand would exceed degree 2. The sign chart
+    // needs only the original sum/difference polynomials.
+    assert_eq!(
+        degree_two
+            .verify("(-inf,-sqrt(5/2)] ∪ [sqrt(5/2),inf)", "|x^2-4|<=|x^2-1|",)
+            .equivalent(),
+        Some(true)
+    );
+    let degree_one = limited(Limits {
+        degree: 1,
+        ..Limits::default()
+    });
+    assert_eq!(
+        degree_one.verify("x=x", "|x^2-4|<=|x^2-1|").status,
+        Status::ResourceLimitExceeded
+    );
+    let bits = limited(Limits {
+        bits: 4,
+        ..Limits::default()
+    });
+    assert_eq!(
+        bits.verify("x=x", "|8*x^2|=|-8*x^2|").equivalent(),
+        Some(true)
+    );
+    assert_eq!(
+        bits.verify("x=x", "|8*x^2|<=|9*x^2|").status,
+        Status::ResourceLimitExceeded
+    );
+    let work = limited(Limits {
+        work: 200,
+        ..Limits::default()
+    });
+    let result = work.verify("x=x", "|(x^2-2)*(x-1)|<=|(x^2-2)*(x+1)|");
+    assert_eq!(result.status, Status::ResourceLimitExceeded);
+    assert_eq!(work.verify("x=x", "x=x").equivalent(), Some(true));
+}
+
+#[test]
+fn rational_magnitude_relations_preserve_signs_poles_and_canceled_holes() {
+    let v = interval_verifier();
+    for (expected, actual, equivalent) in [
+        ("(-1,0) ∪ (0,1)", "|1/x|>1", Some(true)),
+        ("[-1,0) ∪ (0,1]", "|1/x|>=1", Some(true)),
+        ("(-inf,-1] ∪ [1,inf)", "|1/x|<=1", Some(true)),
+        ("(-inf,-1] ∪ [1,inf)", "0<|1/x|<=1", Some(true)),
+        ("[-3,1)", "|(x^2-1)/(x-1)|<=2", Some(true)),
+        ("(-3,1)", "|(x^2-1)/(x-1)|<2", Some(true)),
+        ("x!=0", "|x/x|=1", Some(true)),
+        ("x!=x", "|x/x|!=1", Some(true)),
+        ("x!=1", "|x+1|=|(x^2-1)/(x-1)|", Some(true)),
+        (
+            "(-inf,-2) ∪ (-2,1) ∪ (1,inf)",
+            "|(x^2-1)/(x-1)|=|(x+1)*(x+2)/(x+2)|",
+            Some(true),
+        ),
+        ("x!=0", "|x/x|<=|(x^2+1)/(x^2+1)|", Some(true)),
+        ("x!=0", "|0*(1/x)|=0", Some(true)),
+        ("x!=0", "|(1/x)^0|=1", Some(true)),
+        ("x!=0", "|1/x|>=0", Some(true)),
+        ("x!=x", "|1/x|<0", Some(true)),
+        ("x!=0", "|1/x|!=0", Some(true)),
+        ("x=x", "|1/(x^2+1)|>0", Some(true)),
+        ("[-1,0) ∪ (0,1]", "|1/x^2|>=1", Some(true)),
+        ("x!=x", "|1/x^2|<=-1/x^2", Some(true)),
+        ("x!=1", "|1/(x-1)^2|=1/(x-1)^2", Some(true)),
+        ("x!=x", "|1/(x-1)^2|<1/(x-1)^2", Some(true)),
+        ("x!=0", "-1<|x/x|<=1", Some(true)),
+        ("x=0", "|1/(x-1)|=|1/(x+1)|", Some(true)),
+        ("(-inf,-1) ∪ (-1,0)", "|1/(x-1)|<|1/(x+1)|", Some(true)),
+        ("(-inf,0] ∪ (1,inf)", "|x/(x-1)|<=x/(x-1)", Some(true)),
+        ("(0,1)", "|x/(x-1)|>x/(x-1)", Some(true)),
+        ("x!=1", "|x/(x-1)|>=x/(x-1)", Some(true)),
+        ("x>0", "|1/x|>-1/x", Some(true)),
+        ("x<0", "|1/x|<=-1/x", Some(true)),
+        ("x>1", "|1/x|<1/(x-1)", Some(true)),
+        ("(0,1]", "|x|<=1/x", Some(true)),
+        ("(0,1]", "1/x>=|x|", Some(true)),
+        ("[-1,0) ∪ (0,1]", "|x|<=|1/x|", Some(true)),
+        (
+            "[-sqrt(3),-sqrt(3)] ∪ [-1,-1] ∪ [1,1] ∪ [sqrt(3),sqrt(3)]",
+            "|1/(x^2-2)|=1",
+            Some(true),
+        ),
+        (
+            "[-sqrt(3),-sqrt(2)) ∪ (-sqrt(2),-1] ∪ [1,sqrt(2)) ∪ (sqrt(2),sqrt(3)]",
+            "|1/(x^2-2)|>=1",
+            Some(true),
+        ),
+        ("x!=0", "|x/x|>-(x/x)", Some(true)),
+        ("x!=0", "abs(abs(1/x))>0", Some(true)),
+        ("x!=0", r"\lvert \frac{1}{x}\rvert>0", Some(true)),
+        ("x!=0", r"\left|\frac{1}{x}\right|>0", Some(true)),
+        ("x=x", "|1/x|>=0", Some(false)),
+        ("[-1,1]", "|1/x|>=1", Some(false)),
+        ("x=x", "|1/(x^3-2)|>=0", None),
+        ("x!=x", "|1/(x^3-2)|<0", Some(true)),
+        ("x!=x", "|1/(x^3-2)|=0", Some(true)),
+        ("x!=x", "|0/(x^3-2)|>=|1/(x^3-2)|", Some(true)),
+        ("x=x", "|(x^3-2)/(x^3-2)|=1", None),
+        ("x!=x", "|(x^3-2)/(x^3-2)|!=1", Some(true)),
+        ("x=x", "|1/x|<=sqrt(2)", None),
+        ("x=x", "|1/(x-x)|>=0", None),
+        ("x=x", "|0/(x-x)|<0", None),
+        ("x=x", "|1/x|+1>=0", None),
+        ("x=x", "(|1/x|)^2>=0", None),
+    ] {
+        let verdict = v.verify(expected, actual);
+        assert_eq!(
+            verdict.equivalent(),
+            equivalent,
+            "{expected} vs {actual}: {verdict:?}"
+        );
+    }
+    assert_eq!(verify("x!=0", "|1/x|>0").equivalent(), Some(true));
+    assert_eq!(verify("|1/x|", "|1/x|").equivalent(), None);
+    let (verdict, witness) = v.inspect("x=x", "|x/x|=1");
+    assert_eq!(verdict.equivalent(), Some(false));
+    assert_eq!(witness.unwrap().value, "0");
+    let (verdict, witness) = v.inspect("x=x", "|(x^2-2)/(x^2-2)|=1");
+    assert_eq!(verdict.equivalent(), Some(false));
+    // No rational number is one of the two removed inputs.
+    assert!(witness.is_none());
+}
+
+#[test]
+fn rational_magnitudes_keep_declared_context_extraction_and_offsets() {
+    let v = Verifier::with_answer_type(Config::default(), 't', AnswerType::Interval).unwrap();
+    assert_eq!(v.verify("t!=0", "|1/t|>0").equivalent(), Some(true));
+    assert_eq!(v.verify("t!=0", "|1/x|>0").equivalent(), None);
+    for variable in ['e', 'θ'] {
+        let v =
+            Verifier::with_answer_type(Config::default(), variable, AnswerType::Interval).unwrap();
+        let key = format!("{variable}!=0");
+        let relation = format!("|1/{variable}|>0");
+        assert_eq!(v.verify(&key, &relation).equivalent(), Some(true));
+    }
+    let greek = Verifier::with_answer_type(Config::default(), 'θ', AnswerType::Interval).unwrap();
+    assert_eq!(
+        greek.verify("θ!=0", r"|1/\theta|>0").equivalent(),
+        Some(true)
+    );
+    assert_eq!(verify("x=x", "|1/ⅇ|>0").equivalent(), None);
+    assert_eq!(verify("x=x", "|exp(1)|>0").equivalent(), None);
+
+    let set = Verifier::with_answer_type(Config::default(), 'x', AnswerType::Set).unwrap();
+    assert_eq!(
+        set.verify("{1}", "{x in {0,1} | |1/x|>0}").equivalent(),
+        None
+    );
+    let functions = Verifier::with_rubric(
+        Config::default(),
+        Rubric {
+            answer_type: Some("rational_function"),
+            ..Rubric::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(functions.verify("1", "|x/x|").equivalent(), None);
+    let multivariate = Verifier::with_variables(Config::default(), "x,y").unwrap();
+    assert_eq!(multivariate.verify("1", "|x/y|>0").equivalent(), None);
+
+    let completed = Verifier::with_answer_type(
+        Config {
+            extraction: Extraction::Completion,
+            ..Config::default()
+        },
+        't',
+        AnswerType::Interval,
+    )
+    .unwrap();
+    assert_eq!(
+        completed
+            .verify("t!=0", r"Final answer: \boxed{|1/t|>0}")
+            .equivalent(),
+        Some(true)
+    );
+    let restricted = "For t>0,\nFinal answer: \\boxed{|1/t|>0}";
+    assert_eq!(completed.verify("t!=0", restricted).equivalent(), None);
+    let bad = "Résultat.\nFinal answer: \\boxed{|1/(t^3-2)|>0}";
+    let verdict = completed.verify("t!=0", bad);
+    assert_eq!(verdict.equivalent(), None);
+    assert_eq!(verdict.side, Some("actual"));
+    assert_eq!(verdict.offset, bad.find('>'));
+    let zero = "|1/(t-t)|>0";
+    let verdict = v.verify("t!=0", zero);
+    assert_eq!(verdict.status, Status::Inconclusive);
+    assert_eq!(verdict.offset, zero.find('/'));
+}
+
+#[test]
+fn rational_magnitude_degree_work_and_bit_limits_are_bounded() {
+    let limited = |limits| {
+        Verifier::with_answer_type(
+            Config {
+                limits,
+                ..Config::default()
+            },
+            'x',
+            AnswerType::Interval,
+        )
+        .unwrap()
+    };
+    let linear = limited(Limits {
+        degree: 1,
+        ..Limits::default()
+    });
+    // Original guard polynomials are solved independently, and the
+    // cross numerators are linear. No squared or product guard needed.
+    assert_eq!(
+        linear
+            .verify("(-inf,-1) ∪ (-1,-1/2]", "|1/x|<=|1/(x+1)|")
+            .equivalent(),
+        Some(true)
+    );
+    let bits = limited(Limits {
+        bits: 4,
+        ..Limits::default()
+    });
+    assert_eq!(bits.verify("x!=0", "|8/x|=|-8/x|").equivalent(), Some(true));
+    assert_eq!(
+        bits.verify("x!=0", "|8/x|<=|9/x|").status,
+        Status::ResourceLimitExceeded
+    );
+    let work = limited(Limits {
+        work: 180,
+        ..Limits::default()
+    });
+    let result = work.verify("x=x", "|1/(x^2-2)|>=1");
+    assert_eq!(result.status, Status::ResourceLimitExceeded);
+    assert_eq!(work.verify("x=x", "x=x").equivalent(), Some(true));
+}
+
+#[test]
+fn rational_magnitude_sign_charts_match_direct_rational_cell_oracle() {
+    type Comparison = (&'static str, &'static str, fn(i64) -> bool);
+    const OPS: [Comparison; 6] = [
+        ("=", "=", |s| s == 0),
+        ("!=", "!=", |s| s != 0),
+        ("<", ">", |s| s < 0),
+        ("<=", ">=", |s| s <= 0),
+        (">", "<", |s| s > 0),
+        (">=", "<=", |s| s >= 0),
+    ];
+    let v = interval_verifier();
+    for i in 0..8 {
+        let a = i % 5 - 2;
+        let b = (i / 2) % 7 - 3;
+        let c = 2 - i % 4;
+        let d = (i / 3) % 5 - 2;
+        let e = 1 - i % 3;
+        let scale = if i % 2 == 0 { 1 } else { -1 };
+        for common_denominator in [false, true] {
+            // Distinct denominators share a numerator factor; common
+            // denominators have quadratic numerators sharing a root.
+            // Thus the crossing points (sum/difference and signed zeros)
+            // are independently known half-integers, even with canceled holes.
+            let (left, right, cuts) = if common_denominator {
+                (
+                    format!("((x-({a}))*(x-({b})))/(x-({d}))"),
+                    format!("({scale}*(x-({a}))*(x-({c})))/(x-({d}))"),
+                    vec![2 * a, 2 * b, 2 * c, 2 * d, b + c],
+                )
+            } else {
+                (
+                    format!("(x-({a}))/(x-({d}))"),
+                    format!("({scale}*(x-({a})))/(x-({e}))"),
+                    vec![2 * a, 2 * d, 2 * e, d + e],
+                )
+            };
+            for (op, reverse, holds) in OPS {
+                for both_absolute in [false, true] {
+                    let expected = exact_cells(cuts.clone(), |x| {
+                        let factor = |r| i64::from(x - 4 * r);
+                        let (dn, dm) = (factor(d), factor(if common_denominator { d } else { e }));
+                        if dn == 0 || dm == 0 {
+                            return false;
+                        }
+                        let mut n = factor(a);
+                        let mut m = i64::from(scale) * factor(a);
+                        if common_denominator {
+                            n *= factor(b);
+                            m *= factor(c);
+                        }
+                        // Normalize denominator signs and compare exact
+                        // signed rational values via their positive denominators.
+                        let lhs = n.abs() * dm.abs();
+                        let rhs = if both_absolute {
+                            m.abs()
+                        } else {
+                            m * dm.signum()
+                        } * dn.abs();
+                        holds(lhs - rhs)
+                    });
+                    let rhs = if both_absolute {
+                        format!("|{right}|")
+                    } else {
+                        format!("({right})")
+                    };
+                    for relation in [
+                        format!("|{left}|{op}{rhs}"),
+                        format!("{rhs}{reverse}|{left}|"),
+                    ] {
+                        let verdict = v.verify(&expected, &relation);
+                        assert_eq!(
+                            verdict.equivalent(),
+                            Some(true),
+                            "{expected} vs {relation}: {verdict:?}"
+                        );
+                    }
+                }
+            }
         }
     }
 }

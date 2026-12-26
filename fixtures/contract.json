@@ -310,15 +310,50 @@
   {
     "expected": "1",
     "actual": "|x^2|<4",
-    "status": "unsupported_expression",
-    "reason": "non-affine magnitude",
+    "status": "inconclusive",
+    "reason": "a scalar is not a solution set for a polynomial magnitude",
     "completion": false
   },
   {
     "expected": "1",
     "actual": "|x|<x^2",
+    "status": "inconclusive",
+    "reason": "a scalar is not a solution set for a signed polynomial bound",
+    "completion": false
+  },
+  {
+    "expected": "-2<x<2",
+    "actual": "|x^2|<4",
+    "status": "equivalent",
+    "reason": "polynomial magnitude with two strict endpoints",
+    "completion": false
+  },
+  {
+    "expected": "(-inf,-1) ∪ (1,inf)",
+    "actual": "|x|<x^2",
+    "status": "equivalent",
+    "reason": "strict inequality excludes the shared zero",
+    "completion": false
+  },
+  {
+    "expected": "x=0",
+    "actual": "|1/(x-1)|=|1/(x+1)|",
+    "status": "equivalent",
+    "reason": "rational magnitudes with opposite denominators at zero",
+    "completion": false
+  },
+  {
+    "expected": "-3<=x<=1",
+    "actual": "|(x^2-1)/(x-1)|<=2",
+    "status": "not_equivalent",
+    "reason": "a canceled denominator excludes the upper endpoint",
+    "completion": false
+  },
+  {
+    "expected": "x>1",
+    "actual": "|1/(x^3-2)|>1",
     "status": "unsupported_expression",
-    "reason": "non-affine signed operand",
+    "reason": "a pole outside the supported exact endpoints",
     "completion": false
   },
   {

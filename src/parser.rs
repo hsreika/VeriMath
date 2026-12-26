@@ -781,7 +781,8 @@ impl<'a, 'b, 'c> Parser<'a, 'b, 'c> {
             let offset = self.offset();
             self.cursor += 1;
             let rhs = self.sum(depth)?;
-            let rational = matches!(&lhs, Term::Function(_)) || matches!(&rhs, Term::Function(_));
+            let rational = matches!(&lhs, Term::Function(_) | Term::RationalMagnitude(_))
+                || matches!(&rhs, Term::Function(_) | Term::RationalMagnitude(_));
             let result = if rational && self.allows_real_fraction().map_err(|e| e.at(offset))? {
                 solution.intersect_rational(lhs, op, &rhs, self.budget)
             } else {
@@ -1892,7 +1893,9 @@ impl<'a, 'b, 'c> Parser<'a, 'b, 'c> {
                             .map_err(|e| e.at(offset))?,
                     )
                 } else {
-                    inner.absolute().map_err(|e| e.at(offset))?
+                    let real_fraction = matches!(&inner, Term::Function(_))
+                        && self.allows_real_fraction().map_err(|e| e.at(offset))?;
+                    inner.absolute(real_fraction).map_err(|e| e.at(offset))?
                 }
             }
             Kind::LBrace => {

@@ -1,4 +1,5 @@
 use std::collections::BTreeMap;
+mod magnitude;
 mod point;
 mod roots;
 pub(crate) use point::Point;
@@ -393,7 +394,8 @@ impl Conjunction {
             | (_, Term::Multivariate(_) | Term::Fraction(_)) => Err(Fault::unsupported(
                 "a multivariate polynomial answer must be an expression",
             )),
-            (Term::Function(_), _) | (_, Term::Function(_)) => Err(Fault::unsupported(
+            (Term::Function(_) | Term::RationalMagnitude(_), _)
+            | (_, Term::Function(_) | Term::RationalMagnitude(_)) => Err(Fault::unsupported(
                 "a rational-function answer must be an expression",
             )),
             (Term::Constant(p), Term::Constant(q)) => {
@@ -417,11 +419,7 @@ impl Conjunction {
                 let diff = p.add(q, true, b)?;
                 self.record([&diff], |[d]| op.holds(d), b)
             }
-            (Magnitude(p), Magnitude(q)) => {
-                let diff = p.clone().add(q, true, b)?;
-                let sum = p.add(q, false, b)?;
-                self.record([&diff, &sum], |[d, s]| op.holds(d * s), b)
-            }
+            (Magnitude(p), Magnitude(q)) => self.two_magnitudes(p, op, q, b),
             (Magnitude(p), Polynomial(q)) => self.magnitude_vs_signed(&p, op, q, b),
             (Polynomial(q), Magnitude(p)) => self.magnitude_vs_signed(p, op.reversed(), &q, b),
         }
@@ -436,6 +434,11 @@ impl Conjunction {
         rhs: &Term,
         b: &mut Budget,
     ) -> Result<(), Fault> {
+        if matches!(&lhs, Term::Magnitude(_) | Term::RationalMagnitude(_))
+            || matches!(rhs, Term::Magnitude(_) | Term::RationalMagnitude(_))
+        {
+            return self.intersect_rational_magnitude(&lhs, op, rhs, b);
+        }
         let right = match rhs {
             Term::Polynomial(p) => RationalFunction::polynomial(p.clone()),
             Term::Function(f) => (**f).clone(),
@@ -480,47 +483,6 @@ impl Conjunction {
         };
         self.left_failures += i32::from(!op.holds(sign as i8));
         Ok(())
-    }
-
-    fn magnitude_vs_constant(
-        &mut self,
-        p: &Poly,
-        op: Op,
-        value: Point,
-        b: &mut Budget,
-    ) -> Result<(), Fault> {
-        if value < Point::Rational(Q::zero()) {
-            self.left_failures += i32::from(!op.holds(1));
-            return Ok(());
-        }
-        // A nonconstant magnitude contains exactly one affine polynomial.
-        let [offset, slope] = p.0.as_slice() else {
-            return Err(Fault::unsupported("absolute-value argument must be affine"));
-        };
-        let lower = value.negative().affine_preimage(offset, slope, b)?;
-        let upper = value.affine_preimage(offset, slope, b)?;
-        self.sweep([1], vec![(lower, 0), (upper, 0)], |[s]| op.holds(s), b)
-    }
-
-    fn magnitude_vs_signed(
-        &mut self,
-        p: &Poly,
-        op: Op,
-        q: &Poly,
-        b: &mut Budget,
-    ) -> Result<(), Fault> {
-        if q.0.len() > 2 {
-            return Err(Fault::unsupported(
-                "signed operand of an absolute-value comparison must be affine",
-            ));
-        }
-        let diff = p.clone().add(q, true, b)?;
-        let sum = p.clone().add(q, false, b)?;
-        self.record(
-            [&diff, &sum, q],
-            |[d, s, q]| op.holds(if q < 0 { 1 } else { d * s }),
-            b,
-        )
     }
 
     /// Evaluate a comparison from a fully certified real-root sign chart.

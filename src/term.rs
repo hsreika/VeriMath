@@ -25,6 +25,7 @@ pub(crate) enum Term {
     Function(Box<RationalFunction>),
     Waves(Box<Waves>),
     Magnitude(Poly),
+    RationalMagnitude(Box<RationalFunction>),
     Constant(Constant),
 }
 
@@ -48,7 +49,7 @@ impl Term {
             Self::Waves(_) => Err(Fault::unsupported(
                 "an elementary function is not a polynomial operand",
             )),
-            Self::Magnitude(_) => Err(Fault::unsupported(
+            Self::Magnitude(_) | Self::RationalMagnitude(_) => Err(Fault::unsupported(
                 "variable absolute value requires a whole relation operand",
             )),
             Self::Constant(_) => Err(Fault::unsupported("a rational polynomial is required here")),
@@ -283,16 +284,18 @@ impl Term {
         }
     }
 
-    pub fn absolute(self) -> Result<Self, Fault> {
-        if matches!(self, Self::Magnitude(_)) {
-            return Ok(self);
-        }
-        let p = self.polynomial()?;
+    pub fn absolute(self, real_fraction: bool) -> Result<Self, Fault> {
+        let p = match self {
+            Self::Magnitude(_) | Self::RationalMagnitude(_) => return Ok(self),
+            // Function is also the internal representation of scalar
+            // Euler powers. The parser certifies the real predicate route.
+            Self::Function(f) if real_fraction => return Ok(Self::RationalMagnitude(f)),
+            other => other.polynomial()?,
+        };
         match p.0.as_slice() {
             [] => Ok(Self::Polynomial(p)),
             [constant] => Ok(Self::Polynomial(Poly::constant(constant.abs()))),
-            [_, _] => Ok(Self::Magnitude(p)),
-            _ => Err(Fault::unsupported("absolute-value argument must be affine")),
+            _ => Ok(Self::Magnitude(p)),
         }
     }
 }

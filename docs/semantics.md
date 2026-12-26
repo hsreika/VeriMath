@@ -52,9 +52,24 @@ The solver removes powers of x and repeated factors using exact polynomial arith
 
 For example, `1/x=x` agrees with `[-1,-1] ∪ [1,1]`, `x/x=1` agrees with `x!=0`, and `(x^2-1)/(x-1)>=0` agrees with `[-1,1) ∪ (1,inf)`. Multiplication by zero, reciprocation and raising a rational expression to the zeroth power preserve its exclusions. A denominator that is identically zero requires review. Every real root of the reduced numerator, denominator and exclusion polynomial must be accounted for with the supported exact endpoint forms. For example, a comparison with `1/(x^3-2)` still requires review. Use the separate `rational_function` rubric to compare standalone rational functions by values and domains.
 
-A link may also compare an absolute value of an affine expression against another such absolute value or a signed affine expression, in either order. In v0.2.0, an affine expression or its absolute value may be compared with a constant of the form a + b√d, with rational a and b and one positive rational radicand. This also permits chains such as `1-sqrt(2)<2x<=sqrt(3)`. A sum with two independent radicals, a π term or a remaining cube or fourth root is outside this boundary representation. [Quadratic boundary examples](https://github.com/hsreika/VeriMath/blob/43603f8f095f6f89624083c78cb4a98267036953/benchmarks/quadratic-boundaries.md) The TeX pairs \lvert … \rvert and \left| … \right| are accepted. Constant absolute values reduce to rational scalars. An absolute value that depends on x is supported as a whole relation operand. Arithmetic on such a value and standalone grading of absolute-value functions are outside the fragment.
+### Absolute values in real predicates
 
-For affine f and g, the sign of |f| − |g| equals the sign of (f − g)(f + g). This follows from multiplying by |f| + |g|, which is positive except when both values vanish, where both differences are zero. For |f| − g with g negative the sign is positive. For g nonnegative the same product rule applies. These absolute-value rules cover all six comparison operators, including equality, coincident roots and constant-zero factors. Each nonconstant affine factor changes sign at its single rational root.
+Write |P| or use the matching TeX delimiters `\lvert … \rvert` and `\left| … \right|`. A constant absolute value reduces to a rational scalar. A variable magnitude must be a whole operand of a comparison. Arithmetic on variable magnitudes and standalone magnitude functions require review.
+
+The released engine supports affine arguments and signed affine bounds. It can compare an affine expression or its absolute value with a constant of the form a + b√d, for rational a, b and positive rational d. Chains such as `1-sqrt(2)<2x<=sqrt(3)` are supported. A sum with two independent radicals, a π term or a remaining cube or fourth root falls outside this boundary representation. [Quadratic boundary examples](https://github.com/hsreika/VeriMath/blob/43603f8f095f6f89624083c78cb4a98267036953/benchmarks/quadratic-boundaries.md)
+
+The v0.4 development branch also supports rational-coefficient polynomials and rational functions when the necessary real roots can be certified.
+
+- `|x^2-1|<1` agrees with `(-sqrt(2),0) ∪ (0,sqrt(2))`.
+- `|x^2-4|<=|x^2-1|` agrees with `(-inf,-sqrt(5/2)] ∪ [sqrt(5/2),inf)`.
+- `|1/x|>1` agrees with `(-1,0) ∪ (0,1)`.
+- `|(x^2-1)/(x-1)|<=2` agrees with `[-3,1)`. Cancellation leaves the exclusion at x = 1 intact.
+
+For A = N/D and B = M/E, the sign of |A| − |B| equals the sign of (NE − MD)(NE + MD) wherever both original expressions are defined. Multiplying the magnitude difference by the sum of the magnitudes preserves the sign, including when both vanish. If B is a signed operand, |A| − B is positive when B is negative. Otherwise the same product rule applies. Each factor is checked separately. The verifier tracks both original domains, repeated roots and endpoint inclusion without squaring the polynomials.
+
+The existing degree, coefficient, work and endpoint limits apply. An unrepresentable root in a necessary factor requires review. Some signs can be proved without its roots, for example when an absolute value exceeds a strictly negative bound everywhere. A rational function inside an absolute value compared with an irrational constant requires review.
+
+### Solution set representation
 
 To identify a solution set, record membership on the leftmost open interval, then at and immediately to the right of each boundary, in order. Discard a boundary when membership is identical on its left, at the point and on its right. This representation is unique for finite unions of intervals and isolated points. Two chains are equivalent exactly when their records are equal, including whether each endpoint belongs to the solution.
 
