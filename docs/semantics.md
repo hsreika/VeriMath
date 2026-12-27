@@ -1004,7 +1004,7 @@ conflict = r"\[35\% = 36\% = 35\%\]" + answer
 assert grade.verify("35%", conflict).equivalent is None
 ```
 
-The final answer keeps the question’s scale. An explicit `abs_tol` can affect the comparison to the key. It never reconciles two conflicting claims in the response. Complete marked displays and simple statements about rates can confirm a submission. A switch from an increase to a decrease, or from a monthly rate to an annual one, requires review even when both numbers match. A given input such as `Given a rate of 12%` is a premise. Alternatives, percentage points, ambiguous scales and unsupported claims can require review. This checks agreement between reported values and does not certify the entire derivation.
+The final answer keeps the question’s scale. An explicit `abs_tol` can affect the comparison to the key. It never reconciles two conflicting claims in the response. Complete marked displays and simple statements about rates can confirm a submission. A switch from an increase to a decrease, or from a monthly rate to an annual one, requires review even when both numbers match. An intervening explanation such as `We simplify.` preserves the preceding quantity’s name. A given input such as `Given a rate of 12%` is a premise. The same sentence may describe a calculation method, but it cannot hide another conclusion. Alternatives, percentage points, ambiguous scales and unsupported claims can require review. This checks agreement between reported values and does not certify the entire derivation.
 
 Up to eight earlier claims of at most 512 bytes each can be checked, with at most eight terms per equality chain. They share the submission’s token and work limits.
 

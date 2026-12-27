@@ -76,6 +76,11 @@ pub(super) fn check(
     suffix: bool,
 ) -> Result<(), Fault> {
     let input = parser.input;
+    // A value at the start of the validated visible slice cannot have a
+    // preceding calculation. Retain the end-of-check cancellation poll.
+    if pos(visible, answer) == 0 {
+        return parser.budget.charge(0);
+    }
     let claims = crate::extraction::check_percentage(input, visible, answer, parser.domain)?;
     let mut used = parser.tokens.len() - 1 + usize::from(suffix);
     for body in claims {

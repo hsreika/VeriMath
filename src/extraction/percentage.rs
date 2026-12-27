@@ -34,6 +34,9 @@ pub(crate) fn check_percentage<'a>(
     let at = pos(input, magnitude);
     let message = "expected one complete exact percentage answer";
     let prefix = super::visible_prefix(visible, magnitude);
+    if prefix.trim().is_empty() {
+        return Ok(Vec::new());
+    }
     let prior = labelled_history(
         prefix,
         at,
@@ -41,6 +44,9 @@ pub(crate) fn check_percentage<'a>(
         |line| percent_heading(line).or_else(|| declared_heading(line, domain).then_some("")),
         message,
     )?;
+    if prior.is_empty() {
+        return Ok(Vec::new());
+    }
     if prior.contains(['٪', '﹪', '‰', '‱']) {
         return Err(ambiguous(message).at(at));
     }
@@ -65,10 +71,8 @@ pub(crate) fn check_percentage<'a>(
         let offset = pos(input, rest);
         let (claim, tail) = if let Some((body, tail)) = super::following_display(rest) {
             let marked = has_percent(body);
-            let standalone = tail.is_empty()
-                || displayed
-                || rest.len() == first.len()
-                || !body.contains(char::is_alphabetic);
+            let standalone =
+                tail.is_empty() || displayed || rest.len() == first.len() || scalar_display(body);
             let check = marked || standalone;
             if (!marked && standalone && body.contains('='))
                 || (!check && disputed(&body.to_ascii_lowercase()))
@@ -78,8 +82,7 @@ pub(crate) fn check_percentage<'a>(
             if check && !displayed {
                 // A closing delimiter cannot hide a qualifier on the previous line.
                 let lead = prior[..pos(prior, rest)].trim_end();
-                if !(may_introduce_record(lead, domain, true) || calculation_label(lead, &mut role))
-                {
+                if !(may_introduce_record(lead, domain, true) || calculation_label(lead)) {
                     return Err(ambiguous(message).at(offset));
                 }
             }
@@ -115,6 +118,12 @@ pub(crate) fn check_percentage<'a>(
                         return Err(ambiguous(message).at(offset));
                     }
                     claim = Some(value);
+                } else if let Some(value) = subject_value(&lower) {
+                    // An empty title introduces a quantity even if neutral
+                    // explanations separate it from the next calculation.
+                    if !value.is_empty() || !bind_role(&mut role, sentence) {
+                        return Err(ambiguous(message).at(offset));
+                    }
                 } else if unmarked_claim(&lower) {
                     return Err(ambiguous(message).at(offset));
                 }
@@ -135,32 +144,56 @@ pub(crate) fn check_percentage<'a>(
     Ok(claims)
 }
 
+fn plain_label(line: &str) -> &str {
+    without_connector(line.trim())
+        .trim_matches(['*', '_', '#', '`'])
+        .trim()
+}
+
 fn bind_role<'a>(role: &mut Option<&'a str>, label: &'a str) -> bool {
-    let label = without_connector(label.trim())
-        .trim_end_matches(':')
-        .trim_end();
+    let label = plain_label(label).trim_end_matches(':').trim_end();
     role.get_or_insert(label).eq_ignore_ascii_case(label)
 }
 
-fn calculation_label<'a>(text: &'a str, role: &mut Option<&'a str>) -> bool {
+// TeX control words do not turn a numeric equality into a
+// derivation about a variable, e.g. \frac{0}{0}=0.
+fn scalar_display(body: &str) -> bool {
+    !super::any_word(body, false, |word| {
+        !body[..pos(body, word)].ends_with('\\') && !matches!(word, "pi" | "π" | "e" | "i")
+    })
+}
+
+fn calculation_label(text: &str) -> bool {
     let line = text.rsplit('\n').next().unwrap_or("").trim();
     if percent_heading(line) == Some("") {
-        return bind_role(role, line);
-    }
-    let Some(label) = line.strip_suffix(':') else {
-        return false;
-    };
-    let lower = label.trim_end().to_ascii_lowercase();
-    if matches!(
-        lower.as_str(),
-        "the calculation is"
-            | "the arithmetic is"
-            | "converting to a percentage"
-            | "converting this to a percentage"
-    ) {
         return true;
     }
-    let Some(label) = lower.strip_prefix("the percentage ") else {
+    line.strip_suffix(':').is_some_and(|label| {
+        let lower = label.trim_end().to_ascii_lowercase();
+        matches!(
+            lower.as_str(),
+            "the calculation is"
+                | "the arithmetic is"
+                | "converting to a percentage"
+                | "converting this to a percentage"
+        ) || change_label(&lower)
+    })
+}
+
+fn subject_value(lower: &str) -> Option<&str> {
+    let line = plain_label(lower);
+    if let Some(value) = percent_heading(line).or_else(|| reported_percent(line)) {
+        return Some(value);
+    }
+    let trim = line.trim_end_matches(':').trim_end();
+    if change_label(trim) {
+        return Some("");
+    }
+    named_value(line)
+}
+
+fn change_label(label: &str) -> bool {
+    let Some(label) = label.strip_prefix("the percentage ") else {
         return false;
     };
     let Some((operation, noun)) = label.strip_suffix(" is").and_then(|s| s.split_once(" in "))
@@ -168,7 +201,6 @@ fn calculation_label<'a>(text: &'a str, role: &mut Option<&'a str>) -> bool {
         return false;
     };
     matches!(operation, "change" | "increase" | "decrease")
-        && bind_role(role, line)
         && matches!(
             noun.strip_prefix("the ").unwrap_or(noun),
             "amount"
@@ -210,15 +242,21 @@ fn sentences(line: &str) -> impl Iterator<Item = &str> {
 // reported results. An earlier numerical conclusion may neither lend its
 // unit to the final value nor silently take its unit from the box.
 fn starts_number(text: &str) -> bool {
-    let text = text.trim_start_matches(['+', '-', '−', '(', '[', '$', '.', ' ', '\\']);
-    text.starts_with(|c: char| c.is_ascii_digit())
-        || text.starts_with("frac")
-        || text.starts_with("dfrac")
-        || text.starts_with("tfrac")
+    // Detect a possible competing claim without interpreting its scale
+    // or treating emphasis and TeX commands as digits.
+    let value =
+        text.trim_start_matches(|c: char| c.is_whitespace() || "+-−([{$.*_~:=,`\\".contains(c));
+    value.starts_with(char::is_numeric)
+        // A command may be styling a number. A plain variable in
+        // \( t \) followed by a duration elsewhere is not a command.
+        || text[..pos(text, value)].ends_with('\\') && value.starts_with(char::is_alphabetic)
+        || value.starts_with("frac")
+        || value.starts_with("dfrac")
+        || value.starts_with("tfrac")
 }
 
 fn unmarked_claim(text: &str) -> bool {
-    if !text.contains(|c: char| c.is_ascii_digit()) {
+    if !text.contains(char::is_numeric) {
         return false;
     }
     if starts_number(without_connector(text)) || text.contains("percentage point") {
@@ -282,6 +320,16 @@ fn disputed(lower: &str) -> bool {
                         | "tentative"
                         | "hypothetical"
                         | "guesses"
+                        | "guessed"
+                        | "invalidate"
+                        | "invalidated"
+                        | "preliminary"
+                        | "sample"
+                        | "illustration"
+                        | "illustrative"
+                        | "think"
+                        | "believe"
+                        | "partial"
                         | "quotation"
                         | "quoted"
                         | "quote"
@@ -300,6 +348,10 @@ fn declared_heading(line: &str, domain: &Domain) -> bool {
     if super::approximation::completion_declaration(line, domain) == Some(("", true)) {
         return true;
     }
+    named_value(line) == Some("")
+}
+
+fn named_value(line: &str) -> Option<&str> {
     let line = without_connector(line.trim());
     let line = after_lead(line, &["the", "my", "our"]).unwrap_or(line);
     let line = after_lead(
@@ -308,9 +360,10 @@ fn declared_heading(line: &str, domain: &Domain) -> bool {
     )
     .unwrap_or(line);
     let subject = line.split([' ', ':']).next().unwrap_or("");
-    let lower = subject.to_ascii_lowercase();
+    let mut buf = [0; 24];
+    let lower = super::lowercase(subject, &mut buf);
     if !matches!(
-        lower.as_str(),
+        lower.as_ref(),
         "ratio"
             | "percentage"
             | "fraction"
@@ -328,11 +381,15 @@ fn declared_heading(line: &str, domain: &Domain) -> bool {
             | "growth"
             | "success"
     ) {
-        return false;
+        return None;
     }
     let verb = line[subject.len()..].trim_start_matches([' ', ':']);
     let verb = after_lead(verb, &["rate", "percentage", "ratio"]).unwrap_or(verb);
-    verb.is_empty() || after_lead(verb, &["is", "equals"]) == Some("")
+    if verb.is_empty() {
+        Some(verb)
+    } else {
+        after_lead(verb, &["is", "equals"])
+    }
 }
 
 fn prior_input(text: &str) -> bool {
@@ -385,19 +442,37 @@ fn prior_input(text: &str) -> bool {
         .or_else(|| value[end..].strip_prefix(" percent"))
         .unwrap_or("")
         .trim();
-    tail.is_empty()
-        || after_lead(
-            tail,
-            &[
-                ", we calculate",
-                ", we compute",
-                "to calculate",
-                "to compute",
-            ],
-        )
-        .is_some()
-            && !tail.contains(['=', ':', '%', '％'])
-            && !tail.contains(|c: char| c.is_ascii_digit())
+    if tail.is_empty() {
+        return true;
+    }
+    // The rest of a premise must describe a method, never its outcome.
+    let Some(object) = after_lead(
+        tail,
+        &[
+            ", we calculate",
+            ", we compute",
+            "to calculate",
+            "to compute",
+        ],
+    ) else {
+        return false;
+    };
+    let object = after_lead(object, &["the"]).unwrap_or(object);
+    let object = after_lead(object, &["requested", "required"]).unwrap_or(object);
+    matches!(
+        object,
+        "percentage"
+            | "rate"
+            | "probability"
+            | "change"
+            | "percentage change"
+            | "percentage increase"
+            | "percentage decrease"
+            | "increase"
+            | "decrease"
+            | "growth rate"
+            | "discount"
+    )
 }
 
 // Earlier named rates are assertions. Compare the exact value even

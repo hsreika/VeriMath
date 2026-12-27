@@ -154,3 +154,42 @@ def test_a_matching_magnitude_cannot_change_what_the_rate_describes():
     assert verifier.verify(
         "35%", history + "The monthly growth rate is 35%.\n" + r"Final answer: \boxed{35\%}"
     ).equivalent is None
+
+
+def test_pending_percent_subject_survives_intervening_work():
+    grade = Verifier(completion=True)
+    end = "\n" + r"\[35\%\]" + "\n" + r"The percentage increase is \boxed{35\%}"
+    for heading in ("The probability is:", "The percentage decrease is:",
+                    "**The probability is:**", "The percentage increase in the cost is:"):
+        for work in ("We simplify.", "The calculation is:", "The percentage increase is:"):
+            text = heading + "\n" + work + end
+            for key in ("35%", "36%"):
+                assert grade.verify(key, text).equivalent is None, text
+    assert grade.verify("35%", "The percentage increase is:\nWe simplify." + end).equivalent is True
+
+
+def test_percent_does_not_hide_earlier_claims_or_qualifiers():
+    final = "\n" + r"\[35\%\]" + "\n" + r"Final answer: \boxed{35\%}"
+    for mode in ("completion", "final_line"):
+        for opts, key, miss in [({}, "35%", "36%"), ({"unit": "ratio"}, "0.35", "0.36"),
+                                ({"unit": "percent"}, "35", "36")]:
+            grade = Verifier(extraction=mode, **opts)
+            for prior in [
+                r"- \( t \) = number of months = 2" + "\nWe compute the change.",
+                "Given a rate of 12%, we calculate the requested percentage.",
+                "Use the given probability 12% to compute the requested percentage.",
+                "<think>I guessed the percentage.</think>\nWe simplify.",
+            ]:
+                assert grade.verify(key, prior + final).equivalent is True, prior
+                assert grade.verify(miss, prior + final).equivalent is False, prior
+            for prior in [
+                "The ratio is **0.36**.", r"The value is \(\mathbf{36}\).",
+                "The required percentage is ３６.", "It should be ⅓.",
+                "Given a rate of 36%, we compute the final value as thirty-six percent.",
+                "I guessed the percentage.", "This was invalidated.\nWe simplify.",
+                "This is a preliminary calculation.", "I think.", "I believe.",
+                "We calculate the percentage.\n\\[\n" + r"\frac{7}{20}=\frac{36}{100}" + "\n\\]",
+                "We simplify.\n\\[\n" + r"\frac{0}{0}=0" + "\n\\]",
+            ]:
+                for ref in (key, miss):
+                    assert grade.verify(ref, prior + final).equivalent is None, prior
