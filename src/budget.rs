@@ -9,6 +9,7 @@ use crate::{Fault, Status};
 
 /// Largest supported operand, in UTF-8 bytes.
 pub const MAX_INPUT_BYTES: usize = 1_048_576;
+pub(crate) const MAX_POLYNOMIAL_DEGREE: usize = 128;
 
 /// Limits for one operand. Each field can be lowered independently.
 #[derive(Clone, Debug)]
@@ -42,7 +43,7 @@ impl Limits {
             || self.depth > 32
             || self.tokens > 8192
             || self.bits > 4096
-            || self.degree > 128
+            || self.degree > MAX_POLYNOMIAL_DEGREE
         {
             return Err(
                 "limits exceed ceilings (1 MiB, depth 32, 8192 tokens, 4096 bits, degree 128)",
@@ -67,6 +68,10 @@ impl<'a> Budget<'a> {
             start: Instant::now(),
             cancelled,
         }
+    }
+
+    pub(crate) fn remaining_work(&self) -> u64 {
+        self.remaining
     }
 
     pub fn charge(&mut self, units: u64) -> Result<(), Fault> {

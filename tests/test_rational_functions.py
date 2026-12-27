@@ -6,6 +6,78 @@ import sympy as sp
 from verimath import Verifier
 
 
+def test_exact_small_factor_proof_keeps_the_original_domain_at_64_bits():
+    p = "x^8+17*x^7+5*x^3+3*x-1"
+    q = "x^8+1"
+    plain = f"({p})/({q})"
+    expanded = "1+(17*x^7+5*x^3+3*x-2)/(x^8+1)"
+    grade = Verifier(answer_type="rational_function", bits=64, cache_size=0)
+    assert grade.verify(plain, expanded).equivalent is True
+    assert grade.verify(expanded, plain + "+1").equivalent is False
+    for factor, equal in [("x-1", False), ("x^2+3", True), ("3*x+1", False)]:
+        product = f"(({factor})*({p}))/(({factor})*({q}))"
+        assert grade.verify(plain, product).equivalent is equal
+        assert grade.verify(product, plain + f"+0/({factor})").equivalent is True
+    low = Verifier(answer_type="rational_function", bits=32)
+    assert low.verify(plain, expanded).status == "resource_limit_exceeded"
+    assert low.verify("1/x", "2/(2*x)").equivalent is True
+
+
+def test_degree_loss_and_spurious_factors_cannot_cancel_over_the_rationals():
+    grade = Verifier(answer_type="rational_function", cache_size=0)
+    # Both polynomials reduce to multiples of x-3. Only the numerator
+    # actually vanishes there, so the proposed factor must be rejected.
+    a, b = "(x-3)*(x^6+1)", "(x-3)*(x^5+x+3)+65537"
+    assert grade.verify(f"({a})/({b})", "(x^6+1)/(x^5+x+3)").equivalent is False
+    assert grade.verify(f"({a})/({b})", f"1+(({a})-({b}))/({b})").equivalent is True
+    # Reduction either loses a leading term or cannot invert a denominator.
+    for factor in ("65537*x+1", "x+1/65537", "x-65537", "x-2^90"):
+        full = f"(({factor})*(x^5+2))/(({factor})*(x^6+1))"
+        reduced = "(x^5+2)/(x^6+1)"
+        assert grade.verify(full, reduced).equivalent is False
+        assert grade.verify(full, reduced + f"+0/({factor})").equivalent is True
+
+
+def test_high_degree_cancellation_against_exact_factored_polynomials():
+    rng = random.Random(65537)
+    x = sp.Symbol("x")
+    grade = Verifier(answer_type="rational_function", cache_size=0)
+
+    def render(expr):
+        return "(" + str(sp.expand(expr)).replace("**", "^") + ")"
+
+    for _ in range(16):
+        p = sum(rng.randint(-20, 20) * x**i for i in range(7)) + x**7
+        q = x**8 + rng.randint(1, 30)
+        a = sp.Rational(rng.randint(-9, 9), rng.randint(1, 8))
+        b = sp.Rational(rng.randint(1, 11), rng.randint(1, 5))
+        base = f"{render(p)}/{render(q)}"
+        for factor, equal in [((x - a)**2, False), ((x - a)**2 + b, True)]:
+            # q is strictly positive. Only a real zero of the extra
+            # factor can change the domain of the original quotient.
+            expanded = f"{render(p * factor)}/{render(q * factor)}"
+            assert grade.verify(base, expanded).equivalent is equal
+            assert grade.verify(base + "+0/" + render(factor), expanded).equivalent is True
+            assert grade.verify(expanded, base + "+1").equivalent is False
+
+
+def test_unlucky_modular_reduction_keeps_the_exact_fallback_available():
+    # The image gcd is x - 1/128. Over Q there is no common root.
+    # A speculative division could require a 120-bit denominator.
+    grade = Verifier(answer_type="rational_function", bits=64)
+    left = "(x^17+x^2-508)/(x^17-512)"
+    right = "1+(x^2+4)/(x^17-512)"
+    assert grade.verify(left, right).equivalent is True
+    assert grade.verify(left, right + "+1").equivalent is False
+
+    # Few, but very wide, coefficients. An optional reduction must
+    # leave enough work for ordinary exact division.
+    q = "((2^4000)*(x-2)^5)"
+    for work in (1400, 1600, 1800, 2000, 3000, 10000):
+        grade = Verifier(answer_type="rational_function", work=work, bits=4096)
+        assert grade.verify(f"({q}+1)/{q}", f"1+1/{q}").equivalent is True
+
+
 def test_polynomial_guards_against_exact_real_roots():
     rng = random.Random(1729)
     x = sp.Symbol("x")

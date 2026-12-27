@@ -406,6 +406,29 @@ Use `answer_type="rational_function"` to compare a formula and all of its exclud
 
 Before adding two reduced fractions, VeriMath removes the common factor of their denominators to form a common denominator of least degree. Only that shared factor can then cancel with the new numerator. For multiplication and division the verifier cancels opposing factors before multiplying. All original exclusions survive. Under a degree limit of four, `1/(x-1)^4+1/(x-1)^3` can therefore be checked against `x/(x-1)^4` without building a degree-seven denominator. The limits still apply to every computed polynomial, including the one recording excluded inputs.
 
+### Bounding coefficient growth
+
+For larger rational polynomials, an intermediate fraction in ordinary Euclidean division can exceed the coefficient limit even when the final answer fits. The development version can sometimes prove the same identity using smaller intermediate values.
+
+```python
+from verimath import Verifier
+
+grade = Verifier(answer_type="rational_function", bits=64)
+p = "x^8+17*x^7+5*x^3+3*x-1"
+q = "x^8+1"
+fraction = f"({p})/({q})"
+expanded = "1+(17*x^7+5*x^3+3*x-2)/(x^8+1)"
+assert grade.verify(fraction, expanded).equivalent is True
+
+with_hole = f"((x-1)*({p}))/((x-1)*({q}))"
+assert grade.verify(fraction, with_hole).equivalent is False
+assert grade.verify(fraction + ", x!=1", with_hole).equivalent is True
+```
+
+The verifier can bound the degree of a greatest common divisor by reducing both polynomials modulo the prime 65,537. Every coefficient denominator must remain invertible and each polynomial must retain its degree. Under those conditions every common factor over the rationals has an integer representative whose degree is unchanged by this reduction. A constant modular gcd proves coprimality. A nonconstant one only supplies an upper bound.
+
+For factors of degree at most four, the engine can try a monic candidate of that degree when the coefficient and work limits allow it. Both divisions must have zero remainder over the rationals. Otherwise VeriMath falls back to ordinary exact division, subject to the same work and coefficient limits. The original excluded inputs remain part of the comparison.
+
 ### Automatic rational identities
 
 The default verifier can confirm that two nonconstant rational expressions agree on exactly the same real domain. Use `x` or the single variable named by the verifier. A polynomial has the entire real line as its domain. A cancelled factor can leave an excluded point, even when its coefficient is zero.

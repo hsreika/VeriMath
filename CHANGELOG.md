@@ -2,6 +2,7 @@
 
 ## In development
 
+- Bound coefficient growth in rational polynomial comparisons with a modular degree check and exact trial division. [Examples and limits](docs/semantics.md#bounding-coefficient-growth)
 - Check for excluded real inputs when a standalone calculation repeats a simplified answer. [Examples and limits](docs/semantics.md#cancellations-in-earlier-calculations)
 - Differentiate inverse tangents of rational functions, preserving all excluded inputs through higher derivatives. [Examples and limits](docs/semantics.md#derivatives-of-inverse-tangent)
 - Confirm nonconstant rational identities in one variable with automatic grading. Check the real domain before accepting cancellations. [Examples and limits](docs/semantics.md#automatic-rational-identities)

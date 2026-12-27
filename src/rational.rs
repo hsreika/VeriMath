@@ -103,6 +103,29 @@ impl Q {
         Self::wide(if negative { -m } else { m }, u128::from(d / g))
     }
 
+    pub(crate) const IMAGE_PRIME: u64 = 65_537;
+
+    /// Numerator and denominator residues separately. A zero denominator
+    /// prevents the caller from certifying the polynomial's degree.
+    pub(crate) fn image_parts(&self) -> (u64, u64) {
+        const P: u64 = Q::IMAGE_PRIME;
+        fn large(n: &BigInt) -> u64 {
+            // 2^16 = -1 and hence 2^64 = 1 in this field. Each
+            // unsigned limb has the same weight, including for negative
+            // inputs whose sign is applied to the sum.
+            let value = n.iter_u64_digits().fold(0, |s, x| (s + x % P) % P);
+            if value != 0 && n.is_negative() {
+                P - value
+            } else {
+                value
+            }
+        }
+        match &self.0 {
+            Repr::Small(n, d) => (n.rem_euclid(P as i64) as u64, d.get() % P),
+            Repr::Big(q) => (large(q.numer()), large(q.denom())),
+        }
+    }
+
     /// Magnitudes for bounded trial division. Keep the two bounds separate
     /// so a caller can check each component when it reaches that operation.
     pub(crate) fn factor_magnitudes(&self) -> (Option<u32>, Option<u32>) {
@@ -489,6 +512,14 @@ mod tests {
         assert_eq!(matches!(value.0, Repr::Small(..)), short);
         assert_eq!(&*value.ratio(), &expected);
         assert_eq!(value.bits(), n.bits().max(d.bits()));
+        let p = BigInt::from(Q::IMAGE_PRIME);
+        assert_eq!(
+            value.image_parts(),
+            (
+                n.mod_floor(&p).to_u64().unwrap(),
+                d.mod_floor(&p).to_u64().unwrap()
+            )
+        );
         assert_eq!(
             value.factor_magnitudes(),
             (n.magnitude().to_u32(), d.to_u32())

@@ -1,5 +1,6 @@
 mod local_series;
 mod log_derivative;
+mod modular_gcd;
 
 use num_traits::{One, Zero};
 
@@ -87,6 +88,15 @@ impl Poly {
     }
 
     pub(crate) fn gcd(mut self, mut other: Self, b: &mut Budget) -> Result<Self, Fault> {
+        // Small polynomials rarely need a modular proof. When both
+        // constant terms vanish, we already know that x divides both.
+        if self.0.len().min(other.0.len()) >= 6
+            && b.limits.bits >= 34
+            && !(self.0[0].is_zero() && other.0[0].is_zero())
+            && let Some(factor) = modular_gcd::certify(&self, &other, b)?
+        {
+            return Ok(factor);
+        }
         while !other.0.is_empty() {
             if other.0.len() == 1 {
                 return Ok(one());
