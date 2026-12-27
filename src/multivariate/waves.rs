@@ -22,6 +22,7 @@ use std::{cmp::Ordering, collections::BTreeMap};
 
 use num_traits::{One, Zero};
 
+use super::fraction::PolynomialMap;
 use super::{Arithmetic, CONSTANT, Polynomial, Q, VARIABLES};
 use crate::algebra::{checked, product, quotient};
 use crate::{Budget, Fault, Status, Verdict};
@@ -132,6 +133,13 @@ impl GaussianPolynomial {
             b,
         )?;
         Ok(Self { real, imaginary })
+    }
+
+    fn substitute(self, map: &mut PolynomialMap, b: &mut Budget) -> Result<Self, Fault> {
+        Ok(Self {
+            real: map.apply(self.real, b)?,
+            imaginary: map.apply(self.imaginary, b)?,
+        })
     }
 
     fn nth_derivative(&self, axis: usize, order: usize, b: &mut Budget) -> Result<Self, Fault> {
@@ -371,6 +379,29 @@ impl Waves {
             term.coefficient = coefficient.neg();
         }
         self
+    }
+
+    /// Compose both the coefficient and the phase of each C exp(H)
+    /// with the same polynomial map. Distinct phases can coincide or
+    /// change order, so merge the transformed terms as they arrive.
+    pub(crate) fn substitute(
+        self,
+        args: Vec<(usize, Polynomial)>,
+        b: &mut Budget,
+    ) -> Result<Self, Fault> {
+        let mut map = PolynomialMap::new(args);
+        let mut out = Self::default();
+        for term in self.terms {
+            b.charge(1)?;
+            out.insert(
+                WaveTerm {
+                    phase: term.phase.substitute(&mut map, b)?,
+                    coefficient: term.coefficient.substitute(&mut map, b)?,
+                },
+                b,
+            )?;
+        }
+        Ok(out)
     }
 
     /// A sorted vector keeps phase comparisons explicit and budgeted.

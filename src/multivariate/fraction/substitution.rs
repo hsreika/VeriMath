@@ -2,6 +2,7 @@
 //! live in the original ring. In particular a swap never rewrites an
 //! expression that was just inserted.
 use super::Fraction;
+use crate::multivariate::VARIABLES;
 use crate::multivariate::{
     Arithmetic, Budget, CONSTANT, Fault, Polynomial, Powers, Q, Status, TERM_LIMIT,
 };
@@ -71,12 +72,14 @@ fn degrees(
     Ok(max)
 }
 
-fn mapped(
+// Remove every original exponent before applying any image. In
+// particular a variable introduced by the first image is never visited
+// again, even when it is itself among the coordinates being replaced.
+fn map_terms<T>(
     p: Polynomial,
-    degrees: Powers,
-    args: &[(usize, Fraction)],
-    cache: &mut PowersCache,
+    args: &[(usize, T)],
     b: &mut Budget,
+    mut product: impl FnMut(Polynomial, usize, u8, &T, &mut Budget) -> Result<Polynomial, Fault>,
 ) -> Result<Polynomial, Fault> {
     let mut out = Polynomial(BTreeMap::new());
     for (powers, c) in p.into_terms() {
@@ -87,15 +90,113 @@ fn mapped(
         let mut term = Polynomial(BTreeMap::from([(rest, c)]));
         for (axis, arg) in args {
             b.charge(1)?;
-            let e = powers[*axis];
-            term = cache.product(term, *axis, false, &arg.top, e, b)?;
-            if !is_one(&arg.bottom) {
-                term = cache.product(term, *axis, true, &arg.bottom, degrees[*axis] - e, b)?;
-            }
+            term = product(term, *axis, powers[*axis], arg, b)?;
         }
         out = out.calculate(Arithmetic::Add, term, b)?;
     }
     Ok(out)
+}
+
+fn mapped(
+    p: Polynomial,
+    degrees: Powers,
+    args: &[(usize, Fraction)],
+    cache: &mut PowersCache,
+    b: &mut Budget,
+) -> Result<Polynomial, Fault> {
+    map_terms(p, args, b, |term, axis, e, arg, b| {
+        let term = cache.product(term, axis, false, &arg.top, e, b)?;
+        if is_one(&arg.bottom) {
+            Ok(term)
+        } else {
+            cache.product(term, axis, true, &arg.bottom, degrees[axis] - e, b)
+        }
+    })
+}
+
+// A coordinate projection or a specialization at zero or one only
+// removes terms or relabels powers. Total degree can never increase.
+#[derive(Clone, Copy)]
+enum Image {
+    Zero,
+    One,
+    Variable(usize),
+}
+
+impl Image {
+    fn simple(p: &Polynomial) -> Option<Self> {
+        if p.len() == 0 {
+            return Some(Self::Zero);
+        }
+        let (powers, q) = p.0.first_key_value()?;
+        if p.len() != 1 || !q.is_one() {
+            return None;
+        }
+        if *powers == CONSTANT {
+            return Some(Self::One);
+        }
+        let axis = powers.iter().position(|&e| e == 1)?;
+        let mut unit = CONSTANT;
+        unit[axis] = 1;
+        (*powers == unit).then_some(Self::Variable(axis))
+    }
+}
+
+/// A map defined on the whole real space, with one bounded cache
+/// shared by all the component polynomials of a single substitution.
+pub(in crate::multivariate) struct PolynomialMap {
+    args: Vec<(usize, Polynomial)>,
+    axes: Option<[Image; VARIABLES]>,
+    cache: PowersCache,
+}
+
+impl PolynomialMap {
+    fn axes(args: &[(usize, Polynomial)]) -> Option<[Image; VARIABLES]> {
+        let mut axes = std::array::from_fn(Image::Variable);
+        for (axis, image) in args {
+            axes[*axis] = Image::simple(image)?;
+        }
+        Some(axes)
+    }
+
+    pub(in crate::multivariate) fn new(args: Vec<(usize, Polynomial)>) -> Self {
+        Self {
+            axes: Self::axes(&args),
+            args,
+            cache: PowersCache::default(),
+        }
+    }
+
+    pub(in crate::multivariate) fn apply(
+        &mut self,
+        p: Polynomial,
+        b: &mut Budget,
+    ) -> Result<Polynomial, Fault> {
+        if !p.nonconstant() {
+            return Ok(p);
+        }
+        if let Some(axes) = self.axes {
+            let mut out = Polynomial(BTreeMap::new());
+            'term: for (powers, q) in p.into_terms() {
+                b.charge(1)?;
+                let mut next = CONSTANT;
+                for (i, e) in powers.into_iter().enumerate() {
+                    if e != 0 {
+                        match axes[i] {
+                            Image::Zero => continue 'term,
+                            Image::One => (),
+                            Image::Variable(axis) => next[axis] += e,
+                        }
+                    }
+                }
+                out.accumulate(next, q, b)?;
+            }
+            return Ok(out);
+        }
+        map_terms(p, &self.args, b, |term, axis, e, arg, b| {
+            self.cache.product(term, axis, false, arg, e, b)
+        })
+    }
 }
 
 impl Fraction {

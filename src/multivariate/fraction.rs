@@ -2,6 +2,7 @@
 //! records every nonzero condition, including those hidden by reciprocation,
 //! zero factors and zero powers. Its factors need not be irreducible.
 mod substitution;
+pub(super) use substitution::PolynomialMap;
 
 use super::{Arithmetic, Budget, CONSTANT, Fault, Polynomial, Q, Status, product};
 use crate::Verdict;

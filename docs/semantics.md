@@ -346,7 +346,7 @@ For example, with `variables="x,y"`, the fraction `x*((x-y)^2+1)/((x-y)^2+1)` ag
 
 ### Simultaneous substitution
 
-Use `subs(expression, variable, value[, variable, value ...])` for polynomials or rational functions. Each target must be a distinct declared variable. All replacements use the original variables, so `subs(x-y,x,y,y,x)` gives `y-x` with `variables="x,y"`. Omitted variables keep their values. Nest calls for sequential substitutions.
+Use `subs(expression, variable, value[, variable, value ...])` to replace one or more variables in an expression. Each target must be a distinct declared variable. All replacements use the original variables, so `subs(x-y,x,y,y,x)` gives `y-x` with `variables="x,y"`. Omitted variables keep their values. Nest calls for sequential substitutions.
 
 | Expression | Result | Scope |
 | --- | --- | --- |
@@ -357,6 +357,22 @@ Use `subs(expression, variable, value[, variable, value ...])` for polynomials o
 | `subs((x^2-1)/(x-1),x,x^2)` | `x^2+1, x^2!=1` | Both preimages of the hole remain excluded |
 
 Every supplied expression must be defined at the input, including an unused replacement. The body must also be defined at the resulting point. For example, `subs(x/x,x,0)` under the rational-function rubric is undefined everywhere and requires review. Cancellation cannot make it equal to 1. Intermediate degrees, coefficients, sparse terms and work all count toward the usual limits.
+
+On the 0.4 development branch, `subs` also acts on sums and products of `exp`, `sin` and `cos` with rational polynomial arguments and coefficients. It replaces variables together in the arguments and the factors outside each function. In the following swap, each x becomes the original y and each y becomes the original x.
+
+```python
+from verimath import Verifier
+
+v = Verifier(variables="x,y")
+swap = "subs(x*sin(x-y),x,y,y,x)"
+assert v.verify("y*sin(y-x)", swap).equivalent is True
+assert v.verify("0", swap).equivalent is False
+assert v.verify("0", "subs(sin(x)-sin(y),x,y)").equivalent is True
+assert v.verify("exp(x)", "subs(exp(x),x,(x^3+x)/(x^2+1))").equivalent is True
+assert v.verify("exp(x+1)", "subs(exp(x),x,(x^2-1)/(x-1))").equivalent is None
+```
+
+For these functions, each replacement must reduce to a polynomial with rational coefficients defined everywhere on the declared real domain. The final example still excludes x = 1. The same check applies even when the expression cancels to zero or the variable is unused. Nested functions such as `subs(sin(x),x,exp(y))` require review. Replacing x with 30 in `sin(x)` means 30 radians.
 
 ### Exact calculus operators
 

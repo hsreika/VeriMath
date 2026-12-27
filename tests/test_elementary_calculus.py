@@ -51,6 +51,66 @@ def test_chain_product_and_mixed_partials():
         assert v.verify(expected, actual + "+x").equivalent is False, actual
 
 
+def test_substitution_rewrites_coefficients_and_angles_simultaneously():
+    v = Verifier(variables="y,x")
+    for expected, actual in [
+        ("y*exp(2*y+x)*sin(y-x)", "subs(x*exp(2*x+y)*sin(x-y),x,y,y,x)"),
+        ("exp(y)", "subs(exp(x),x,y,y,1)"),
+        ("exp(1)", "subs(subs(exp(x),x,y),y,1)"),
+        ("0", "subs(exp(x*y)-exp(y^2),x,y)"),
+        ("0", "subs(exp((x-y)^16)-1,x,y)"),
+        ("2*cos(x)", "subs(cos(x+y)+cos(x-y),y,0)"),
+        ("sin(1)+1", "subs(exp(x*y)+sin(x+y),x,1,y,0)"),
+        ("y^2*sin(y^2+x+1)", "subs(x*sin(x+y),x,y^2,y,x+1)"),
+        ("exp(x)", "subs(exp(x),x,(x^3+x)/(x^2+1))"),
+        ("2*x*cos(x^2)", "diff(subs(sin(x),x,x^2),x)"),
+        ("cos(x^2)", "subs(diff(sin(x),x),x,x^2)"),
+        ("sin(2*y+1)-sin(2*y)", "subs(integrate(cos(x+y),x,0,1),y,2*y)"),
+    ]:
+        assert v.prepare(expected).verify(actual).equivalent is True, actual
+        assert v.verify(actual, expected).equivalent is True, actual
+        assert v.verify(actual, f"({expected})+1/7").equivalent is False, actual
+    assert v.verify("exp(1)", "subs(exp(x),x,y,y,1)").equivalent is False
+    assert v.verify("cos(x^2)", "diff(subs(sin(x),x,x^2),x)").equivalent is False
+
+
+def test_substitution_cannot_erase_holes_or_change_angle_units():
+    v = Verifier(variables="x,y")
+    for expected, actual in [
+        ("exp(x+1)", "subs(exp(x),x,(x^2-1)/(x-1))"),
+        ("0", "subs(sin(x)-sin(x),x,x/x)"),
+        ("1", "subs(exp(x),x,0*(1/x))"),
+        ("exp(x)", "subs(exp(x),y,1/y)"),
+        ("exp(x)", "subs(exp(x),y,1/(y^2+1))"),
+        ("exp(1)", "subs(exp(x/x),x,1)"),
+        ("0", "subs(sin(x),x,sin(x))"),
+        ("1/2", "subs(sin(x),x,pi/6)"),
+        ("exp(1)", "subs(exp(x),x,0,x,1)"),
+    ]:
+        assert v.verify(expected, actual).equivalent is None, actual
+    boxed = "<think>β</think>\n" + r"Final answer: \boxed{subs(exp(x),x,0,y,1/y)}"
+    result = Verifier(completion=True, variables="x,y").verify("1", boxed)
+    assert result.equivalent is None and result.side == "actual"
+    assert result.offset == boxed.encode().index(b"1/y")
+    # Specializing the variable of a radian function does not introduce
+    # a degree sign, even when the standalone angle would be ambiguous.
+    automatic = Verifier()
+    assert automatic.verify("1/2", "sin(30)").equivalent is None
+    assert automatic.verify("1/2", "subs(sin(x),x,30)").equivalent is False
+    assert automatic.verify("integrate(cos(x),x,0,30)", "subs(sin(x),x,30)").equivalent is True
+
+
+def test_limits_on_analytic_substitution_apply_before_and_after_composition():
+    v = Verifier(variables="x,y", degree=6)
+    assert v.verify("exp(y^6)", "subs(exp(x^3*y^3),x,y)").equivalent is True
+    assert v.verify("exp(y^6)", "subs(exp(x^3),x,y^2)").equivalent is True
+    for actual in [
+        "subs(exp(x^7),x,1)", "subs(exp(x),y,y^7)",
+        "subs(exp(x^3),x,y^3)", "subs(x^3*cos(x),x,y^3)",
+    ]:
+        assert v.verify("1", actual).status == "resource_limit_exceeded", actual
+
+
 def test_leibniz_rule_independent_integer_coefficients():
     v = Verifier()
     for n in (0, 1, 2, 3, 5, 9, 30, 128):

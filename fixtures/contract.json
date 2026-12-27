@@ -1048,5 +1048,54 @@
     "status": "inconclusive",
     "reason": "A heading for the norm contradicts the boxed operation.",
     "completion": true
+  },
+  {
+    "expected": "exp((x+1)^2)",
+    "actual": "subs(exp(x^2),x,x+1)",
+    "status": "equivalent",
+    "reason": "The polynomial substitution also acts inside the exponential.",
+    "completion": false
+  },
+  {
+    "expected": "2*x*cos(x^2)",
+    "actual": "diff(subs(sin(x),x,x^2),x)",
+    "status": "equivalent",
+    "reason": "Differentiating the composition includes the derivative of the inner square.",
+    "completion": false
+  },
+  {
+    "expected": "2*x*cos(x^2)",
+    "actual": "subs(diff(sin(x),x),x,x^2)",
+    "status": "not_equivalent",
+    "reason": "Substitution after differentiation does not introduce a chain factor.",
+    "completion": false
+  },
+  {
+    "expected": "1/2",
+    "actual": "subs(sin(x),x,30)",
+    "status": "not_equivalent",
+    "reason": "Specializing a radian function at thirty does not convert its argument to degrees.",
+    "completion": false
+  },
+  {
+    "expected": "0",
+    "actual": "subs(exp(x)-exp(x),x,x/x)",
+    "status": "unsupported_expression",
+    "reason": "A replacement with a hole remains outside the polynomial domain even for a canceled expression.",
+    "completion": false
+  },
+  {
+    "expected": "exp(1)",
+    "actual": "Final answer: \\boxed{subs(exp(x),x,1)}",
+    "status": "equivalent",
+    "reason": "A complete substitution inside the only answer box preserves its argument.",
+    "completion": true
+  },
+  {
+    "expected": "1",
+    "actual": "Given x=0.\nFinal answer: \\boxed{subs(exp(x),x,0)}",
+    "status": "inconclusive",
+    "reason": "An extra coordinate assignment in the completion requires review.",
+    "completion": true
   }
 ]
