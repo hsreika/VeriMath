@@ -2276,6 +2276,15 @@ impl<'a, 'b, 'c> Parser<'a, 'b, 'c> {
     fn root(&mut self, arg: Term, index: u32) -> Result<Term, Fault> {
         if matches!(self.domain, Domain::Complex) {
             arg.into_complex()?.root(index, self.budget)
+        } else if index == 2
+            && (matches!(&arg, Term::Polynomial(p) if p.0.len() > 1)
+                || matches!(&arg, Term::Function(_)))
+            && self.allows_real_fraction()?
+        {
+            Ok(Term::PrincipalRoot {
+                radicand: arg.into_function()?,
+                negative: false,
+            })
         } else {
             arg.indexed_root(index, self.budget)
         }

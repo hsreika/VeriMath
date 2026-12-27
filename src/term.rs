@@ -30,6 +30,11 @@ pub(crate) enum Term {
     BaseExp(Box<BaseExp>),
     Magnitude(Poly),
     RationalMagnitude(Box<RationalFunction>),
+    /// A signed principal root with the real domain of its radicand.
+    PrincipalRoot {
+        radicand: Box<RationalFunction>,
+        negative: bool,
+    },
     Constant(Constant),
 }
 
@@ -55,6 +60,9 @@ impl Term {
             )),
             Self::Waves(_) | Self::BaseExp(_) => Err(Fault::unsupported(
                 "an elementary function is not a polynomial operand",
+            )),
+            Self::PrincipalRoot { .. } => Err(Fault::unsupported(
+                "variable square root requires a whole relation operand",
             )),
             Self::Magnitude(_) | Self::RationalMagnitude(_) => Err(Fault::unsupported(
                 "variable absolute value requires a whole relation operand",
@@ -319,6 +327,10 @@ impl Term {
             }
             Self::Fraction(f) => Ok(Self::Fraction(Box::new(f.neg()))),
             Self::Constant(r) => Ok(Self::Constant(r.neg())),
+            Self::PrincipalRoot { radicand, negative } => Ok(Self::PrincipalRoot {
+                radicand,
+                negative: !negative,
+            }),
             Self::Function(f) => Ok(Self::Function(Box::new(f.neg()))),
             other => Ok(Self::Polynomial(other.polynomial()?.neg())),
         }
@@ -334,7 +346,7 @@ impl Term {
             Self::Log(_) | Self::Angle(_) if n == 0 => Ok(Self::Polynomial(Poly::constant(
                 crate::algebra::checked(Q::one(), b)?,
             ))),
-            Self::Log(_) | Self::Angle(_) if n == 1 => Ok(base),
+            Self::Log(_) | Self::Angle(_) | Self::PrincipalRoot { .. } if n == 1 => Ok(base),
             Self::Angle(_) => Err(Fault::unsupported(
                 "this operation requires an explicit angle identity",
             )),
@@ -354,6 +366,12 @@ impl Term {
 
     pub fn absolute(self, real_fraction: bool) -> Result<Self, Fault> {
         let p = match self {
+            Self::PrincipalRoot { radicand, .. } => {
+                return Ok(Self::PrincipalRoot {
+                    radicand,
+                    negative: false,
+                });
+            }
             Self::Magnitude(_) | Self::RationalMagnitude(_) => return Ok(self),
             // Function is also the internal representation of scalar
             // Euler powers. The parser certifies the real predicate route.

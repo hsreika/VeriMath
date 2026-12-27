@@ -940,3 +940,112 @@ fn quadratic_factor_search_preserves_rational_scales_and_signs() {
         );
     }
 }
+
+#[test]
+fn principal_root_predicates_keep_signs_endpoints_and_holes() {
+    let v = interval_verifier();
+    for (expected, actual) in [
+        ("x=2", "sqrt(x+2)=x"),
+        ("x=2", r"x=\sqrt{x+2}"),
+        ("x=2", "(x+2)^(1/2)=x"),
+        ("x=2", r"(x+2)^{\frac{2}{4}}=x"),
+        ("(-inf,-1] ∪ (1,inf)", "sqrt(x/(x-1))>=sqrt(1/2)"),
+        ("x=2", "sqrt(x)=sqrt(2)"),
+        ("x=3+2*sqrt(2)", "sqrt(x)=1+sqrt(2)"),
+        ("[0,3-2*sqrt(2)]", "sqrt(x)<=sqrt(2)-1"),
+        ("[-2*sqrt(2),3]", "-sqrt(3-x)>=-1-sqrt(2)"),
+        ("x!=x", "sqrt(x^3-2)<-1"),
+        ("[0,2) ∪ (2,3+2*sqrt(2)]", "sqrt(x*(x-2)/(x-2))<=1+sqrt(2)"),
+        ("x!=x", "sqrt(x)=-sqrt(2)"),
+        ("x!=x", "sqrt(x)<-1"),
+        ("[0,inf)", "sqrt(x)!=-1"),
+        ("[-2,2)", "sqrt(x+2)>x"),
+        ("(-2,inf)", "sqrt(x+2)>0"),
+        ("x>=0", "sqrt(x^2)=x"),
+        ("x=x", "sqrt(x^2)=|x|"),
+        ("[0,2]", "sqrt(x)<=sqrt(4-x)"),
+        ("[0,2) ∪ (2,4]", "sqrt(x)!=sqrt(4-x)"),
+        ("[1,4)", "1<=sqrt(x)<2"),
+        ("[0,1) ∪ (1,4]", "sqrt(x*(x-1)/(x-1))<=2"),
+        ("(-inf,0] ∪ (1,inf)", "sqrt(x/(x-1))>=0"),
+        ("[-1,0) ∪ (0,1]", "sqrt(1/x^2)>=1"),
+        ("x!=0", "sqrt(1/x^2)=|1/x|"),
+        ("x>0", "sqrt(1/x^2)=1/x"),
+        ("x!=0", "sqrt(x/x)=1"),
+        ("[0,1) ∪ (1,inf)", "sqrt(x)=sqrt(x*(x-1)/(x-1))"),
+        ("[0,2) ∪ (2,inf)", "sqrt(x)>=-(x-2)/(x-2)"),
+        ("[0,4)", "-sqrt(x)>-2"),
+        ("[0,inf)", "-sqrt(x)<sqrt(2)"),
+        ("x=2", "-sqrt(x)=-sqrt(2)"),
+        ("x=2", "-sqrt(x+2)=-x"),
+        ("[2,4]", "-sqrt(x)<=-sqrt(4-x)"),
+        ("x=0", "-sqrt(x)=sqrt(-x)"),
+        ("x=0", "-sqrt(x)=|x|"),
+        ("x>=0", "|-sqrt(x)|=sqrt(x)"),
+        ("(0,inf)", "-sqrt(x)<|x|"),
+        ("x!=0", "-sqrt(1/x^2)<=0"),
+        ("x<0", "-sqrt(1/x^2)=1/x"),
+        ("[0,1]", "sqrt(x/(x+1))<=sqrt(1/(x+1))"),
+        ("[0,0]", "sqrt(-x^2)=0"),
+    ] {
+        for (a, b) in [(expected, actual), (actual, expected)] {
+            assert_eq!(v.verify(a, b).status, Status::Equivalent, "{a} and {b}");
+        }
+    }
+    for (key, actual) in [
+        ("x^2=x+2", "sqrt(x+2)=x"),
+        ("x=x", "sqrt(x^2)=x"),
+        ("x=x", "sqrt(x)>=0"),
+        ("x>=0", "sqrt(x)>0"),
+        ("x=x", "sqrt(x/x)!=2"),
+        ("x=x", "sqrt(x^2)=x*(x-1)/(x-1)"),
+    ] {
+        assert_eq!(
+            v.verify(key, actual).status,
+            Status::NotEquivalent,
+            "{actual}"
+        );
+    }
+    for actual in [
+        "sqrt(x)+1=2",
+        "0*sqrt(x)=0",
+        "sqrt(x)^0=1",
+        "sqrt(sqrt(x))=2",
+        "sqrt(x^2)=1+sqrt(2)",
+        "sqrt(1/x)=1+sqrt(2)",
+        "sqrt(x^3-2)>0",
+        "sqrt(1/(x-x))>=0",
+    ] {
+        assert_eq!(v.verify("x=x", actual).equivalent(), None, "{actual}");
+    }
+}
+
+#[test]
+fn principal_root_chain_uses_the_shared_denominator_under_a_degree_limit() {
+    let grade = Verifier::with_answer_type(
+        Config {
+            limits: Limits {
+                degree: 1,
+                ..Limits::default()
+            },
+            ..Config::default()
+        },
+        'x',
+        AnswerType::Interval,
+    )
+    .unwrap();
+    for (key, answer) in [
+        ("[0,1]", "0<=sqrt(x/(x+1))<=sqrt(1/(x+1))"),
+        ("x=1", "sqrt(1/x)=1/x"),
+        ("x!=x", "sqrt(x/(x+1))=sqrt((x-1)/(x+1))"),
+    ] {
+        assert_eq!(
+            grade.verify(key, answer).equivalent(),
+            Some(true),
+            "{answer}"
+        );
+    }
+    let review = grade.verify("x>=0", "sqrt(x)=x");
+    assert_eq!(review.status, Status::ResourceLimitExceeded);
+    assert_eq!(review.side, Some("actual"));
+}

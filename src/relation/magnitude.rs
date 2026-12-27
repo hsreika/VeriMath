@@ -1,5 +1,5 @@
-//! A magnitude can be a whole operand in a real predicate. Keep the
-//! sign factors separate so the proof need not expand either square.
+//! Absolute values and principal roots in real predicates. Compare
+//! signs on the complete domain before reducing to polynomial tests.
 use super::{Conjunction, Op, Point};
 use crate::algebra::{Poly, Q};
 use crate::term::Term;
@@ -34,7 +34,184 @@ fn rational_operand<'a>(term: &'a Term, one: &'a Poly) -> Result<([&'a Poly; 3],
     }
 }
 
+fn defined_root(numerator: i8, denominator: i8, guard: i8) -> bool {
+    denominator != 0 && guard != 0 && numerator * denominator >= 0
+}
+
 impl Conjunction {
+    /// A sum of two real roots is zero only at a common zero. For a
+    /// difference, compare the radicands on their shared real domain.
+    fn root_pair(
+        &mut self,
+        [n, d, g]: [&Poly; 3],
+        [m, e, h]: [&Poly; 3],
+        sum: bool,
+        op: Op,
+        b: &mut Budget,
+    ) -> Result<(), Fault> {
+        if sum {
+            return self.record_shared(
+                [n, d, g, m, e, h],
+                |[n, d, g, m, e, h]| {
+                    defined_root(n, d, g)
+                        && defined_root(m, e, h)
+                        && op.holds(i8::from(n != 0 || m != 0))
+                },
+                b,
+            );
+        }
+        // A shared denominator contributes its sign once, without
+        // raising the degree of the difference.
+        b.charge(d.0.len().min(e.0.len()) as u64)?;
+        if d == e {
+            b.charge(n.0.len() as u64)?;
+            let diff = n.clone().add(m, true, b)?;
+            return self.record_shared(
+                [n, d, g, m, h, &diff],
+                |[n, d, g, m, h, z]| {
+                    defined_root(n, d, g) && defined_root(m, d, h) && op.holds(z * d)
+                },
+                b,
+            );
+        }
+        let diff = n.mul(e, b)?.add(&m.mul(d, b)?, true, b)?;
+        self.record_shared(
+            [n, d, g, m, e, h, &diff],
+            |[n, d, g, m, e, h, z]| {
+                defined_root(n, d, g) && defined_root(m, e, h) && op.holds(z * d * e)
+            },
+            b,
+        )
+    }
+
+    /// A strictly negative right side makes the sign known before
+    /// squaring. Only an admitted result needs a real domain chart.
+    fn root_above_negative(
+        &mut self,
+        [n, d, g]: [&Poly; 3],
+        guard: &Poly,
+        op: Op,
+        b: &mut Budget,
+    ) -> Result<(), Fault> {
+        if !op.holds(1) {
+            b.charge(1)?;
+            self.left_failures += 1;
+            return Ok(());
+        }
+        self.record_shared(
+            [n, d, g, guard],
+            |[n, d, g, h]| defined_root(n, d, g) && h != 0,
+            b,
+        )
+    }
+
+    /// Orient the comparison with a nonnegative root on the left. Negating
+    /// both operands also reverses the relation. Never discard either
+    /// original domain, including for != or an identically zero operand.
+    pub(super) fn root_vs_term(
+        &mut self,
+        root: &crate::rational_function::RationalFunction,
+        negative: bool,
+        op: Op,
+        rhs: &Term,
+        b: &mut Budget,
+    ) -> Result<(), Fault> {
+        let [n, d, g] = root.relation_factors();
+        let one = Poly::constant(Q::one());
+        let op = if negative { op.reversed() } else { op };
+        match rhs {
+            Term::PrincipalRoot {
+                radicand,
+                negative: minus,
+            } => {
+                return self.root_pair(
+                    [n, d, g],
+                    radicand.relation_factors(),
+                    *minus != negative,
+                    op,
+                    b,
+                );
+            }
+            Term::Constant(c) => {
+                let point = Point::from_constant(c, b)?;
+                let oriented = if negative { point.negative() } else { point };
+                if oriented < Point::Rational(Q::zero()) {
+                    return self.root_above_negative([n, d, g], &one, op, b);
+                }
+                match c.mul(c, b)?.into_rational() {
+                    Ok(q) => {
+                        let square = Poly::constant(q);
+                        b.charge(n.0.len() as u64)?;
+                        let diff = n.clone().add(&square.mul(d, b)?, true, b)?;
+                        return self.record_shared(
+                            [n, d, g, &diff],
+                            |[n, d, g, z]| defined_root(n, d, g) && op.holds(z * d),
+                            b,
+                        );
+                    }
+                    Err(squared) if d == &one => {
+                        // An affine radicand can meet an irrational
+                        // squared bound at an exact quadratic point.
+                        self.affine_vs_constant(n, op, Point::from_constant(&squared, b)?, b)?;
+                        return self.record([n, g], |[n, g]| n >= 0 && g != 0, b);
+                    }
+                    Err(_) => {
+                        return Err(Fault::unsupported(
+                            "irrational squared boundary requires an affine radicand",
+                        ));
+                    }
+                }
+            }
+            _ => {}
+        }
+
+        let ([m, e, h], magnitude) = rational_operand(rhs, &one)?;
+        if !magnitude
+            && let ([p], [q]) = (m.0.as_slice(), e.0.as_slice())
+            && (p.is_negative() != q.is_negative()) != negative
+        {
+            return self.root_above_negative([n, d, g], h, op, b);
+        }
+        if m.0.is_empty() || (magnitude && negative) {
+            return self.record_shared(
+                [n, d, g, m, e, h],
+                |[n, d, g, m, e, h]| {
+                    defined_root(n, d, g)
+                        && e != 0
+                        && h != 0
+                        && op.holds(i8::from(n != 0 || m != 0))
+                },
+                b,
+            );
+        }
+        // For a nonnegative right side, compare squares. A signed
+        // negative right side is always smaller than a defined root.
+        let square = m.mul(m, b)?;
+        b.charge(d.0.len().min(e.0.len()) as u64)?;
+        let common = d == e;
+        let diff = if common {
+            n.mul(d, b)?.add(&square, true, b)?
+        } else {
+            n.mul(&e.mul(e, b)?, b)?.add(&square.mul(d, b)?, true, b)?
+        };
+        let orientation = if negative { -1 } else { 1 };
+        let sign_factor = if magnitude { &one } else { m };
+        self.record_shared(
+            [n, d, g, sign_factor, e, h, &diff],
+            |[n, d, g, m, e, h, z]| {
+                let sign = if !magnitude && orientation * m * e < 0 {
+                    1
+                } else if common {
+                    z
+                } else {
+                    z * d
+                };
+                defined_root(n, d, g) && e != 0 && h != 0 && op.holds(sign)
+            },
+            b,
+        )
+    }
+
     pub(super) fn two_magnitudes(
         &mut self,
         p: Poly,

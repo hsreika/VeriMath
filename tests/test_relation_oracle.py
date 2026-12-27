@@ -337,3 +337,47 @@ def test_quadratic_sets_under_invertible_affine_coordinate_changes(coefficients)
     ]:
         assert grade.verify(first, second).equivalent is False
         assert grade.verify(second, first).equivalent is False
+
+
+@settings(derandomize=True, deadline=None, max_examples=90)
+@given(st.integers(-8, 8), st.integers(1, 9), st.sampled_from(tuple(OPS)))
+def test_principal_root_predicates_over_rational_cells(shift, width, op):
+    # For t = x - shift in [0,width²], the intersections of sqrt(t)
+    # and t/width are 0 and width². Sample each exact cell and
+    # endpoint using SymPy, then express the selected cells as intervals.
+    key = f"sqrt(x-({shift})){op}(x-({shift}))/{width}"
+    edge = shift + width**2
+    pieces = []
+    for value, cell in [
+        (shift, f"[{shift},{shift}]"),
+        (sp.Rational(shift + edge, 2), f"({shift},{edge})"),
+        (edge, f"[{edge},{edge}]"),
+        (edge+1, f"({edge},inf)"),
+    ]:
+        t = sp.Rational(value-shift)
+        if OPS[op](sp.sqrt(t), t/width):
+            pieces.append(cell)
+    expected = " ∪ ".join(pieces) or "x!=x"
+    v = Verifier(answer_type="interval")
+    assert v.verify(expected, key).equivalent is True
+    extra = f"[{shift-1},{shift-1}]"
+    wrong = f"{extra} ∪ {expected}" if pieces else extra
+    assert v.verify(wrong, key).equivalent is False
+
+
+@settings(derandomize=True, deadline=None, max_examples=90)
+@given(st.integers(1, 8), st.integers(-5, 5), st.integers(1, 7),
+       st.sampled_from([2, 3, 5, 6, 7, 10, 11]), st.booleans())
+def test_signed_affine_roots_at_quadratic_boundaries(slope, offset, q, d, decreasing):
+    slope = -slope if decreasing else slope
+    c = q + sp.sqrt(d)
+    zero = sp.Rational(-offset, slope)
+    end = sp.expand((c**2-offset)/slope)
+    low, high = (end, zero) if decreasing else (zero, end)
+    pred = f"-sqrt({slope}*x+({offset}))>=-({c})"
+    v = Verifier(answer_type="interval", cache_size=0)
+    assert v.verify(f"[{low},{high}]", pred).equivalent is True
+    # Toggle only the irrational boundary.
+    near = f"({low},{high}]" if decreasing else f"[{low},{high})"
+    result, witness = v.inspect(near, pred)
+    assert result.equivalent is False and witness is None

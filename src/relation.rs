@@ -369,6 +369,12 @@ impl Conjunction {
     ) -> Result<(), Fault> {
         use Term::{Magnitude, Polynomial};
         match (lhs, rhs) {
+            (Term::PrincipalRoot { radicand, negative }, q) => {
+                self.root_vs_term(&radicand, negative, op, q, b)
+            }
+            (p, Term::PrincipalRoot { radicand, negative }) => {
+                self.root_vs_term(radicand, *negative, op.reversed(), &p, b)
+            }
             (Term::Waves(_) | Term::BaseExp(_), _) | (_, Term::Waves(_) | Term::BaseExp(_)) => Err(
                 Fault::unsupported("elementary function relations require a solution set"),
             ),
@@ -426,6 +432,9 @@ impl Conjunction {
         rhs: &Term,
         b: &mut Budget,
     ) -> Result<(), Fault> {
+        if matches!(&lhs, Term::PrincipalRoot { .. }) || matches!(rhs, Term::PrincipalRoot { .. }) {
+            return self.intersect(lhs, op, rhs, b);
+        }
         if matches!(&lhs, Term::Magnitude(_) | Term::RationalMagnitude(_))
             || matches!(rhs, Term::Magnitude(_) | Term::RationalMagnitude(_))
         {
