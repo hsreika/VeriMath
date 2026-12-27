@@ -43,11 +43,10 @@ fn short_fraction(
     {
         return Ok(None);
     }
-    // All lexer visits precede the optional unary sign, TeX command and
-    // both numerical operand visits, just as in the general parser.
-    for _ in 0..tokens + sign + usize::from(tex) {
-        b.charge(1)?;
-    }
+    // The complete literal has already matched. Its lexer, optional
+    // sign and TeX command cost at most ten units with no intervening
+    // arithmetic or source offset. Keep both operand checks separate.
+    b.charge((tokens + sign + usize::from(tex)) as u64)?;
     let mut operand = |digits: &str| {
         b.charge(1)?;
         decimal(digits, b)
@@ -100,15 +99,9 @@ pub(super) fn short_number(
             return Ok(None);
         }
     }
-    // One lexer visit and one signed operand per token. Retain the
-    // combined charge for the original single integer fast path.
-    if sign == 0 && whole == digits.len() {
-        b.charge(2)?;
-    } else {
-        for _ in 0..2 * tokens {
-            b.charge(1)?;
-        }
-    }
+    // One lexer visit and one operand visit per token. Both come
+    // before the first arithmetic check, including on signed decimals.
+    b.charge(2 * tokens as u64)?;
     let q = decimal(digits, b).map_err(|e| e.at(offset + sign))?;
     Ok(Some((
         Poly::constant(if s.starts_with('-') { -q } else { q }),

@@ -122,9 +122,14 @@ pub(crate) fn written_fields(
     {
         return crate::assignments::Fields::written(record);
     }
-    let line = input.trim_end().rsplit('\n').next()?;
-    if !line.contains('=') {
-        return None;
+    let end = input.trim_end();
+    let line = &end[memchr::memrchr(b'\n', end.as_bytes()).map_or(0, |i| i + 1)..];
+    // An inferred record has at least two fields. In strict mode those
+    // fields can span lines. In completion mode only this line is used.
+    let mut equals = memchr::memchr_iter(b'=', line.as_bytes());
+    equals.next()?;
+    if mode != Extraction::Strict {
+        equals.next()?;
     }
     let text = if mode == Extraction::Strict {
         input
@@ -294,35 +299,34 @@ fn math_declaration_history(text: &str) -> Option<&str> {
     Some(&text[text[..end].rfind('\n').map_or(0, |i| i + 1)..])
 }
 
-// A choice declaration can start with a personal selection or a truth
-// judgment as well as an answer heading. Index a distinctive byte pair
-// in each cue, then verify the entire cue before taking any string slice.
+// Index two adjacent three-byte windows in each selection cue. Every cue
+// contains at least one of its two windows at an even byte offset. A hit
+// still needs the complete ASCII comparison and the original grammar.
 fn choice_declaration_history(text: &str) -> Option<&str> {
     const CUES: [(&[u8], usize); 12] = [
-        (b"answer", 2),
-        (b"final:", 4),
-        (b"correct", 2),
+        (b"answer", 1),
+        (b"final:", 2),
+        (b"correct", 1),
         (b"choose", 2),
-        (b"chose", 2),
-        (b"select", 1),
-        (b"pick", 2),
-        (b"choice", 2),
-        (b"option", 1),
+        (b"chose", 0),
+        (b"select", 0),
+        (b"pick", 0),
+        (b"choice", 1),
+        (b"option", 0),
         (b"the false ", 4),
-        (b"the true ", 5),
-        (b" is given by ", 10),
+        (b"the true ", 4),
+        (b" is given by ", 4),
     ];
-    // ASCII upper and lower case have the same low five bits. Other
-    // bytes can also hit the index, but cannot pass the full comparison.
-    const fn key(a: u8, b: u8) -> usize {
-        ((a as usize & 31) << 5) | (b as usize & 31)
+    const fn key(a: u8, b: u8, c: u8) -> usize {
+        ((a as usize & 31) << 5) ^ (b as usize & 31) ^ ((c as usize & 31) << 2)
     }
     const INDEX: [u8; 1024] = {
         let mut index = [0; 1024];
         let mut i = 0;
-        while i < CUES.len() {
-            let (cue, at) = CUES[i];
-            let slot = key(cue[at], cue[at + 1]);
+        while i < CUES.len() * 2 {
+            let (cue, start) = CUES[i / 2];
+            let at = start + i % 2;
+            let slot = key(cue[at], cue[at + 1], cue[at + 2]);
             assert!(index[slot] == 0);
             index[slot] = (i + 1) as u8;
             i += 1;
@@ -330,12 +334,14 @@ fn choice_declaration_history(text: &str) -> Option<&str> {
         index
     };
     let bytes = text.as_bytes();
-    for (i, pair) in bytes.windows(2).enumerate() {
-        let hit = INDEX[key(pair[0], pair[1])];
+    for (i, triple) in bytes.windows(3).enumerate().step_by(2) {
+        let hit = INDEX[key(triple[0], triple[1], triple[2])];
         if hit == 0 {
             continue;
         }
-        let (cue, at) = CUES[usize::from(hit) - 1];
+        let index = usize::from(hit) - 1;
+        let (cue, start) = CUES[index / 2];
+        let at = start + index % 2;
         if i >= at
             && bytes[i - at..]
                 .get(..cue.len())
@@ -362,6 +368,37 @@ fn choice_declaration_history(text: &str) -> Option<&str> {
         }
     }
     None
+}
+
+#[test]
+fn choice_history_indexes_both_alignments_and_keeps_the_first_line() {
+    for cue in [
+        "Answer: C",
+        "Final: C",
+        "correct statement is C",
+        "I choose C",
+        "I chose C",
+        "I select C",
+        "I pick C",
+        "My choice is C",
+        "My option was C",
+        "The false claim",
+        "The true claim",
+        "x is given by choice C",
+    ] {
+        for pad in ["", " ", "α", "字", "🧭", "é x"] {
+            let line = format!("{pad}{}\nAnswer: D", cue.to_ascii_uppercase());
+            let history = format!("We compare α and β.\n{line}");
+            assert_eq!(
+                choice_declaration_history(&history),
+                Some(line.as_str()),
+                "{cue} after {pad}"
+            );
+        }
+    }
+    for text in ["a pic", "🧭cho", "sel", "Option A", "選択肢", "the fal"] {
+        assert!(choice_declaration_history(text).is_none());
+    }
 }
 
 fn already_answered(context: &str, domain: &Domain, selected: Option<&str>) -> bool {

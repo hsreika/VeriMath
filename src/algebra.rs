@@ -331,17 +331,82 @@ impl Poly {
     }
 
     pub fn pow(mut self, mut n: u32, b: &mut Budget) -> Result<Self, Fault> {
-        let mut out = Self::constant(checked(Q::one(), b)?);
-        while n != 0 {
+        let one = Self::constant(checked(Q::one(), b)?);
+        if n == 0 {
+            return Ok(one);
+        }
+        // Reach the first selected power before starting the accumulator.
+        // Every square has already checked its degree and coefficient bits.
+        while n & 1 == 0 {
+            b.charge(1)?;
+            self = self.mul(&self, b)?;
+            n >>= 1;
+        }
+        b.charge(1)?;
+        // Keep the work and limit checks of 1 * p without allocating
+        // a second coefficient vector. The public parser supplies checked
+        // inputs. For an unchecked internal constant, preserve error order.
+        let len = self.0.len();
+        if len > b.limits.degree + 1 || self.0.iter().any(|c| c.bits() > b.limits.bits) {
+            self = one.mul(&self, b)?;
+        } else if len != 0 {
+            b.charge(2 * len as u64)?;
+        }
+        if n == 1 {
+            return Ok(self);
+        }
+        let mut out = self.clone();
+        while n > 1 {
+            self = self.mul(&self, b)?;
+            n >>= 1;
             b.charge(1)?;
             if n & 1 != 0 {
                 out = out.mul(&self, b)?;
             }
-            n >>= 1;
-            if n != 0 {
-                self = self.mul(&self, b)?;
-            }
         }
         Ok(out)
+    }
+}
+
+#[test]
+fn powers_charge_every_selected_product_including_the_first() {
+    use crate::{Limits, Status};
+    // For x^d every product succeeds exactly. A dense product costs
+    // two operations per coefficient pair, including the zero pairs.
+    let monomial = |d| {
+        let mut terms = vec![Q::zero(); d];
+        terms.push(Q::one());
+        Poly::normalize(terms)
+    };
+    for d in [0usize, 1, 2, 4] {
+        for power in 0..=16 {
+            let mut expected = 1; // initial unit
+            let (mut p, mut q, mut n) = (0, d, power);
+            while n != 0 {
+                expected += 1;
+                if n & 1 != 0 {
+                    expected += 2 * (p + 1) * (q + 1);
+                    p += q;
+                }
+                n >>= 1;
+                if n != 0 {
+                    expected += 2 * (q + 1) * (q + 1);
+                    q *= 2;
+                }
+            }
+            let run = |work| {
+                let limits = Limits {
+                    work,
+                    degree: 64,
+                    ..Limits::default()
+                };
+                monomial(d).pow(power, &mut Budget::new(&limits, None))
+            };
+            assert_eq!(run(expected as u64).unwrap(), monomial(d * power as usize));
+            assert_eq!(
+                run(expected as u64 - 1).unwrap_err().status,
+                Status::ResourceLimitExceeded
+            );
+        }
     }
 }
