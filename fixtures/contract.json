@@ -1349,5 +1349,33 @@
     "status": "equivalent",
     "reason": "The exponent belongs to the entire parenthesized fraction.",
     "completion": false
+  },
+  {
+    "expected": "1",
+    "actual": "\\sin^2 x+\\cos^2 x",
+    "status": "equivalent",
+    "reason": "The powers apply to the two function values at the same angle.",
+    "completion": false
+  },
+  {
+    "expected": "sin(x)",
+    "actual": "sin -x",
+    "status": "not_equivalent",
+    "reason": "Changing the sign of the argument negates sine and changes the function.",
+    "completion": false
+  },
+  {
+    "expected": "sin(x)^2",
+    "actual": "sin x^2",
+    "status": "unsupported_expression",
+    "reason": "The trailing power can apply to either the argument or the function value.",
+    "completion": false
+  },
+  {
+    "expected": "cos(x)",
+    "actual": "Final answer: \\boxed{\\cos x}",
+    "status": "equivalent",
+    "reason": "The box contains an entire cosine call on the default real variable.",
+    "completion": true
   }
 ]

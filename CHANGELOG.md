@@ -2,6 +2,7 @@
 
 ## In development
 
+- Accept a single real variable after sine or cosine and check positive integer powers on the function name. [Examples and limits](docs/semantics.md#symbolic-sine-and-cosine-notation)
 - Check independent numeric conclusions before comparing an answer. Use an explicit multiplication sign between factors on separate lines. [Examples and limits](docs/semantics.md#independent-scalar-results)
 - Verify integer coefficients on grouped radicals and π expressions, and simplify exact powers under principal square roots. [Examples and limits](docs/semantics.md#grouped-constants-and-powered-roots)
 - Check earlier percentage calculations against the submitted value on both automatic and declared scales. [Examples and limits](docs/semantics.md#earlier-percentage-calculations)

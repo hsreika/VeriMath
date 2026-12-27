@@ -473,6 +473,27 @@ The first derivative of each supported logarithm is P′/P. VeriMath combines th
 
 Definite integration evaluates polynomial terms at exact rational bounds in the supplied order. In the univariate rational-function rubric the reduced integrand must be a polynomial and the original guard must have no real root. For example, `integrate((x^2+1)/(x^2+1),x,0,1)` equals 1. The same expression with `x^2-1` in place of `x^2+1` requires review, even if both integration bounds avoid the holes. Variable bounds, integrands with excluded points, indefinite integrals and general transcendental differentiation require review. The parser accepts the operator spellings above. It does not infer calculus operations from a question or from arbitrary TeX. The same token, depth, degree, coefficient and work limits apply to intermediate expressions and comparisons.
 
+### Symbolic sine and cosine notation
+
+In the v0.4 development version, a sine or cosine call can take one real variable without parentheses. The default variable is `x`. A declared multi-letter name also counts as one symbol. A sign must touch its symbol in this shorthand. Group a signed argument when the function name carries a power, as in `sin^2(-x)`. Keep the function name and the argument on the same line.
+
+```python
+from verimath import Verifier
+
+grade = Verifier()
+assert grade.verify("1", r"\sin^2 x + \cos^2 x").equivalent is True
+assert grade.verify("sin(x)", "sin -x").equivalent is False
+assert grade.verify("sin(x)^2", "sin x^2").equivalent is None
+assert grade.verify("sin(2*x)", "diff(sin^2 x,x)").equivalent is True
+
+angles = Verifier(variables="theta")
+assert angles.verify("cos(theta)", r"\cos theta").equivalent is True
+```
+
+A power written on the function name applies to its value. Write `sin^2 x` or `(sin x)^2` for a square of a sine, and `sin(x^2)` for a sine of a square. Use positive integer powers and put multi-digit exponents in braces, as in `\cos^{10} x`. Group the angle if it is a product or sum. For example, `sin x + y` means `sin(x) + y`. Write `(sin x)*y` or `sin(x*y)` to specify which quantity the factor multiplies.
+
+For a supported special angle, square the grouped value explicitly, as in `sin(30°)^2`. Automatic mode leaves `sin^2(30)` for review. An explicit multivariate domain retains its existing radian convention for grouped arguments. Symbolic tangent and negative function exponents remain unsupported.
+
 ### Exponential and trigonometric identities
 
 Use `exp(P)`, `sin(P)` and `cos(P)` with rational polynomial arguments in real variables. Compare expressions as functions of their declared variables. A difference at even one input disproves an identity. A few matching samples cannot establish one.

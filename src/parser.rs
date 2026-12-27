@@ -1649,6 +1649,53 @@ impl<'a, 'b, 'c> Parser<'a, 'b, 'c> {
         self.input.get(start..end)
     }
 
+    fn trig_power(&mut self, call: usize, depth: usize) -> Result<Option<(u32, usize)>, Fault> {
+        // A positive integer between the name and the argument raises
+        // the value of the function. Reserve negative powers for explicit
+        // grouping to keep inverse functions and reciprocals distinct.
+        if self.peek() != Kind::Pow {
+            return Ok(None);
+        }
+        let at = self.offset();
+        self.cursor += 1;
+        let grouped = self.take(Kind::LBrace);
+        if grouped && depth >= self.budget.limits.depth {
+            return Err(Fault::limit("syntax depth exceeded").at(at));
+        }
+        if !grouped && matches!(self.peek(), Kind::Number(d) if d.len() > 1) {
+            return Err(Fault::unsupported("brace a multi-digit function exponent").at(at));
+        }
+        let n = self.unsigned_exponent()?;
+        if grouped {
+            self.require(Kind::RBrace, "expected closing function exponent brace")?;
+        }
+        if n == 0
+            || !self.continues_line()
+            || self.input.get(call..self.offset()).is_none_or(crosses_line)
+        {
+            return Err(
+                Fault::unsupported("expected a positive function power on the same line").at(at),
+            );
+        }
+        Ok(Some((n, at)))
+    }
+
+    fn ends_trig_argument(kind: Kind<'_>) -> bool {
+        matches!(
+            kind,
+            Kind::End
+                | Kind::Plus
+                | Kind::Minus
+                | Kind::Relation(_)
+                | Kind::Comma
+                | Kind::Semicolon
+                | Kind::RParen
+                | Kind::RBrace
+                | Kind::RightSize
+                | Kind::RBracket
+        )
+    }
+
     fn trig_argument(&mut self, function: Function, depth: usize) -> Result<Term, Fault> {
         let call = self.offset();
         let inverse = matches!(self.peek(), Kind::InverseTrig(_));
@@ -1658,6 +1705,17 @@ impl<'a, 'b, 'c> Parser<'a, 'b, 'c> {
                 Fault::unsupported("expected a trigonometric argument on the same line").at(call),
             );
         }
+        let waves = !inverse
+            && function != Function::Tan
+            && matches!(
+                self.domain,
+                Domain::Math(_, AnswerType::Auto) | Domain::Multivariate(_)
+            );
+        let exponent = if waves {
+            self.trig_power(call, depth)?
+        } else {
+            None
+        };
         let sized = self.take(Kind::LeftSize);
         let closing = if sized || self.peek() == Kind::LParen {
             self.require(
@@ -1690,6 +1748,19 @@ impl<'a, 'b, 'c> Parser<'a, 'b, 'c> {
                 let b = self.group(depth)?;
                 a.calculate(Arithmetic::Divide, b, self.budget)
                     .map_err(|e| e.at(number.offset))?
+            } else if waves
+                && matches!(number.kind, Kind::Variable(_) | Kind::Indeterminate(_))
+                && (!signed
+                    || (exponent.is_none()
+                        && matches!(
+                            self.input.get(self.offset()..number.offset),
+                            Some("-" | "−" | "+")
+                        )))
+                && Self::ends_trig_argument(self.tokens[start + usize::from(signed) + 1].kind)
+            {
+                // Only one declared symbol. Check its boundary before
+                // signed() can capture a power or suffix as part of it.
+                self.signed(depth + 1)?
             } else if inverse && let Kind::Number(digits) = number.kind {
                 self.cursor += 1 + usize::from(signed);
                 let q = decimal(digits, self.budget).map_err(|e| e.at(number.offset))?;
@@ -1738,25 +1809,23 @@ impl<'a, 'b, 'c> Parser<'a, 'b, 'c> {
                 self.require(Kind::RightSize, "expected a matching TeX right delimiter")?;
             }
             self.require(end, "expected a matching trigonometric argument delimiter")?;
-        } else if !matches!(
-            self.peek(),
-            Kind::End
-                | Kind::Plus
-                | Kind::Minus
-                | Kind::Relation(_)
-                | Kind::Comma
-                | Kind::Semicolon
-                | Kind::RParen
-                | Kind::RBrace
-                | Kind::RightSize
-                | Kind::RBracket
-        ) {
+        } else if !Self::ends_trig_argument(self.peek()) {
             return Err(Fault::unsupported(
                 "group the trigonometric argument to clarify its extent",
             )
             .at(self.offset()));
         }
-        result.map_err(|e| e.at(call))
+        let value = result.map_err(|e| e.at(call))?;
+        if let Some((n, at)) = exponent {
+            if !matches!(value, Term::Waves(_)) || self.peek() == Kind::Pow {
+                return Err(
+                    Fault::unsupported("use a single power of a symbolic sine or cosine").at(at),
+                );
+            }
+            value.pow(n, false, self.budget).map_err(|e| e.at(at))
+        } else {
+            Ok(value)
+        }
     }
 
     fn may_follow_with_group(&self, start: usize) -> bool {

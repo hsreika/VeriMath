@@ -71,3 +71,101 @@ def test_trig_limits_recovery_and_diagnostic_position():
     assert Verifier(depth=3).verify("1", "cos(sin(sin(sin(0))))").status == "resource_limit_exceeded"
     assert Verifier(tokens=4).verify("1", "cos(pi/6)").status == "resource_limit_exceeded"
     assert Verifier(work=12).verify("1", "cos(pi/12)").status == "resource_limit_exceeded"
+
+
+def test_ungrouped_symbolic_calls_have_a_checked_right_boundary():
+    for options, x in [({}, "x"), ({"variable": "t"}, "t"),
+                       ({"variables": "theta"}, "theta"), ({"variables": "x,y"}, "y")]:
+        grade = Verifier(**options)
+        for name in ("sin", "cos"):
+            function = f"{name}({x})"
+            ref = grade.prepare(function)
+            for actual in (f"{name} {x}", rf"\{name} {x}"):
+                assert ref.verify(actual).equivalent is True
+                assert grade.verify(actual, function + "+1").equivalent is False
+                assert ref.verify("1+" + actual).equivalent is False
+                for suffix in ("^2", f"*{x}", f"/{x}", f" cos {x}", "!", "'"):
+                    assert ref.verify(actual + suffix).equivalent is None
+            assert grade.verify(f"{function}^2", f"{name} {x}^2").equivalent is None
+            assert grade.verify(f"{name}({x}^2)", f"{name} {x}^2").equivalent is None
+        assert grade.verify(f"sin({x})+1", f"sin {x}+1").equivalent is True
+        assert grade.verify(f"sin({x}+1)", f"sin {x}+1").equivalent is False
+
+    grade = Verifier(variables="x,y")
+    assert grade.verify("sin(x+y)", "(sin x)*(cos y)+(cos x)*(sin y)").equivalent is True
+    assert grade.verify("cos(x-y)", "(cos x)*(cos y)-(sin x)*(sin y)").equivalent is False
+    assert grade.verify("cos(x)", "diff(sin x,x)").equivalent is True
+    assert grade.verify("0", "diff(sin x,y)").equivalent is True
+
+
+def test_power_before_the_angle_applies_to_the_symbolic_function():
+    for lhs, rhs in [
+        ("1", r"\sin^2 x+\cos^{2}x"),
+        ("sin(x)^3", "sin^3 x"),
+        ("cos(2*x)", r"\cos^2 x-\sin^2 x"),
+        ("2*cos(x)^2-1", r"\cos^2(x)-\sin^2(x)"),
+        ("cos(x)^10", r"\cos^{10} x"),
+        ("sin(x)^2", "(sin x)^2"),
+        ("sin(2*x)", "diff(sin^2 x,x)"),
+    ]:
+        assert verify(lhs, rhs).equivalent is True, rhs
+        assert verify(lhs + "+1", rhs).equivalent is False, rhs
+    for actual in [r"\sin^2(30°)", "sin^0 x", "sin^{-1} x", "sin^-1 x", "cos^0.5 x",
+                   r"\cos^12 x", r"\sin^{1/2}x", "sin^2 x^2", "sin^2(x)^2",
+                   "tan^2 x", "asin^2 x", "sin^2 x*y", "sin^2 x/2", "sin^2 y"]:
+        assert verify("1", actual).equivalent is None, actual
+    for gap in ("\n", "\r\n", "\u2028", "\n" + r"\quad "):
+        for text in ["sin@x", "sin@^2 x", "sin^@2 x", "sin^{2}@x", "sin^{@2}x"]:
+            assert verify("0", text.replace("@", gap)).equivalent is None
+
+
+def test_unambiguous_signed_arguments_are_bound_to_the_declared_symbol():
+    for grade, x in [(Verifier(), "x"), (Verifier(variables="α,β"), r"\alpha")]:
+        assert grade.verify(f"-sin({x})", f"sin -{x}").equivalent is True
+        assert grade.verify(f"cos({x})", f"cos −{x}").equivalent is True
+        assert grade.verify(f"-cos({x})", f"cos +{x}").equivalent is False
+        for sign in ("- ", "+ ", "-\n", "−\u2028", "--", "-+"):
+            assert grade.verify("1", f"sin {sign}{x}").equivalent is None
+        assert grade.verify("1", rf"\cos^{{2}}{x}+\sin^{{2}}{x}").equivalent is True
+    for syntax, key in [("set", "{0}"), ("tuple", "(1,2)"), ("complex", "0"),
+                        ("count", "1"), ("interval", "[0,1]"), ("rational_function", "x")]:
+        assert Verifier(answer_type=syntax).verify(key, "sin x").equivalent is None
+
+
+def test_symbolic_trig_call_context_and_resource_limits():
+    grade = Verifier(completion=True)
+    for body in ["sin x", r"\sin^1 x", "sin^{1}(x)"]:
+        submitted = rf"\boxed{{{body}}}"
+        assert grade.verify("sin(x)", "Final answer: " + submitted).equivalent is True
+        assert grade.verify("cos(x)", submitted).equivalent is False
+        for prefix in ["Angles in degrees.", "Take x=1.", "x>0.", "The solution is 1.",
+                       "Discard this result.", "Result: cos(x)", "We guess this is correct."]:
+            assert grade.verify("sin(x)", prefix + "\n" + submitted).equivalent is None
+    assert verify("1", "sin^2(30)").equivalent is None
+    radians = Verifier(variables="x,y")
+    assert radians.verify("sin(30)^2", "sin^2(30)").equivalent is True
+    assert radians.verify("sin(x)^2", "sin^2(-x)").equivalent is True
+    assert radians.verify("sin(x)^2", "sin^2 -x").equivalent is None
+    for cap in ({"tokens": 3}, {"depth": 1}, {"work": 55}):
+        grade = Verifier(**cap)
+        result = grade.verify("1", "sin^{4} ((x))+cos^4 x")
+        assert (result.status, result.side) == ("resource_limit_exceeded", "actual")
+        assert grade.verify("0", "0").equivalent is True
+
+
+def test_symbolic_trig_powers_match_independent_multiple_angle_expansions():
+    from math import comb
+
+    # Integer coefficients from (cos x + i sin x)^n.
+    grade = Verifier()
+    for n in range(1, 8):
+        for parity, name in enumerate(("cos", "sin")):
+            terms = []
+            for j in range(parity, n + 1, 2):
+                c = (-1) ** (j // 2) * comb(n, j)
+                powers = [f"({f}^{k} x)" for f, k in (("sin", j), ("cos", n - j)) if k]
+                terms.append("*".join([str(c), *powers]))
+            expression = "+".join(terms)
+            reference = grade.prepare(f"{name}({n}*x)")
+            assert reference.verify(expression).equivalent is True
+            assert reference.verify(expression + "+1/13").equivalent is False
