@@ -2,6 +2,8 @@
 
 ## In development
 
+- Verify signed square roots and absolute values of polynomials on their real domains, including positive odd half-integer powers. [Examples and limits](docs/semantics.md#signed-square-roots-and-absolute-values)
+
 - Test polynomial conditions directly on listed set members, including equations whose full real solution set is unsupported. [Examples and limits](docs/semantics.md#polynomial-filters-on-finite-sets)
 - Bound coefficient growth in rational polynomial comparisons with a modular degree check and exact trial division. [Examples and limits](docs/semantics.md#bounding-coefficient-growth)
 - Check for excluded real inputs when a standalone calculation repeats a simplified answer. [Examples and limits](docs/semantics.md#cancellations-in-earlier-calculations)

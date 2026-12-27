@@ -396,6 +396,9 @@ impl Conjunction {
             (p, Term::PrincipalRoot { radicand, negative }) => {
                 self.root_vs_term(radicand, *negative, op.reversed(), &p, b)
             }
+            (Term::InferredRoot(_), _) | (_, Term::InferredRoot(_)) => Err(Fault::unsupported(
+                "an inferred root cannot stand for a relation operand",
+            )),
             (Term::Waves(_) | Term::BaseExp(_), _) | (_, Term::Waves(_) | Term::BaseExp(_)) => Err(
                 Fault::unsupported("elementary function relations require a solution set"),
             ),

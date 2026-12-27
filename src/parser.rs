@@ -667,6 +667,7 @@ struct Parser<'a, 'b, 'c> {
     cursor: usize,
     variable_in_scope: bool,
     standalone_symbolic: bool,
+    root_identity: Option<bool>,
     real_fraction: Option<bool>,
     inferred_fraction: Option<usize>,
     in_derivative: bool,
@@ -688,6 +689,7 @@ impl<'a, 'b, 'c> Parser<'a, 'b, 'c> {
             cursor: 0,
             variable_in_scope: true,
             standalone_symbolic: false,
+            root_identity: None,
             real_fraction: None,
             inferred_fraction: None,
             in_derivative: false,
@@ -861,6 +863,11 @@ impl<'a, 'b, 'c> Parser<'a, 'b, 'c> {
                 }
                 return Ok(Value::InferredFunction(f));
             }
+            if self.root_identity == Some(true)
+                && let Term::InferredRoot(root) = lhs
+            {
+                return Ok(Value::InferredRoot(root));
+            }
             return lhs.scalar();
         }
         let solution = self.conjunction(lhs, 0)?;
@@ -902,6 +909,63 @@ impl<'a, 'b, 'c> Parser<'a, 'b, 'c> {
             lhs = rhs;
         }
         Ok(())
+    }
+
+    // Recognize only an ordinary, complete univariate expression. In
+    // particular, don't extend arithmetic inside a predicate or a call.
+    // Cache the syntax gate so a chain of bars needs just one scan.
+    fn allows_root_identity(&mut self) -> Result<bool, Fault> {
+        use Kind::*;
+        if !self.standalone_symbolic
+            || self.in_derivative
+            || self.inferred_fraction.is_some()
+            || !matches!(self.domain, Domain::Math(_, AnswerType::Auto))
+        {
+            return Ok(false);
+        }
+        if let Some(allowed) = self.root_identity {
+            return Ok(allowed);
+        }
+        let allowed = self.tokens.iter().all(|t| {
+            matches!(
+                t.kind,
+                Number(_)
+                    | Variable(_)
+                    | Plus
+                    | Minus
+                    | Mul
+                    | Div
+                    | Pow
+                    | LParen
+                    | RParen
+                    | LBrace
+                    | RBrace
+                    | LBracket
+                    | RBracket
+                    | LeftSize
+                    | RightSize
+                    | Frac
+                    | Root(_)
+                    | TexRoot
+                    | Abs
+                    | Bar
+                    | LVert
+                    | RVert
+                    | LeftBar
+                    | RightBar
+                    | End
+            )
+        }) && self
+            .tokens
+            .first()
+            .zip(self.tokens.last())
+            .and_then(|(first, last)| self.input.get(first.offset..last.offset))
+            .is_some_and(|s| !crosses_line(s));
+        if allowed {
+            self.budget.charge(self.tokens.len() as u64)?;
+        }
+        self.root_identity = Some(allowed);
+        Ok(allowed)
     }
 
     fn allows_real_fraction(&mut self) -> Result<bool, Fault> {
@@ -2337,7 +2401,14 @@ impl<'a, 'b, 'c> Parser<'a, 'b, 'c> {
                     let real_fraction = matches!(&inner, Term::Function(_))
                         && (self.declared_derivative()
                             || self.allows_real_fraction().map_err(|e| e.at(offset))?);
-                    inner.absolute(real_fraction).map_err(|e| e.at(offset))?
+                    match inner.absolute(real_fraction).map_err(|e| e.at(offset))? {
+                        Term::Magnitude(p)
+                            if self.allows_root_identity().map_err(|e| e.at(offset))? =>
+                        {
+                            Term::InferredRoot(Box::new(crate::polynomial_root::Root::absolute(p)))
+                        }
+                        other => other,
+                    }
                 }
             }
             Kind::LBrace => {
@@ -2462,6 +2533,12 @@ impl<'a, 'b, 'c> Parser<'a, 'b, 'c> {
                 base = self.root(base, d).map_err(|e| e.at(power_offset))?;
             }
         }
+        // A formal polynomial zeroth power is always one. Don't use
+        // that convention to infer a root identity if 0^0 may occur,
+        // even when the potential zero appears after the root.
+        if n == 0 && matches!(&base, Term::Polynomial(p) if p.0.len() != 1) {
+            self.root_identity = Some(false);
+        }
         if n == 0
             && self.checking_calculation
             && matches!(&base, Term::Polynomial(p) if p.0.is_empty())
@@ -2501,6 +2578,14 @@ impl<'a, 'b, 'c> Parser<'a, 'b, 'c> {
                 radicand: arg.into_function()?,
                 negative: false,
             })
+        } else if index == 2
+            && let Term::Polynomial(p) = &arg
+            && p.0.len() > 1
+            && self.allows_root_identity()?
+        {
+            Ok(Term::InferredRoot(Box::new(
+                crate::polynomial_root::Root::principal(arg.polynomial()?),
+            )))
         } else {
             arg.indexed_root(index, self.budget)
         }
@@ -3312,6 +3397,16 @@ pub(crate) fn parse(
     {
         return Err(reason);
     }
+    if mode != Extraction::Strict
+        && matches!(value, Value::InferredRoot(_))
+        && !crate::extraction::standalone_answer(visible, s, domain)
+    {
+        return Err(Fault::new(
+            Status::Inconclusive,
+            "expected a standalone root or absolute value",
+        )
+        .at(offset));
+    }
     if mode != Extraction::Strict && matches!(value, Value::Waves(_) | Value::BaseExp(_)) {
         crate::extraction::check_elementary(input, visible, s, domain)?;
     }
@@ -3381,6 +3476,7 @@ pub(crate) fn parse(
                 | Value::Waves(_)
                 | Value::BaseExp(_)
                 | Value::InferredFunction(_)
+                | Value::InferredRoot(_)
         )
         && parser
             .tokens

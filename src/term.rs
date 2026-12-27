@@ -29,6 +29,7 @@ pub(crate) enum Term {
     Waves(Box<Waves>),
     BaseExp(Box<BaseExp>),
     Magnitude(Poly),
+    InferredRoot(Box<crate::polynomial_root::Root>),
     RationalMagnitude(Box<RationalFunction>),
     /// A signed principal root with the real domain of its radicand.
     PrincipalRoot {
@@ -60,6 +61,9 @@ impl Term {
             )),
             Self::Waves(_) | Self::BaseExp(_) => Err(Fault::unsupported(
                 "an elementary function is not a polynomial operand",
+            )),
+            Self::InferredRoot(_) => Err(Fault::unsupported(
+                "a root identity requires a whole expression",
             )),
             Self::PrincipalRoot { .. } => Err(Fault::unsupported(
                 "variable square root requires a whole relation operand",
@@ -253,6 +257,17 @@ impl Term {
                 Multiply => p.mul(&q, b)?,
                 Divide => p.div(q, b)?,
             })),
+            (Self::InferredRoot(mut root), factor) if matches!(op, Multiply | Divide) => {
+                root.scale(factor.constant()?, matches!(op, Divide), b)?;
+                Ok(Self::InferredRoot(root))
+            }
+            (factor, Self::InferredRoot(mut root)) if matches!(op, Multiply) => {
+                root.scale(factor.constant()?, false, b)?;
+                Ok(Self::InferredRoot(root))
+            }
+            (Self::InferredRoot(_), _) | (_, Self::InferredRoot(_)) => Err(Fault::unsupported(
+                "a root only supports a nonzero rational scale",
+            )),
             (a @ Self::KnownDerivative(_), z) | (a, z @ Self::KnownDerivative(_)) => {
                 a.derivative_arithmetic(op, z, b)
             }
@@ -327,6 +342,10 @@ impl Term {
             }
             Self::Fraction(f) => Ok(Self::Fraction(Box::new(f.neg()))),
             Self::Constant(r) => Ok(Self::Constant(r.neg())),
+            Self::InferredRoot(mut root) => {
+                root.negate();
+                Ok(Self::InferredRoot(root))
+            }
             Self::PrincipalRoot { radicand, negative } => Ok(Self::PrincipalRoot {
                 radicand,
                 negative: !negative,
@@ -346,7 +365,14 @@ impl Term {
             Self::Log(_) | Self::Angle(_) if n == 0 => Ok(Self::Polynomial(Poly::constant(
                 crate::algebra::checked(Q::one(), b)?,
             ))),
-            Self::Log(_) | Self::Angle(_) | Self::PrincipalRoot { .. } if n == 1 => Ok(base),
+            Self::Log(_) | Self::Angle(_) | Self::PrincipalRoot { .. } | Self::InferredRoot(_)
+                if n == 1 =>
+            {
+                Ok(base)
+            }
+            Self::InferredRoot(root) if n % 2 == 1 => {
+                Ok(Self::InferredRoot(Box::new(root.odd_power(n, b)?)))
+            }
             Self::Angle(_) => Err(Fault::unsupported(
                 "this operation requires an explicit angle identity",
             )),

@@ -356,3 +356,76 @@ def test_skipped_tex_spacing_and_choice_calculations_preserve_line_breaks():
         assert grade.verify("C", work.replace("@", " ")).equivalent is True
         for key in ("C", "A"):
             assert grade.verify(key, work.replace("@", "\n")).equivalent is None
+
+
+@settings(max_examples=64, deadline=None, derandomize=True)
+@given(st.lists(st.integers(-8, 8), min_size=3, max_size=3),
+       st.booleans(), st.integers(1, 7), st.integers(1, 7))
+def test_signed_polynomial_roots_against_independent_root_isolation(coefficients, square, n, d):
+    x = sp.Symbol("x")
+    p = sp.Poly.from_list([-1, *coefficients, -1], x)
+    if square:
+        p = -p**2
+    # Both tails are negative. This polynomial is nonnegative somewhere
+    # precisely when exact real-root isolation finds at least one zero.
+    expected = True if p.intervals() else None
+
+    def render(poly):
+        return str(poly.as_expr()).replace("**", "^")
+
+    a = f"-sqrt({render(p * sp.Rational(n, d)**2)})"
+    b = f"(-{n}/{d})*sqrt({render(p)})"
+    assert verify(a, b).equivalent is expected
+    assert verify(b, a).equivalent is expected
+    assert verify(a, f"-({b})").equivalent is None
+    assert verify(b, f"-sqrt({render(p * sp.Rational(n, d)**2 + 1)})").equivalent is None
+
+
+def test_inferred_roots_retain_signs_scales_and_odd_powers():
+    pairs = [
+        (r"-\sqrt{(x-1)^2}", "-abs(1-x)"),
+        ("(x+1)^(3/2)", r"\sqrt{(x+1)^3}"),
+        ("(-2*sqrt(x))^3", "-8*sqrt(x^3)"),
+        ("sqrt(1-x^2)", "sqrt(4-4*x^2)/2"),
+        ("sqrt((x-37)*(371/10-x))", "sqrt(4*(x-37)*(371/10-x))/2"),
+        ("sqrt(-(x^2-2)^2)", "2*sqrt(-(x^2-2)^2/4)"),
+    ]
+    grade = Verifier()
+    assert all(r.equivalent is True for r in grade.verify_batch(pairs))
+    for left, right in pairs:
+        assert grade.prepare(left).compare(grade.prepare(right)).equivalent is True
+    assert Verifier(variable="θ").verify(r"\sqrt{4*\theta}", "2*sqrt(θ)").equivalent is True
+    assert Verifier(answer_type="rational_function").verify("sqrt(x)", "sqrt(x)").equivalent is None
+
+
+def test_root_identity_does_not_drop_factors_holes_or_undefined_inputs():
+    grade = Verifier()
+    for actual in [
+        "sqrt(x^2)", "abs(-x)", "-sqrt(x)", "sqrt(-x)", "sqrt(x+1)",
+        "sqrt(x)*sqrt(x)", "sqrt(x)/sqrt(x)", "sqrt(x)^2", "sqrt(x)^0",
+        "sqrt(x)+1", "sqrt(sqrt(x))", "sqrt(x)/0", "0*sqrt(x)",
+        "sqrt(x+0/(x-1))", "(x/x)*sqrt(x)", "sqrt(x)/((x-1)/(x-1))",
+        "sqrt(x)*0^0", "x^0*sqrt(x)", "sqrt(x*0^0)", "sqrt(x+\n1)",
+    ]:
+        assert grade.verify("sqrt(x)", actual).equivalent is None, actual
+    assert grade.verify("0", "0*sqrt(x)").equivalent is None
+    assert grade.verify("x", "sqrt(x)^2").equivalent is None
+    assert grade.verify("1", "sqrt(x)^0").equivalent is None
+    for text, options in [("16*sqrt(x)", {"bits": 8}), ("sqrt(x)/16", {"bits": 8}),
+                          ("sqrt(x)^4294967295", {"degree": 32})]:
+        result = Verifier(**options).verify("sqrt(x)", text)
+        assert (result.status, result.side) == ("resource_limit_exceeded", "actual")
+
+
+def test_root_identity_needs_an_independent_unconditional_conclusion():
+    answer = r"Final answer: \boxed{\sqrt{(x-1)^2}}"
+    for mode in ("completion", "final_line"):
+        ref = Verifier(extraction=mode).prepare("abs(x-1)")
+        assert ref.verify(answer).equivalent is True
+        for prior in ("For x>=1.", "Answer: sqrt(x+1)", "We need x≠1.", r"\[x>1\]"):
+            assert ref.verify(prior + "\n" + answer).equivalent is None
+    ref = Verifier(completion=True).prepare("abs(x-1)")
+    assert ref.verify("<think>For x>=1.</think>\n" + answer).equivalent is True
+    for text in [answer + " if x>1.", answer + " cm", answer + "+1",
+                 answer.replace(r"\boxed", r"2\boxed"), answer + r" or \boxed{x+1}"]:
+        assert ref.verify(text).equivalent is None

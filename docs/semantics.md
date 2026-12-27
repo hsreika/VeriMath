@@ -60,7 +60,7 @@ For example, `1/x=x` agrees with `[-1,-1] ∪ [1,1]`, `x/x=1` agrees with `x!=0`
 
 ### Absolute values in real predicates
 
-Write |P| or use the matching TeX delimiters `\lvert … \rvert` and `\left| … \right|`. A constant absolute value reduces to a rational scalar. A variable magnitude must be a whole operand of a comparison. Arithmetic on variable magnitudes and standalone magnitude functions require review.
+Write |P| or use the matching TeX delimiters `\lvert … \rvert` and `\left| … \right|`. A constant absolute value reduces to a rational scalar. In a predicate, a variable magnitude must be a whole operand of a comparison. The default verifier also supports [standalone identities](#signed-square-roots-and-absolute-values) on `development/v0.4`.
 
 The released engine supports affine arguments and signed affine bounds. It can compare an affine expression or its absolute value with a constant of the form a + b√d, for rational a, b and positive rational d. Chains such as `1-sqrt(2)<2x<=sqrt(3)` are supported. A sum with two independent radicals, a π term or a remaining cube or fourth root falls outside this boundary representation. [Quadratic boundary examples](https://github.com/hsreika/VeriMath/blob/43603f8f095f6f89624083c78cb4a98267036953/benchmarks/quadratic-boundaries.md)
 
@@ -101,6 +101,29 @@ assert real.verify("x=1", "sqrt(x)+1=2").equivalent is None
 A leading minus sign changes the order of comparison. For instance, `-sqrt(x) >= -2` holds on `[0,4]`. Two roots with opposite signs can agree only when both vanish. An affine radicand also permits an exact quadratic boundary such as `sqrt(x)=1+sqrt(2)`, whose solution is `x=3+2*sqrt(2)`.
 
 The verifier compares two real roots by ordering their radicands. Against a signed expression, it checks the sign of the other side before comparing squares. Every sign change and excluded input must be certified under the same polynomial limits. Sums of variable roots, nested variable roots and general radical function identities require review.
+
+### Signed square roots and absolute values
+
+On `development/v0.4`, the default verifier can confirm a standalone identity between two principal square roots, two absolute values or one of each. Each argument must reduce to a nonconstant polynomial in the configured real variable with rational coefficients.
+
+```python
+from verimath import Verifier
+
+grade = Verifier()
+assert grade.verify("-2*sqrt(x-1)", "-sqrt(4*x-4)").equivalent is True
+assert grade.verify("sqrt(x^2-6*x+9)", "abs(x-3)").equivalent is True
+assert grade.verify("(x+1)^(3/2)", "sqrt((x+1)^3)").equivalent is True
+assert grade.verify("sqrt(x^2)", "x").equivalent is None
+assert grade.verify("sqrt(-x^2-1)", "sqrt(-x^2-1)").equivalent is None
+```
+
+A nonzero rational factor can multiply the root or divide it. The verifier keeps its sign and absorbs the squared factor into the radicand. Positive odd powers preserve the input domain. For example, both sides of the third identity are defined exactly when x ≥ −1.
+
+Equal signed squares prove the identity once the common real domain is known to contain a point. For a polynomial radicand, the verifier tests zero and the signs at infinity first. If needed, it checks for real roots of the square-free polynomial using Sturm's theorem. This also handles isolated inputs such as the real cube root of 2 for `sqrt(-(x^3-2)^2)`. An absolute value is defined on the entire real line.
+
+The rule only confirms identities. Different signs, unequal squares and empty domains all require review. In particular, opposite signs can agree where the only permitted input makes the root zero. A product of variable roots, a variable denominator, a possibly undefined zeroth power or a zero multiplier also requires review. The usual degree, coefficient and work limits apply throughout.
+
+Use a single expression on one line. Completion and final-line modes accept a standalone answer or a neutral answer heading. An earlier visible derivation or domain restriction requires review. Use a [real predicate](#principal-square-roots-in-real-predicates) to compare solution sets instead.
 
 ### Solution set representation
 
@@ -1046,7 +1069,7 @@ Products combine like prime factors exactly. A denominator with up to two radica
 
 Use `cbrt(-16/27)` or `\sqrt[3]{-16/27}` for the signed real cube root. Both equal `-2*cbrt(2)/3`. Cubing is strictly increasing on the reals, including at zero. The radicand must simplify to a rational value within the same 32-bit numerator and denominator bounds as square roots.
 
-Write a fraction exponent inside parentheses or braces, as in `(-8)^(-1/3)` or `2^{\frac{1}{3}}`. Its numerator may be signed and its denominator must be a positive integer. VeriMath reduces the fraction first. Reduced denominators 2, 3 and 4 select the corresponding real root, followed by an integer power. Denominator 1 uses the existing integer-power rule. For example, `(-8)^(2/6)` is −2, `(-8)^(2/3)` is 4, and `8^1/3` is 8/3. An even root of a negative rational, a zero denominator, and a negative power of zero are undefined. On `development/v0.4`, the reduced exponent `1/2` can also denote a [principal square root in a real predicate](#principal-square-roots-in-real-predicates). Other variable-dependent fractional powers and unsupported indices go to review. Decimal exponents also go to review.
+Write a fraction exponent inside parentheses or braces, as in `(-8)^(-1/3)` or `2^{\frac{1}{3}}`. Its numerator may be signed and its denominator must be a positive integer. VeriMath reduces the fraction first. Reduced denominators 2, 3 and 4 select the corresponding real root, followed by an integer power. Denominator 1 uses the existing integer-power rule. For example, `(-8)^(2/6)` is −2, `(-8)^(2/3)` is 4, and `8^1/3` is 8/3. An even root of a negative rational, a zero denominator, and a negative power of zero are undefined. On `development/v0.4`, the reduced exponent `1/2` can also denote a [principal square root in a real predicate](#principal-square-roots-in-real-predicates). The default verifier can also compare [positive odd half-integer powers](#signed-square-roots-and-absolute-values) of a polynomial. Other variable-dependent fractional powers and unsupported indices go to review. Decimal exponents also go to review.
 
 An additional factor `cbrt(u/v)` uses coprime square-free positive integers. Each prime has cubic exponent −1, 0 or 1 modulo three. Combined with the square and fourth roots above, distinct keys have distinct prime exponents modulo integers because 3 and 4 are coprime. Their positive radical factors are real twelfth roots of rationals with pairwise irrational ratios. Coefficient comparison therefore decides exact equality. A two-term divisor is reduced with `(A+B)(A²−AB+B²)=A³+B³` before the existing division rules apply. For tolerance grading, integer cube roots bound the positive factor on the same dyadic grid as the square roots. [Independence theorem](https://arxiv.org/abs/math/0703522) · [Worked examples and benchmark](https://github.com/hsreika/VeriMath/blob/43603f8f095f6f89624083c78cb4a98267036953/benchmarks/radicals.md#signed-cube-roots-and-rational-powers)
 

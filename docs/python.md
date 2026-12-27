@@ -542,7 +542,7 @@ False
 
 ~~~
 
-Rationalized results can be reused as rational coefficients in polynomials. A square root that depends on a variable, such as `sqrt(x^2)`, requires a different domain analysis and remains ungraded. [Supported arithmetic and limits](semantics.md#exact-square-root-constants)
+Rationalized results can be reused as rational coefficients in polynomials. See [supported arithmetic and limits](semantics.md#exact-square-root-constants). On `development/v0.4`, [signed square roots and absolute values](semantics.md#signed-square-roots-and-absolute-values) also support standalone identities such as `sqrt(x^2)` and `abs(x)`.
 
 In v0.2.0, the same verifier grades signed real cube roots and grouped fraction exponents. Check `equivalent` to distinguish a different value from a question that needs review. [Real-root rules](semantics.md#real-cube-roots-and-rational-powers)
 

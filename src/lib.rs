@@ -14,6 +14,7 @@ mod logarithm;
 mod multivariate;
 mod parser;
 mod periodic;
+mod polynomial_root;
 mod rational;
 mod rational_function;
 mod relation;
@@ -219,6 +220,7 @@ enum Value {
     MultivariateEquation(multivariate::Equation, Option<usize>),
     Function(Box<rational_function::RationalFunction>),
     InferredFunction(Box<rational_function::RationalFunction>),
+    InferredRoot(Box<polynomial_root::Root>),
     Rational(algebra::Q),
     Quantity {
         magnitude: tolerance::Magnitude,
@@ -943,6 +945,25 @@ fn compare(a: &Value, b: &Value, domain: &Domain, budget: &mut Budget) -> Verdic
                 )
             }
         }
+        (Value::InferredRoot(p), Value::InferredRoot(q)) => match p.same(q, budget) {
+            Ok(true) => Verdict::new(
+                Status::Equivalent,
+                "equal signed roots on a nonempty real domain",
+            ),
+            Ok(false) => Verdict::new(
+                Status::Inconclusive,
+                "could not certify a shared root identity on a nonempty real domain",
+            ),
+            Err(fault) => fault.on("comparison"),
+        },
+        (Value::InferredRoot(_), _) | (_, Value::InferredRoot(_)) => {
+            let side = if matches!(a, Value::InferredRoot(_)) {
+                "expected"
+            } else {
+                "actual"
+            };
+            Fault::unsupported("expected two polynomial roots or absolute values").on(side)
+        }
         (Value::InferredFunction(p), Value::InferredFunction(q)) => {
             let Domain::Math(variable, _) = domain else {
                 unreachable!()
@@ -1633,6 +1654,7 @@ impl Prepared {
             | Value::PowerBase(p)
             | Value::Definition(_, p) => p.0.len(),
             Value::Log(p) => p.size(),
+            Value::InferredRoot(p) => p.size(),
             Value::Angle(a) => a.size(),
             Value::Periodic(p) => p.size(),
             Value::Matrix(m) => m.size(),

@@ -426,8 +426,8 @@ fn higher_polynomial_absolute_relations_preserve_signs_and_endpoints() {
             "{expected} vs {actual}: {verdict:?}"
         );
     }
-    // Standalone absolute-value functions and arithmetic remain unsupported.
-    assert_eq!(verify("|x^2-1|", "|x^2-1|").equivalent(), None);
+    // Whole absolute-value identities are distinct from sums.
+    assert_eq!(verify("|x^2-1|", "|x^2-1|").equivalent(), Some(true));
     assert_eq!(verify("|x^2-1|+1", "|x^2-1|+1").equivalent(), None);
     let (verdict, witness) = v.inspect("(-inf,-sqrt(5/2)] ∪ [sqrt(5/2),inf)", "|x^2-4|<|x^2-1|");
     assert_eq!(verdict.equivalent(), Some(false));
@@ -1025,6 +1025,67 @@ fn principal_root_predicates_keep_signs_endpoints_and_holes() {
     ] {
         assert_eq!(v.verify("x=x", actual).equivalent(), None, "{actual}");
     }
+}
+
+#[test]
+fn signed_roots_prove_identities_only_on_nonempty_real_domains() {
+    let v = Verifier::new(Config::default()).unwrap();
+    for (reference, actual, expected) in [
+        ("sqrt(4*x)", "2*sqrt(x)", Some(true)),
+        ("-abs(x-1)", r"\frac{\sqrt{4*(x-1)^2}}{-2}", Some(true)),
+        ("|x^3|", "sqrt(x^2)^3", Some(true)),
+        ("x^(3/2)", "sqrt(x^3)", Some(true)),
+        ("sqrt(-(x^3-2)^2)", "sqrt(-x^6+4*x^3-4)", Some(true)),
+        ("sqrt(-x^2-1)", "sqrt(-x^2-1)", None),
+        ("sqrt(-x^2)", "-sqrt(-x^2)", None),
+        ("sqrt(x)", "sqrt(-x)", None),
+        ("-abs(x)", "sqrt(x^2)", None),
+        ("sqrt(x^2)", "x", None),
+    ] {
+        let a = v.prepare(reference).unwrap();
+        let b = v.prepare(actual).unwrap();
+        assert_eq!(
+            a.compare(&b).equivalent(),
+            expected,
+            "{reference}, {actual}"
+        );
+        assert_eq!(
+            b.compare(&a).equivalent(),
+            expected,
+            "{actual}, {reference}"
+        );
+        assert_eq!(a.verify(actual).equivalent(), expected);
+    }
+}
+
+#[test]
+fn inferred_root_comparison_respects_work_and_degree_limits() {
+    let v = Verifier::new(Config {
+        limits: Limits {
+            work: 180,
+            ..Limits::default()
+        },
+        ..Config::default()
+    })
+    .unwrap();
+    let singleton = "sqrt(-(x^3-2)^2)";
+    let exhausted = v.verify(singleton, singleton);
+    assert_eq!(exhausted.status, Status::ResourceLimitExceeded);
+    assert_eq!(exhausted.side, Some("comparison"));
+    let v = Verifier::new(Config {
+        limits: Limits {
+            degree: 16,
+            ..Limits::default()
+        },
+        ..Config::default()
+    })
+    .unwrap();
+    // Neither comparison should construct a degree-32 polynomial.
+    assert_eq!(
+        v.verify("sqrt(x)", "abs(x^16)").status,
+        Status::Inconclusive
+    );
+    assert_eq!(v.verify("abs(x^16)", "|-x^16|").equivalent(), Some(true));
 }
 
 #[test]
