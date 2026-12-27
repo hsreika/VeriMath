@@ -306,8 +306,25 @@ impl Polynomial {
     }
 
     pub(crate) fn into_linear_row(self, dimension: usize) -> Result<Vec<Q>, Fault> {
-        let mut row = vec![Q::zero(); dimension + 1];
-        for (powers, coefficient) in self.0 {
+        Self::linear_row(self.0, vec![Q::zero(); dimension + 1])
+    }
+
+    // Checking a property of an existing plane equation needs just its
+    // three coefficients, without cloning the sparse polynomial.
+    pub(crate) fn plane_row(&self) -> Result<[Q; 3], Fault> {
+        Self::linear_row(
+            self.0.iter().map(|(p, q)| (*p, q.clone())),
+            [Q::zero(), Q::zero(), Q::zero()],
+        )
+    }
+
+    fn linear_row<R: AsMut<[Q]>>(
+        terms: impl IntoIterator<Item = (Powers, Q)>,
+        mut result: R,
+    ) -> Result<R, Fault> {
+        let row = result.as_mut();
+        let dimension = row.len() - 1;
+        for (powers, coefficient) in terms {
             if powers == CONSTANT {
                 row[dimension] = -coefficient;
                 continue;
@@ -322,7 +339,7 @@ impl Polynomial {
                 }
             }
         }
-        Ok(row)
+        Ok(result)
     }
 
     pub fn variable(index: usize, b: &mut Budget) -> Result<Self, Fault> {
@@ -420,17 +437,150 @@ impl Polynomial {
     }
 
     pub fn pow(mut self, mut n: u32, b: &mut Budget) -> Result<Self, Fault> {
-        let mut out = Self::constant(checked(Q::one(), b)?);
-        while n != 0 {
+        let one = checked(Q::one(), b)?;
+        if n == 0 {
+            return Ok(Self::constant(one));
+        }
+
+        // The first selected factor becomes the accumulator. Squaring
+        // checks every resulting monomial and coefficient on the way.
+        let original_factor = n & 1 != 0;
+        while n & 1 == 0 {
+            b.charge(1)?;
+            self = self.mul(&self, b)?;
+            n >>= 1;
+        }
+        b.charge(1)?;
+        // Multiplication by one has no collisions. Charge one product
+        // and one insertion per term. For an unchecked input, retain
+        // the original operation and its diagnostic order.
+        if original_factor
+            && (self.len() > TERM_LIMIT
+                || self.0.iter().any(|(powers, q)| {
+                    powers.iter().copied().map(usize::from).sum::<usize>() > b.limits.degree
+                        || q.bits() > b.limits.bits
+                }))
+        {
+            self = Self::constant(one).mul(&self, b)?;
+        } else if !self.0.is_empty() {
+            b.charge(2 * self.len() as u64)?;
+        }
+        if n == 1 {
+            return Ok(self);
+        }
+
+        let mut out = self.clone();
+        while n > 1 {
+            self = self.mul(&self, b)?;
+            n >>= 1;
             b.charge(1)?;
             if n & 1 != 0 {
                 out = out.mul(&self, b)?;
             }
-            n >>= 1;
-            if n != 0 {
-                self = self.mul(&self, b)?;
-            }
         }
         Ok(out)
+    }
+}
+
+#[test]
+fn sparse_powers_retain_the_work_of_the_first_selected_product() {
+    use crate::Limits;
+    let default = Limits::default();
+    let b = &mut Budget::new(&default, None);
+    let x = Polynomial::variable(0, b).unwrap();
+    let y = Polynomial::variable(1, b).unwrap();
+    let base = x.calculate(Arithmetic::Subtract, y, b).unwrap();
+    let unit = Polynomial::constant(Q::one());
+    let mut expected = unit;
+    for exponent in 0..=16 {
+        // Every (x-y)^d has d+1 nonzero terms. Each pair contributes
+        // a product and an accumulation, even when two powers coincide.
+        let (mut acc, mut factor, mut n, mut cost) = (0u64, 1u64, exponent, 1u64);
+        while n != 0 {
+            cost += 1;
+            if n & 1 != 0 {
+                cost += 2 * (acc + 1) * (factor + 1);
+                acc += factor;
+            }
+            n >>= 1;
+            if n != 0 {
+                cost += 2 * (factor + 1).pow(2);
+                factor *= 2;
+            }
+        }
+        let run = |work| {
+            let limits = Limits {
+                work,
+                ..Limits::default()
+            };
+            base.clone().pow(exponent, &mut Budget::new(&limits, None))
+        };
+        assert_eq!(run(cost).unwrap(), expected);
+        assert_eq!(run(cost - 1).unwrap_err().detail, "work budget exceeded");
+        expected = expected.mul(&base, b).unwrap();
+    }
+}
+
+#[test]
+fn sparse_identity_checks_untrusted_coefficients_degrees_and_empty_products() {
+    use crate::Limits;
+    let run = |base: Polynomial, work, degree, bits| {
+        let limits = Limits {
+            work,
+            degree,
+            bits,
+            ..Limits::default()
+        };
+        base.pow(1, &mut Budget::new(&limits, None))
+    };
+    let zero = Polynomial::constant(Q::zero());
+    assert_eq!(run(zero.clone(), 2, 1, 1).unwrap(), zero);
+    let mut powers = CONSTANT;
+    powers[0] = 1;
+    powers[1] = 2;
+    let term = Polynomial(BTreeMap::from([(powers, Q::from_unsigned(8, 1))]));
+    assert_eq!(
+        run(term.clone(), 2, 2, 1).unwrap_err().detail,
+        "total polynomial degree limit exceeded"
+    );
+    assert_eq!(
+        run(term.clone(), 2, 3, 1).unwrap_err().detail,
+        "work budget exceeded"
+    );
+    assert_eq!(
+        run(term.clone(), 3, 3, 3).unwrap_err().detail,
+        "coefficient bit limit exceeded"
+    );
+    assert_eq!(run(term.clone(), 4, 3, 4).unwrap(), term);
+}
+
+#[test]
+fn borrowed_plane_coefficients_match_owned_affine_rows() {
+    use crate::Limits;
+    let limits = Limits::default();
+    let b = &mut Budget::new(&limits, None);
+    let x = Polynomial::variable(0, b).unwrap();
+    let y = Polynomial::variable(1, b).unwrap();
+    let z = Polynomial::variable(2, b).unwrap();
+    let big = Q::new(num_bigint::BigInt::one() << 98usize, 3.into());
+    let line = x
+        .clone()
+        .calculate(Arithmetic::Subtract, y.clone(), b)
+        .unwrap()
+        .calculate(Arithmetic::Add, Polynomial::constant(big.clone()), b)
+        .unwrap();
+    let expected = [Q::one(), -Q::one(), -big];
+    assert_eq!(line.plane_row().unwrap(), expected);
+    for p in [line, x.clone(), y, Polynomial::constant(Q::zero())] {
+        assert_eq!(
+            p.plane_row().unwrap().as_slice(),
+            p.clone().into_linear_row(2).unwrap()
+        );
+    }
+    for p in [z, x.pow(2, b).unwrap()] {
+        assert_eq!(
+            p.plane_row().unwrap_err().detail,
+            p.into_linear_row(2).unwrap_err().detail
+        );
     }
 }

@@ -8,13 +8,14 @@ use crate::extraction::{LineFact, LineHistory, pos, prior_line_claims};
 use num_traits::{One, Zero};
 
 pub(super) fn check(
-    input: &str,
+    source: crate::extraction::CartesianSource<'_>,
     history: LineHistory<'_>,
     value: &Value,
     mut used: usize,
     budget: &mut Budget,
 ) -> Result<(), Fault> {
-    let claims = prior_line_claims(input, history, budget)?;
+    let input = source.input;
+    let claims = prior_line_claims(source, history, budget)?;
     let real = Domain::Math('x', AnswerType::Auto);
     let mut coefficients: Option<[Q; 3]> = None;
     for (kind, claim) in claims {
@@ -65,10 +66,7 @@ pub(super) fn check(
                     ],
                     Value::MultivariateEquation(e, None) if e.affine => {
                         p.budget.charge(e.residual.len() as u64)?;
-                        let Ok(row) = e.residual.clone().into_linear_row(2)?.try_into() else {
-                            return Ok(false);
-                        };
-                        row
+                        e.residual.plane_row()?
                     }
                     _ => return Ok(false),
                 })
@@ -115,7 +113,8 @@ fn point_products<'a>(
     {
         return Ok(tokens);
     }
-    let mut expanded = Vec::with_capacity(tokens.len());
+    let mut expanded = Vec::new();
+    let mut start = 0;
     for (index, token) in tokens.iter().enumerate() {
         if token.kind == Kind::LParen
             && index > 0
@@ -128,13 +127,21 @@ fn point_products<'a>(
                 ))
         {
             budget.charge(1)?;
+            if start == 0 {
+                expanded.reserve_exact(tokens.len() + 1);
+            }
+            expanded.extend_from_slice(&tokens[start..index]);
+            start = index;
             expanded.push(super::Token {
                 kind: Kind::Mul,
                 offset: token.offset,
             });
         }
-        expanded.push(*token);
     }
+    if start == 0 {
+        return Ok(tokens);
+    }
+    expanded.extend_from_slice(&tokens[start..]);
     Ok(expanded)
 }
 

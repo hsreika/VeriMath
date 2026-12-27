@@ -25,7 +25,7 @@ mod vector;
 use crate::algebra::{Poly, Q, binomial, checked, decimal, factorial};
 use crate::choice;
 use crate::constant::Constant;
-use crate::extraction::extract;
+use crate::extraction::{CartesianSource, extract};
 use crate::relation::{Conjunction, IntervalUnion, Op, Point, Solution};
 use crate::term::{Arithmetic, Term};
 use crate::tolerance::Magnitude;
@@ -1170,6 +1170,7 @@ impl<'a, 'b, 'c> Parser<'a, 'b, 'c> {
     #[cold]
     fn check_equation_history(
         &mut self,
+        visible: &'a str,
         s: &'a str,
         value: &Value,
         mode: Extraction,
@@ -1181,8 +1182,9 @@ impl<'a, 'b, 'c> Parser<'a, 'b, 'c> {
         };
         let (input, domain) = (self.input, self.domain);
         let mut used = self.tokens.len() - 1;
+        let source = CartesianSource { input, visible };
         let mut history = LineHistory::Worked(s);
-        match crate::extraction::check_equation(input, s, domain) {
+        match crate::extraction::check_equation(source, s, domain) {
             Ok(Some(display)) => {
                 // A repeated display can occur with automatically detected
                 // coordinates or an explicitly declared x,y plane.
@@ -1205,7 +1207,7 @@ impl<'a, 'b, 'c> Parser<'a, 'b, 'c> {
                 }
                 if mode == Extraction::Completion && !equation.affine {
                     use crate::extraction::PriorEquation;
-                    for earlier in crate::extraction::prior_results(input, display, self.budget)? {
+                    for earlier in crate::extraction::prior_results(source, display, self.budget)? {
                         match earlier {
                             PriorEquation::Rewrite(source) => {
                                 self.check_repeated_equation(source, value, &mut used)?
@@ -1229,7 +1231,7 @@ impl<'a, 'b, 'c> Parser<'a, 'b, 'c> {
             Ok(None) => {}
             Err(fault) if planar && mode == Extraction::Completion => {
                 if let Some(work) =
-                    crate::extraction::worked_equations(input, s, equation, self.budget)?
+                    crate::extraction::worked_equations(source, s, equation, self.budget)?
                 {
                     if let Some(given) = work.given {
                         history = LineHistory::Construction {
@@ -1286,11 +1288,11 @@ impl<'a, 'b, 'c> Parser<'a, 'b, 'c> {
         {
             check_line = fields.len() == 2;
             if check_line || fields.len() == 3 && fields.contains_word("z") {
-                conic::check(input, s, equation, used, self.budget)?;
+                conic::check(source, s, equation, used, self.budget)?;
             }
         }
         if check_line && equation.affine {
-            line_claims::check(input, history, value, used, self.budget)?;
+            line_claims::check(source, history, value, used, self.budget)?;
         }
         Ok(())
     }
@@ -2731,6 +2733,7 @@ pub(crate) fn parse(
     {
         let (value, used) = signature.parse(input, budget)?;
         if mode != Extraction::Strict {
+            let source = CartesianSource { input, visible };
             match &value {
                 Value::Definition(definition::Output::Function(_), _)
                 | Value::RationalDefinition(..) => crate::extraction::check_definition(
@@ -2741,10 +2744,10 @@ pub(crate) fn parse(
                 )?,
                 Value::Definition(definition::Output::CartesianLine, _) => {
                     if let Some(prior) =
-                        crate::extraction::check_cartesian_line(input, s, domain, budget)?
+                        crate::extraction::check_cartesian_line(source, s, domain, budget)?
                     {
                         line_claims::check(
-                            input,
+                            source,
                             crate::extraction::LineHistory::Explicit(prior),
                             &value,
                             used,
@@ -2755,7 +2758,7 @@ pub(crate) fn parse(
                 Value::Definition(definition::Output::PolynomialGraph, polynomial) => {
                     let mut graph_tokens = used;
                     if let Some(earlier) =
-                        crate::extraction::check_graph(input, s, domain, polynomial.0.len() - 1)?
+                        crate::extraction::check_graph(source, s, domain, polynomial.0.len() - 1)?
                     {
                         let at = earlier.as_ptr() as usize - input.as_ptr() as usize;
                         let conflict = || {
@@ -2782,7 +2785,7 @@ pub(crate) fn parse(
                     if mode == Extraction::Completion
                         && let Ok(quadratic) = polynomial.0.as_slice().try_into()
                     {
-                        conic::graph(input, s, quadratic, graph_tokens, budget)?;
+                        conic::graph(source, s, quadratic, graph_tokens, budget)?;
                     }
                 }
                 _ => unreachable!("expected a function or graph signature"),
@@ -3064,7 +3067,7 @@ pub(crate) fn parse(
             );
         }
         if mode != Extraction::Strict {
-            parser.check_equation_history(s, &value, mode, coordinates && !spatial)?;
+            parser.check_equation_history(visible, s, &value, mode, coordinates && !spatial)?;
         }
         if spatial && let Value::MultivariateEquation(_, third) = &mut value {
             *third = s.find('z').map(|i| offset + i);

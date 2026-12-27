@@ -1,6 +1,6 @@
 use super::{
     after_lead, ambiguous, check_answer_history, declaration, may_introduce_record, pos,
-    record_prefix, without_connector,
+    without_connector,
 };
 use crate::{Domain, Fault};
 
@@ -8,6 +8,22 @@ pub(super) mod claims;
 pub(super) mod conic;
 mod construction;
 pub(super) mod rewrites;
+
+/// Both slices belong to one validated response. Earlier claims live
+/// in the visible portion. Diagnostic offsets always use the full input.
+#[derive(Clone, Copy)]
+pub(crate) struct CartesianSource<'a> {
+    pub input: &'a str,
+    pub visible: &'a str,
+}
+
+impl<'a> CartesianSource<'a> {
+    fn prefix(self, answer: &str) -> &'a str {
+        debug_assert!(pos(self.input, self.visible) + self.visible.len() <= self.input.len());
+        debug_assert!(pos(self.visible, answer) + answer.len() <= self.visible.len());
+        super::visible_prefix(self.visible, answer)
+    }
+}
 
 pub(crate) struct WorkedEquations<'a> {
     pub given: Option<construction::GivenLine<'a>>,
@@ -151,11 +167,12 @@ fn restriction_word(word: &str) -> bool {
 /// A display before a boxed conclusion must be verified under the same
 /// polynomial grammar and budget. Return its original slice for diagnostics.
 pub(crate) fn check_equation<'a>(
-    input: &'a str,
+    source: CartesianSource<'a>,
     answer: &str,
     domain: &Domain,
 ) -> Result<Option<&'a str>, Fault> {
-    let prefix = record_prefix(input, answer)?;
+    let input = source.input;
+    let prefix = source.prefix(answer);
     let lead = prefix.trim();
     // A standalone boxed display can also repeat the immediately preceding
     // display with no intervening heading. Both must be complete equations.
@@ -344,16 +361,17 @@ fn standard_form(math: &str, subject: &str) -> bool {
 /// equation for exact comparison. No answer key is consulted here.
 #[cold]
 pub(crate) fn worked_equations<'a>(
-    input: &'a str,
+    source: CartesianSource<'a>,
     answer: &str,
     equation: &crate::multivariate::Equation,
     budget: &mut crate::Budget,
 ) -> Result<Option<WorkedEquations<'a>>, Fault> {
+    let input = source.input;
     let at = pos(input, answer);
     if !input[..at].trim_end().ends_with(r"\boxed{") {
         return Ok(None);
     }
-    let prefix = record_prefix(input, answer)?.trim_end();
+    let prefix = source.prefix(answer).trim_end();
     let Some(subject) = equation.coordinate_heading() else {
         return Ok(None);
     };
@@ -725,12 +743,13 @@ fn derivation<'a>(prior: &'a str, subject: &str) -> Option<Vec<&'a str>> {
 /// An explicit polynomial output says nothing about a restricted arc or
 /// a locus. Do not transfer line headings to a nonlinear graph.
 pub(crate) fn check_graph<'a>(
-    input: &'a str,
+    source: CartesianSource<'a>,
     answer: &str,
     domain: &Domain,
     degree: usize,
 ) -> Result<Option<&'a str>, Fault> {
-    let raw = record_prefix(input, answer)?;
+    let input = source.input;
+    let raw = source.prefix(answer);
     let prefix = raw.trim_end();
     let (prior, line) = if raw[prefix.len()..].contains('\n')
         && (prefix.ends_with(r"\]") || prefix.ends_with(r"\)."))
@@ -783,19 +802,24 @@ pub(crate) fn check_graph<'a>(
         || ((line.is_empty() || declaration(line, domain) == Some("")) && earlier.is_some())
         || label.eq_ignore_ascii_case("the polynomial function is")
         || label.eq_ignore_ascii_case("the equation is"))
-        || restricted(prior)
+    {
+        return Err(ambiguous("expected one unrestricted polynomial graph").at(pos(input, answer)));
+    }
+    let mut buf = [0; 192];
+    let lower = super::lowercase(prior, &mut buf);
+    // Work is the prefix before the optional confirming display. It
+    // can also be empty when the display begins the explanation.
+    let lower_work = &lower[..work.len()];
+    if restricted_words(prior, &lower, |_, _| false)
         || work.contains(r"\boxed")
         || work.lines().any(super::binding::part_heading)
-        || work
-            .to_ascii_lowercase()
-            .split(|c: char| !c.is_alphabetic())
-            .any(|word| {
-                super::disclaims_answer(word)
-                    || matches!(
-                        word,
-                        "answer" | "answers" | "domain" | "locus" | "approximately"
-                    )
-            })
+        || super::any_word(lower_work, false, |word| {
+            super::disclaims_answer(word)
+                || matches!(
+                    word,
+                    "answer" | "answers" | "domain" | "locus" | "approximately"
+                )
+        })
         || work
             .lines()
             .any(|s| s.contains('=') && s.split(|c: char| !c.is_alphabetic()).any(|w| w == "y"))
@@ -808,12 +832,13 @@ pub(crate) fn check_graph<'a>(
 }
 
 pub(crate) fn check_cartesian_line<'a>(
-    input: &'a str,
+    source: CartesianSource<'a>,
     answer: &str,
     domain: &Domain,
     budget: &mut crate::Budget,
 ) -> Result<Option<&'a str>, Fault> {
-    let lead = record_prefix(input, answer)?.trim_end();
+    let input = source.input;
+    let lead = source.prefix(answer).trim_end();
     let (prior, line) = lead.rsplit_once('\n').unwrap_or(("", lead));
     let at = pos(input, answer);
     if prior.trim().is_empty() && (line.trim().is_empty() || declaration(line, domain) == Some(""))

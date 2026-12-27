@@ -11,7 +11,9 @@ mod cartesian;
 pub(crate) use cartesian::claims::{LineFact, LineHistory, prior_line_claims};
 pub(crate) use cartesian::conic::{ConicFact, conic_claims, locus_heading};
 pub(crate) use cartesian::rewrites::{AxisBinding, PriorEquation, append_steps, prior_results};
-pub(crate) use cartesian::{check_cartesian_line, check_equation, check_graph, worked_equations};
+pub(crate) use cartesian::{
+    CartesianSource, check_cartesian_line, check_equation, check_graph, worked_equations,
+};
 mod calculation;
 mod choice_subject;
 mod choices;
@@ -1621,7 +1623,7 @@ fn boxed_completion<'a>(
         && answer.contains('=')
         && (before.ends_with(r"\]") || before.ends_with("$$"))
     {
-        check_equation(input, answer, domain)?
+        check_equation(CartesianSource { input, visible: s }, answer, domain)?
             .ok_or_else(|| ambiguous("expected a preceding equation to confirm").at(box_offset))?;
     } else {
         domain_intro::check_intro(context, domain, box_offset)?;

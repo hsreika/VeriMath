@@ -1,6 +1,6 @@
 //! Recognize explicit properties and competing equations in the visible
 //! history of a Cartesian line. A claim is always a slice of the original.
-use super::{after_lead, line_record, record_prefix, without_connector};
+use super::{CartesianSource, after_lead, line_record, without_connector};
 use crate::extraction::{ambiguous, pos, sentence_starts};
 use crate::{Budget, Fault};
 
@@ -93,10 +93,10 @@ fn leading_math(text: &str) -> Option<(&str, &str)> {
 // A construction has already proved the stated relation between two
 // lines. A named source slope belongs to the given line, even when the
 // author numbers its symbol to distinguish the two slopes.
-fn source_slope(text: &str) -> Option<&str> {
-    let text = after_lead(text, &["the slope", "slope"])?;
-    let mut buf = [0; 128];
-    let lower = crate::extraction::lowercase(text, &mut buf);
+fn source_slope<'a>(original: &'a str, lower: &str) -> Option<&'a str> {
+    let text = after_lead(original, &["the slope", "slope"])?;
+    let start = pos(original, text);
+    let lower = &lower[start..start + text.len()];
     let at = lower.find("of the given line")?;
     let symbol = text[..at].trim();
     let symbol = symbol
@@ -273,15 +273,13 @@ fn point_body(value: &str) -> &str {
 
 // A label ending with a colon can introduce the *next* mathematical display.
 // A completed sentence about the given line cannot excuse a later conclusion.
-fn given_heading(text: &str) -> bool {
-    if !text.ends_with(':') || text.contains('=') {
+fn given_heading(lower: &str) -> bool {
+    if !lower.ends_with(':') || lower.contains('=') {
         return false;
     }
-    let mut buf = [0; 128];
-    let lower = crate::extraction::lowercase(text, &mut buf);
-    lower.contains("given line") && super::construction::setup_cue(&lower, false)
+    lower.contains("given line") && super::construction::setup_cue(lower, false)
         || after_lead(
-            text,
+            lower,
             &[
                 "given",
                 "the given",
@@ -785,10 +783,8 @@ fn disowned(text: &str, word: &str) -> bool {
 // Earlier retractions and tentative submissions still matter when a
 // calculation separates them from the final heading. "Or" in a derivation
 // only signals a competing line if the sentence itself names that subject.
-fn inspect_statement(input: &str, text: &str) -> Result<(bool, bool), Fault> {
-    use crate::extraction::{any_word, lowercase};
-    let mut buf = [0; 160];
-    let lower = lowercase(text, &mut buf);
+fn inspect_statement(input: &str, text: &str, lower: &str) -> Result<(bool, bool), Fault> {
+    use crate::extraction::any_word;
     let mut alternative = false;
     let mut line = false;
     let mut reports = false;
@@ -796,7 +792,7 @@ fn inspect_statement(input: &str, text: &str) -> Result<(bool, bool), Fault> {
     // (including a given heading). Keep apostrophes for contractions.
     let mut candidate =
         memchr::memchr3(b'=', b':', b'\'', text.as_bytes()).is_some() || text.contains('’');
-    let qualified = any_word(&lower, true, |word| {
+    let qualified = any_word(lower, true, |word| {
         // Keep the first-person subject "I" before skipping coordinates.
         reports = reports || super::rewrites::report_word(word);
         if word.len() <= 2 {
@@ -811,7 +807,7 @@ fn inspect_statement(input: &str, text: &str) -> Result<(bool, bool), Fault> {
             word,
             "line" | "slope" | "gradient" | "intercept" | "answer" | "equation" | "graph"
         );
-        disowned(&lower, word)
+        disowned(lower, word)
     });
     if qualified || alternative && (line || coordinate_claim(text)) {
         return Err(ambiguous("earlier line work is qualified or withdrawn").at(pos(input, text)));
@@ -894,11 +890,18 @@ impl<'a> LineRecords<'a> {
         let statements = matches!(history, LineHistory::Statements(_));
         let previous_given = std::mem::take(&mut self.given);
         let about_given = std::mem::take(&mut self.previous_source);
-        let (candidate, reports) = inspect_statement(input, text)?;
+        // Fold once before inspecting qualifications. Every later
+        // normalized statement remains a slice of these original bytes.
+        let mut buf = [0; 160];
+        let folded = crate::extraction::lowercase(text, &mut buf);
+        let (candidate, reports) = inspect_statement(input, text, &folded)?;
         if !candidate && self.pending.is_none() && !statements {
             return Ok(());
         }
-        let text = claim_text(input, text, self.pending.is_some())?;
+        let original = text;
+        let text = claim_text(input, original, self.pending.is_some())?;
+        let start = pos(original, text);
+        let lower = &folded[start..start + text.len()];
         let construction = matches!(history, LineHistory::Construction { .. });
         let equations = matches!(
             history,
@@ -916,8 +919,6 @@ impl<'a> LineRecords<'a> {
             self.previous_source = true;
         }
         if !self.named_slope && text.contains('m') {
-            let mut buf = [0; 160];
-            let lower = crate::extraction::lowercase(text, &mut buf);
             self.named_slope = lower.match_indices("slope ").any(|(i, s)| {
                 (i == 0 || !lower[..i].ends_with(char::is_alphabetic))
                     && slope_symbol(text[i + s.len()..].trim_start()).is_some()
@@ -931,7 +932,7 @@ impl<'a> LineRecords<'a> {
             }
             (LineFact::Slope, text)
         } else if let LineHistory::Construction { perpendicular, .. } = history
-            && let Some(value) = prior_slope.or_else(|| source_slope(text))
+            && let Some(value) = prior_slope.or_else(|| source_slope(text, lower))
         {
             (
                 if perpendicular {
@@ -964,7 +965,7 @@ impl<'a> LineRecords<'a> {
             }
             return Ok(());
         } else if !equations {
-            self.given = given_heading(text);
+            self.given = given_heading(lower);
             return Ok(());
         } else if let Some(value) = line_heading(text) {
             (LineFact::Equation, value)
@@ -977,7 +978,7 @@ impl<'a> LineRecords<'a> {
         } else if !previous_given && bare_equation(body(text)) {
             (LineFact::Equation, text)
         } else {
-            self.given = given_heading(text);
+            self.given = given_heading(lower);
             return Ok(());
         };
         if kind == LineFact::UnspecifiedIntercept {
@@ -993,10 +994,11 @@ impl<'a> LineRecords<'a> {
 }
 
 pub(crate) fn prior_line_claims<'a>(
-    input: &'a str,
+    source: CartesianSource<'a>,
     history: LineHistory<'a>,
     budget: &mut Budget,
 ) -> Result<Vec<(LineFact, &'a str)>, Fault> {
+    let input = source.input;
     let anchor = match history {
         LineHistory::Explicit(s)
         | LineHistory::BeforeDisplay(s)
@@ -1011,7 +1013,7 @@ pub(crate) fn prior_line_claims<'a>(
         // Already bounded, charged and checked by check_cartesian_line.
         prior
     } else {
-        let prefix = record_prefix(input, anchor)?.trim_end();
+        let prefix = source.prefix(anchor).trim_end();
         let prior = if statements {
             let (prior, heading) = prefix.rsplit_once('\n').ok_or_else(review)?;
             if line_record(heading) != Some("")

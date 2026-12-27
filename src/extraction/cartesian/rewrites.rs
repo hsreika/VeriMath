@@ -1,6 +1,6 @@
 //! Earlier Cartesian assertions in work that immediately repeats a display.
 use super::claims::{math_span, statement};
-use super::{after_lead, record_prefix};
+use super::{CartesianSource, after_lead};
 use crate::extraction::{ambiguous, lowercase, pos, sentence_starts};
 use crate::{Budget, Fault};
 
@@ -527,11 +527,12 @@ fn pending_role(sentence: &str) -> Option<Statement> {
 }
 
 pub(crate) fn prior_results<'a>(
-    input: &'a str,
+    source: CartesianSource<'a>,
     display: &str,
     budget: &mut Budget,
 ) -> Result<Vec<PriorEquation<'a>>, Fault> {
-    let prefix = record_prefix(input, display)?.trim_end();
+    let input = source.input;
+    let prefix = source.prefix(display).trim_end();
     let mut equations = Vec::new();
     if !prefix.contains('=') {
         return Ok(equations);

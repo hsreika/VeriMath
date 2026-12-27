@@ -7,13 +7,14 @@ use crate::relation::Point;
 use num_traits::Zero;
 
 pub(super) fn check(
-    input: &str,
+    source: crate::extraction::CartesianSource<'_>,
     answer: &str,
     eq: &Equation,
     used: usize,
     budget: &mut Budget,
 ) -> Result<(), Fault> {
-    let (prefix, named) = locus_heading(input, answer)?;
+    let input = source.input;
+    let (prefix, named) = locus_heading(source, answer)?;
     let at = pos(input, answer);
     let review = || {
         Fault::new(
@@ -50,13 +51,14 @@ pub(super) fn check(
 /// An explicit y=ax²+bx+c and its implicit residual describe the same
 /// parabola. Apply the same checks and share the repeated display budget.
 pub(super) fn graph(
-    input: &str,
+    source: crate::extraction::CartesianSource<'_>,
     answer: &str,
     poly: &[Q; 3],
     used: usize,
     budget: &mut Budget,
 ) -> Result<(), Fault> {
-    let (prior, heading) = locus_heading(input, answer)?;
+    let input = source.input;
+    let (prior, heading) = locus_heading(source, answer)?;
     if heading.is_some_and(|heading| heading != Locus::Parabola) {
         return Err(Fault::new(
             Status::Inconclusive,
