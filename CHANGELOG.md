@@ -2,6 +2,7 @@
 
 ## In development
 
+- Check earlier percentage calculations against the submitted value on both automatic and declared scales. [Examples and limits](docs/semantics.md#earlier-percentage-calculations)
 - Check every term and domain in a repeated symbolic result. Conflicting terms require review even when the last expression matches the reference. [Examples and limits](docs/semantics.md#earlier-symbolic-calculations)
 - Check each step of a self-contained numeric calculation before grading its boxed result. [Examples and limits](docs/semantics.md#boxed-arithmetic-results)
 - Verify exact dot products, Euclidean norms and three-dimensional cross products. Simplify principal roots with a common even power of π. [Examples and limits](docs/semantics.md#exact-real-vector-operations)

@@ -55,6 +55,7 @@ impl LengthPower {
 
 impl Unit {
     pub(crate) const PERCENT: Self = Self::Scaled(Dimension::Dimensionless, 1);
+    pub(crate) const RATIO: Self = Self::Scaled(Dimension::Dimensionless, 100);
 
     pub(crate) fn physical_base(self) -> Option<Self> {
         const METER: u64 = 1_000_000; // micrometres
@@ -132,8 +133,8 @@ impl Unit {
             "L" | "l" | "liter" | "liters" | "litre" | "litres" => {
                 return Some(Self::Cubic(100_000)); // 1 L = 1 dm³
             }
-            "%" | r"\%" | "％" | "percent" => (Dimensionless, 1),
-            "ratio" => (Dimensionless, 100),
+            "%" | r"\%" | "％" | "percent" => return Some(Self::PERCENT),
+            "ratio" => return Some(Self::RATIO),
             "deg" | "degree" | "degrees" | "°" | r"^\circ" | r"^{\circ}" => {
                 return Some(Self::Degrees);
             }

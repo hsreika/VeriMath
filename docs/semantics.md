@@ -988,6 +988,26 @@ The verifier also supports two scales for dimensionless answers. With `unit="rat
 
 A well-formed submission of a different physical dimension receives `not_equivalent`, including for zero. A key of the wrong dimension produces an expected-side error. Omitting a required label produces an actual-side `inconclusive` result and a byte offset immediately after the magnitude. Prepared comparisons use the same declared unit, tolerance and label policy. [Python examples](python.md#grading-physical-quantities)
 
+### Earlier percentage calculations
+
+When a completion or marked final line includes an earlier percentage display, each supported value in the display must agree exactly with the submission. A bare number in an equality with a percent sign denotes its ordinary mathematical value. For example, `7/20 = 35%` and `0.35 × 100% = 35%` hold. In `0.35 × 100 = 35%`, the left side is 35 and the right side is 0.35. The verifier sends that response to review even if its final box matches the key.
+
+```python
+from verimath import Verifier
+
+grade = Verifier(completion=True)
+answer = "\n" + r"Final answer: \boxed{35\%}"
+verified = r"\[7/20 = 35\%\]" + answer
+assert grade.verify("35%", verified).equivalent is True
+assert grade.verify("36%", verified).equivalent is False
+conflict = r"\[35\% = 36\% = 35\%\]" + answer
+assert grade.verify("35%", conflict).equivalent is None
+```
+
+The final answer keeps the question’s scale. An explicit `abs_tol` can affect the comparison to the key. It never reconciles two conflicting claims in the response. Complete marked displays and simple statements about rates can confirm a submission. A switch from an increase to a decrease, or from a monthly rate to an annual one, requires review even when both numbers match. A given input such as `Given a rate of 12%` is a premise. Alternatives, percentage points, ambiguous scales and unsupported claims can require review. This checks agreement between reported values and does not certify the entire derivation.
+
+Up to eight earlier claims of at most 512 bytes each can be checked, with at most eight terms per equality chain. They share the submission’s token and work limits.
+
 ## Exact matrices
 
 An explicit TeX `pmatrix` or `bmatrix` denotes a rectangular matrix of exact real constants. Columns use `&` and rows use `\\`. For example, `\begin{pmatrix}1&2\\3&4\end{pmatrix}` has two rows and two columns. Addition and subtraction require equal dimensions. Products use the written order and require matching inner dimensions. Use `*`, `\times`, `\cdot` or adjacent matrix literals on one line. Parentheses can group matrix expressions. The parser permits at most 64 input entries per operand and 64 entries in each computed matrix. Scalar and parser budgets also apply.

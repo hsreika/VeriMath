@@ -1272,5 +1272,40 @@
     "status": "inconclusive",
     "reason": "The reported line cannot hide the first equation in its sentence.",
     "completion": true
+  },
+  {
+    "expected": "35%",
+    "actual": "\\[7/20 = 35\\%\\]\nFinal answer: \\boxed{35\\%}",
+    "status": "equivalent",
+    "reason": "The unmarked fraction in an exact conversion equals the marked percentage.",
+    "completion": true
+  },
+  {
+    "expected": "36%",
+    "actual": "\\[7/20 = 35\\%\\]\nFinal answer: \\boxed{35\\%}",
+    "status": "not_equivalent",
+    "reason": "The percentage calculation and submission agree on a different value.",
+    "completion": true
+  },
+  {
+    "expected": "35%",
+    "actual": "\\[35\\% = 36\\% = 35\\%\\]\nFinal answer: \\boxed{35\\%}",
+    "status": "inconclusive",
+    "reason": "An intermediate value contradicts the submitted percentage.",
+    "completion": true
+  },
+  {
+    "expected": "35%",
+    "actual": "\\[0.35 \\times 100 = 35\\%\\]\nFinal answer: \\boxed{35\\%}",
+    "status": "inconclusive",
+    "reason": "Multiplying by the number 100 gives 35, which differs from 35 percent.",
+    "completion": true
+  },
+  {
+    "expected": "35%",
+    "actual": "\\[0.35 \\times 100\\% = 35\\%\\]\nFinal answer: \\boxed{35\\%}",
+    "status": "equivalent",
+    "reason": "The multiplier 100 percent is exactly one.",
+    "completion": true
   }
 ]

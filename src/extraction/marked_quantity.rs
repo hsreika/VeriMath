@@ -5,36 +5,6 @@ use super::{
 use crate::units::{Dimension, Unit};
 use crate::{Domain, Fault};
 
-fn percent_heading(line: &str) -> Option<&str> {
-    after_lead(
-        without_connector(line.trim()),
-        &[
-            "the percentage is",
-            "the probability is",
-            "the discount is",
-            "the discount rate is",
-            "the interest rate is",
-            "the growth rate is",
-            "the average monthly growth rate is",
-            "the average annual growth rate is",
-            "the percentage change is",
-            "the percentage increase is",
-            "the percentage decrease is",
-        ],
-    )
-}
-
-pub(crate) fn check_percentage(input: &str, magnitude: &str, domain: &Domain) -> Result<(), Fault> {
-    let prefix = record_prefix(input, magnitude)?;
-    check_labelled_result(
-        prefix,
-        pos(input, magnitude),
-        domain,
-        percent_heading,
-        "expected one complete exact percentage answer",
-    )
-}
-
 pub(crate) fn check_measurement(
     input: &str,
     magnitude: &str,
@@ -42,13 +12,19 @@ pub(crate) fn check_measurement(
     base: Unit,
 ) -> Result<(), Fault> {
     let prefix = record_prefix(input, magnitude)?.trim_end();
-    check_labelled_result(
+    let at = pos(input, magnitude);
+    let message = "expected one complete exact physical measurement";
+    let prior = labelled_history(
         prefix,
-        pos(input, magnitude),
+        at,
         domain,
         |line| measurement_heading(line, base),
-        "expected one complete exact physical measurement",
-    )
+        message,
+    )?;
+    if !may_introduce_record(prior, domain, true) {
+        return Err(ambiguous(message).at(at));
+    }
+    Ok(())
 }
 
 fn measurement_heading(line: &str, base: Unit) -> Option<&str> {
@@ -134,13 +110,13 @@ fn measurement_heading(line: &str, base: Unit) -> Option<&str> {
     Some(value.strip_prefix(':').unwrap_or(value).trim())
 }
 
-fn check_labelled_result(
-    prefix: &str,
+pub(super) fn labelled_history<'a>(
+    prefix: &'a str,
     at: usize,
     domain: &Domain,
     result_heading: impl Fn(&str) -> Option<&str>,
     message: &'static str,
-) -> Result<(), Fault> {
+) -> Result<&'a str, Fault> {
     let (prior, line) = prefix.rsplit_once('\n').unwrap_or(("", prefix));
     check_answer_history(prior, domain, at)?;
     let heading = line.trim().is_empty()
@@ -197,9 +173,8 @@ fn check_labelled_result(
         || prior
             .lines()
             .any(|row| result_heading(row).is_some_and(|value| !value.is_empty()))
-        || !may_introduce_record(prior, domain, true)
     {
         return Err(ambiguous(message).at(at));
     }
-    Ok(())
+    Ok(prior)
 }

@@ -1,6 +1,6 @@
 //! Explicit, repeated range claims. Every visible preceding record must
 //! match the same mathematical role; arbitrary derivations are not consumed.
-use super::{after_lead, record_prefix, without_connector};
+use super::{DELIMITERS, after_lead, following_display, record_prefix, without_connector};
 use crate::{AnswerType, Domain, Fault};
 
 const MAX_PRIOR: usize = 8;
@@ -79,8 +79,6 @@ fn role(heading: &str) -> Option<Role> {
     }
 }
 
-const DELIMITERS: [(&str, &str); 4] = [(r"\[", r"\]"), ("$$", "$$"), (r"\(", r"\)"), ("$", "$")];
-
 fn inline_claim(line: &str) -> Option<(Role, &str)> {
     let line = line.trim_end();
     let line = line.strip_suffix('.').unwrap_or(line).trim_end();
@@ -89,29 +87,6 @@ fn inline_claim(line: &str) -> Option<(Role, &str)> {
         let body = body.trim();
         (!body.is_empty()).then_some((role(heading)?, body))
     })
-}
-
-fn following_display(rest: &str) -> Option<(&str, &str)> {
-    let rest = rest.trim_start();
-    for (open, close) in DELIMITERS {
-        let Some(display) = rest.strip_prefix(open) else {
-            continue;
-        };
-        let (body, after) = display.split_once(close)?;
-        let body = body.trim();
-        // A separately displayed record contains one complete expression.
-        // Multiple visible math lines are outside the proof grammar.
-        if body.is_empty() || body.contains(['\n', '\r']) {
-            return None;
-        }
-        let after = after.trim_start_matches([' ', '\t', '\r']);
-        let after = after
-            .strip_prefix('.')
-            .unwrap_or(after)
-            .trim_start_matches([' ', '\t', '\r']);
-        return (after.is_empty() || after.starts_with('\n')).then_some((body, after.trim_start()));
-    }
-    None
 }
 
 pub(crate) struct OpenRangeHistory<T> {

@@ -14,6 +14,7 @@ pub(crate) mod matrix;
 mod named_tuple;
 mod open_range;
 mod parameter_range;
+mod percentage;
 pub(crate) mod periodic;
 mod point;
 pub(crate) mod power;
@@ -2417,6 +2418,16 @@ pub(crate) fn calculation_constant(
     Ok(acc)
 }
 
+fn must_propagate(fault: &Fault) -> bool {
+    matches!(
+        fault.status,
+        Status::ResourceLimitExceeded
+            | Status::Timeout
+            | Status::Cancelled
+            | Status::InternalExecutionFailure
+    )
+}
+
 pub(crate) enum Operand<'a> {
     Reference(Extraction),
     Candidate(Extraction, &'a mut Option<char>),
@@ -2954,7 +2965,14 @@ pub(crate) fn parse(
         )?;
         if automatic && source == crate::units::Unit::PERCENT {
             if mode != Extraction::Strict {
-                crate::extraction::check_percentage(input, s, domain)?;
+                percentage::check(
+                    &mut parser,
+                    visible,
+                    s,
+                    &number,
+                    crate::units::Unit::PERCENT,
+                    true,
+                )?;
             }
             parser.budget.charge(0)?;
             return Ok(Value::Percentage(number));
@@ -2983,6 +3001,14 @@ pub(crate) fn parse(
                 parser.budget,
             )
             .map_err(|e| e.at(position))?;
+        if matches!(mode, Extraction::Completion | Extraction::FinalLine)
+            && matches!(
+                target,
+                crate::units::Unit::Scaled(crate::units::Dimension::Dimensionless, _)
+            )
+        {
+            percentage::check(&mut parser, visible, s, &converted, target, true)?;
+        }
         parser.budget.charge(0)?;
         if let Some(base) = physical {
             return Ok(Value::Measurement(base, converted));
@@ -3124,6 +3150,13 @@ pub(crate) fn parse(
             Value::Constant(c) => Magnitude::Irrational(c),
             _ => return Err(non_numeric()),
         };
+        if matches!(mode, Extraction::Completion | Extraction::FinalLine)
+            && let Some(
+                target @ crate::units::Unit::Scaled(crate::units::Dimension::Dimensionless, _),
+            ) = unit
+        {
+            percentage::check(&mut parser, visible, s, &magnitude, *target, false)?;
+        }
         return Ok(Value::Quantity {
             magnitude,
             missing_unit_at: unit.map(|_| offset + s.len()),

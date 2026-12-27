@@ -1,15 +1,5 @@
-use super::{Kind, Parser, lex, parameter_range};
+use super::{Kind, Parser, lex, must_propagate, parameter_range};
 use crate::{AnswerType, Budget, Domain, Fault, Status, Value, relation::Solution};
-
-fn must_propagate(fault: &Fault) -> bool {
-    matches!(
-        fault.status,
-        Status::ResourceLimitExceeded
-            | Status::Timeout
-            | Status::Cancelled
-            | Status::InternalExecutionFailure
-    )
-}
 
 /// Earlier claims can independently confirm a boxed literal range. Parse
 /// only complete typed records under one real-variable scope and budget.

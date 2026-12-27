@@ -69,3 +69,88 @@ def test_percent_policies_in_a_mixed_rollout_and_dataset():
     statuses = [json.loads(line)["result"]["status"] for line in run.stdout.splitlines()]
     assert statuses[:4] == ["equivalent"] * 3 + ["not_equivalent"]
     assert statuses[4] not in {"equivalent", "not_equivalent"}
+
+
+def test_percent_history_checks_every_link_before_comparing_the_key():
+    for mode in ("completion", "final_line"):
+        for unit, key, miss in [(None, "35%", "36%"), ("percent", "35", "36"),
+                                ("ratio", "7/20", "9/25")]:
+            verifier = Verifier(extraction=mode, **({"unit": unit} if unit else {}))
+            for end in [r"35\%", key]:
+                final = "\n" + rf"Final answer: \boxed{{{end}}}"
+                for prior in [
+                    r"\[7/20 = 35\%\]", "$0.35 = 35 percent$.",
+                    "\\[\r\n" + r"(1-.65) \times 100\% = 35％" + "\r\n\\]",
+                    r"\[\frac{7}{20} = 0.35 = 35\%\]",
+                    "Given a rate of 12%, we calculate the requested percentage.",
+                    "<think>36% or 35%?</think>\n" + r"\[35\%\]",
+                ]:
+                    assert verifier.verify(key, prior + final).equivalent is True, prior
+                    assert verifier.verify(miss, prior + final).equivalent is False, prior
+                for prior in [
+                    r"\[36\%\]", r"\[35\% = 36\% = 35\%\]",
+                    r"\[35=35\%\]", r"\[0.35 \times 100=35\%\]",
+                    r"\[3+32\%=35\%\]", r"\[7/0=35\%\]", r"\[35 kg=35\%\]",
+                    r"\[35\% \approx 35\%\]", r"\[35\% or 0.35\]",
+                    r"\[36\%\]" + "\n" + r"\[35\%\]",
+                    "The percentage change is 35 percentage points.",
+                    "The growth rate is 36%. We finish.", "I got 36.",
+                    "Converting to a percentage, the annual growth rate is 36%.",
+                    "Given 36% is correct.", "This is a draft.", "Approx. 35%.",
+                    "For reference only.\n\\[\n35\\%\n\\]", "Under an assumption.\n" + r"\[35\%\]",
+                    "The original rate is 36%.", "Final amount = 36.", r"\[\pi\]",
+                ]:
+                    for ref in (key, miss):
+                        assert verifier.verify(ref, prior + final).equivalent is None, prior
+
+
+def test_percent_history_preserves_declared_scale_and_tolerance():
+    final = "\n" + r"Final answer: \boxed{35\%}"
+    for bare, unit in [("35", "percent"), ("0.35", "ratio")]:
+        prior = rf"\[{bare}\]"
+        assert Verifier(completion=True).verify("35%", prior + final).equivalent is None
+        exact = Verifier(completion=True, unit=unit)
+        assert exact.verify(bare, prior + final).equivalent is True
+        assert exact.verify(bare, r"The result is \boxed{35\%}").equivalent is True
+        tol = Verifier(completion=True, unit=unit, abs_tol="0.01")
+        end = r"Final answer: approximately \boxed{35.005\%}"
+        assert tol.verify(bare, end).equivalent is True
+        assert tol.verify(bare, r"\[35\%=35.005\%\]" + "\n" + end).equivalent is None
+        assert exact.verify(bare, end).equivalent is None
+    assert Verifier(completion=True, unit="ratio").verify(
+        "0.35", r"The required ratio is \boxed{0.35}").equivalent is True
+
+
+def test_percent_claims_share_limits_and_original_source_positions():
+    final = r"Final answer: \boxed{35\%}"
+    conversion = r"\[0.35=35\%\]" + "\n" + final
+    assert Verifier(completion=True, tokens=6).verify("35%", conversion).equivalent is True
+    assert Verifier(completion=True, tokens=5).verify(
+        "35%", conversion).status == "resource_limit_exceeded"
+    display = r"\[35\%\]" + "\n"
+    verifier = Verifier(completion=True)
+    assert verifier.verify("35%", display * 8 + final).equivalent is True
+    assert verifier.verify("35%", display * 9 + final).equivalent is None
+    assert verifier.verify("35%", r"\[" + "=".join(["35%"] * 9) + "\\]\n" + final).equivalent is None
+    actual = "<think>π</think>\nWork π.\n" + r"\[35\% = 36\% = 35\%\]" + "\n" + final
+    for key in ("35%", "36%"):
+        result = verifier.prepare(key).verify(actual)
+        assert (result.status, result.side, result.offset) == (
+            "inconclusive", "actual", actual.encode().index(b"36"))
+
+
+def test_a_matching_magnitude_cannot_change_what_the_rate_describes():
+    verifier = Verifier(completion=True)
+    for display in [r"\[35\%\]", "\\[\n35\\%\n\\]"]:
+        prior = "The percentage increase is:\n" + display + "\n"
+        assert verifier.verify("35%", prior + r"Final answer: \boxed{35\%}").equivalent is True
+        assert verifier.verify(
+            "35%", prior + r"The percentage increase is \boxed{35\%}").equivalent is True
+        for title in ("The percentage decrease is", "The probability is"):
+            assert verifier.verify("35%", prior + title + r" \boxed{35\%}").equivalent is None
+    history = "The annual growth rate is 35%.\n"
+    assert verifier.verify(
+        "35%", history + r"The average monthly growth rate is \boxed{35\%}").equivalent is None
+    assert verifier.verify(
+        "35%", history + "The monthly growth rate is 35%.\n" + r"Final answer: \boxed{35\%}"
+    ).equivalent is None

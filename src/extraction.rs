@@ -24,7 +24,9 @@ mod operand;
 mod option_review;
 mod shape;
 pub(crate) use listed_set::{check_integer_list, check_listed_set};
-pub(crate) use marked_quantity::{check_measurement, check_percentage};
+pub(crate) use marked_quantity::check_measurement;
+mod percentage;
+pub(crate) use percentage::check_percentage;
 pub(crate) use shape::{
     check_automatic_tuple, check_ratio_heading, check_shape, parameter_heading,
     standalone_constraint,
@@ -828,6 +830,32 @@ pub(crate) fn pos(input: &str, slice: &str) -> usize {
 fn record_prefix<'a>(input: &'a str, answer: &str) -> Result<&'a str, Fault> {
     let visible = without_reasoning(input)?;
     Ok(visible_prefix(visible, answer))
+}
+
+const DELIMITERS: [(&str, &str); 4] = [(r"\[", r"\]"), ("$$", "$$"), (r"\(", r"\)"), ("$", "$")];
+
+// Read exactly one display, including delimiters and any sentence period.
+fn following_display(rest: &str) -> Option<(&str, &str)> {
+    let rest = rest.trim_start();
+    for (open, close) in DELIMITERS {
+        let Some(display) = rest.strip_prefix(open) else {
+            continue;
+        };
+        let (body, after) = display.split_once(close)?;
+        let body = body.trim();
+        // A separately displayed record contains one complete expression.
+        // Multiple visible math lines are outside the proof grammar.
+        if body.is_empty() || body.contains(['\n', '\r']) {
+            return None;
+        }
+        let after = after.trim_start_matches([' ', '\t', '\r']);
+        let after = after
+            .strip_prefix('.')
+            .unwrap_or(after)
+            .trim_start_matches([' ', '\t', '\r']);
+        return (after.is_empty() || after.starts_with('\n')).then_some((body, after.trim_start()));
+    }
+    None
 }
 
 fn visible_prefix<'a>(visible: &'a str, answer: &str) -> &'a str {

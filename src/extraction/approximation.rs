@@ -87,7 +87,7 @@ pub(super) fn inline_math(text: &str) -> Option<&str> {
     symbolic.then_some(math)
 }
 
-fn is_written_bound(text: &str) -> bool {
+pub(super) fn is_written_bound(text: &str) -> bool {
     let magnitude = inline_math(text).unwrap_or(text);
     let digits = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
     if let Some((whole, fraction)) = magnitude.split_once('.') {
