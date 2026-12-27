@@ -897,3 +897,46 @@ fn split_quartics_certify_quadratic_endpoints_and_preserve_excluded_roots() {
         );
     }
 }
+
+#[test]
+fn quadratic_factor_search_preserves_rational_scales_and_signs() {
+    let v = interval_verifier();
+    // A strictly positive quartic cannot add zeros or change signs.
+    // The primitive quadratic can have a negative or nonunit leading term.
+    for (quadratic, positive) in [
+        ("2*x^2+3*x-1", "x^4+1"),
+        ("-3*x^2+2", "x^4+2*x+3"),
+        ("3*x^2-2", "x^4+1"),
+        ("-2*x^2-7*x+3", "x^4+4*x^2+8"),
+        ("3*x^2-x-8", "x^4+2*x^2+5"),
+    ] {
+        let product = format!("(5/7)*({quadratic})*({positive})");
+        for op in ["=", "!=", "<", ">", "<=", ">="] {
+            let expected = format!("{quadratic}{op}0");
+            let actual = format!("{product}{op}0");
+            assert_eq!(
+                v.verify(&expected, &actual).status,
+                Status::Equivalent,
+                "{actual}"
+            );
+        }
+        let closed = format!("{quadratic}>=0");
+        let strict = format!("{product}>0");
+        assert_eq!(v.verify(&closed, &strict).status, Status::NotEquivalent);
+    }
+    // Reversing the order of evaluations at +1 and -1 can miss the
+    // only quadratic with real roots when the candidate budget runs out.
+    let long = "(5*x^2+x+5)*(6*x^2-6*x-1)*(5*x^2+6*x+5)*(4*x^2+5*x+6)";
+    assert_eq!(
+        v.verify("6*x^2-6*x-1>=0", &format!("(7/3)*{long}>=0"))
+            .status,
+        Status::Equivalent
+    );
+    // Failure to find a quadratic factor cannot certify an empty real set.
+    for unresolved in ["x^6-7=0", "x^5-x-1=0", "x^4-12*x^2+1=0"] {
+        assert_eq!(
+            v.verify("x!=x", unresolved).status,
+            Status::UnsupportedExpression
+        );
+    }
+}

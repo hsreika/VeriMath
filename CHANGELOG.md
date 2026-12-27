@@ -2,6 +2,7 @@
 
 ## In development
 
+- Check more higher-degree real equations and inequalities within the same factor search limit. [Method and limits](docs/semantics.md#higher-degree-real-predicates)
 - Verify sums and products of positive rational bases with polynomial exponents. [Examples and limits](docs/semantics.md#positive-rational-bases)
 - Match polynomial graphs to proportional Cartesian equations in either order. Check earlier line equations, slopes, intercepts and points for consistency before grading the final line. [Examples and limits](docs/semantics.md#polynomial-equations)
 - Compare absolute values of real polynomials and rational functions in equations, inequalities and chains. Preserve every excluded input when factors cancel. [Examples](docs/semantics.md#absolute-values-in-real-predicates)

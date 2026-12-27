@@ -1,6 +1,6 @@
 use num_bigint::BigInt;
 use num_integer::Integer;
-use num_traits::{One, Signed, ToPrimitive, Zero};
+use num_traits::{One, ToPrimitive, Zero};
 
 use super::{Point, quadratic_roots};
 use crate::algebra::{Poly, Q, checked};
@@ -161,11 +161,12 @@ fn is_root(p: &Poly, candidate: &Q, b: &mut Budget) -> Result<bool, Fault> {
     Ok(value.is_zero())
 }
 
+const MAX_TRIAL_DIVISIONS: u64 = 512;
+
 /// Find the positive divisors encountered in a bounded deterministic
 /// search. Include the complementary divisors of each hit. This is a
 /// candidate generator, never evidence that a residual has no real roots.
 fn divisors(n: u64, b: &mut Budget) -> Result<Vec<u64>, Fault> {
-    const MAX_TRIAL_DIVISIONS: u64 = 512;
     let mut found = Vec::new();
     for d in 1..=n.isqrt().min(MAX_TRIAL_DIVISIONS) {
         b.charge(1)?;
@@ -245,11 +246,13 @@ fn rational_root(
     Ok(None)
 }
 
-fn signed_divisors(n: u64, b: &mut Budget) -> Result<Vec<i128>, Fault> {
-    Ok(divisors(n, b)?
-        .into_iter()
-        .flat_map(|d| [i128::from(d), -i128::from(d)])
-        .collect())
+fn signed(divisors: &[u64]) -> Vec<i128> {
+    divisors
+        .iter()
+        .copied()
+        .map(i128::from)
+        .flat_map(|d| [d, -d])
+        .collect()
 }
 
 /// Seek two rational quadratic factors by matching quartic coefficients.
@@ -350,14 +353,33 @@ fn quartic_pair(
     Ok(None)
 }
 
+/// Given f(0) and f(1), enumerate f(-1) = 2a + bias for the sorted
+/// possible leading coefficients a. Merge the negative and nonnegative
+/// halves by magnitude, visiting the positive sign first on a tie. This
+/// keeps the order of the original interpolation, without a sort per pair.
+fn inferred_values(leading: &[i128], bias: i128) -> impl Iterator<Item = i128> + '_ {
+    let value = move |a: &i128| 2 * a + bias;
+    let split = leading.partition_point(|a| value(a) < 0);
+    let mut negative = leading[..split].iter().rev().map(value).peekable();
+    let mut positive = leading[split..].iter().map(value).peekable();
+    std::iter::from_fn(move || match (negative.peek(), positive.peek()) {
+        (Some(a), Some(b)) if -a < *b => negative.next(),
+        (_, Some(_)) => positive.next(),
+        _ => negative.next(),
+    })
+}
+
 /// A quadratic integer divisor f of primitive p satisfies
-/// f(k) | p(k) for k = 0, 1 and -1. Interpolate candidate integer
-/// quadratics from those three divisor values and verify exact division.
+/// f(k) | p(k) for k = 0, 1 and -1. The leading term of f must also
+/// divide that of p. Use three of these constraints to reconstruct each
+/// candidate, check the fourth when possible and verify exact division.
 /// This bounded form of Kronecker's method does not require complete
 /// integer factoring or assume that a failed search excludes any root.
 fn quadratic_factor(
     p: &Poly,
     primitive: &[BigInt],
+    constants: &[u64],
+    heads: &[u64],
     b: &mut Budget,
 ) -> Result<Option<(Poly, Poly)>, Fault> {
     let mut plus = BigInt::zero();
@@ -374,35 +396,63 @@ fn quadratic_factor(
             return Ok(None);
         }
     }
-    let (Some(constant), Some(plus), Some(minus)) = (
-        primitive[0].abs().to_u64(),
-        plus.abs().to_u64(),
-        minus.abs().to_u64(),
-    ) else {
+    let (Some(plus), Some(minus)) = (plus.magnitude().to_u64(), minus.magnitude().to_u64()) else {
         return Ok(None);
     };
     // The values are nonzero because the roots 0, 1 and -1 were already
     // tested. Choose the sign of f so its constant term is positive.
-    let constants = divisors(constant, b)?;
-    let positives = signed_divisors(plus, b)?;
-    let negatives = signed_divisors(minus, b)?;
-    const MAX_QUADRATICS: u64 = 512;
-    let mut tried = 0;
-    for constant in constants.into_iter().map(i128::from) {
+    let positives = signed(&divisors(plus, b)?);
+    let negatives = signed(&divisors(minus, b)?);
+    let head = primitive.last().and_then(|n| n.magnitude().to_u64());
+    // When every divisor of the leading coefficient is known, choose
+    // the smaller complete search with the same outer order f(0), f(1).
+    let complete = head.is_some_and(|h| h.isqrt() <= MAX_TRIAL_DIVISIONS);
+    let leading: Vec<_> = if complete && 2 * heads.len() < negatives.len() {
+        heads
+            .iter()
+            .rev()
+            .map(|&a| -i128::from(a))
+            .chain(heads.iter().copied().map(i128::from))
+            .collect()
+    } else {
+        Vec::new()
+    };
+    let mut remaining = 512;
+    for constant in constants.iter().copied().map(i128::from) {
         for &positive in &positives {
-            for &negative in &negatives {
-                if tried >= MAX_QUADRATICS {
+            // A partial group at the limit must use the original prefix.
+            let compact = !leading.is_empty() && leading.len() <= remaining;
+            let mut inferred = inferred_values(&leading, 2 * constant - positive);
+            let mut original = negatives.iter().copied();
+            while let Some(negative) = if compact {
+                inferred.next()
+            } else {
+                original.next()
+            } {
+                if remaining == 0 {
                     return Ok(None);
                 }
-                tried += 1;
+                remaining -= 1;
                 b.charge(1)?;
+                if compact {
+                    let d = negative.abs();
+                    let n = i128::from(minus);
+                    // Require a divisor that the bounded search at -1
+                    // would have encountered, directly or as a complement.
+                    if d == 0 || n % d != 0 || d.min(n / d) > i128::from(MAX_TRIAL_DIVISIONS) {
+                        continue;
+                    }
+                }
                 let sum = positive + negative;
                 if sum % 2 != 0 {
                     continue;
                 }
                 let quadratic = sum / 2 - constant;
                 let linear = (positive - negative) / 2;
-                if quadratic == 0 || quadratic.gcd(&linear).gcd(&constant) != 1 {
+                if quadratic == 0
+                    || head.is_some_and(|h| i128::from(h) % quadratic != 0)
+                    || quadratic.gcd(&linear).gcd(&constant) != 1
+                {
                     continue;
                 }
                 let coefficients = [constant, linear, quadratic]
@@ -435,17 +485,14 @@ fn find_factor(p: &Poly, b: &mut Budget) -> Result<Option<(Poly, Poly)>, Fault> 
     let Some(primitive) = primitive_coefficients(p, b)? else {
         return Ok(None);
     };
-    if let (Some(constant), Some(leading)) = (
-        primitive[0].abs().to_u64(),
-        primitive
-            .last()
-            .expect("leading coefficient")
-            .abs()
-            .to_u64(),
-    ) {
-        // Reuse the candidate sets across linear and quadratic tests.
-        let numerators = divisors(constant, b)?;
-        let denominators = divisors(leading, b)?;
+    let Some(constant) = primitive[0].magnitude().to_u64() else {
+        return Ok(None);
+    };
+    // Reuse the candidate sets across linear and quadratic tests.
+    let numerators = divisors(constant, b)?;
+    let mut denominators = Vec::new();
+    if let Some(leading) = primitive.last().and_then(|c| c.magnitude().to_u64()) {
+        denominators = divisors(leading, b)?;
         if let Some(root) = rational_root(p, &numerators, &denominators, b)? {
             return linear_factor(root, b);
         }
@@ -459,5 +506,5 @@ fn find_factor(p: &Poly, b: &mut Budget) -> Result<Option<(Poly, Poly)>, Fault> 
     if p.0.len() == 4 {
         return Ok(None);
     }
-    quadratic_factor(p, &primitive, b)
+    quadratic_factor(p, &primitive, &numerators, &denominators, b)
 }
