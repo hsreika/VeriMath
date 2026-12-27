@@ -40,3 +40,13 @@
 {"id":"signed-root-near","expected":"sqrt(x^2+1)","actual":"|x|","expected_decision":"review","reason":"The squared polynomials differ in the constant term."}
 {"id":"signed-root-cancellation","expected":"sqrt(x)","actual":"sqrt((x^2-x)/(x-1))","expected_decision":"review","reason":"The original denominator excludes 1."}
 {"id":"signed-root-qualifier","expected":"abs(x-1)","actual":"For x>=1.\nFinal answer: \\boxed{\\sqrt{(x-1)^2}}","extraction":"completion","expected_decision":"review","reason":"The earlier input restriction belongs to the conclusion."}
+{"id":"logic-isolated","expected":"x^2=4","actual":"x=-2\\lor x=2","expected_decision":"equivalent","reason":"Each disjunct contributes one root."}
+{"id":"logic-open-point","expected":"x=x","actual":"x>0 ∨ x<0","expected_decision":"not_equivalent","reason":"The disjunction omits exactly zero."}
+{"id":"logic-grouped","expected":"x in [0,0] ∪ (2,3)","actual":"(x=0 ∨ x>2) ∧ x<3","expected_decision":"equivalent","reason":"The isolated point and the open interval both survive."}
+{"id":"logic-subject","variable":"θ","answer_type":"interval","expected":"θ^2=2","actual":"\\theta=-\\sqrt{2}\\lor \\theta=\\sqrt{2}","expected_decision":"equivalent","reason":"Both exact roots use the same declared variable."}
+{"id":"logic-boundary","answer_type":"interval","expected":"[0,sqrt(2)]","actual":"x^2<2\\land x>=0","expected_decision":"not_equivalent","reason":"Only the key contains the positive square root of two."}
+{"id":"logic-mixed","expected":"x=0","actual":"x=0 ∨ x>2 ∧ x<1","expected_decision":"review","reason":"Mixed logical connectives need parentheses."}
+{"id":"logic-undefined","expected":"x=x","actual":"x=x ∨ (1/x)=0","expected_decision":"review","reason":"An unconditional clause cannot make a divisor defined at zero."}
+{"id":"logic-final","extraction":"completion","expected":"0<x<2","actual":"Final answer: \\boxed{x>0\\land x<2}","expected_decision":"equivalent","reason":"The complete formula appears inside the box."}
+{"id":"logic-if","extraction":"completion","expected":"0<x<2","actual":"For x>1,\nFinal answer: \\boxed{x>0\\land x<2}","expected_decision":"review","reason":"A separate condition can change the solution set."}
+{"id":"logic-typed","variable":"t","answer_type":"interval","expected":"t in [-2,-1) ∪ (1,2]","actual":"1<|t| \\land |t|\\le 2","expected_decision":"equivalent","reason":"The two inner endpoints are excluded and both outer endpoints are included."}

@@ -12,6 +12,7 @@ mod line_claims;
 mod linear_system;
 mod literal;
 mod logarithm;
+mod logic;
 pub(crate) mod matrix;
 mod named_tuple;
 mod open_range;
@@ -28,7 +29,7 @@ use crate::algebra::{Poly, Q, binomial, checked, decimal, factorial};
 use crate::choice;
 use crate::constant::Constant;
 use crate::extraction::{CartesianSource, extract};
-use crate::relation::{Conjunction, IntervalUnion, Op, Point, Solution};
+use crate::relation::{Conjunction, Connective, IntervalUnion, Op, Point, Solution};
 use crate::term::{Arithmetic, Term};
 use crate::tolerance::Magnitude;
 use crate::trig::Function;
@@ -119,6 +120,7 @@ enum Kind<'a> {
     LeftBar,
     RightBar,
     Relation(Op),
+    Join(Connective),
     End,
 }
 
@@ -214,6 +216,10 @@ fn lex_expression<'a>(
         _ => None,
     };
     let complex = matches!(domain, Domain::Complex);
+    let real_predicates = matches!(
+        domain,
+        Domain::Math(_, AnswerType::Auto | AnswerType::Interval)
+    );
     let periodic = matches!(domain, Domain::Periodic(_));
     let tuple_set = matches!(domain, Domain::TupleSet);
     let inline_members = fields.is_some() || tuple_set;
@@ -543,6 +549,16 @@ fn lex_expression<'a>(
                         {
                             Difference
                         }
+                        r"\land" | r"\wedge"
+                            if real_predicates && logic::after_comparison(&tokens) =>
+                        {
+                            Join(Connective::All)
+                        }
+                        r"\lor" | r"\vee"
+                            if real_predicates && logic::after_comparison(&tokens) =>
+                        {
+                            Join(Connective::Any)
+                        }
                         r"\left" => LeftSize,
                         r"\right" => RightSize,
                         r"\frac" | r"\dfrac" | r"\tfrac" => Frac,
@@ -623,6 +639,12 @@ fn lex_expression<'a>(
                             '≤' | '⩽' => Relation(Op::Le),
                             '≥' | '⩾' => Relation(Op::Ge),
                             '≠' => Relation(Op::Ne),
+                            '∧' if real_predicates && logic::after_comparison(&tokens) => {
+                                Join(Connective::All)
+                            }
+                            '∨' if real_predicates && logic::after_comparison(&tokens) => {
+                                Join(Connective::Any)
+                            }
                             _ => {
                                 return Err(Fault::unsupported(
                                     "symbol outside the supported grammar",
@@ -3414,6 +3436,26 @@ pub(crate) fn parse(
             value
         };
         Value::Rational(q)
+    } else if matches!(
+        domain,
+        Domain::Math(_, AnswerType::Auto | AnswerType::Interval)
+    ) && parser
+        .tokens
+        .iter()
+        .any(|t| matches!(t.kind, Kind::Join(_)))
+    {
+        if mode == Extraction::Gsm8k
+            || crosses_line(s)
+            || (mode != Extraction::Strict
+                && !crate::extraction::standalone_answer(visible, s, domain))
+        {
+            return Err(Fault::new(
+                Status::Inconclusive,
+                "expected a standalone logical formula",
+            )
+            .at(offset));
+        }
+        Value::Predicate(parser.formula()?, variable)
     } else {
         parser.answer(answer_type)?
     };

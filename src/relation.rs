@@ -281,6 +281,49 @@ impl Changes {
     }
 }
 
+/// Combine *total* real predicates. Undefined points in a partial
+/// predicate cannot be reconstructed from its solution set alone.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Connective {
+    All,
+    Any,
+}
+
+#[derive(Default)]
+pub(crate) struct Composition {
+    clauses: i32,
+    left_count: i32,
+    changes: Changes,
+}
+
+impl Composition {
+    // At each endpoint the point and the open cell to its right can
+    // differ independently from the cell on its left. Count both
+    // differences before applying the connective at coincident points.
+    pub fn add(&mut self, clause: Solution, b: &mut Budget) -> Result<(), Fault> {
+        self.clauses += 1;
+        let mut left = i32::from(clause.left_included);
+        self.left_count += left;
+        b.charge(1 + clause.boundaries.len() as u64)?;
+        for edge in clause.boundaries {
+            let event = self.changes.event(edge.point, b)?;
+            let right = i32::from(edge.right_included);
+            event.at += i32::from(edge.included) - left;
+            event.after += right - left;
+            left = right;
+        }
+        Ok(())
+    }
+
+    pub fn finish(self, op: Connective, b: &mut Budget) -> Result<Solution, Fault> {
+        let required = match op {
+            Connective::All => self.clauses,
+            Connective::Any => 1,
+        };
+        Solution::from_counts(self.left_count, self.changes, |n| n >= required, b)
+    }
+}
+
 /// Roots occur with multiplicity. The sweep flips sign at a simple root
 /// and flips twice at a double root, where only the point itself is zero.
 fn quadratic_roots(

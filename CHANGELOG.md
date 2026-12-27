@@ -2,6 +2,7 @@
 
 ## In development
 
+- Combine complete real comparisons with explicit logical operators. [Examples and limits](docs/semantics.md#logical-combinations-of-real-comparisons)
 - Check exact arithmetic on labelled physical quantities with a declared unit. [Examples and limits](docs/semantics.md#arithmetic-with-physical-quantities)
 - Recognize a standalone distance between named points and flag competing distance claims. [Examples and limits](docs/semantics.md#distances-between-named-points)
 - Verify signed square roots and absolute values of polynomials on their real domains, including positive odd half-integer powers. [Examples and limits](docs/semantics.md#signed-square-roots-and-absolute-values)

@@ -100,6 +100,78 @@ def test_against_exact_cell_decomposition(left, right):
     assert verify(source(left), source(right)).equivalent is equivalent
 
 
+@settings(derandomize=True, max_examples=180, deadline=None)
+@given(chains(), chains(), chains(), st.booleans())
+def test_logical_grouping_against_exact_cell_decomposition(a, b, c, disjoin_first):
+    cuts = sorted(critical_points(a) | critical_points(b) | critical_points(c))
+    probes = set(cuts)
+    probes.update(interior(lo, hi) for lo, hi in pairwise([None, *cuts, None]))
+
+    # Changing only the parentheses may add an entire cell or one point.
+    op, other = (operator.or_, operator.and_) if disjoin_first else (operator.and_, operator.or_)
+
+    def membership(x):
+        u, v, w = (holds(chain, x) for chain in (a, b, c))
+        return other(op(u, v), w), op(u, other(v, w))
+
+    join, outer = ("∨", "∧") if disjoin_first else ("∧", "∨")
+    left = f"({source(a)} {join} {source(b)}) {outer} {source(c)}"
+    right = f"{source(a)} {join} ({source(b)} {outer} {source(c)})"
+    equivalent = all(u == v for u, v in map(membership, probes))
+    result, witness = Verifier().inspect(left, right)
+    assert result.equivalent is equivalent
+    if equivalent:
+        assert witness is None
+    else:
+        assert witness is not None
+        assert membership(Fraction(witness.value)) == (witness.in_expected, witness.in_actual)
+        assert witness.in_expected != witness.in_actual
+
+
+def test_logical_clauses_require_total_real_comparisons():
+    grade = Verifier()
+    for text in [
+        r"x>0\lor 1/x>0", r"x=0\land 0*(1/x)=0", "x=x ∨ x/x=1",
+        "x=x ∨ sqrt(x)>0", "x!=x ∧ 1/(x-x)=0", "x=x ∨ 0^(-1)=x",
+        "x<1 ∧ y>0", "x=1 ∨ 2", "x=1 ∨ 2=2", "x=0 ∨ x>2 ∧ x<1",
+        "x=0 or x>2", r"x=0\lorx>2", "x=0 ∨ (x>2", "x=0 ∨ x>2)",
+        "x=0 ∨\nx>2", "x=0 ∨ x>2 cm", "x=0 ∨ diff(x,x)=1",
+    ]:
+        assert grade.verify("x=x", text).equivalent is None, text
+    # The polynomial ring convention applies also at the zeros of the base.
+    assert grade.verify("x=x", "x^0=1 ∧ x>=x").equivalent is True
+    assert grade.verify("x>0", "x>0 ∧ 0^0*x>0").equivalent is True
+    assert grade.verify("x!=0", "x/x=1").equivalent is True
+    assert grade.verify("x=x", "x/x=1").equivalent is False
+    assert grade.verify("(0,1)", r"x>0\land x<1").equivalent is None
+
+
+def test_logical_clauses_share_limits_and_keep_original_offsets():
+    for limits, text in [
+        ({"degree": 2}, "x=x ∨ x^3>0"),
+        ({"bits": 8}, "x=x ∨ 257*x>0"),
+        ({"tokens": 6}, "x=x ∨ x>0"),
+        ({"work": 20}, "x=x ∨ (x-1)^3>0"),
+        ({"depth": 2}, "x=x ∨ ((-x>0))"),
+    ]:
+        grade = Verifier(**limits)
+        failure = grade.verify("1", text)
+        assert failure.status == "resource_limit_exceeded" and failure.side == "actual"
+        assert grade.verify("1", "1").equivalent is True
+
+    assert Verifier(tokens=7, depth=0).verify("x=x", "x=x ∨ x>0").equivalent is True
+    # A wedge between numbers is not a logical connective.
+    wedge = verify("x=x", r"3\wedge4")
+    assert wedge.status == "unsupported_expression" and wedge.offset == 1
+    bad = "x=0 ∨ x>1 ∧ x<2"
+    assert verify("x=x", bad).offset == len(bad.split("∧")[0].encode())
+    grade = Verifier(completion=True)
+    final = r"Final answer: \boxed{x=0 ∨ x=2}"
+    assert grade.verify("x^2=2*x", final).equivalent is True
+    for prefix in ["For x>1,\n", "Final answer: x=1.\n", "Work.\n"]:
+        assert grade.verify("x^2=2*x", prefix + final).equivalent is None
+
+
 @settings(derandomize=True, max_examples=200, deadline=None)
 @given(chains(), st.integers(1, 9))
 def test_scale_and_reverse(chain, scale):

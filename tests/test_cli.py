@@ -333,8 +333,13 @@ def test_check_labels_audits_review_decisions(command, tmp_path):
     corpus = Path(__file__).resolve().parents[1] / "examples" / "grading-rubrics.jsonl"
     checked = subprocess.run([*command, "check-labels", corpus], cwd=tmp_path, capture_output=True)
     assert checked.returncode == 0 and checked.stdout == b""
-    assert json.loads(checked.stderr) == {"rows": 42, "counts": {
-        "correct_accept": 17, "correct_reject": 8, "correct_review": 17}}
+    labels = [json.loads(line)["expected_decision"]
+              for line in corpus.read_text(encoding="utf-8").splitlines()]
+    assert set(labels) == {"equivalent", "not_equivalent", "review"}
+    assert json.loads(checked.stderr) == {"rows": len(labels), "counts": {
+        "correct_accept": labels.count("equivalent"),
+        "correct_reject": labels.count("not_equivalent"),
+        "correct_review": labels.count("review")}}
 
     rows = [{"expected": "1", "actual": v, "expected_decision": "review"}
             for v in ["1", "0", "1+", "2^999999"]]

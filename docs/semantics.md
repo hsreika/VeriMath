@@ -58,6 +58,28 @@ For a fourth-degree residual with small integer coefficients, the solver also te
 
 For example, `1/x=x` agrees with `[-1,-1] ∪ [1,1]`, `x/x=1` agrees with `x!=0`, and `(x^2-1)/(x-1)>=0` agrees with `[-1,1) ∪ (1,inf)`. Multiplication by zero, reciprocation and raising a rational expression to the zeroth power preserve its exclusions. A denominator that is identically zero requires review. Every real root of the reduced numerator, denominator and exclusion polynomial must be accounted for with the supported exact endpoint forms. For example, a comparison with `1/(x^3-2)` still requires review. Use the separate `rational_function` rubric to compare standalone rational functions by values and domains.
 
+### Logical combinations of real comparisons
+
+On `development/v0.4`, join complete real comparisons with `∧` (both must hold) or `∨` (at least one must hold). The TeX spellings `\land`, `\wedge`, `\lor` and `\vee` work too. Parenthesize groups that mix the two operations.
+
+```python
+from verimath import Verifier
+
+grade = Verifier()
+assert grade.verify("x^2=4", r"x=-2\lor x=2").equivalent is True
+assert grade.verify("x=x", "x<0 ∨ x>0").equivalent is False
+assert grade.verify("x=x", "x=x ∨ 1/x>0").equivalent is None
+
+sets = Verifier(answer_type="interval", variable="t")
+assert sets.verify("[0,0] ∪ (2,3)", "(t=0 ∨ t>2) ∧ t<3").equivalent is True
+```
+
+Each clause must name the same variable and may contain a chain such as `0<x<=2`. The verifier checks membership at the endpoints as well as between them. The second example differs only at zero.
+
+Use polynomial comparisons, supported absolute values of polynomials and exact constant bounds. Each clause must be defined on the whole real line under the polynomial convention that `p^0` is the constant one, including at a zero of `p`. A nonconstant polynomial denominator, a square root with a variable radicand, or an undefined operation requires review even if another clause already covers the entire real line. The separate rules for [individual rational comparisons](#higher-degree-real-predicates) still apply outside logical formulas.
+
+Keep the formula on one line. In a completion, use a standalone expression or a neutral final answer heading. Prose alternatives and multiple answer boxes do not establish a logical operation. Syntax and work limits apply to the entire formula.
+
 ### Absolute values in real predicates
 
 Write |P| or use the matching TeX delimiters `\lvert … \rvert` and `\left| … \right|`. A constant absolute value reduces to a rational scalar. In a predicate, a variable magnitude must be a whole operand of a comparison. The default verifier also supports [standalone identities](#signed-square-roots-and-absolute-values) on `development/v0.4`.
