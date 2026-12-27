@@ -218,6 +218,7 @@ enum Value {
     // with a planar graph. It is not part of the normalized equation.
     MultivariateEquation(multivariate::Equation, Option<usize>),
     Function(Box<rational_function::RationalFunction>),
+    InferredFunction(Box<rational_function::RationalFunction>),
     Rational(algebra::Q),
     Quantity {
         magnitude: tolerance::Magnitude,
@@ -942,6 +943,22 @@ fn compare(a: &Value, b: &Value, domain: &Domain, budget: &mut Budget) -> Verdic
                 )
             }
         }
+        (Value::InferredFunction(p), Value::InferredFunction(q)) => {
+            let Domain::Math(variable, _) = domain else {
+                unreachable!()
+            };
+            confirm_identity(p.compare(q, *variable, budget))
+        }
+        (Value::InferredFunction(p), Value::Scalar(q))
+        | (Value::Scalar(q), Value::InferredFunction(p))
+            if q.0.len() > 1 =>
+        {
+            confirm_identity(p.compare_polynomial(q, budget))
+        }
+        (Value::InferredFunction(_), _) | (_, Value::InferredFunction(_)) => Verdict::new(
+            Status::Inconclusive,
+            "expected two nonconstant rational expressions on the same domain",
+        ),
         (Value::Function(p), Value::Function(q)) => {
             let Domain::RationalFunction(variable) = domain else {
                 unreachable!()
@@ -1475,15 +1492,18 @@ impl Verifier {
         &self,
         actual: &str,
         budget: &mut Budget<'_>,
-    ) -> Result<(Value, Option<char>), Fault> {
-        let mut label = None;
+    ) -> Result<(Value, parser::CandidateContext), Fault> {
+        let mut context = parser::CandidateContext {
+            label: None,
+            standalone_polynomial: self.0.config.extraction == Extraction::Strict,
+        };
         let value = parser::parse(
             actual,
-            parser::Operand::Candidate(self.0.config.extraction, &mut label),
+            parser::Operand::Candidate(self.0.config.extraction, &mut context),
             &self.0.domain,
             budget,
         )?;
-        Ok((value, label))
+        Ok((value, context))
     }
 
     /// Grade one submission against prepared alternatives from this verifier.
@@ -1513,7 +1533,7 @@ impl Verifier {
             return Err("all references must have been prepared by this verifier");
         }
         let mut budget = Budget::new(self.limits(), None);
-        let (value, label) = match self.parse_candidate(actual, &mut budget) {
+        let (value, context) = match self.parse_candidate(actual, &mut budget) {
             Ok(value) => value,
             Err(fault) => return Ok((0, fault.on("actual"))),
         };
@@ -1521,7 +1541,7 @@ impl Verifier {
         let mut fallback: Option<(usize, Verdict)> = None;
         for (index, reference) in references.iter().enumerate() {
             let result = reference
-                .compare_candidate(&value, label, &mut comparison_budget())
+                .compare_candidate(&value, context, &mut comparison_budget())
                 .unwrap_or_else(|e| e.on("actual"));
             match result.status {
                 Status::NotEquivalent => {
@@ -1622,9 +1642,10 @@ impl Prepared {
             Value::BaseExp(w) => w.size(),
             Value::Symbolic(_, p) => p.size(),
             Value::MultivariateEquation(e, _) => e.residual.len(),
-            Value::Function(f) | Value::Exponential(f) | Value::RationalDefinition(_, f) => {
-                f.size()
-            }
+            Value::Function(f)
+            | Value::InferredFunction(f)
+            | Value::Exponential(f)
+            | Value::RationalDefinition(_, f) => f.size(),
             Value::Predicate(s, _) | Value::OpenRange(s) | Value::ParameterRange(_, s) => s.size(),
             Value::NamedTuple(v) => v.iter().map(|(_, r)| 1 + r.0.len()).sum(),
             Value::NamedPoint(_, v)
@@ -1666,8 +1687,8 @@ impl Prepared {
         let result = self
             .verifier
             .parse_candidate(actual, &mut b)
-            .and_then(|(value, label)| {
-                let verdict = self.compare_candidate(&value, label, &mut b)?;
+            .and_then(|(value, context)| {
+                let verdict = self.compare_candidate(&value, context, &mut b)?;
                 if verdict.status == Status::NotEquivalent
                     && let Some(slot) = witness
                     && let (
@@ -1688,9 +1709,20 @@ impl Prepared {
     fn compare_candidate(
         &self,
         value: &Value,
-        label: Option<char>,
+        context: parser::CandidateContext,
         budget: &mut Budget<'_>,
     ) -> Result<Verdict, Fault> {
+        let label = context.label;
+        if !context.standalone_polynomial
+            && matches!(self.reference.as_ref(), Value::InferredFunction(_))
+            && matches!(value, Value::Scalar(q) if q.0.len() > 1)
+        {
+            budget.charge(0)?;
+            return Ok(Verdict::new(
+                Status::Inconclusive,
+                "expected a standalone polynomial without hidden domain restrictions",
+            ));
+        }
         if let (Value::OrderedIntegers(expected), Value::OrderedIntegers(actual)) =
             (self.reference.as_ref(), value)
             && expected == actual

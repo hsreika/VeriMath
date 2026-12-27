@@ -37,8 +37,12 @@ def test_reciprocals_use_the_existing_domain_and_bit_limits():
     assert all(r.equivalent is True for r in grader.verify_batch(cases))
     for base in ("0", "(x-x)", "(sqrt(2)-sqrt(2))"):
         assert verify("1", base + "^-1").status == "inconclusive"
-    for base in ("x", "(x^2+1)", "(pi+1)"):
-        assert verify("1", base + "^-1").status == "unsupported_expression"
+    for base in ("x", "(x^2+1)"):
+        inverse = base + "^-1"
+        assert verify("1/" + base, inverse).equivalent is True
+        assert verify("1", inverse).status == "inconclusive"
+        assert verify(inverse, "1").status == "inconclusive"
+    assert verify("1", "(pi+1)^-1").status == "unsupported_expression"
     assert verify("1", "2^(-1/2)").equivalent is False
     for expr in ("2^(-1/5)", "2^{1+2}", "(-2)^(-x)"):
         assert verify("1", expr).status == "unsupported_expression"

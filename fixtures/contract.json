@@ -450,8 +450,8 @@
   {
     "expected": "x^2/x",
     "actual": "x",
-    "status": "unsupported_expression",
-    "reason": "variable divisor on expected side",
+    "status": "inconclusive",
+    "reason": "The quotient excludes zero. The polynomial has no such exclusion, so automatic grading needs a domain.",
     "completion": false
   },
   {
@@ -1377,5 +1377,47 @@
     "status": "equivalent",
     "reason": "The box contains an entire cosine call on the default real variable.",
     "completion": true
+  },
+  {
+    "expected": "1/x+1/(x+1)",
+    "actual": "(2*x+1)/(x^2+x)",
+    "status": "equivalent",
+    "reason": "Both expressions exclude zero and minus one and agree everywhere else.",
+    "completion": false
+  },
+  {
+    "expected": "1/(x-1)",
+    "actual": "(x+1)/(x^2-1)",
+    "status": "inconclusive",
+    "reason": "Cancellation would hide the additional exclusion at minus one.",
+    "completion": false
+  },
+  {
+    "expected": "1/x",
+    "actual": "1/x(x+1)",
+    "status": "unsupported_expression",
+    "reason": "The scope of the denominator needs explicit grouping.",
+    "completion": false
+  },
+  {
+    "expected": "x/(x-1)",
+    "actual": "\\[1+1/(x-1)=x/(x-1)\\]\nFinal answer: \\boxed{x/(x-1)}",
+    "status": "equivalent",
+    "reason": "Every step in the preceding display has the same value and real domain as the box.",
+    "completion": true
+  },
+  {
+    "expected": "x/(x-1)",
+    "actual": "\\[x/(x-1)+0/(x-2)\\]\nFinal answer: \\boxed{x/(x-1)}",
+    "status": "inconclusive",
+    "reason": "The preceding expression also excludes two, even with a zero numerator.",
+    "completion": true
+  },
+  {
+    "expected": "x",
+    "actual": "x*(x^2+1)/(x^2+1)",
+    "status": "equivalent",
+    "reason": "The cancelled factor has no real zeros.",
+    "completion": false
   }
 ]

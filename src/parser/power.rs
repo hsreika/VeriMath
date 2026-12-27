@@ -161,6 +161,10 @@ pub(super) fn indexed_power(
 // Outer integer powers are checked before evaluating a subexpression. A
 // plain e can be zero. Reserve the zeroth power here for the explicit constant.
 pub(super) fn supported_power(tokens: &[Token<'_>], i: usize, notation: Notation) -> bool {
+    integer_power(tokens, i, notation == Notation::Exp)
+}
+
+pub(super) fn integer_power(tokens: &[Token<'_>], i: usize, allow_negative: bool) -> bool {
     let mut tail = &tokens[i + 1..];
     let grouped = matches!(
         tail.first().map(|t| t.kind),
@@ -171,7 +175,7 @@ pub(super) fn supported_power(tokens: &[Token<'_>], i: usize, notation: Notation
     }
     match tail.first().map(|t| t.kind) {
         Some(Kind::Plus) => tail = &tail[1..],
-        Some(Kind::Minus) if notation == Notation::Exp => tail = &tail[1..],
+        Some(Kind::Minus) if allow_negative => tail = &tail[1..],
         _ => {}
     }
     let Some(Kind::Number(digits)) = tail.first().map(|t| t.kind) else {

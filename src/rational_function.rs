@@ -213,10 +213,15 @@ pub(crate) struct RationalFunction {
 }
 
 impl RationalFunction {
+    /// A constant formula may still have holes in its original domain.
+    pub(crate) fn constant_on_domain(&self) -> bool {
+        self.numerator.0.len() <= 1 && self.denominator.0.len() == 1
+    }
+
     /// Euler's number is transcendental. Every nonzero rational polynomial
     /// in the denominator or the retained exclusions is nonzero at e.
     pub(crate) fn into_exponential(self: Box<Self>) -> crate::Value {
-        if self.numerator.0.len() <= 1 && self.denominator.0.len() == 1 {
+        if self.constant_on_domain() {
             crate::Value::Scalar(self.numerator)
         } else {
             crate::Value::Exponential(self)
@@ -431,6 +436,30 @@ impl RationalFunction {
             denominator,
             excluded,
         })
+    }
+
+    /// The reduced denominator is monic. An everywhere-defined polynomial
+    /// agrees exactly if the reduced fraction is that polynomial and the
+    /// guard retained through cancellation has no real root.
+    pub(crate) fn compare_polynomial(&self, p: &Poly, b: &mut Budget) -> Result<Verdict, Fault> {
+        b.charge(1 + self.numerator.0.len().min(p.0.len()) as u64)?;
+        if self.denominator.0.len() != 1 || self.numerator != *p {
+            return Ok(Verdict::new(
+                Status::NotEquivalent,
+                "rational-function values differ",
+            ));
+        }
+        b.charge(self.excluded.0.len() as u64)?;
+        if self.excluded.0.len() > 1 && self.excluded.clone().has_real_root(b)? {
+            return Ok(Verdict::new(
+                Status::NotEquivalent,
+                "rational-function real domains differ",
+            ));
+        }
+        Ok(Verdict::new(
+            Status::Equivalent,
+            "equal polynomial on the entire real line",
+        ))
     }
 
     pub fn compare(&self, other: &Self, variable: char, b: &mut Budget) -> Result<Verdict, Fault> {

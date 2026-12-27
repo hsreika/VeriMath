@@ -968,6 +968,38 @@ fn safe_divisors(prior: &str, answer: &str) -> bool {
     true
 }
 
+pub(crate) fn standalone_answer(visible: &str, answer: &str, domain: &Domain) -> bool {
+    standalone_lead(visible_prefix(visible, answer), domain)
+}
+
+fn standalone_lead(lead: &str, domain: &Domain) -> bool {
+    let lead = lead.trim();
+    lead.is_empty() || (!lead.contains('\n') && declaration(lead, domain) == Some(""))
+}
+
+// For a fraction inferred without a declared domain, accept at most one
+// independently confirmed display before the result. Other work might
+// restrict the variable, even if the last displayed formula is unchanged.
+pub(crate) fn rational_display<'a>(
+    visible: &'a str,
+    answer: &str,
+    domain: &Domain,
+    at: usize,
+) -> Result<Option<&'a str>, Fault> {
+    let lead = visible_prefix(visible, answer).trim_end();
+    let (prior, line) = lead.rsplit_once('\n').unwrap_or(("", lead));
+    let prior = if declaration(line, domain) == Some("") {
+        prior
+    } else {
+        lead
+    };
+    let (work, display) = polynomial::previous_display(prior);
+    if !work.trim().is_empty() {
+        return Err(ambiguous("expected an unconditional rational expression").at(at));
+    }
+    Ok(display)
+}
+
 /// A symbolic conclusion must be self-contained. Earlier substitutions,
 /// branches and competing answers cannot silently constrain its parameters.
 pub(crate) fn check_symbolic<'a>(

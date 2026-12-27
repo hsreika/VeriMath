@@ -72,10 +72,6 @@ impl Poly {
 }
 
 impl RationalFunction {
-    pub(crate) fn constant_on_domain(&self) -> bool {
-        self.numerator.0.len() <= 1 && self.denominator.0.len() == 1
-    }
-
     /// First derivative of ln(P) or ln(|P|) with the original logarithm domain.
     /// Only finite exclusions can be represented by a RationalFunction.
     pub(crate) fn logarithmic_derivative(

@@ -3,6 +3,105 @@
 use super::{Kind, Parser, Term, factorization, lex, power};
 use crate::{AnswerType, Budget, Domain, Extraction, Fault, Value, multivariate, units::Unit};
 
+// This is a check on the whole operand, before cancellation. The ordinary
+// parser still checks parentheses, braced fractions, factor boundaries,
+// integer exponents and division by zero. Never extend a call or a predicate.
+pub(super) fn rational_syntax(input: &str, tokens: &[super::Token<'_>]) -> bool {
+    let Some((first, last)) = tokens.first().zip(tokens.last()) else {
+        return false;
+    };
+    if input
+        .get(first.offset..last.offset)
+        .is_none_or(super::crosses_line)
+    {
+        return false;
+    }
+    tokens
+        .iter()
+        .enumerate()
+        .all(|(i, token)| match token.kind {
+            Kind::Pow => power::integer_power(tokens, i, true),
+            Kind::Number(_)
+            | Kind::Variable(_)
+            | Kind::Plus
+            | Kind::Minus
+            | Kind::Mul
+            | Kind::Div
+            | Kind::Frac
+            | Kind::LParen
+            | Kind::RParen
+            | Kind::LBrace
+            | Kind::RBrace
+            | Kind::LeftSize
+            | Kind::RightSize
+            | Kind::End => true,
+            _ => false,
+        })
+}
+
+pub(super) fn confirm_rational_display(
+    parser: &mut Parser<'_, '_, '_>,
+    visible: &str,
+    answer: &str,
+    expected: &crate::rational_function::RationalFunction,
+) -> Result<(), Fault> {
+    let input = parser.input;
+    let at = crate::extraction::pos(input, answer);
+    let Some(display) = crate::extraction::rational_display(visible, answer, parser.domain, at)?
+    else {
+        return Ok(());
+    };
+    let Domain::Math(variable, AnswerType::Auto) = parser.domain else {
+        unreachable!()
+    };
+    let mut used = parser.tokens.len() - 1;
+    for (i, step) in display.split('=').map(str::trim).enumerate() {
+        let at = crate::extraction::pos(input, step);
+        let conflict = || {
+            Fault::new(
+                crate::Status::Inconclusive,
+                "the preceding rational expression is unconfirmed",
+            )
+            .at(at)
+        };
+        if i >= 8 || step.is_empty() {
+            return Err(conflict());
+        }
+        let tokens = lex(
+            step,
+            at,
+            Some(*variable),
+            AnswerType::Auto,
+            parser.domain,
+            parser.budget,
+        )?;
+        used += tokens.len() - 1 + usize::from(i != 0);
+        if used > parser.budget.limits.tokens {
+            return Err(Fault::limit("syntax token limit exceeded by repeated expression").at(at));
+        }
+        parser
+            .budget
+            .charge(tokens.len() as u64)
+            .map_err(|e| e.at(at))?;
+        if !rational_syntax(input, &tokens) {
+            return Err(conflict());
+        }
+        let mut earlier = Parser::new(input, parser.domain, tokens, parser.budget);
+        earlier.real_fraction = Some(true);
+        let f = earlier.sum(0)?.into_function().map_err(|e| e.at(at))?;
+        earlier.end()?;
+        if expected
+            .compare(&f, *variable, earlier.budget)
+            .map_err(|e| e.at(at))?
+            .equivalent()
+            != Some(true)
+        {
+            return Err(conflict());
+        }
+    }
+    Ok(())
+}
+
 pub(super) fn names(s: &str) -> Option<u32> {
     if s.len() < 3 {
         return None;

@@ -656,8 +656,9 @@ struct Parser<'a, 'b, 'c> {
     tokens: Vec<Token<'a>>,
     cursor: usize,
     variable_in_scope: bool,
-    positive_base_exponents: bool,
+    standalone_symbolic: bool,
     real_fraction: Option<bool>,
+    inferred_division: Option<usize>,
     rational_log_derivative: bool,
     checking_calculation: bool,
     budget: &'b mut Budget<'c>,
@@ -676,8 +677,9 @@ impl<'a, 'b, 'c> Parser<'a, 'b, 'c> {
             tokens,
             cursor: 0,
             variable_in_scope: true,
-            positive_base_exponents: false,
+            standalone_symbolic: false,
             real_fraction: None,
+            inferred_division: None,
             rational_log_derivative: false,
             checking_calculation: false,
             budget,
@@ -838,6 +840,17 @@ impl<'a, 'b, 'c> Parser<'a, 'b, 'c> {
                     "expected an interval or a real predicate",
                 ));
             }
+            if let Some(at) = self.inferred_division
+                && let Term::Function(f) = lhs
+            {
+                if f.constant_on_domain() {
+                    return Err(Fault::unsupported(
+                        "use the rational-function rubric for a constant with possible exclusions",
+                    )
+                    .at(at));
+                }
+                return Ok(Value::InferredFunction(f));
+            }
             return lhs.scalar();
         }
         let solution = self.conjunction(lhs, 0)?;
@@ -897,10 +910,28 @@ impl<'a, 'b, 'c> Parser<'a, 'b, 'c> {
         Ok(relation)
     }
 
-    fn rational_dividend(&mut self, lhs: Term, rhs: &Term) -> Result<Term, Fault> {
+    // Only a division that would otherwise require domain analysis can
+    // select the inferred identity grammar. In particular, x/2 and x/(1+x-x)
+    // keep their existing polynomial arithmetic and comparison rules.
+    fn can_divide_by_polynomial(&mut self, at: usize) -> Result<bool, Fault> {
+        if self.allows_real_fraction()? || self.inferred_division.is_some() {
+            return Ok(true);
+        }
+        if !self.standalone_symbolic || !matches!(self.domain, Domain::Math(_, AnswerType::Auto)) {
+            return Ok(false);
+        }
+        self.budget.charge(self.tokens.len() as u64)?;
+        if !symbolic::rational_syntax(self.input, &self.tokens) {
+            return Ok(false);
+        }
+        self.inferred_division = Some(at);
+        Ok(true)
+    }
+
+    fn rational_dividend(&mut self, lhs: Term, rhs: &Term, at: usize) -> Result<Term, Fault> {
         if matches!(&lhs, Term::Polynomial(_))
             && matches!(rhs, Term::Polynomial(p) if p.0.len() > 1)
-            && self.allows_real_fraction()?
+            && self.can_divide_by_polynomial(at)?
         {
             Ok(Term::Function(lhs.into_function()?))
         } else {
@@ -2062,7 +2093,7 @@ impl<'a, 'b, 'c> Parser<'a, 'b, 'c> {
             if matches!(op, Arithmetic::Divide) {
                 self.check_divisor(&rhs, offset)?;
                 lhs = self
-                    .rational_dividend(lhs, &rhs)
+                    .rational_dividend(lhs, &rhs, offset)
                     .map_err(|e| e.at(offset))?;
             }
             if grouped && !matches!(self.domain, Domain::Choices(_)) {
@@ -2186,7 +2217,9 @@ impl<'a, 'b, 'c> Parser<'a, 'b, 'c> {
                 let a = self.group(depth)?;
                 let b = self.group(depth)?;
                 self.check_divisor(&b, offset)?;
-                let a = self.rational_dividend(a, &b).map_err(|e| e.at(offset))?;
+                let a = self
+                    .rational_dividend(a, &b, offset)
+                    .map_err(|e| e.at(offset))?;
                 a.calculate(Arithmetic::Divide, b, self.budget)
                     .map_err(|e| e.at(offset))?
             }
@@ -2404,7 +2437,7 @@ impl<'a, 'b, 'c> Parser<'a, 'b, 'c> {
             && n != 0
             && matches!(&base, Term::Polynomial(p) if p.0.len() > 1)
             && self
-                .allows_real_fraction()
+                .can_divide_by_polynomial(power_offset)
                 .map_err(|e| e.at(power_offset))?
         {
             base = Term::Function(base.into_function()?);
@@ -2545,9 +2578,18 @@ pub(crate) fn must_propagate(fault: &Fault) -> bool {
     )
 }
 
+// Established from the submission before comparison to any reference.
+// A surrounding calculation may hide a cancelled factor's exclusions
+// even if the final polynomial is defined everywhere.
+#[derive(Clone, Copy)]
+pub(super) struct CandidateContext {
+    pub(super) label: Option<char>,
+    pub(super) standalone_polynomial: bool,
+}
+
 pub(crate) enum Operand<'a> {
     Reference(Extraction),
-    Candidate(Extraction, &'a mut Option<char>),
+    Candidate(Extraction, &'a mut CandidateContext),
 }
 
 fn listed_set_text(s: &str) -> bool {
@@ -2656,8 +2698,8 @@ pub(crate) fn parse(
         && let Some((q, tokens)) = literal::short_number(s, offset, budget)?
     {
         let value = Value::Scalar(q);
-        if let Operand::Candidate(Extraction::Completion, label) = operand {
-            *label =
+        if let Operand::Candidate(Extraction::Completion, context) = operand {
+            context.label =
                 crate::extraction::check_scalar(input, visible, s, domain, &value, tokens, budget)?;
         }
         budget.charge(0)?;
@@ -3041,7 +3083,7 @@ pub(crate) fn parse(
     // Only the ordinary standalone real-expression path can establish this
     // function domain. Local inferred rings and definition/choice parsers
     // keep their existing arithmetic grammars.
-    parser.positive_base_exponents = !coordinates
+    parser.standalone_symbolic = !coordinates
         && syntax == AnswerType::Auto
         && suffix.found.is_none()
         && mode != Extraction::Gsm8k
@@ -3141,10 +3183,10 @@ pub(crate) fn parse(
         && (s.starts_with(['(', '[']) || s.starts_with(r"\left"))
         && s.contains([',', ';'])
         && let Some((name, prior)) = crate::extraction::parameter_heading(input, s, domain)
-        && let Operand::Candidate(_, label) = operand
+        && let Operand::Candidate(_, context) = operand
     {
         let range = parser.boxed_range(s, name, prior)?;
-        *label = Some(name);
+        context.label = Some(name);
         return Ok(range);
     }
     let value = if listed_set {
@@ -3233,6 +3275,13 @@ pub(crate) fn parse(
             .at(crate::extraction::pos(input, s)));
         }
     }
+    // Reject unrelated work before scanning it for conditions. A surviving
+    // display still has to pass the ordinary history check below.
+    if mode != Extraction::Strict
+        && let Value::InferredFunction(f) = &value
+    {
+        symbolic::confirm_rational_display(&mut parser, visible, s, f)?;
+    }
     if matches!(mode, Extraction::Completion | Extraction::FinalLine)
         && matches!(
             domain,
@@ -3240,7 +3289,11 @@ pub(crate) fn parse(
         )
         && matches!(
             value,
-            Value::Scalar(_) | Value::Predicate(..) | Value::Waves(_) | Value::BaseExp(_)
+            Value::Scalar(_)
+                | Value::Predicate(..)
+                | Value::Waves(_)
+                | Value::BaseExp(_)
+                | Value::InferredFunction(_)
         )
         && parser
             .tokens
@@ -3249,19 +3302,28 @@ pub(crate) fn parse(
     {
         crate::extraction::check_domain_history(visible, s, domain, offset)?;
     }
-    if let Operand::Candidate(Extraction::Completion, label) = operand
-        && matches!(domain, Domain::Math('x', AnswerType::Auto))
-        && matches!(value, Value::Scalar(_) | Value::Constant(_))
-    {
-        *label = crate::extraction::check_scalar(
-            input,
-            visible,
-            s,
-            domain,
-            &value,
-            parser.tokens.len() - 1,
-            parser.budget,
-        )?;
+    if let Operand::Candidate(_, context) = operand {
+        if mode != Extraction::Strict
+            && matches!(domain, Domain::Math(_, AnswerType::Auto))
+            && matches!(&value, Value::Scalar(p) if p.0.len() > 1)
+        {
+            context.standalone_polynomial =
+                crate::extraction::standalone_answer(visible, s, domain);
+        }
+        if mode == Extraction::Completion
+            && matches!(domain, Domain::Math('x', AnswerType::Auto))
+            && matches!(value, Value::Scalar(_) | Value::Constant(_))
+        {
+            context.label = crate::extraction::check_scalar(
+                input,
+                visible,
+                s,
+                domain,
+                &value,
+                parser.tokens.len() - 1,
+                parser.budget,
+            )?;
+        }
     }
     parser.budget.charge(0)?;
     if let Domain::Numeric { unit, .. } = domain {

@@ -6,7 +6,7 @@ impl Parser<'_, '_, '_> {
     // A variable token inside the exponent selects this path. Check
     // computed bases for constancy and exclusions before using them.
     pub(super) fn positive_base_exponent_ahead(&self, base: &Term, grouped: bool) -> Option<usize> {
-        if !self.positive_base_exponents || !self.variable_in_scope {
+        if !self.standalone_symbolic || !self.variable_in_scope {
             return None;
         }
         match base {

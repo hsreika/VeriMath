@@ -1,4 +1,4 @@
-"""Independent real-domain checks for the opt-in rational-function rubric."""
+"""Independent real-domain checks for automatic and declared rational functions."""
 import random
 
 import pytest
@@ -608,3 +608,119 @@ def test_a_simplification_to_a_constant_does_not_remove_the_declared_domain():
         assert v.verify("1", "For all real x.\nWe simplify.\nFinal answer: 1").equivalent is True
     v = Verifier(answer_type="rational_function", completion=True)
     assert v.verify("2/x", "Assume that x > 0.\nDifferentiate.\nFinal answer: 2/x").equivalent is None
+
+
+@pytest.mark.parametrize(("a", "b"), [
+    ("x/(x-1)", "1+1/(x-1)"),
+    (r"\frac{1}{x}", "x^(-1)"),
+    ("1/(1/x)", "x^2/x"),
+    ("(x-1)*(x^2+1)/(x^2+1)", "x-1"),
+    ("1/x+0/(x^2+1)", "1/x"),
+    ("x+0/(x^2-2)", "x+0/(x^4-4)"),
+])
+def test_automatic_rational_identities_require_equal_real_domains(a, b):
+    grade = Verifier()
+    left, right = grade.prepare(a), grade.prepare(b)
+    assert left.compare(right).equivalent is True
+    assert right.compare(left).equivalent is True
+    assert left.verify(b).equivalent is True
+    assert all(r.equivalent is True for r in grade.verify_batch([(a, b), (b, a)]))
+
+
+@pytest.mark.parametrize(("a", "b"), [
+    ("x/(x-1)", "x/(x+1)"),
+    ("x^2/x", "x"),
+    ("1/(1/x)", "x"),
+    ("x", "x+0/(x^3-2)"),
+    ("x+1", "(x^2-1)/(x-1)"),
+    ("1/(x-1)", "(x+1)/(x^2-1)"),
+    ("1/(x/(x-1))", "(x-1)/x"),
+])
+def test_inferred_rules_do_not_decide_mismatches(a, b):
+    grade = Verifier()
+    for key, actual in [(a, b), (b, a)]:
+        assert grade.verify(key, actual).status == "inconclusive"
+        assert grade.prepare(key).compare(grade.prepare(actual)).equivalent is None
+    assert Verifier(answer_type="rational_function").verify(a, b).equivalent is False
+
+
+def test_automatic_rational_guards_against_independent_real_roots():
+    x = sp.Symbol("x")
+    rng = random.Random(314159)
+    grade = Verifier()
+    for _ in range(32):
+        p = x**4 + sum(rng.randint(-4, 4)*x**i for i in range(4))
+        # A common linear factor already excludes the center. Any other
+        # real root of p would change the domain, despite the zero term.
+        center = rng.randint(-2, 2)
+        key = f"1/(x-({center}))"
+        actual = f"{key}+0/({str(p).replace('**', '^')})"
+        roots = set(sp.Poly(p, x).real_roots())
+        expected = True if roots <= {sp.Integer(center)} else None
+        assert grade.verify(key, actual).equivalent is expected, (actual, roots)
+        assert grade.verify(actual, key).equivalent is expected, (actual, roots)
+
+
+@pytest.mark.parametrize("mode", ["completion", "final_line"])
+def test_inferred_fraction_checks_the_entire_preceding_display(mode):
+    grade = Verifier(extraction=mode)
+    end = "\n" + r"Final answer: \boxed{1/x}"
+    assert grade.verify("1/x", r"\[1/x=x^-1\]" + end).equivalent is True
+    for prior in [
+        r"\[1/x+0/(x-1)\]", r"\[1/x=1/(x+1)=1/x\]", r"\[1/x=\]",
+        r"\[1/x\]" + "\n" + r"\[1/x\]", r"\[1/x\] if x>1", "Assume x is positive.",
+        "Case 1.", "Maybe.", "Final answer: 2/x", r"\[" + "=".join(["1/x"]*9) + r"\]",
+    ]:
+        result = grade.verify("1/x", prior + end)
+        assert result.equivalent is None and result.side == "actual", (prior, result)
+    key = "x*(x^2+1)/(x^2+1)"
+    answer = "\n" + r"Final answer: \boxed{x}"
+    assert grade.verify(key, answer).equivalent is True
+    for work in ["We had x^2/x=x.", r"\[x*(x-1)/(x-1)=x\]"]:
+        assert grade.verify(key, work + answer).equivalent is None
+
+
+def test_inferred_reference_selection_shares_the_submission_context():
+    grade = Verifier(completion=True)
+    full = "x*(x^2+1)/(x^2+1)"
+    partial = "x^2/x"
+    for keys in [(partial, full), (full, partial)]:
+        prepared = grade.prepare_any(keys)
+        selected, result = prepared.verify(r"Final answer: \boxed{x}")
+        assert keys[selected - 1] == full and result.equivalent is True
+        work = "\\[x^2/x=x\\]\n" + r"Final answer: \boxed{x}"
+        assert prepared.verify(work)[1].equivalent is None
+        selected, result = prepared.verify(r"Final answer: \boxed{1/(1/x)}")
+        assert keys[selected - 1] == partial and result.equivalent is True
+
+
+def test_automatic_fraction_scope_and_byte_offsets():
+    grade = Verifier()
+    for text in ["x/x", "0*(1/x)", "(x^2+1)/(x^2+1)"]:
+        result = grade.verify("1", text)
+        assert (result.status, result.side) == ("unsupported_expression", "actual")
+    for text in ["1/2x", "1/x(x-1)", "1/(x(x-1))", "1/x\n+0", "1/x+0/(x-x)",
+                 "1/x, x!=0", "1/x+0*x^0", "1/x+0*sqrt(x)", "1/x=1/x"]:
+        assert grade.verify("1/x", text).equivalent is None, text
+    assert grade.verify("x/2", "x/3").equivalent is False
+    assert grade.verify("x/x=1", "x!=0").equivalent is True
+    assert grade.verify("1/(1+x-x)", "1").equivalent is True
+    v = Verifier(variable="θ", completion=True)
+    assert v.verify("1/θ", r"Final answer: \boxed{\theta^{-1}}").equivalent is True
+    s = "\\[1/θ=1/(θ+1)=1/θ\\]\nFinal answer: 1/θ"
+    result = v.verify("1/θ", s)
+    assert (result.side, result.offset) == ("actual", s.encode().index(b"1/("))
+
+
+@pytest.mark.parametrize(("limits", "actual"), [
+    ({"bits": 8}, "1/(257*x)"),
+    ({"degree": 2}, "1/x+0/(x-1)+0/(x-2)"),
+    ({"depth": 2}, "1/(((x)))"),
+    ({"work": 41}, "1/(x^2+1)"),
+    ({"tokens": 10}, "\\[1/x=x^-1\\]\nFinal answer: 1/x"),
+])
+def test_inferred_fraction_limits_and_recovery(limits, actual):
+    grade = Verifier(completion=True, **limits)
+    result = grade.verify("x", actual)
+    assert (result.status, result.side) == ("resource_limit_exceeded", "actual")
+    assert grade.verify("1", "1").equivalent is True

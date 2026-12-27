@@ -167,8 +167,7 @@ pub(crate) fn standalone_constraint(
     answer: &str,
     domain: &Domain,
 ) -> Result<(), Fault> {
-    let lead = record_prefix(input, answer)?.trim();
-    if lead.is_empty() || (!lead.contains('\n') && declaration(lead, domain) == Some("")) {
+    if super::standalone_lead(record_prefix(input, answer)?, domain) {
         return Ok(());
     }
     Err(ambiguous("expected a standalone parameter constraint").at(pos(input, answer)))
