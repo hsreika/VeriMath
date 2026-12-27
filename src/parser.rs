@@ -1228,7 +1228,10 @@ impl<'a, 'b, 'c> Parser<'a, 'b, 'c> {
                     crate::extraction::worked_equations(input, s, equation, self.budget)?
                 {
                     if let Some(given) = work.given {
-                        history = LineHistory::Construction(s);
+                        history = LineHistory::Construction {
+                            anchor: s,
+                            perpendicular: given.perpendicular,
+                        };
                         let at = crate::extraction::pos(input, given.source);
                         let boxed_tokens = used;
                         let reference = self.earlier_equation(given.source, &mut used)?;

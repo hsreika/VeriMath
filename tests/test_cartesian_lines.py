@@ -31,6 +31,41 @@ def test_signed_fraction_products_and_large_coefficient_fallback():
     assert Verifier(bits=6).verify("x+y=1", "100x+100y=100").status == "resource_limit_exceeded"
 
 
+def test_compact_cartesian_claims_and_signs():
+    v = Verifier(completion=True)
+    key = "2x-y=4"
+    end = r"The equation of the line is \boxed{y=2x-4}."
+    for good, wrong in [
+        ("Slope m=2", "Slope m=7"),
+        (r"The slope \(m\) is 2", r"The slope \(m\) is 2=7"),
+        ("The slope of this line=2", "The slope of this line=1/0"),
+        ("The required line has gradient 2", "The required line has gradient 7"),
+        ("-  X-Intercept=2", "-  X-Intercept=7"),
+        ("Y intercept of the line: -4", "Y intercept of the line: 4"),
+        ("This graph is 2x-y=4", "This graph is x-y=7"),
+        ("- y+2x=4", "- y=2x-4"),
+        ("- sqrt(4)+2x-y=2", "- sqrt(4)+2x-y=6"),
+    ]:
+        assert v.verify(key, good + ".\n" + end).equivalent is True, good
+        conflict = wrong + ".\n" + end
+        assert v.verify(key, conflict).equivalent is None, wrong
+        assert v.verify("x+y=7", conflict).equivalent is None, wrong
+
+
+def test_claims_with_both_equation_and_property_require_both():
+    v = Verifier(completion=True)
+    key = "2x-y=4"
+    end = r"The equation of the line is \boxed{y=2x-4}."
+    for template in [
+        r"The line \(y=2x-4\) passes through the point \((2,0)\).",
+        r"The slope of the line \(y=2x-4\) is \(2\).",
+    ]:
+        text = template + "\n" + end
+        assert v.verify(key, text).equivalent is True
+        assert v.verify(key, text.replace("2x-4", "2x+4", 1)).equivalent is None
+        assert v.verify(key, text.replace("(2", "(3")).equivalent is None
+
+
 def test_construction_checks_the_given_and_target_in_separate_steps():
     key = "2x-y=3"
     intro = r"To find the equation of the line passing through point \(A(2,1)\) and parallel to the line \(2x-y=-3\):"
@@ -80,6 +115,16 @@ def test_line_through_integer_point(a, b, x, y, perpendicular):
     assert v.verify(key, text).equivalent is True
     assert v.verify(key, text.replace(step, step+"+1")).equivalent is None
     assert v.verify(key, text.replace(f"({x}, {y})", f"({x+1}, {y})")).equivalent is None
+    # Check both roles independently, even for a negative slope.
+    source = Fraction(-a, b)
+    slope = Fraction(-u, w)
+    given_claim = rf"The slope \(m_1\) of the given line is \({source}\)."
+    target_claim = rf"The slope of the required line is \({slope}\)."
+    for claim, actual in [(given_claim, source), (target_claim, slope)]:
+        reply = text.replace(intro, intro + "\n" + claim)
+        assert v.verify(key, reply).equivalent is True
+        changed = claim.replace(rf"\({actual}\)", rf"\({actual + 1}\)")
+        assert v.verify(key, reply.replace(claim, changed)).equivalent is None
 
 
 def test_construction_repetitions_share_limits_and_offsets():

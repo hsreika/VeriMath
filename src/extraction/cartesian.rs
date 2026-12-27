@@ -39,25 +39,29 @@ fn restricted(prior: &str) -> bool {
     restricted_with(prior, |_, _| false)
 }
 
-fn restricted_with(prior: &str, mut extra: impl FnMut(&str, &str) -> bool) -> bool {
-    // Check the scope and the geometric restrictions together. This is the
-    // same "for <quantifier or coordinate>" rule as uses_conditional_language.
+fn restricted_with(prior: &str, extra: impl FnMut(&str, &str) -> bool) -> bool {
+    let mut buf = [0; 192];
+    let lower = super::lowercase(prior, &mut buf);
+    restricted_words(prior, &lower, extra)
+}
+
+// Keep the original for case-sensitive coordinates. For work already
+// folded by the equation grammar the two inputs are the same slice.
+fn restricted_words(prior: &str, lower: &str, mut extra: impl FnMut(&str, &str) -> bool) -> bool {
     if super::domain_intro::has_domain_relation(prior) {
         return true;
     }
-    let mut buf = [0; 192];
-    let lower = super::lowercase(prior, &mut buf);
     let mut after_for = false;
-    super::any_word(&lower, false, |word| {
+    super::any_word(lower, false, |word| {
         let bound = after_for
             && (super::domain_intro::quantifier(word)
                 || matches!(word, "x" | "y" | "z")
-                    && prior.as_bytes()[pos(&lower, word)].is_ascii_lowercase());
+                    && prior.as_bytes()[pos(lower, word)].is_ascii_lowercase());
         after_for = word == "for";
         bound
             || super::domain_intro::conditional_marker(word)
             || restriction_word(word)
-            || extra(&lower, word)
+            || extra(lower, word)
     })
 }
 
@@ -140,40 +144,49 @@ pub(crate) fn check_equation<'a>(
         && fields.contains_word("x") && fields.contains_word("y"));
     let spatial = matches!(domain, Domain::Multivariate(fields) if fields.len() == 3
         && ["x", "y", "z"].iter().all(|name| fields.contains_word(name)));
+    // Keep the common article separate so scanning the earlier work
+    // only needs to visit possible heading starts.
     let headings: &[&str] = if spatial {
         &[
-            "the equation of the plane is",
-            "the plane equation is",
-            "the equation is",
+            "equation of the plane is",
+            "plane equation is",
+            "equation is",
         ]
     } else {
         &[
-            "the equation of the line is",
-            "the equation of the circle is",
-            "the equation of the parabola is",
-            "the equation of the ellipse is",
-            "the equation of the hyperbola is",
-            "the standard equation of the circle is",
-            "the standard equation of the parabola is",
-            "the standard equation of the ellipse is",
-            "the standard equation of the hyperbola is",
-            "the equation of the line in implicit form is",
-            "the equation of the line in standard form is",
-            "the equation of the line in general form is",
-            "the equation of the tangent line is",
-            "the equation of the normal line is",
-            "the equation of the straight line is",
-            "the equation of the directrix is",
-            "the tangent line is",
-            "the standard equation is",
-            "the equation is",
+            "equation of the line is",
+            "equation of the circle is",
+            "equation of the parabola is",
+            "equation of the ellipse is",
+            "equation of the hyperbola is",
+            "standard equation of the circle is",
+            "standard equation of the parabola is",
+            "standard equation of the ellipse is",
+            "standard equation of the hyperbola is",
+            "equation of the line in implicit form is",
+            "equation of the line in standard form is",
+            "equation of the line in general form is",
+            "equation of the tangent line is",
+            "equation of the normal line is",
+            "equation of the straight line is",
+            "equation of the directrix is",
+            "tangent line is",
+            "standard equation is",
+            "equation is",
         ]
     };
+    let heading = label
+        .split_at_checked(4)
+        .filter(|(article, _)| article.eq_ignore_ascii_case("the "))
+        .and_then(|(_, title)| {
+            headings
+                .iter()
+                .copied()
+                .find(|s| title.eq_ignore_ascii_case(s))
+        });
     let review = || ambiguous("expected a standalone unconditional equation").at(at);
     if !(plane || spatial)
-        || !(unlabelled
-            || headings.iter().any(|s| label.eq_ignore_ascii_case(s))
-            || declaration(line, domain) == Some(""))
+        || !(unlabelled || heading.is_some() || declaration(line, domain) == Some(""))
     {
         return Err(review());
     }
@@ -194,7 +207,7 @@ pub(crate) fn check_equation<'a>(
         // Arithmetic for coefficients or a radius can precede a separately
         // labelled equation. Never discard a conflicting coordinate equation.
         if !unlabelled
-            && headings.iter().any(|s| label.eq_ignore_ascii_case(s))
+            && heading.is_some()
             && input[..at].trim_end().ends_with(r"\boxed{")
             && preceding.ends_with('.')
             && !prior.lines().any(|row| {
@@ -239,15 +252,18 @@ pub(crate) fn check_equation<'a>(
                 })
         })
         || work.contains(r"\boxed")
-        || work.split(|c: char| !c.is_alphabetic()).any(|word| {
+        || restricted_words(&work, &work, |_, word| {
             super::disclaims_answer(word)
                 || matches!(word, "answer" | "example" | "illustration" | "hypothetical")
         })
-        || headings.iter().any(|s| {
-            work.split_once(s)
-                .is_some_and(|(_, tail)| !label.eq_ignore_ascii_case(s) || tail.trim() != ":")
+        || work.match_indices("the ").any(|(at, prefix)| {
+            let following = &work[at + prefix.len()..];
+            headings.iter().any(|s| {
+                following
+                    .strip_prefix(s)
+                    .is_some_and(|tail| heading != Some(*s) || tail.trim() != ":")
+            })
         })
-        || restricted(&work)
     {
         return Err(review());
     }
@@ -258,27 +274,22 @@ pub(crate) fn check_equation<'a>(
 /// numeric equation for the locus. Keep this vocabulary closed. No general
 /// unknown coefficient, free parameter or alternate curve is discarded.
 fn standard_form(math: &str, subject: &str) -> bool {
-    let compact: String = math.split_whitespace().collect();
+    // Match short templates lazily instead of allocating a compact copy
+    // of every coordinate equation in the derivation.
+    let compact = math.split_whitespace().flat_map(str::bytes);
+    let is = |form: &str| compact.clone().eq(form.bytes());
     match subject {
-        "circle" => matches!(
-            compact.as_str(),
-            "(x-h)^2+(y-k)^2=r^2" | "(x-a)^2+(y-b)^2=r^2"
-        ),
-        "ellipse" => matches!(
-            compact.as_str(),
-            r"\frac{x^2}{a^2}+\frac{y^2}{b^2}=1"
-                | r"\frac{y^2}{a^2}+\frac{x^2}{b^2}=1"
-                | r"\frac{x^2}{b^2}+\frac{y^2}{a^2}=1"
-        ),
-        "hyperbola" => matches!(
-            compact.as_str(),
-            r"\frac{x^2}{a^2}-\frac{y^2}{b^2}=1" | r"\frac{y^2}{a^2}-\frac{x^2}{b^2}=1"
-        ),
-        "parabola" => matches!(
-            compact.as_str(),
-            "x^2=4py" | "y^2=4px" | "x^2=2py" | "y^2=2px"
-        ),
-        "line" => matches!(compact.as_str(), "y=mx+b" | "Ax+By+C=0"),
+        "circle" => is("(x-h)^2+(y-k)^2=r^2") || is("(x-a)^2+(y-b)^2=r^2"),
+        "ellipse" => {
+            is(r"\frac{x^2}{a^2}+\frac{y^2}{b^2}=1")
+                || is(r"\frac{y^2}{a^2}+\frac{x^2}{b^2}=1")
+                || is(r"\frac{x^2}{b^2}+\frac{y^2}{a^2}=1")
+        }
+        "hyperbola" => {
+            is(r"\frac{x^2}{a^2}-\frac{y^2}{b^2}=1") || is(r"\frac{y^2}{a^2}-\frac{x^2}{b^2}=1")
+        }
+        "parabola" => is("x^2=4py") || is("y^2=4px") || is("x^2=2py") || is("y^2=2px"),
+        "line" => is("y=mx+b") || is("Ax+By+C=0"),
         _ => false,
     }
 }
@@ -418,98 +429,95 @@ fn qualified_work(lower: &str, construction: bool) -> bool {
         || lower
             .lines()
             .any(|s| super::binding::part_heading(s) || !calculation_step(s, construction))
-        || lower
-            .split(|c: char| !c.is_alphabetic())
-            .filter(|w| !w.is_empty())
-            .any(|w| {
-                if construction {
-                    // Line constructions only admit a closed list of TeX
-                    // commands. Test conditionals during this same word pass.
-                    if super::domain_intro::conditional_marker(w) {
-                        return true;
-                    }
-                    let at = pos(lower, w);
-                    match w {
-                        "negative" if lower[at + w.len()..].starts_with(" reciprocal") => {
-                            return false;
-                        }
-                        "another" if lower[..at].ends_with("perpendicular to ") => return false,
-                        "solution"
-                            if lower[..at].ends_with("**verify the ")
-                                && lower[at + w.len()..].starts_with("**") =>
-                        {
-                            return false;
-                        }
-                        "both"
-                            if lower[..at].ends_with("multiply ")
-                                && lower[at + w.len()..].starts_with(" sides") =>
-                        {
-                            return false;
-                        }
-                        "final" | "conclusion" | "conclude" | "requested" | "additional"
-                        | "separately" | "claim" | "claims" | "proposed" | "second" | "curve"
-                        | "locus" => return true,
-                        "for" => {
-                            return !lower[at + 3..].starts_with(" the ")
-                                && !lower[at + 3..].starts_with(" slope");
-                        }
-                        _ => {}
-                    }
+        || super::any_word(lower, false, |w| {
+            if construction {
+                // Line constructions only admit a closed list of TeX
+                // commands. Test conditionals during this same word pass.
+                if super::domain_intro::conditional_marker(w) {
+                    return true;
                 }
-                restriction_word(w)
-                    || super::disclaims_answer(w)
-                    || super::binding::uncertain_result(w)
-                    || matches!(
-                        w,
-                        "answer"
-                            | "answers"
-                            | "another"
-                            | "instead"
-                            | "alternatively"
-                            | "possible"
-                            | "illustration"
-                            | "hypothetical"
-                            | "approximately"
-                            | "previous"
-                            | "earlier"
-                            | "other"
-                            | "constraint"
-                            | "constraints"
-                            | "excludes"
-                            | "excluded"
-                            | "excluding"
-                            | "integer"
-                            | "integers"
-                            | "odd"
-                            | "even"
-                            | "assumption"
-                            | "skip"
-                            | "disregard"
-                            | "equals"
-                            | "equal"
-                            | "natural"
-                            | "whole"
-                            | "fixed"
-                            | "limit"
-                            | "no"
-                            | "result"
-                            | "results"
-                            | "solution"
-                            | "solutions"
-                            | "boxed"
-                            | "range"
-                            | "conditions"
-                            | "condition"
-                            | "piecewise"
-                            | "semicircle"
-                            | "limited"
-                            | "invalid"
-                            | "mistake"
-                            | "tentative"
-                            | "but"
-                            | "respectively"
-                    )
-            })
+                let at = pos(lower, w);
+                match w {
+                    "negative" if lower[at + w.len()..].starts_with(" reciprocal") => {
+                        return false;
+                    }
+                    "another" if lower[..at].ends_with("perpendicular to ") => return false,
+                    "solution"
+                        if lower[..at].ends_with("**verify the ")
+                            && lower[at + w.len()..].starts_with("**") =>
+                    {
+                        return false;
+                    }
+                    "both"
+                        if lower[..at].ends_with("multiply ")
+                            && lower[at + w.len()..].starts_with(" sides") =>
+                    {
+                        return false;
+                    }
+                    "final" | "conclusion" | "conclude" | "requested" | "additional"
+                    | "separately" | "claim" | "claims" | "proposed" | "second" | "curve"
+                    | "locus" => return true,
+                    "for" => {
+                        return !lower[at + 3..].starts_with(" the ")
+                            && !lower[at + 3..].starts_with(" slope");
+                    }
+                    _ => {}
+                }
+            }
+            restriction_word(w)
+                || super::disclaims_answer(w)
+                || super::binding::uncertain_result(w)
+                || matches!(
+                    w,
+                    "answer"
+                        | "answers"
+                        | "another"
+                        | "instead"
+                        | "alternatively"
+                        | "possible"
+                        | "illustration"
+                        | "hypothetical"
+                        | "approximately"
+                        | "previous"
+                        | "earlier"
+                        | "other"
+                        | "constraint"
+                        | "constraints"
+                        | "excludes"
+                        | "excluded"
+                        | "excluding"
+                        | "integer"
+                        | "integers"
+                        | "odd"
+                        | "even"
+                        | "assumption"
+                        | "skip"
+                        | "disregard"
+                        | "equals"
+                        | "equal"
+                        | "natural"
+                        | "whole"
+                        | "fixed"
+                        | "limit"
+                        | "no"
+                        | "result"
+                        | "results"
+                        | "solution"
+                        | "solutions"
+                        | "boxed"
+                        | "range"
+                        | "conditions"
+                        | "condition"
+                        | "piecewise"
+                        | "semicircle"
+                        | "limited"
+                        | "invalid"
+                        | "mistake"
+                        | "tentative"
+                        | "but"
+                        | "respectively"
+                )
+        })
         || [
             "final:",
             "i got ",
@@ -530,10 +538,6 @@ fn qualified_work(lower: &str, construction: bool) -> bool {
 
 // An unwrapped coordinate can attach a restriction, an operand or a
 // competing claim to a display. Axis names in prose are not variables.
-fn plain_work(text: &str) -> bool {
-    plain_lower(&text.to_ascii_lowercase())
-}
-
 fn plain_lower(lower: &str) -> bool {
     if lower.contains('=') {
         return false;
@@ -646,14 +650,17 @@ fn derivation<'a>(prior: &'a str, subject: &str) -> Option<Vec<&'a str>> {
                 "we obtain:" | "we get:" | "this gives:" | "this yields:"
             )
         });
-    if !(calculation || repeated) || qualified_work(&lower, false) || !plain_work(rest) {
+    if !(calculation || repeated)
+        || qualified_work(&lower, false)
+        || !plain_lower(&lower[lower.len() - rest.len()..])
+    {
         return None;
     }
     // Examine prose only after the cheap structural checks. Every delimiter
     // in this pass has been paired by the scan above.
-    let mut rest = prior;
+    let mut rest = lower.as_str();
     while let Some((text, tail)) = rest.split_once('\\') {
-        if !plain_work(text) {
+        if !plain_lower(text) {
             return None;
         }
         let close = if tail.starts_with('(') { r"\)" } else { r"\]" };

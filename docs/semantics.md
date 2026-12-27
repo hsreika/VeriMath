@@ -429,6 +429,8 @@ Different normalized affine equations have different solution sets. In higher de
 
 Automatic grading can confirm an identity when both residuals involve both `x` and `y` and differ only by a nonzero rational scale. For instance, `x+y=1` agrees with `2-2x=2y`. Without a declared domain, `x+y=2` stays in review against either equation. On `development/v0.4`, the explicit polynomial graph `y=P(x)` can also agree with a planar implicit equation. For example, `y=(x-1)^2` agrees with `x^2-2x-y=-1` in either order. The implicit residual must be exactly a nonzero rational multiple of `y-P(x)`. Variable denominators, extra coordinates, additional conditions and a different output such as `f(x)` remain outside this comparison. Distinct residuals across these two forms require review.
 
+### Earlier claims about a line
+
 In completion mode VeriMath checks recognized earlier line claims against the submitted equation before comparing it with the reference. Blank lines, intervening explanations and repeated displays cannot erase a conflicting claim. For a line derivation such as `y-1=x-3 \implies y=x-2`, every equation in the chain must hold. An intercept needs a named axis. A given line can play a separate role in a construction. The verifier checks explicit statements about the answer, without certifying the entire geometric argument.
 
 | Earlier statement | Boxed line | Result against `x-y=2` |
@@ -439,7 +441,23 @@ In completion mode VeriMath checks recognized earlier line claims against the su
 | The slope is 8. We simplify. | `y=x-2` | Review |
 | `x-y=7` | `y=x-2` | Review |
 
+On `development/v0.4`, a compact label such as `Slope=2` or `x-intercept: 2` supplies a claim to check. The verifier distinguishes a bullet before a label from a minus sign before an equation.
+
+```python
+from verimath import Verifier
+
+grade = Verifier(completion=True)
+end = r"The equation of the line is \boxed{y=2x-4}."
+assert grade.verify("2x-y=4", "Slope=2.\n- x-intercept: 2.\n" + end).equivalent is True
+assert grade.verify("2x-y=4", "This graph is x-y=7.\n" + end).equivalent is None
+assert grade.verify("2x-y=4", "- sqrt(4)+2x-y=6.\n" + end).equivalent is None
+```
+
+The last equation simplifies to `2x-y=8`, which conflicts with the box. If a sentence names an equation and a point or slope, both must agree with the submitted line. See also [how a construction distinguishes two lines](#a-given-line-and-a-constructed-line).
+
 Use a heading such as “The equation of the line is” before the final box. The line history check accepts up to 16 earlier claims in 8,192 bytes of visible history, with up to 256 bytes per mathematical expression. The final equation, previous displays and property checks share the configured token and work budgets. In arithmetic following an explicit point substitution, `3(1)` can mean multiplication by an integer coefficient. Calculations with slash division or powers require explicit multiplication. Decimal repetitions stay outside this rule.
+
+### Worked Cartesian equations
 
 In completion mode an immediately preceding display can confirm the same equation. For example, `\[2x+2y=2\]` followed on the next line by `The equation of the line is \boxed{x+y=1}.` gives one result. Both expressions must parse under the same grammar, share the token and work budgets and have identical normalized residuals. A contradictory display, multiple boxes or a restricted branch needs review. Recognized geometric labels and measurements must also agree with the submission.
 
@@ -525,7 +543,7 @@ Use the point-slope form: \[y-1=\frac{1}{2}(x-2) \implies x-2y=0\]
 The equation of the line is \(\boxed{x-2y=0}\).
 ~~~
 
-The opening sentence identifies the given equation. An explicit point-slope step marks the switch to the requested line. Before that step, each coordinate equation must restate the given line. After it, at least one equation must confirm the box, and all must agree with it. The check includes each equation in a TeX `\implies` chain. The box must also pass through the point and have the stated direction. VeriMath checks both conditions with exact rational arithmetic, independently of the answer key.
+The opening sentence identifies the given equation. A statement such as `The slope \(m_1\) of the given line is -2` describes the source. For a perpendicular construction the submitted slope must be its negative reciprocal. For a parallel construction the slopes must agree. An explicit point-slope step marks the switch to the requested line. Before that step, each coordinate equation must restate the given line. After it, at least one equation must confirm the box, and all must agree with it. The check includes each equation in a TeX `\implies` chain. The box must also pass through the point and have the stated direction. VeriMath checks both conditions with exact rational arithmetic, independently of the answer key.
 
 This rule covers a single construction with both coordinates present in each line. It allows up to 16 concrete equations before the box, including the given, under a shared token and work budget. Coincident lines, a changed point, conflicting rewrites and restrictions require review. The rule checks the stated equations and geometry. It does not certify every sentence of the explanation.
 

@@ -9,6 +9,7 @@ pub(crate) enum LineFact {
     Equation,
     Calculation,
     Slope,
+    PerpendicularSlope,
     YIntercept,
     XIntercept,
     UnspecifiedIntercept,
@@ -50,8 +51,10 @@ fn slope_symbol(rest: &str) -> Option<&str> {
                     .trim_start()
                     .strip_prefix(close)?
             };
-            (tail.is_empty() || tail.starts_with(char::is_whitespace) || tail.starts_with(':'))
-                .then(|| tail.trim_start())
+            (tail.is_empty()
+                || tail.starts_with(char::is_whitespace)
+                || tail.starts_with([':', '=']))
+            .then(|| tail.trim_start())
         })
 }
 
@@ -62,12 +65,133 @@ fn slope_assignment(text: &str) -> Option<&str> {
         .map(str::trim_start)
 }
 
+// An equals sign or a math delimiter can directly follow a subject.
+// Keep the delimiter in the source slice for the value parser.
+fn claim_lead<'a>(text: &'a str, names: &[&str]) -> Option<&'a str> {
+    names.iter().find_map(|&label| {
+        let (name, rest) = text.split_at_checked(label.len())?;
+        if !name.eq_ignore_ascii_case(label) {
+            return None;
+        }
+        if rest.starts_with(['=', '\\', '$', '(']) {
+            return Some(rest);
+        }
+        after_lead(text, &[label])
+    })
+}
+
+fn leading_math(text: &str) -> Option<(&str, &str)> {
+    for (open, close) in [(r"\(", r"\)"), (r"\[", r"\]"), ("$$", "$$"), ("$", "$")] {
+        if let Some(after) = text.strip_prefix(open) {
+            let (body, rest) = after.split_once(close)?;
+            return Some((body.trim(), rest.trim_start()));
+        }
+    }
+    None
+}
+
+// A construction has already proved the stated relation between two
+// lines. A named source slope belongs to the given line, even when the
+// author numbers its symbol to distinguish the two slopes.
+fn source_slope(text: &str) -> Option<&str> {
+    let text = after_lead(text, &["the slope", "slope"])?;
+    let mut buf = [0; 128];
+    let lower = crate::extraction::lowercase(text, &mut buf);
+    let at = lower.find("of the given line")?;
+    let symbol = text[..at].trim();
+    let symbol = symbol
+        .strip_prefix('(')
+        .and_then(|s| s.strip_suffix(')'))
+        .unwrap_or(symbol);
+    let name = math_span(symbol.trim());
+    if !name.is_empty() && name != "m" {
+        let index = name.strip_prefix("m_")?;
+        let index = index
+            .strip_prefix('{')
+            .and_then(|s| s.strip_suffix('}'))
+            .unwrap_or(index);
+        if !matches!(index.as_bytes(), [b'0'..=b'9']) {
+            return None;
+        }
+    }
+    let value = text[at + "of the given line".len()..].trim_start();
+    value
+        .strip_prefix([':', '='])
+        .map(str::trim_start)
+        .or_else(|| claim_lead(value, &["is", "equals"]))
+}
+
+fn math_value(text: &str) -> bool {
+    text.starts_with(['(', '$']) || text.starts_with(r"\(") || text.starts_with(r"\[")
+}
+
+// Apply the same determiner and target modifiers to a line used as
+// subject, as the object of a property or in an equation heading.
+// "given", "other" and "original" must retain their separate roles.
+fn target_name(text: &str) -> &str {
+    let name = after_lead(text, &["the", "our", "this", "its", "a", "an"]).unwrap_or(text);
+    after_lead(
+        name,
+        &[
+            "correct",
+            "final",
+            "required",
+            "desired",
+            "sought",
+            "target",
+            "resulting",
+            "new",
+        ],
+    )
+    .unwrap_or(name)
+}
+
+// The construction grammar permits a target named l. Keep an explicit
+// equation or any other unrecognized symbol in the claim for review.
+fn target_line(subject: &str) -> Option<&str> {
+    let rest = claim_lead(
+        subject,
+        &[
+            "line",
+            "straight line",
+            "tangent line",
+            "normal line",
+            "tangent",
+            "normal",
+            "it",
+        ],
+    )?;
+    if let Some(("l", value)) = leading_math(rest) {
+        Some(value)
+    } else {
+        Some(rest)
+    }
+}
+
 // The subject is either the requested line or one of its properties.
 // Keep "the slope of the given line" in its own role.
 fn property(text: &str) -> Option<(LineFact, &str)> {
+    // Every recognized property starts with a word. Most math displays
+    // start with a delimiter, number or operator and have no heading.
+    if !text.as_bytes().first()?.is_ascii_alphabetic() {
+        if text.contains('m')
+            && let Some((math, name)) = leading_math(text)
+            && slope_assignment(math).is_some()
+            && [
+                "is the slope",
+                "is the gradient",
+                "is the slope of the line",
+            ]
+            .iter()
+            .any(|label| end_of_sentence(name).eq_ignore_ascii_case(label))
+        {
+            return Some((LineFact::Slope, math));
+        }
+        return None;
+    }
     let text = after_lead(text, &["we have", "we get", "we obtain"]).unwrap_or(text);
-    let phrase = after_lead(text, &["the", "this", "its", "our", "a", "an"]).unwrap_or(text);
-    let subject = after_lead(phrase, &["line", "tangent line", "normal line", "it"]);
+    let phrase = target_name(text);
+    let subject = target_line(phrase);
     let property = match subject {
         Some(predicate) => {
             if let Some(point) = after_lead(
@@ -91,64 +215,54 @@ fn property(text: &str) -> Option<(LineFact, &str)> {
                     }
                 }
             }
-            after_lead(predicate, &["has a", "has an", "has"])?
+            after_lead(predicate, &["has a", "has an", "has the", "has"])?
         }
         None => phrase,
     };
-    for (fact, names) in [
-        (LineFact::Slope, &["slope"][..]),
-        (LineFact::YIntercept, &["y-intercept", "y intercept"][..]),
-        (LineFact::XIntercept, &["x-intercept", "x intercept"][..]),
-        (LineFact::UnspecifiedIntercept, &["intercept"][..]),
-    ] {
-        let Some(rest) = after_lead(property, names).or_else(|| {
-            let (label, _) = property.split_once('=')?;
-            names
-                .iter()
-                .any(|name| label.eq_ignore_ascii_case(name))
-                .then(|| &property[label.len()..])
-        }) else {
-            continue;
-        };
-        let rest = if fact == LineFact::Slope {
-            slope_symbol(rest).unwrap_or(rest)
-        } else {
-            rest
-        };
-        let rest = after_lead(
-            rest,
-            &[
-                "of the line",
-                "of this line",
-                "of our line",
-                "of the tangent line",
-                "of the normal line",
-            ],
-        )
-        .unwrap_or(rest);
-        let value = if let Some(value) = after_lead(rest, &["is equal to", "is", "equals"]) {
+    let (fact, names): (_, &[&str]) = match property.as_bytes().first()?.to_ascii_lowercase() {
+        b's' => (LineFact::Slope, &["slope, m,", "slope"]),
+        b'g' => (LineFact::Slope, &["gradient"]),
+        b'y' => (LineFact::YIntercept, &["y-intercept", "y intercept"]),
+        b'x' => (LineFact::XIntercept, &["x-intercept", "x intercept"]),
+        b'i' => (LineFact::UnspecifiedIntercept, &["intercept"]),
+        _ => return None,
+    };
+    let rest = claim_lead(property, names)?;
+    let rest = if fact == LineFact::Slope {
+        slope_symbol(rest).unwrap_or(rest)
+    } else {
+        rest
+    };
+    let object = after_lead(rest, &["of"])
+        .map(target_name)
+        .and_then(target_line);
+    let rest = object.unwrap_or(rest);
+    let value = if let Some(value) = claim_lead(rest, &["is equal to", "is also", "is", "equals"]) {
+        value
+    } else if let Some(value) = rest.strip_prefix(['=', ':']) {
+        value.trim_start()
+    } else if subject.is_some() {
+        after_lead(rest, &["of"]).unwrap_or(rest)
+    } else if math_value(rest)
+        || (fact == LineFact::Slope && rest.starts_with("m_") && rest.contains('='))
+        || (object.is_some()
+            && rest.as_bytes().first().is_some_and(u8::is_ascii_uppercase)
+            && rest.contains(" is "))
+        || property[..pos(property, rest)].trim_end().ends_with(':')
+        || rest.starts_with(|c: char| c.is_ascii_digit() || matches!(c, '-' | '+' | '−' | '.'))
+    {
+        rest
+    } else {
+        return None;
+    };
+    Some((
+        fact,
+        if fact == LineFact::Slope {
             value
-        } else if let Some(value) = rest.strip_prefix('=') {
-            value.trim_start()
-        } else if subject.is_some() {
-            after_lead(rest, &["of"]).unwrap_or(rest)
-        } else if property[..pos(property, rest)].trim_end().ends_with(':')
-            || rest.starts_with(|c: char| c.is_ascii_digit() || matches!(c, '-' | '+' | '−' | '.'))
-        {
-            rest
         } else {
-            continue;
-        };
-        return Some((
-            fact,
-            if fact == LineFact::Slope {
-                value
-            } else {
-                point_body(value)
-            },
-        ));
-    }
-    None
+            point_body(value)
+        },
+    ))
 }
 
 fn point_body(value: &str) -> &str {
@@ -182,41 +296,54 @@ fn given_heading(text: &str) -> bool {
         .is_some()
 }
 
+// Recognize a label followed directly by an equation. The separate
+// given-line grammar still owns "the given line" and "the other line".
+fn labelled_equation(text: &str) -> Option<&str> {
+    if !text.as_bytes().first()?.is_ascii_alphabetic() {
+        return None;
+    }
+    let subject = target_name(text);
+    let named = after_lead(subject, &["equation of"])
+        .map(target_name)
+        .and_then(target_line);
+    let labels: &[&str] = match subject.as_bytes().first()?.to_ascii_lowercase() {
+        b'e' => &["equation"],
+        b'l' => &["line equation", "line"],
+        b't' => &["tangent line", "tangent"],
+        b'n' => &["normal line", "normal"],
+        b'g' => &["graph of the line", "graph"],
+        _ => return None,
+    };
+    let rest = named.or_else(|| claim_lead(subject, labels))?;
+    if let Some(value) = rest
+        .strip_prefix('=')
+        .or_else(|| rest.strip_prefix("**=**"))
+    {
+        return Some(value.trim_start());
+    }
+    if subject[..pos(subject, rest)].trim_end().ends_with(':')
+        || math_value(rest) && rest.contains('=')
+    {
+        return Some(rest);
+    }
+    claim_lead(rest, &["is", "equals", "should be"])
+        .or_else(|| bare_equation(body(rest)).then_some(rest))
+}
+
 fn line_heading(text: &str) -> Option<&str> {
-    line_record(text).or_else(|| {
-        if !text.starts_with(['T', 't', 'O', 'o']) {
-            return None;
-        }
-        after_lead(
-            text,
-            &[
-                "the equation is",
-                "the final equation is",
-                "the required equation is",
-                "the correct equation is",
-                "our equation is",
-                "this equation is",
-                "our line is",
-                "this line is",
-                "the graph of the line is",
-                "the equation of line",
-                "the equation of the line",
-                "the line equation is",
-                "the line has equation",
-                "the correct line is",
-                "the final line is",
-                "the sought line is",
-                "the desired line is",
-                "the required line is",
-                "the line is",
-                "the tangent is",
-                "the normal is",
-                "the graph is",
-                "the function graph is",
-                "the equation of the parabola is",
-            ],
-        )
-    })
+    line_record(text)
+        .or_else(|| {
+            after_lead(
+                text,
+                &[
+                    "the line has equation",
+                    "the function graph is",
+                    "the equation of the parabola is",
+                ],
+            )
+        })
+        .or_else(|| labelled_equation(text))
+        .or_else(|| after_lead(text, &["the equation of line", "the equation of the line"]))
 }
 
 // Until the coordinate parser proves a standalone rewrite, its relationship
@@ -231,6 +358,35 @@ fn coordinate_claim(text: &str) -> bool {
     })
 }
 
+// Keep a leading minus on coordinate terms, including multi-letter
+// terms such as sqrt(4). A sign can be a bullet only before prose.
+fn math_word(w: &str) -> bool {
+    w.bytes().all(|c| matches!(c, b'x' | b'y'))
+        || matches!(
+            w,
+            "a" | "b"
+                | "m"
+                | "c"
+                | "k"
+                | "sin"
+                | "cos"
+                | "tan"
+                | "log"
+                | "exp"
+                | "ln"
+                | "pi"
+                | "z"
+                | "frac"
+                | "dfrac"
+                | "tfrac"
+                | "left"
+                | "right"
+                | "implies"
+                | "cdot"
+                | "times"
+                | "sqrt"
+        )
+}
 fn bare_equation(text: &str) -> bool {
     // Validate the entire statement if it starts with a coordinate
     // equation. Prose after '=' cannot erase the preceding claim.
@@ -238,36 +394,7 @@ fn bare_equation(text: &str) -> bool {
         && text.split_once('=').is_some_and(|(lhs, _)| {
             lhs.split(|c: char| !c.is_alphabetic())
                 .filter(|w| !w.is_empty())
-                .all(|w| {
-                    matches!(
-                        w,
-                        "x" | "y"
-                            | "a"
-                            | "b"
-                            | "m"
-                            | "c"
-                            | "k"
-                            | "xy"
-                            | "yx"
-                            | "sin"
-                            | "cos"
-                            | "tan"
-                            | "log"
-                            | "exp"
-                            | "ln"
-                            | "pi"
-                            | "z"
-                            | "frac"
-                            | "dfrac"
-                            | "tfrac"
-                            | "left"
-                            | "right"
-                            | "implies"
-                            | "cdot"
-                            | "times"
-                            | "sqrt"
-                    )
-                })
+                .all(math_word)
         })
 }
 
@@ -278,7 +405,10 @@ pub(crate) enum LineHistory<'a> {
     Explicit(&'a str),
     BeforeDisplay(&'a str),
     Worked(&'a str),
-    Construction(&'a str),
+    Construction {
+        anchor: &'a str,
+        perpendicular: bool,
+    },
     Statements(&'a str),
 }
 
@@ -290,11 +420,16 @@ pub(super) fn statement(text: &str) -> &str {
         .into_iter()
         .find_map(|prefix| text.strip_prefix(prefix))
         .filter(|rest| {
+            let rest = rest.trim_start();
             rest.starts_with("**")
+                // "x" and "y" alone are mathematical terms, but either
+                // letter can also introduce an explicit intercept label.
+                || (rest.starts_with(['x', 'y', 'X', 'Y'])
+                    && claim_lead(rest, &["x-intercept", "x intercept", "y-intercept", "y intercept"]).is_some())
                 || rest
                     .split(|c: char| !c.is_alphabetic())
                     .next()
-                    .is_some_and(|w| w.len() > 1)
+                    .is_some_and(|w| w.len() > 1 && !math_word(w))
         })
         .unwrap_or(text)
         .trim_start();
@@ -302,6 +437,9 @@ pub(super) fn statement(text: &str) -> &str {
         .strip_prefix("**")
         .map_or(text, |t| t.strip_suffix("**").unwrap_or(t))
         .trim();
+    if !text.as_bytes().first().is_some_and(u8::is_ascii_alphabetic) {
+        return text;
+    }
     let text = without_connector(text);
     let text = after_lead(
         text,
@@ -359,8 +497,9 @@ fn append<'a>(
     input: &'a str,
     kind: LineFact,
     value: &'a str,
-    construction: bool,
+    history: LineHistory<'_>,
 ) -> Result<(), Fault> {
+    let construction = matches!(history, LineHistory::Construction { .. });
     let value = end_of_sentence(value);
     let mut add = |kind, value: &'a str| {
         if claims.len() == 16 {
@@ -391,6 +530,55 @@ fn append<'a>(
         }
         claims.push((kind, value));
         Ok(())
+    };
+    // A single sentence can assert the line and one of its properties.
+    // Keep the complete first equation, and validate the second claim
+    // under the same limits as all other earlier statements.
+    let value = if let Some((equation, rest)) = leading_math(value)
+        && !rest.is_empty()
+        && coordinate_claim(equation)
+        && let Some(rest) = match kind {
+            LineFact::Equation => {
+                let rest = after_lead(rest, &["is verified by checking that it"]).unwrap_or(rest);
+                after_lead(
+                    rest,
+                    &[
+                        "passes through",
+                        "goes through",
+                        "runs through",
+                        "contains the point",
+                    ],
+                )
+            }
+            LineFact::Slope | LineFact::XIntercept | LineFact::YIntercept => {
+                after_lead(rest, &["in slope-intercept form is", "is", "equals"])
+            }
+            _ => None,
+        } {
+        add(LineFact::Equation, equation)?;
+        if kind == LineFact::Equation {
+            let point = rest
+                .strip_suffix(" and has the correct slope")
+                .unwrap_or(rest);
+            return add(LineFact::Point, point_body(point));
+        }
+        match history {
+            LineHistory::Construction {
+                perpendicular: true,
+                ..
+            } => rest
+                .strip_suffix(", confirming it is perpendicular")
+                .unwrap_or(rest),
+            LineHistory::Construction {
+                perpendicular: false,
+                ..
+            } => rest
+                .strip_suffix(", confirming it is parallel")
+                .unwrap_or(rest),
+            _ => rest,
+        }
+    } else {
+        value
     };
     match kind {
         LineFact::Equation => {
@@ -429,6 +617,23 @@ fn append<'a>(
     } else {
         value
     };
+    if kind == LineFact::Slope
+        && matches!(
+            history,
+            LineHistory::Construction {
+                perpendicular: true,
+                ..
+            }
+        )
+        && let Some((slope, rest)) = value.split_once(", which is the negative reciprocal of ")
+    {
+        add(kind, slope)?;
+        return add(
+            LineFact::PerpendicularSlope,
+            rest.strip_suffix(", confirming perpendicularity")
+                .unwrap_or(rest),
+        );
+    }
     if kind == LineFact::Slope
         && let Some((slope, rest)) = value.split_once(" and ")
         && let Some(point) = after_lead(
@@ -482,6 +687,7 @@ fn label_word(word: &str) -> bool {
         word,
         "line"
             | "slope"
+            | "gradient"
             | "intercept"
             | "equation"
             | "graph"
@@ -531,10 +737,14 @@ fn inspect_statement(input: &str, text: &str) -> Result<bool, Fault> {
     // (including a given heading). Keep apostrophes for contractions.
     let mut candidate = text.contains(['=', ':', '\'', '’']);
     let qualified = any_word(&lower, true, |word| {
+        // Single letters may name coordinates, never prose qualifiers.
+        if word.len() == 1 {
+            return false;
+        }
         candidate = candidate || label_word(word);
         line |= matches!(
             word,
-            "line" | "slope" | "intercept" | "answer" | "equation" | "graph"
+            "line" | "slope" | "gradient" | "intercept" | "answer" | "equation" | "graph"
         );
         if word == "or" {
             alternative = true;
@@ -568,11 +778,17 @@ fn claim_text<'a>(input: &str, text: &'a str, pending: bool) -> Result<&'a str, 
                     subject,
                     &[
                         "slope",
+                        "gradient",
                         "line",
                         "graph",
                         "equation",
                         "x-intercept",
                         "y-intercept",
+                        "x intercept",
+                        "y intercept",
+                        "intercept",
+                        "tangent",
+                        "normal",
                     ],
                 )
                 .is_some()
@@ -618,12 +834,17 @@ impl<'a> LineRecords<'a> {
             return Ok(());
         }
         let text = claim_text(input, text, self.pending.is_some())?;
-        let construction = matches!(history, LineHistory::Construction(_));
+        let construction = matches!(history, LineHistory::Construction { .. });
         let equations = matches!(
             history,
             LineHistory::Explicit(_) | LineHistory::BeforeDisplay(_)
         );
-        if about_given && after_lead(text, &["the slope of this line is"]).is_some() {
+        let prior_slope = if about_given {
+            claim_lead(text, &["the slope of this line is"])
+        } else {
+            None
+        };
+        if prior_slope.is_some() && !construction {
             return Ok(());
         }
         if previous_given && coordinate_claim(text) && !text.contains(" is ") {
@@ -644,6 +865,17 @@ impl<'a> LineRecords<'a> {
                 return Err(ambiguous("expected an explicitly named slope").at(pos(input, text)));
             }
             (LineFact::Slope, text)
+        } else if let LineHistory::Construction { perpendicular, .. } = history
+            && let Some(value) = prior_slope.or_else(|| source_slope(text))
+        {
+            (
+                if perpendicular {
+                    LineFact::PerpendicularSlope
+                } else {
+                    LineFact::Slope
+                },
+                value,
+            )
         } else if let Some(property) = property(text) {
             property
         } else if let LineHistory::Statements(answer) = history {
@@ -687,7 +919,7 @@ impl<'a> LineRecords<'a> {
         if claim.is_empty() {
             self.pending = Some(kind);
         } else {
-            append(&mut self.claims, input, kind, claim, construction)?;
+            append(&mut self.claims, input, kind, claim, history)?;
         }
         Ok(())
     }
@@ -702,7 +934,7 @@ pub(crate) fn prior_line_claims<'a>(
         LineHistory::Explicit(s)
         | LineHistory::BeforeDisplay(s)
         | LineHistory::Worked(s)
-        | LineHistory::Construction(s)
+        | LineHistory::Construction { anchor: s, .. }
         | LineHistory::Statements(s) => s,
     };
     let statements = matches!(history, LineHistory::Statements(_));

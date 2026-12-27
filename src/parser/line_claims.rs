@@ -180,6 +180,9 @@ fn property(p: &mut Parser<'_, '_, '_>, kind: LineFact, [a, b, c]: &[Q; 3]) -> R
         LineFact::Calculation => true,
         LineFact::Slope => !b.is_zero() && product(b, &value, p.budget)? == -a,
         LineFact::YIntercept => !b.is_zero() && product(b, &value, p.budget)? == *c,
+        // A line perpendicular to a*x+b*y=c has slope b/a when a != 0.
+        // The construction proof established perpendicularity separately.
+        LineFact::PerpendicularSlope => !a.is_zero() && product(a, &value, p.budget)? == *b,
         LineFact::XIntercept => !a.is_zero() && product(a, &value, p.budget)? == *c,
         _ => false,
     })
