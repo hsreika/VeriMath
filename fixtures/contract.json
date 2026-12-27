@@ -1312,36 +1312,42 @@
     "expected": "65536",
     "actual": "sqrt((-2)^32)",
     "status": "equivalent",
-    "reason": "The principal root of an even power takes the nonnegative value."
+    "reason": "The principal root of an even power takes the nonnegative value.",
+    "completion": false
   },
   {
     "expected": "65536",
     "actual": "sqrt(4294967296)",
     "status": "resource_limit_exceeded",
-    "reason": "A large bare radicand still exceeds the factoring limit."
+    "reason": "A large bare radicand still exceeds the factoring limit.",
+    "completion": false
   },
   {
     "expected": "524288*sqrt(2)",
     "actual": "\\sqrt{2^{39}}",
     "status": "equivalent",
-    "reason": "The checked square factor leaves a residual radicand of two."
+    "reason": "The checked square factor leaves a residual radicand of two.",
+    "completion": false
   },
   {
     "expected": "3*sqrt(2)+3",
     "actual": "3(\\sqrt{2}-1)",
     "status": "not_equivalent",
-    "reason": "The coefficient multiplies every term, including the negative constant."
+    "reason": "The coefficient multiplies every term, including the negative constant.",
+    "completion": false
   },
   {
     "expected": "4",
     "actual": "2(\\frac{1}{2})",
     "status": "unsupported_expression",
-    "reason": "An unpowered fraction after an integer can be a mixed number."
+    "reason": "An unpowered fraction after an integer can be a mixed number.",
+    "completion": false
   },
   {
     "expected": "9/2*sqrt(3/2)",
     "actual": "2\\left(\\frac{3}{2}\\right)^{\\frac{5}{2}}",
     "status": "equivalent",
-    "reason": "The exponent belongs to the entire parenthesized fraction."
+    "reason": "The exponent belongs to the entire parenthesized fraction.",
+    "completion": false
   }
 ]
