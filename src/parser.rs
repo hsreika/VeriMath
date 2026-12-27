@@ -2350,6 +2350,15 @@ pub(crate) fn choice_constant(
 ) -> Result<Constant, Fault> {
     debug_assert!(matches!(domain, Domain::Choices(_)));
     let at = crate::extraction::pos(input, s);
+    // Even a signed TeX fraction fits in eight tokens. Near the shared
+    // limit leave the order of lexical and arithmetic errors to the lexer.
+    if point.is_none()
+        && budget.limits.tokens.saturating_sub(*used) >= 8
+        && let Some((q, count)) = literal::short_number(s, at, budget)?
+    {
+        *used += count;
+        return Term::Polynomial(q).into_constant();
+    }
     let tokens = lex(
         s,
         at,

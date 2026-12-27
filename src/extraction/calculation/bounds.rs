@@ -33,22 +33,26 @@ fn history_relation(text: &str) -> Option<(Op, &str)> {
 // operator. A marker inside a command must not split a variable name.
 pub(super) fn neighboring_field(text: &str, left: bool) -> &str {
     let mut field = text;
+    // Track unmatched parentheses in the same pass as relation markers.
+    // For a left field only the suffix after the last relation survives.
+    // For a right field stop before the first relation.
+    let mut balance = 0isize;
     for (i, c) in text.char_indices() {
-        if !matches!(
-            c,
-            '<' | '>' | '!' | ':' | '\\' | '≤' | '≥' | '≠' | '⩽' | '⩾' | '＝' | '≡'
-        ) {
-            continue;
-        }
-        if c == ':' && text[..i].ends_with('\\') {
-            continue;
-        }
-        if let Some((_, after)) = history_relation(&text[i..]) {
-            if !left {
-                field = before_tex_spacing(text[..i].trim_end()).trim_end();
-                break;
+        match c {
+            '(' => balance += 1,
+            ')' => balance -= 1,
+            ':' if text[..i].ends_with('\\') => continue,
+            '<' | '>' | '!' | ':' | '\\' | '≤' | '≥' | '≠' | '⩽' | '⩾' | '＝' | '≡' => {
+                if let Some((_, after)) = history_relation(&text[i..]) {
+                    if !left {
+                        field = before_tex_spacing(text[..i].trim_end()).trim_end();
+                        break;
+                    }
+                    field = field_start(after);
+                    balance = 0;
+                }
             }
-            field = field_start(after);
+            _ => {}
         }
     }
     while let Some(prefix) = field
@@ -59,23 +63,19 @@ pub(super) fn neighboring_field(text: &str, left: bool) -> &str {
     }
     // A display can group the whole restriction, e.g. (a > 0).
     // Preserve parentheses belonging to an actual arithmetic operand.
-    if field.contains(['(', ')']) {
-        let open = field.matches('(').count();
-        let close = field.matches(')').count();
-        if left && open == close + 1 {
-            return field
-                .strip_prefix(r"\left(")
-                .or_else(|| field.strip_prefix('('))
-                .unwrap_or(field)
-                .trim_start();
-        }
-        if !left && close == open + 1 {
-            return field
-                .strip_suffix(r"\right)")
-                .or_else(|| field.strip_suffix(')'))
-                .unwrap_or(field)
-                .trim_end();
-        }
+    if left && balance == 1 {
+        return field
+            .strip_prefix(r"\left(")
+            .or_else(|| field.strip_prefix('('))
+            .unwrap_or(field)
+            .trim_start();
+    }
+    if !left && balance == -1 {
+        return field
+            .strip_suffix(r"\right)")
+            .or_else(|| field.strip_suffix(')'))
+            .unwrap_or(field)
+            .trim_end();
     }
     field
 }
@@ -121,7 +121,8 @@ impl<'a> Operand<'a> {
         if numeric(s) {
             return Some(Self::Number(s));
         }
-        let s = if op != Op::Eq && s.contains('=') {
+        let shortened = op != Op::Eq && s.contains('=');
+        let s = if shortened {
             if left {
                 field_start(s.rsplit('=').next()?)
             } else {
@@ -137,7 +138,7 @@ impl<'a> Operand<'a> {
             });
         if plain || possible_binding(s, subject) {
             Some(Self::Subject)
-        } else if numeric(s) {
+        } else if shortened && numeric(s) {
             Some(Self::Number(s))
         } else if op != Op::Eq && polynomial_in(s, subject) {
             Some(Self::Polynomial(s))
@@ -202,11 +203,11 @@ pub(super) fn check_bounds(
             continue;
         }
         let lhs = neighboring_field(before, true);
+        let Some(l) = Operand::classify(lhs, subject, true, op) else {
+            continue;
+        };
         let rhs = neighboring_field(after, false);
-        let (Some(l), Some(r)) = (
-            Operand::classify(lhs, subject, true, op),
-            Operand::classify(rhs, subject, false, op),
-        ) else {
+        let Some(r) = Operand::classify(rhs, subject, false, op) else {
             continue;
         };
         if matches!((l, r), (Operand::Number(_), Operand::Number(_)))

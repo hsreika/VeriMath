@@ -176,21 +176,29 @@ pub(super) fn possible_binding(left: &str, right: &str) -> bool {
             .filter(significant)
             .eq(right.chars().filter(significant));
     }
-    fn symbols(text: &str) -> impl Iterator<Item = char> {
-        text.split('\\')
-            .enumerate()
-            .flat_map(|(i, part)| {
-                if i == 0 {
-                    part
-                } else {
-                    ["left", "right", "quad", "qquad", ",", ";", ":", "!"]
-                        .iter()
-                        .find_map(|cmd| part.strip_prefix(cmd))
-                        .unwrap_or(part)
+    // Compare lazily. A different first symbol of a TeX expression
+    // rules out a match without searching for the next backslash.
+    fn symbols(mut rest: &str) -> impl Iterator<Item = char> {
+        std::iter::from_fn(move || {
+            loop {
+                let c = rest.chars().next()?;
+                rest = &rest[c.len_utf8()..];
+                if c == '\\' {
+                    rest = match rest.as_bytes().first() {
+                        Some(b'l') => rest.strip_prefix("left"),
+                        Some(b'r') => rest.strip_prefix("right"),
+                        Some(b'q') => rest
+                            .strip_prefix("quad")
+                            .or_else(|| rest.strip_prefix("qquad")),
+                        Some(b',' | b';' | b':' | b'!') => Some(&rest[1..]),
+                        _ => None,
+                    }
+                    .unwrap_or(rest);
+                } else if significant(&c) {
+                    return Some(c);
                 }
-                .chars()
-            })
-            .filter(significant)
+            }
+        })
     }
     symbols(left).eq(symbols(right))
 }
@@ -247,23 +255,21 @@ pub(super) fn earlier_value(work: &str, lower: &str, subject: &str) -> bool {
 }
 
 pub(super) fn value_verb(verb: &str) -> Option<&str> {
-    [
-        "is equal to",
-        "is assigned",
-        "was found to be",
-        "is",
-        "equals",
-        "evaluates to",
-        "yields",
-        "was",
-        "must be",
-        "takes the value",
-        "has numerical value",
-        "has value",
-        "has the value",
-    ]
-    .iter()
-    .find_map(|s| verb.strip_prefix(s))
+    let choices: &[&str] = match verb.as_bytes().first()? {
+        b'i' => &["is equal to", "is assigned", "is"],
+        b'w' => &["was found to be", "was"],
+        b'e' => &["equals", "evaluates to"],
+        b'h' => &["has numerical value", "has value", "has the value"],
+        b'y' => &["yields"],
+        b'm' => &["must be"],
+        b't' => &["takes the value"],
+        _ => return None,
+    };
+    choices.iter().find_map(|s| verb.strip_prefix(s))
+}
+
+fn without_equality(rest: &str) -> &str {
+    rest.strip_prefix("or equal to ").unwrap_or(rest)
 }
 
 // A prose assertion can use a plain name or a math-delimited name. Only
@@ -283,17 +289,14 @@ pub(super) fn numeric_predicate(rest: &str, delimited: bool) -> bool {
     // have the unambiguous operand boundaries of a displayed formula.
     let bound = verb.strip_prefix("is ").unwrap_or(verb);
     let tail = if rest.len() != verb.len()
-        && let Some(value) = [
-            "greater than or equal to ",
-            "less than or equal to ",
-            "less than ",
-            "greater than ",
-            "at least ",
-            "at most ",
-        ]
-        .iter()
-        .find_map(|s| bound.strip_prefix(s))
-    {
+        && let Some(value) = match bound.as_bytes().first() {
+            Some(b'g') => bound.strip_prefix("greater than ").map(without_equality),
+            Some(b'l') => bound.strip_prefix("less than ").map(without_equality),
+            Some(b'a') => bound
+                .strip_prefix("at least ")
+                .or_else(|| bound.strip_prefix("at most ")),
+            _ => None,
+        } {
         value
     } else if delimited && let Some(value) = verb.strip_prefix('=') {
         value
@@ -306,10 +309,6 @@ pub(super) fn numeric_predicate(rest: &str, delimited: bool) -> bool {
         }
         value
     } else if rest.len() != verb.len()
-        && matches!(
-            verb.as_bytes().first(),
-            Some(b'i' | b'e' | b'w' | b'm' | b't' | b'h' | b'y')
-        )
         && let Some(value) = value_verb(verb)
         && value.starts_with(char::is_whitespace)
     {

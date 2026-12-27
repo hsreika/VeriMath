@@ -160,6 +160,22 @@ def test_choice_checks_remote_links_and_never_parses_a_truncated_operand():
         assert v.verify("C", rf"\({bad}\)." + end).equivalent is None
 
 
+def test_signed_fraction_and_grouped_bounds_share_the_choice_token_limit():
+    reply = r"""Given \(\left(-1 < x \le 2\right)\).
+\[x=-\frac{1}{2}=-\sqrt{4}/4\]
+The value of \(x\) is \(\boxed{C}\)."""
+    # One letter, eight tokens in the fraction, seven in the radical
+    # expression and three more for the two literal bounds.
+    v = Verifier(choices="ABC", completion=True, tokens=19)
+    assert v.verify("C", reply).equivalent is True
+    assert v.prepare("B").verify(reply).equivalent is False
+    assert v.verify("C", reply.replace("{1}{2}", "{1}{0}")).equivalent is None
+    assert v.verify("C", reply.replace("-1 <", "-0 <")).status == "inconclusive"
+    for tokens in (15, 18):
+        tight = Verifier(choices="ABC", completion=True, tokens=tokens)
+        assert tight.verify("C", reply).status == "resource_limit_exceeded"
+
+
 def test_reduced_bounds_need_agreement_in_both_directions():
     v = Verifier(completion=True, choices="ABC")
     end = "\n" + r"\[f(5)=15+1=16\]" + "\n" + r"The value of \(f(5)\) is \(\boxed{C}\)."
