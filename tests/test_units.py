@@ -360,6 +360,85 @@ def test_auto_units_do_not_turn_algebra_into_physical_measurements():
     assert Verifier(unit="m").verify("6m", "8m").equivalent is False
 
 
+@pytest.mark.parametrize("heading", [
+    "The distance between A and B is",
+    r"Thus, the distance between points \( B \) and \( A \) is",
+    "The distance from location $P$ to location $Q$ is:",
+    r"The distance from point \(A\) to point \(B\) is",
+])
+def test_endpoint_distance_has_its_own_nonnegative_length(heading):
+    auto = Verifier(completion=True, cache_size=0)
+    text = "<think>π. The distance between A and B is 4 meters.</think>\n" + heading
+    marked = text + r" \(\boxed{300\,\text{cm}}\)."
+    assert auto.verify("3 meters", marked).equivalent is True
+    assert auto.verify("299 centimeters", marked).equivalent is None
+    assert auto.verify("3", marked).equivalent is None
+    assert auto.verify("3 seconds", text + r" \boxed{3 seconds}").equivalent is None
+    for amount, verdict in [
+        ("0", True), ("(sqrt(2)-1)", True), ("(1-sqrt(2))", None), ("(1-4)", None)
+    ]:
+        submission = text + "\n" + rf"\boxed{{{amount} meters}}."
+        assert auto.verify(f"{amount} meters", submission).equivalent is verdict
+        numeric = Verifier(completion=True, unit="m")
+        assert numeric.verify(amount, text + rf" \boxed{{{amount}}}.").equivalent is verdict
+    assert auto.verify("-3 meters", r"The depth is \boxed{-3 meters}.").equivalent is True
+
+
+@pytest.mark.parametrize("subject", [
+    "between A and A", r"from A to \(A\)", "between A and BC", "from A to B to C",
+    "between point A and location B", "between A and B if X", "between A and B and C",
+    "between A\u2028and B", r"from \(A$ to $B$", "between Α and B", "from A_1 to B",
+])
+def test_endpoint_names_require_one_distinct_explicit_pair(subject):
+    answer = "The distance " + subject + r" is \boxed{3 meters}."
+    assert Verifier(completion=True).verify("3 meters", answer).equivalent is None
+
+
+@pytest.mark.parametrize("mode", ["completion", "final_line"])
+def test_prior_distance_cannot_disappear_behind_a_generic_answer(mode):
+    for prior in [
+        "The distance between A and B is 4 meters.",
+        "The distance from A to B has value 4 meters.",
+        r"We checked. The distance from point $A$ to point $B$ is 3 meters.",
+        r"**The distance between the points \(A\) and \(C\) is** 1 meter.",
+        "The distance from B to A is:\n" + r"\[4 \text{m}\]",
+    ]:
+        prefix = "<think>π</think>\n" + prior + "\n"
+        for opts, value in [({}, "3 meters"), ({"unit": "m"}, "3 m"), ({"unit": "m"}, "3")]:
+            answer = prefix + rf"Final answer: \boxed{{{value}}}"
+            result = Verifier(extraction=mode, **opts).verify("3 meters", answer)
+            assert (result.equivalent, result.side, result.offset) == (
+                None, "actual", answer.encode().rindex(b"3")
+            )
+
+
+def test_distance_heading_never_licenses_an_unresolved_branch():
+    grade = Verifier(completion=True).prepare("3 meters")
+    answer = r"The distance between A and B is \boxed{3 meters}."
+    for prefix in ["Alternative scenario:\nWe simplify.", "Case 1.", "Use an approximate value."]:
+        assert grade.verify(prefix + "\n" + answer).equivalent is None
+    tiny = Verifier(completion=True, tokens=2)
+    assert tiny.verify("3 meters", answer).equivalent is True
+    assert tiny.verify("3 meters", answer.replace("3", "(3)")).status == "resource_limit_exceeded"
+
+
+def test_distance_definitions_preserve_the_rubric():
+    named = "The distance between A and B is "
+    auto = Verifier(completion=True)
+    numeric = Verifier(completion=True, unit="m")
+    for verb in ["represented by d.", r"denoted by \(s\).", "computed by a formula."]:
+        text = named + verb + "\n" + r"Final answer: \boxed{3 meters}"
+        assert auto.verify("3 meters", text).equivalent is True
+        assert numeric.verify("3", text).equivalent is True
+    for claim in ["represented by d = 4 meters.", "represented by d.\nd = 4 meters.", "computed by a formula as 4.", "4 meters."]:
+        text = named + claim + "\n" + r"Final answer: \boxed{3 meters}"
+        assert auto.verify("3 meters", text).equivalent is None
+    assert numeric.verify("3", named + r"\boxed{3 kg}").equivalent is False
+    assert numeric.verify("3", named.rstrip() + ":\nFinal answer: 3 m").equivalent is True
+    gsm = Verifier(unit="m", extraction="gsm8k")
+    assert gsm.verify("3", named + "3 meters.\n#### 3").equivalent is True
+
+
 def test_repeated_sector_magnitudes_do_not_fill_two_dimensional_fields():
     # The arc length and area of a radius-2 sector spanning 2 radians are
     # both numerically 4. A single scalar key cannot grade these fields.

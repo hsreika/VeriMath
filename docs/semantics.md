@@ -1182,6 +1182,22 @@ The verifier also supports two scales for dimensionless answers. With `unit="rat
 
 A well-formed submission of a different physical dimension receives `not_equivalent`, including for zero. A key of the wrong dimension produces an expected-side error. Omitting a required label produces an actual-side `inconclusive` result and a byte offset immediately after the magnitude. Prepared comparisons use the same declared unit, tolerance and label policy. [Python examples](python.md#grading-physical-quantities)
 
+### Distances between named points
+
+On `development/v0.4`, a completion can state one distance between two distinct uppercase point names. Use a standalone heading such as `The distance from A to B is` with a boxed result. Each label may have its own inline math delimiters.
+
+```python
+from verimath import Verifier
+
+grade = Verifier(completion=True).prepare("3 meters")
+answer = r"The distance between points \(A\) and \(B\) is \boxed{300 centimeters}."
+assert grade.verify(answer).equivalent is True
+assert grade.verify(answer.replace("300", "301")).equivalent is None
+assert grade.verify("The distance from A to B is 4 meters.\n" + answer).equivalent is None
+```
+
+A distance must be nonnegative. Two names may denote coincident points, so zero is valid. A separate endpoint claim can also make a generic final answer ambiguous, even with a declared unit. Use `unit="m"` to grade a difference on a specified scale. Automatic grading still requires explicit unit labels and can only confirm equal lengths.
+
 ### Earlier percentage calculations
 
 When a completion or marked final line includes an earlier percentage display, each supported value in the display must agree exactly with the submission. A bare number in an equality with a percent sign denotes its ordinary mathematical value. For example, `7/20 = 35%` and `0.35 × 100% = 35%` hold. In `0.35 × 100 = 35%`, the left side is 35 and the right side is 0.35. The verifier sends that response to review even if its final box matches the key.

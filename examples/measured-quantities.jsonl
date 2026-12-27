@@ -30,5 +30,10 @@
 {"id":"negated","expected":"5 meters","actual":"Do not submit \\(\\boxed{5}\\) meters.","expected_decision":"review","extraction":"completion"}
 {"id":"different-label","expected":"5 meters","actual":"The length of the example is \\(\\boxed{5}\\) meters.","expected_decision":"review","extraction":"completion"}
 {"id":"parameter-label","expected":"5 meters","actual":"Final answer: \\(\\boxed{5m}\\).","expected_decision":"review","extraction":"completion"}
+{"id":"distance-between-points","expected":"3 meters","actual":"The distance between points \\(A\\) and \\(B\\) is \\boxed{300\\,\\text{cm}}.","expected_decision":"equivalent","extraction":"completion"}
+{"id":"distance-other-value","expected":"3 meters","actual":"The distance from A to B is \\boxed{301 centimeters}.","expected_decision":"review","extraction":"completion"}
+{"id":"negative-distance","expected":"-3 meters","actual":"The distance from A to B is \\boxed{(1-4) meters}.","expected_decision":"review","extraction":"completion"}
+{"id":"competing-distance","expected":"3 meters","actual":"The distance between A and B is 4 meters.\nFinal answer: \\boxed{3 meters}","expected_decision":"review","extraction":"final_line"}
+{"id":"different-declared-distance","expected":"3 meters","actual":"The distance between A and B is \\boxed{301 cm}.","expected_decision":"not_equivalent","extraction":"completion","unit":"m"}
 {"id":"declared-different","expected":"1 meter","actual":"2 meters","expected_decision":"not_equivalent","unit":"m"}
 {"id":"declared-abbreviation","expected":"1 meter","actual":"100 cm","expected_decision":"equivalent","unit":"m"}

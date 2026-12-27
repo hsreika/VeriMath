@@ -1,19 +1,59 @@
 use super::{
     after_lead, ambiguous, check_answer_history, declaration, may_introduce_record, pos,
-    record_prefix, without_connector,
+    visible_prefix, without_connector,
 };
+use crate::tolerance::Magnitude;
 use crate::units::{Dimension, Unit};
-use crate::{Domain, Fault};
+use crate::{Budget, Domain, Fault};
 
 pub(crate) fn check_measurement(
     input: &str,
+    visible: &str,
     magnitude: &str,
     domain: &Domain,
     base: Unit,
+    value: &Magnitude,
+    budget: &mut Budget,
 ) -> Result<(), Fault> {
-    let prefix = record_prefix(input, magnitude)?.trim_end();
+    let prefix = visible_prefix(visible, magnitude).trim_end();
+    if prefix.is_empty() {
+        return Ok(());
+    }
     let at = pos(input, magnitude);
     let message = "expected one complete exact physical measurement";
+    // An explicit pair of endpoints denotes a nonnegative length. Require
+    // a standalone heading, with no other visible work or earlier answer.
+    let heading = if matches!(domain, Domain::Numeric { .. })
+        && let Some((lead, last)) = prefix.rsplit_once('\n')
+        && declaration(last, domain) == Some("")
+    {
+        lead.trim()
+    } else {
+        prefix.trim_start()
+    };
+    if distance_heading(heading) {
+        if !matches!(base, Unit::Scaled(Dimension::Length, _)) {
+            return Err(ambiguous(message).at(at));
+        }
+        let negative = match value {
+            Magnitude::Rational(q) => q.is_negative(),
+            Magnitude::Irrational(c) => c.sign(budget).map_err(|e| e.at(at))?.is_lt(),
+        };
+        return if negative {
+            Err(ambiguous(message).at(at))
+        } else {
+            Ok(())
+        };
+    }
+    // A declared unit already disambiguates ordinary quantities. It
+    // cannot pick between a named distance and another conclusion.
+    if matches!(domain, Domain::Numeric { .. }) {
+        return if earlier_distance(heading) {
+            Err(ambiguous(message).at(at))
+        } else {
+            Ok(())
+        };
+    }
     let prior = labelled_history(
         prefix,
         at,
@@ -21,10 +61,141 @@ pub(crate) fn check_measurement(
         |line| measurement_heading(line, base),
         message,
     )?;
-    if !may_introduce_record(prior, domain, true) {
+    if !may_introduce_record(prior, domain, true) || earlier_distance(prior) {
         return Err(ambiguous(message).at(at));
     }
     Ok(())
+}
+
+// Consume a complete word with a mandatory separator. Do not case-fold the
+// two labels or accept a prefix of a longer name, subscript or expression.
+fn word<'a>(text: &'a str, name: &str) -> Option<&'a str> {
+    let (head, rest) = text.split_at_checked(name.len())?;
+    (head.eq_ignore_ascii_case(name) && rest.starts_with(char::is_whitespace))
+        .then(|| rest.trim_start())
+}
+
+fn endpoint(text: &str) -> Option<(u8, &str)> {
+    let (text, close) = if let Some(t) = text.strip_prefix(r"\(") {
+        (t.trim_start(), r"\)")
+    } else if let Some(t) = text.strip_prefix('$') {
+        (t.trim_start(), "$")
+    } else {
+        (text, "")
+    };
+    let &name = text.as_bytes().first().filter(|c| c.is_ascii_uppercase())?;
+    let tail = &text[1..];
+    let rest = if close.is_empty() {
+        tail
+    } else {
+        tail.trim_start().strip_prefix(close)?
+    };
+    Some((name, rest))
+}
+
+// Return the original slice after a complete pair, before its predicate.
+// A plural noun binds both labels. Otherwise repeat the same singular noun.
+fn distance_pair(line: &str) -> Option<(bool, &str)> {
+    let s = word(line, "distance")?;
+    let (first, join) = if let Some(between) = word(s, "between") {
+        (between, "and")
+    } else {
+        (word(s, "from")?, "to")
+    };
+    let plural = word(first, "the").unwrap_or(first);
+    let (first, repeat) = if join == "and"
+        && let Some(first) = word(plural, "points").or_else(|| word(plural, "locations"))
+    {
+        (first, None)
+    } else if let Some(first) = word(first, "point") {
+        (first, Some("point"))
+    } else if let Some(first) = word(first, "location") {
+        (first, Some("location"))
+    } else {
+        (first, None)
+    };
+    let (a, rest) = endpoint(first)?;
+    if !rest.starts_with(char::is_whitespace) {
+        return None;
+    }
+    let second = word(rest.trim_start(), join)?;
+    let second = if let Some(noun) = repeat {
+        word(second, noun)?
+    } else {
+        second
+    };
+    let (b, tail) = endpoint(second)?;
+    Some((a != b, tail))
+}
+
+fn distance_heading(line: &str) -> bool {
+    let Some((true, pair)) = word(without_connector(line), "the").and_then(distance_pair) else {
+        return false;
+    };
+    pair.starts_with(char::is_whitespace)
+        && after_lead(pair.trim_start(), &["is"]) == Some("")
+        && !line.contains([
+            '\n', '\r', '\u{b}', '\u{c}', '\u{85}', '\u{2028}', '\u{2029}',
+        ])
+}
+
+// A variable definition or a description of the method need not state a
+// value. Require a complete sentence, without a trailing equality or unit.
+fn defines_distance(value: &str) -> bool {
+    let Some(method) = ["represented", "denoted", "computed", "calculated"]
+        .iter()
+        .find_map(|verb| word(value, verb))
+        .and_then(|rest| word(rest, "by"))
+    else {
+        return false;
+    };
+    let method = word(method, "the")
+        .or_else(|| word(method, "a"))
+        .unwrap_or(method);
+    // The definition must end the visible work. In particular a second
+    // line assigning a value to the name is not part of this exception.
+    let Some(name) = method.strip_suffix('.').filter(|s| s.len() <= 32) else {
+        return false;
+    };
+    let name = name.trim_end();
+    let variable = name
+        .strip_prefix(r"\(")
+        .and_then(|s| s.strip_suffix(r"\)"))
+        .or_else(|| name.strip_prefix('$').and_then(|s| s.strip_suffix('$')))
+        .unwrap_or(name)
+        .trim();
+    name == "formula" || (variable.len() == 1 && variable.starts_with(char::is_alphabetic))
+}
+
+// Check sentence and Markdown boundaries as well as earlier lines. A
+// separate distance claim still competes with a generic final heading.
+fn earlier_distance(prior: &str) -> bool {
+    let prior = prior.trim_end();
+    memchr::memchr2_iter(b'D', b'd', prior.as_bytes()).any(|at| {
+        if prior[..at].ends_with(char::is_alphanumeric) {
+            return false;
+        }
+        let Some((_, tail)) = distance_pair(&prior[at..]) else {
+            return false;
+        };
+        let predicate = tail.trim_start();
+        if predicate.starts_with([':', '=']) {
+            return true;
+        }
+        if !tail.starts_with(char::is_whitespace) {
+            return false;
+        }
+        ["is", "equals", "was", "has value", "has the value"]
+            .iter()
+            .any(|verb| {
+                let Some((head, after)) = predicate.split_at_checked(verb.len()) else {
+                    return false;
+                };
+                head.eq_ignore_ascii_case(verb)
+                    && !after.starts_with(char::is_alphanumeric)
+                    && !defines_distance(after.trim_start())
+            })
+    })
 }
 
 fn measurement_heading(line: &str, base: Unit) -> Option<&str> {

@@ -3286,17 +3286,26 @@ pub(crate) fn parse(
         } else {
             None
         };
-        if let Some(base) = physical
-            && mode != Extraction::Strict
-        {
-            crate::extraction::check_measurement(input, s, domain, base)?;
-        }
         let target = match domain {
             Domain::Numeric {
                 unit: Some(target), ..
             } => *target,
             _ => physical.unwrap_or(crate::units::Unit::Radians),
         };
+        if matches!(mode, Extraction::Completion | Extraction::FinalLine)
+            && let Some(base) = source.physical_base()
+            && (automatic || target.physical_base() == Some(base))
+        {
+            crate::extraction::check_measurement(
+                input,
+                visible,
+                s,
+                domain,
+                base,
+                &number,
+                parser.budget,
+            )?;
+        }
         let converted = source
             .convert(
                 number,
@@ -3533,6 +3542,18 @@ pub(crate) fn parse(
             ) = unit
         {
             percentage::check(&mut parser, visible, s, &magnitude, *target, false)?;
+        } else if matches!(mode, Extraction::Completion | Extraction::FinalLine)
+            && let Some(base) = unit.and_then(crate::units::Unit::physical_base)
+        {
+            crate::extraction::check_measurement(
+                input,
+                visible,
+                s,
+                domain,
+                base,
+                &magnitude,
+                parser.budget,
+            )?;
         }
         return Ok(Value::Quantity {
             magnitude,

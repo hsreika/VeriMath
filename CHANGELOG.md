@@ -2,6 +2,7 @@
 
 ## In development
 
+- Recognize a standalone distance between named points and flag competing distance claims. [Examples and limits](docs/semantics.md#distances-between-named-points)
 - Verify signed square roots and absolute values of polynomials on their real domains, including positive odd half-integer powers. [Examples and limits](docs/semantics.md#signed-square-roots-and-absolute-values)
 
 - Test polynomial conditions directly on listed set members, including equations whose full real solution set is unsupported. [Examples and limits](docs/semantics.md#polynomial-filters-on-finite-sets)
