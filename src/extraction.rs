@@ -1538,6 +1538,17 @@ fn boxed_completion<'a>(
             );
         }
     };
+    // A self-contained numeric equality can put its last term in the
+    // box. Keep the usual operand and history checks for every other span.
+    if matches!(prefix.as_bytes().last(), Some(b'=' | b']' | b'$'))
+        && first == i
+        && units.found.is_none()
+        && matches!(domain, Domain::Math('x', AnswerType::Auto))
+        && let Some(steps) = calculation::displayed_steps(leading, prefix, open, domain)
+    {
+        calculation::check_display(input, steps, answer, domain, budget)?;
+        return Ok(answer);
+    }
     // With an explicit closing delimiter, the box must fill the math span.
     let before = prefix.strip_suffix(open).ok_or_else(operand)?;
     if open.starts_with('$') && before.ends_with('$') {

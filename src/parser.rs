@@ -651,6 +651,7 @@ struct Parser<'a, 'b, 'c> {
     positive_base_exponents: bool,
     real_fraction: Option<bool>,
     rational_log_derivative: bool,
+    checking_calculation: bool,
     budget: &'b mut Budget<'c>,
 }
 
@@ -670,6 +671,7 @@ impl<'a, 'b, 'c> Parser<'a, 'b, 'c> {
             positive_base_exponents: false,
             real_fraction: None,
             rational_log_derivative: false,
+            checking_calculation: false,
             budget,
         }
     }
@@ -2252,7 +2254,7 @@ impl<'a, 'b, 'c> Parser<'a, 'b, 'c> {
             }
         }
         if n == 0
-            && matches!(self.domain, Domain::Choices(_))
+            && self.checking_calculation
             && matches!(&base, Term::Polynomial(p) if p.0.is_empty())
         {
             return Err(
@@ -2338,9 +2340,9 @@ impl<'a, 'b, 'c> Parser<'a, 'b, 'c> {
     }
 }
 
-// Check a numeric link in a worked choice calculation. Operate directly
+// Check a numeric link in a worked calculation. Operate directly
 // on the original span, never recursively invoke answer extraction.
-pub(crate) fn choice_constant(
+pub(crate) fn calculation_constant(
     input: &str,
     s: &str,
     domain: &Domain,
@@ -2348,7 +2350,10 @@ pub(crate) fn choice_constant(
     used: &mut usize,
     budget: &mut Budget,
 ) -> Result<Constant, Fault> {
-    debug_assert!(matches!(domain, Domain::Choices(_)));
+    debug_assert!(matches!(
+        domain,
+        Domain::Choices(_) | Domain::Math('x', AnswerType::Auto)
+    ));
     let at = crate::extraction::pos(input, s);
     // Even a signed TeX fraction fits in eight tokens. Near the shared
     // limit leave the order of lexical and arithmetic errors to the lexer.
@@ -2369,9 +2374,17 @@ pub(crate) fn choice_constant(
     )?;
     *used += tokens.len() - 1;
     if *used > budget.limits.tokens {
-        return Err(Fault::limit("choice calculation exceeds syntax limits").at(at));
+        return Err(Fault::limit(if matches!(domain, Domain::Choices(_)) {
+            "choice calculation exceeds syntax limits"
+        } else {
+            "calculation exceeds syntax limits"
+        })
+        .at(at));
     }
     let mut parser = Parser::new(input, domain, tokens, budget);
+    // A numeric claim must stand on its own, even where formal
+    // polynomial syntax would interpret an empty product as one.
+    parser.checking_calculation = true;
     let Some((_, x)) = point else {
         let mut parser = parser.without_variable();
         let value = parser.choice_reduction()?.into_constant()?;

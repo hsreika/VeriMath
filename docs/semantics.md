@@ -217,6 +217,22 @@ Final-line mode reserves a single ASCII case-insensitive `Final answer:` marker 
 
 Final-line mode also checks whether a fenced code block is still open at the marker. A fence opens with at least three backticks or tildes after up to three spaces. A closer uses the same character at least as many times, followed only by whitespace. An unfinished fence makes the submission inconclusive and the diagnostic reports the original byte offset of the opener.
 
+### Boxed arithmetic results
+
+In the 0.4 development version, automatic completion mode can check a numeric equality that ends in a single box. The whole visible submission must be one calculation, optionally introduced by an answer heading. Every step must give the same exact value as the box before VeriMath compares it with the reference.
+
+```python
+from verimath import Verifier
+
+grade = Verifier(completion=True)
+answer = r"Final answer: \[3/6 = 0.5 = \boxed{\frac{1}{2}}\]"
+assert grade.verify("1/2", answer).equivalent is True
+assert grade.verify("1/3", answer).equivalent is False
+assert grade.verify("1/2", r"$3/6 = 0.6 = \boxed{0.5}$").equivalent is None
+```
+
+A bare box on the next line can also confirm a complete display enclosed in `\[ … \]` or `$$ … $$`. The check allows up to eight expressions before the box. Each fits on one line and uses numbers with at most nine consecutive digits. The links, expressions and boxed value share the token and work limits. Use explicit arithmetic with exact numbers. Unknowns, unit suffixes, division by zero and `0^0` in a calculation require review. An equation such as `x+1=3` does not establish that the submitted answer is 3.
+
 ### Checking a calculation before a choice
 
 On the 0.4 development branch, the last line of a calculation can end in an exact expression such as `\sqrt{2}-1` or `3(1-3^{-8})`. In this form each equality must link expressions with the same exact value. The verifier uses that result to distinguish a choice letter from a variable. It still grades the submitted letter against the key.

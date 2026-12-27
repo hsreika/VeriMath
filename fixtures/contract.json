@@ -1132,5 +1132,54 @@
     "status": "inconclusive",
     "reason": "The two functions can agree on a restricted domain.",
     "completion": false
+  },
+  {
+    "expected": "11",
+    "actual": "\\[10+1=\\boxed{11}\\]",
+    "status": "equivalent",
+    "reason": "The submitted addition gives the boxed value.",
+    "completion": true
+  },
+  {
+    "expected": "3",
+    "actual": "Answer: \\(1+1=\\boxed{2}\\).",
+    "status": "not_equivalent",
+    "reason": "The addition is correct, but its value differs from the reference.",
+    "completion": true
+  },
+  {
+    "expected": "1/2",
+    "actual": "$$3/6=0.5$$\n\\boxed{\\frac{1}{2}}",
+    "status": "equivalent",
+    "reason": "The boxed fraction repeats both values of the preceding calculation.",
+    "completion": true
+  },
+  {
+    "expected": "2",
+    "actual": "Final: \\[1+1=7=\\boxed{2}\\]",
+    "status": "inconclusive",
+    "reason": "The middle step contradicts the box.",
+    "completion": true
+  },
+  {
+    "expected": "1",
+    "actual": "$0^0=\\boxed{1}$",
+    "status": "inconclusive",
+    "reason": "A worked numeric claim cannot rely on the formal polynomial convention.",
+    "completion": true
+  },
+  {
+    "expected": "3",
+    "actual": "\\(x+1=\\boxed{3}\\)",
+    "status": "inconclusive",
+    "reason": "The equation gives no value for x.",
+    "completion": true
+  },
+  {
+    "expected": "4",
+    "actual": "\\[\\sqrt{8}=\\boxed{4}\\]",
+    "status": "inconclusive",
+    "reason": "The submitted radical does not give the stated integer.",
+    "completion": true
   }
 ]

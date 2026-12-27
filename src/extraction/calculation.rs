@@ -1090,6 +1090,73 @@ fn bracketed_step(step: &str) -> bool {
         && choices::complete_boundaries(step)
 }
 
+// Only a complete answer display, optionally introduced by one answer
+// marker. The box can also repeat a display on its own separate line.
+pub(super) fn displayed_steps<'a>(
+    leading: &str,
+    prefix: &'a str,
+    open: &str,
+    domain: &crate::Domain,
+) -> Option<&'a str> {
+    let (head, steps) = if !open.is_empty() {
+        prefix.strip_suffix('=')?.rsplit_once(open)?
+    } else {
+        if !leading[prefix.len()..].contains('\n') {
+            return None;
+        }
+        prefix
+            .strip_suffix(r"\]")
+            .and_then(|s| s.rsplit_once(r"\["))
+            .or_else(|| prefix.strip_suffix("$$")?.rsplit_once("$$"))?
+    };
+    let head = head.trim();
+    (head.is_empty()
+        || (!head.contains(['\n', '\r']) && super::declaration(head, domain) == Some("")))
+    .then_some(steps)
+}
+
+// A displayed equality can end in a boxed number. Verify
+// every complete operand against that number before removing the work.
+// This is independent of the reference and never parses a symbolic left side.
+pub(super) fn check_display(
+    input: &str,
+    steps: &str,
+    answer: &str,
+    domain: &crate::Domain,
+    budget: &mut crate::Budget,
+) -> Result<(), crate::Fault> {
+    use crate::Status;
+    let conflict = |s: &str| {
+        super::ambiguous("expected a consistent closed calculation before the box")
+            .at(super::pos(input, s))
+    };
+    let parts = steps.split('=').map(str::trim);
+    // One token per link, including the implicit link to a separate box.
+    // All expressions share the same token and work budgets.
+    let mut used = parts.clone().take(9).count();
+    if used > 8 {
+        return Err(conflict(steps));
+    }
+    let mut parse = |text: &str| {
+        if !closed_step(text) || text.contains(['\r', '\n']) {
+            return Err(conflict(text));
+        }
+        crate::parser::calculation_constant(input, text, domain, None, &mut used, budget).map_err(
+            |e| match e.status {
+                Status::ResourceLimitExceeded | Status::Timeout | Status::Cancelled => e,
+                _ => conflict(text),
+            },
+        )
+    };
+    let value = parse(answer.trim())?;
+    for step in parts {
+        if parse(step)? != value {
+            return Err(conflict(step));
+        }
+    }
+    Ok(())
+}
+
 // The boundary check handles direct literals and single operations.
 // Check the remaining closed arithmetic against the value the response
 // itself gives. Symbolic derivations are not a proof of a choice.
@@ -1107,7 +1174,7 @@ pub(super) fn check_arithmetic(
                        point: Option<(char, &crate::constant::Constant)>,
                        used: &mut usize,
                        budget: &mut crate::Budget| {
-        crate::parser::choice_constant(input, s, domain, point, used, budget).map_err(|e| {
+        crate::parser::calculation_constant(input, s, domain, point, used, budget).map_err(|e| {
             match e.status {
                 Status::ResourceLimitExceeded | Status::Timeout | Status::Cancelled => e,
                 _ => super::ambiguous("unable to confirm numeric choice calculation")

@@ -275,3 +275,55 @@ def test_period_inside_boxed_math_span_preserves_offsets_and_conflicts():
         result = grade.verify("1", broken)
         assert result.side == "actual"
         assert result.offset == broken.encode().index(b")")
+
+
+def test_complete_boxed_calculations_compare_every_step_before_grading():
+    grade = Verifier(completion=True)
+    for opening, closing in [(r"\[", r"\]"), (r"\(", r"\)"), ("$$", "$$"), ("$", "$")]:
+        for n in range(-5, 7):
+            shown = rf"({n})/2 = \frac{{{3*n}}}{{6}} = \boxed{{{n}/2}}"
+            actual = "**Final Answer:**\n" + opening + shown + "." + closing
+            assert grade.verify(f"{n}/2", actual).equivalent is True
+            assert grade.prepare(f"{n+2}/2").verify(actual).equivalent is False
+            for bad in [shown.replace(f"({n})", f"({n+1})"), shown.replace("{6}", "{0}")]:
+                assert grade.verify(f"{n}/2", opening + bad + closing).equivalent is None
+
+    for display in [r"\[2\sqrt{3}=\sqrt{12}\]", r"$$2\sqrt{3}=\sqrt{12}$$"]:
+        actual = display + "\n" + r"\boxed{\sqrt{12}}"
+        assert grade.verify(r"2\sqrt{3}", actual).equivalent is True
+        assert grade.verify("3", actual).equivalent is False
+        assert grade.verify("3", display + "\n" + r"\boxed{3}").equivalent is None
+
+
+def test_boxed_calculations_require_one_unconditional_numeric_record():
+    grade = Verifier(completion=True)
+    final = r"\[10+1=\boxed{11}\]"
+    assert verify("11", final).equivalent is None
+    assert grade.verify("11", "Final answer: " + final).equivalent is True
+    for intro in ["Answer: 12.", "Example:", "Only if x=3.", r"\boxed{11}", "I got 11."]:
+        assert grade.verify("11", intro + "\nFinal answer: " + final).equivalent is None
+    for expression in [
+        "11=7", "0/(2-2)+11", "0*x+11", "x=11", "1+10%", "11 kg", "1,11",
+        r"\sqrt{121}\pm0", "11^0+10=0^0+10", "3*3+2=" + "11=" * 8 + "11",
+    ]:
+        assert grade.verify("11", rf"\[{expression}=\boxed{{11}}\]").equivalent is None
+    for actual in [r"\[11\]\boxed{11}", r"\(11=\boxed{11}\]", r"$11=2\boxed{11}$",
+                   r"\[10+1=\boxed{11}\] kg", r"\[10+1=\boxed{11}+1\]"]:
+        assert grade.verify("11", actual).equivalent is None
+    # Numeric evidence cannot rely on the formal polynomial empty product.
+    assert verify("1", "0^0").equivalent is True
+    for base in ["0", "(1-1)", r"(\sqrt{2}-\sqrt{2})", r"(0\pi)"]:
+        assert grade.verify("1", rf"\[{base}^0=\boxed{{1}}\]").equivalent is None
+
+
+def test_boxed_calculations_preserve_offsets_and_share_the_budget():
+    actual = "<think>π</think>\n" + r"Final: \(1+1=17=\boxed{2}\)"
+    result = Verifier(completion=True).verify("2", actual)
+    assert result.status == "inconclusive" and result.side == "actual"
+    assert result.offset == actual.encode().index(b"17")
+    good = r"\[1+1=2=\boxed{2}\]"
+    assert Verifier(completion=True, tokens=7).verify("2", good).equivalent is True
+    for limit in [dict(tokens=6), dict(work=26), dict(depth=1)]:
+        text = good if "depth" not in limit else r"\[((1))+1=\boxed{2}\]"
+        failure = Verifier(completion=True, **limit).verify("2", text)
+        assert failure.status == "resource_limit_exceeded" and failure.side == "actual"
