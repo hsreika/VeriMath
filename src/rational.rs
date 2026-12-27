@@ -126,6 +126,27 @@ impl Q {
         }
     }
 
+    // Start Horner evaluation using signed integers. Return the unused
+    // lower coefficients so full rational evaluation can continue
+    // exactly where a fraction or an overflowing operation first occurs.
+    pub(crate) fn integer_horner<'a>(&self, coefficients: &'a [Q]) -> Option<(Self, &'a [Q])> {
+        let integer = |q: &Q| match &q.0 {
+            Repr::Small(n, d) if d.get() == 1 => Some(*n),
+            _ => None,
+        };
+        let x = integer(self)?;
+        let (leading, mut rest) = coefficients.split_last()?;
+        let mut value = integer(leading)?;
+        while let Some((q, lower)) = rest.split_last() {
+            let Some(next) = integer(q).and_then(|a| value.checked_mul(x)?.checked_add(a)) else {
+                break;
+            };
+            value = next;
+            rest = lower;
+        }
+        Some((Self::reduced(value, 1), rest))
+    }
+
     /// Magnitudes for bounded trial division. Keep the two bounds separate
     /// so a caller can check each component when it reaches that operation.
     pub(crate) fn factor_magnitudes(&self) -> (Option<u32>, Option<u32>) {
@@ -616,6 +637,27 @@ mod tests {
                     check(&x / &y, &p / &r);
                 }
             }
+        }
+    }
+
+    #[test]
+    fn integer_horner_stops_before_the_first_inexact_machine_step() {
+        let num = |n: i64| Q::from_integer(n.into());
+        let half = Q::from_unsigned(1, 2);
+        let two = num(2);
+        let coeffs = [num(1), num(2), num(3)];
+        assert_eq!(two.integer_horner(&coeffs), Some((num(17), &coeffs[..0])));
+        assert_eq!(half.integer_horner(&coeffs), None);
+        let mixed = [num(1), half, num(2), num(3)];
+        assert_eq!(two.integer_horner(&mixed), Some((num(8), &mixed[..2])));
+        for (x, a, b) in [
+            (2, i64::MAX, -1),
+            (-1, i64::MIN, 0),
+            (1, i64::MAX, 1),
+            (1, i64::MIN, -1),
+        ] {
+            let pair = [num(b), num(a)];
+            assert_eq!(num(x).integer_horner(&pair), Some((num(a), &pair[..1])));
         }
     }
 

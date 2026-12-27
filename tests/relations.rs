@@ -242,12 +242,19 @@ fn relation_extensions_respect_limits() {
 }
 
 #[test]
-fn finite_polynomial_filters_share_the_root_proof() {
+fn finite_polynomial_filters_need_only_the_listed_values() {
     let v = Verifier::with_answer_type(Config::default(), 'x', AnswerType::Set).unwrap();
     let source = "{x in {-1,0,1,2} | x*(x-2)^2=0}";
     assert_eq!(v.verify("{0,2}", source).equivalent(), Some(true));
     assert_eq!(v.verify("{2}", source).equivalent(), Some(false));
-    assert_eq!(v.verify("{}", "{x in {0,1,2} | x^3=2}").equivalent(), None);
+    let cubic = "{x in {0,1,2} | x^3=2}";
+    assert_eq!(v.verify("{}", cubic).equivalent(), Some(true));
+    assert_eq!(v.verify("{1}", cubic).equivalent(), Some(false));
+    let chain = "{x in {-2,-1,0,1,2,3} | -2<x^3<=2}";
+    assert_eq!(v.verify("{-1,0,1}", chain).equivalent(), Some(true));
+    assert_eq!(v.verify("{}", "{x in {0,1} | 1<0<1/x}").equivalent(), None);
+    let global = interval_verifier();
+    assert_eq!(global.verify("[1,2]", "x^3=2").equivalent(), None);
     assert_eq!(
         v.verify("{1,2}", "{x in {0,1,2} | 1/x>0}").equivalent(),
         None

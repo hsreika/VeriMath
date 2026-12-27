@@ -872,23 +872,36 @@ impl<'a, 'b, 'c> Parser<'a, 'b, 'c> {
         Ok(Value::Predicate(solution.finish(self.budget)?, name))
     }
 
-    fn conjunction(&mut self, mut lhs: Term, depth: usize) -> Result<Conjunction, Fault> {
+    fn conjunction(&mut self, lhs: Term, depth: usize) -> Result<Conjunction, Fault> {
         let mut solution = Conjunction::default();
+        self.each_comparison(lhs, depth, |p, lhs, op, rhs| {
+            let rational = matches!(&lhs, Term::Function(_) | Term::RationalMagnitude(_))
+                || matches!(rhs, Term::Function(_) | Term::RationalMagnitude(_));
+            if rational && p.allows_real_fraction()? {
+                solution.intersect_rational(lhs, op, rhs, p.budget)
+            } else {
+                solution.intersect(lhs, op, rhs, p.budget)
+            }
+        })?;
+        Ok(solution)
+    }
+
+    // Parse each operand once per traversal and retain only the shared
+    // operand between successive comparisons. Keep original byte offsets.
+    fn each_comparison(
+        &mut self,
+        mut lhs: Term,
+        depth: usize,
+        mut visit: impl FnMut(&mut Self, Term, Op, &Term) -> Result<(), Fault>,
+    ) -> Result<(), Fault> {
         while let Kind::Relation(op) = self.peek() {
-            let offset = self.offset();
+            let at = self.offset();
             self.cursor += 1;
             let rhs = self.sum(depth)?;
-            let rational = matches!(&lhs, Term::Function(_) | Term::RationalMagnitude(_))
-                || matches!(&rhs, Term::Function(_) | Term::RationalMagnitude(_));
-            let result = if rational && self.allows_real_fraction().map_err(|e| e.at(offset))? {
-                solution.intersect_rational(lhs, op, &rhs, self.budget)
-            } else {
-                solution.intersect(lhs, op, &rhs, self.budget)
-            };
-            result.map_err(|e| e.at(offset))?;
+            visit(self, lhs, op, &rhs).map_err(|e| e.at(at))?;
             lhs = rhs;
         }
-        Ok(solution)
+        Ok(())
     }
 
     fn allows_real_fraction(&mut self) -> Result<bool, Fault> {

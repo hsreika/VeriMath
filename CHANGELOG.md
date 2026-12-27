@@ -2,6 +2,7 @@
 
 ## In development
 
+- Test polynomial conditions directly on listed set members, including equations whose full real solution set is unsupported. [Examples and limits](docs/semantics.md#polynomial-filters-on-finite-sets)
 - Bound coefficient growth in rational polynomial comparisons with a modular degree check and exact trial division. [Examples and limits](docs/semantics.md#bounding-coefficient-growth)
 - Check for excluded real inputs when a standalone calculation repeats a simplified answer. [Examples and limits](docs/semantics.md#cancellations-in-earlier-calculations)
 - Differentiate inverse tangents of rational functions, preserving all excluded inputs through higher derivatives. [Examples and limits](docs/semantics.md#derivatives-of-inverse-tangent)

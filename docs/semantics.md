@@ -827,7 +827,7 @@ By default, `(0,1)` can mean an open interval or an ordered pair. Set `answer_ty
 
 Intervals use the existing rational-endpoint grammar and may use a declared variable in predicates. In tuples and finite sets each entry is a real constant in the rational and square-root grammar. Each value has a unique square-free coefficient representation. Tuple comparison uses that representation component by component. A finite set stores each distinct representation once. Its internal sort order has no mathematical significance.
 
-Collection entries use commas. A tuple permits a trailing comma. Braces distinguish singleton sets from scalars. Parenthesized tuples and escaped set braces accept matched TeX sizing delimiters. The `tuple` and `set` rubrics send nested collections, free variables in listed entries and bare comma lists to review. VeriMath v0.2.0 also accepts set operations and set-builder notation over an explicitly finite domain. On the 0.4 development branch, polynomial filters can use the same higher-degree real-root proofs as interval predicates. Each input may contain at most 64 entries before duplicate removal. The entire operand shares its token, work, depth and byte budgets. An undefined entry leaves the entire answer ungraded. [Usage examples](python.md#declaring-the-answer-type)
+Collection entries use commas. A tuple permits a trailing comma. Braces distinguish singleton sets from scalars. Parenthesized tuples and escaped set braces accept matched TeX sizing delimiters. The `tuple` and `set` rubrics send nested collections, free variables in listed entries and bare comma lists to review. VeriMath v0.2.0 also accepts set operations and set-builder notation over an explicitly finite domain. See [polynomial filters on finite sets](#polynomial-filters-on-finite-sets) for the 0.4 development behavior. Each input may contain at most 64 entries before duplicate removal. The entire operand shares its token, work, depth and byte budgets. An undefined entry leaves the entire answer ungraded. [Usage examples](python.md#declaring-the-answer-type)
 
 On the 0.4 development branch, automatic grading also confirms two matching parenthesized tuples with 3 to 64 closed exact real constants. For example, `(1/2, sqrt(8), -3)` agrees with `\left(0.5, 2\sqrt{2}, -6/2\right)`. Each position and repeated entry matters. A different value, order or length requires review in automatic mode. Supply the tuple rubric to reject differences decisively.
 
@@ -865,6 +865,27 @@ assert grade.verify("C", r"I chose \(A(0,t)\)." + end).equivalent is None
 ```
 
 The final selection supplies the letter. The calculation establishes the role of each point name. VeriMath does not infer which option represents the distance, or whether the reasoning is sound. An ambiguous list, an earlier conflicting selection or a conditional submission can still require review.
+
+### Polynomial filters on finite sets
+
+With the explicit `set` rubric, the 0.4 development branch can test polynomial conditions on the listed values even when it cannot describe all the roots over the reals. For example, no member of `{0,1,2}` has cube 2. The empty result applies only to that finite domain.
+
+```python
+from verimath import Verifier
+
+grade = Verifier(answer_type="set")
+assert grade.verify("{}", "{x in {0,1,2} | x^3=2}").equivalent is True
+assert grade.verify("{0,1}", "{x in {0,1,2} | x^3<2}").equivalent is True
+assert grade.verify("{1}", "{x in {0,1,2} | x^3<2}").equivalent is False
+assert grade.verify("{pi}", "{x in {pi,sqrt(2),2} | x^2>5}").equivalent is True
+assert grade.verify("{1}", "{x in {pi,sqrt(2),1,0} | 0<x<sqrt(2)}").equivalent is True
+assert grade.verify("{0,1}", "{x in {0,1,pi} | abs(x^3-2)<pi}").equivalent is True
+assert grade.verify("{}", "{x in {0,1} | 1<0<1/x}").equivalent is None
+```
+
+VeriMath first tries a sign chart, which can prove membership without constructing large powers. When the chart cannot represent a root or a listed value, it can substitute each member into the condition. This second method accepts rational polynomials, their absolute values and closed exact real constants. It compares polynomial sides using their difference.
+
+Every link in a chain must be supported, even after a false condition. Division by a variable and square roots of variable expressions remain outside this filter. Both methods share the same work, coefficient and time limits. An unresolved sign requires review. The 64-entry limit applies across the expression before duplicate removal.
 
 ### Finite sets of ordered solutions
 

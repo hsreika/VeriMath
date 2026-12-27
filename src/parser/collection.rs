@@ -1,10 +1,94 @@
 use std::collections::BTreeSet;
 
-use super::{AnswerType, Constant, Kind, Parser, Point, Token};
-use crate::relation::Solution;
-use crate::{Budget, Fault, Value};
+use super::{AnswerType, Conjunction, Constant, Kind, Parser, Point, Token};
+use crate::algebra::{Poly, Q};
+use crate::constant::Basis;
+use crate::term::Term;
+use crate::{Budget, Fault, Status, Value};
+use num_traits::Zero;
 
 const MAX_ENTRIES: usize = 64;
+const FILTER_OPERANDS: &str =
+    "a finite filter needs polynomials, absolute values of polynomials or exact real constants";
+
+fn sign_of_difference(
+    left: &Term,
+    right: Option<&Term>,
+    x: &Constant,
+    b: &mut Budget,
+) -> Result<i8, Fault> {
+    if right.is_none()
+        && let Term::Polynomial(p) = left
+        && x.0.len() <= 1
+    {
+        let zero = Q::zero();
+        let q = if x.0.is_empty() {
+            Some(&zero)
+        } else {
+            x.0.get(&Basis::ONE)
+        };
+        if let Some(q) = q {
+            return Ok(p.evaluate_at(q, b)?.cmp(&zero) as i8);
+        }
+    }
+    let mut value = value_at(left, x, b)?;
+    if let Some(other) = right {
+        value = value.add(value_at(other, x, b)?, true, b)?;
+    }
+    Ok(value.sign(b)? as i8)
+}
+
+// Only total expressions of the declared variable can be substituted.
+// Never infer a domain for division or a principal root from the list.
+fn total(term: &Term) -> bool {
+    matches!(
+        term,
+        Term::Polynomial(_) | Term::Magnitude(_) | Term::Constant(_)
+    )
+}
+
+fn value_at(term: &Term, x: &Constant, b: &mut Budget) -> Result<Constant, Fault> {
+    let p = match term {
+        Term::Constant(c) => {
+            b.charge(1 + c.0.len() as u64)?;
+            return Ok(c.clone());
+        }
+        Term::Polynomial(p) | Term::Magnitude(p) => p,
+        _ => {
+            return Err(Fault::unsupported(FILTER_OPERANDS));
+        }
+    };
+    let y = substitute(p, x, b)?;
+    if matches!(term, Term::Magnitude(_)) && y.sign(b)?.is_lt() {
+        Ok(y.neg())
+    } else {
+        Ok(y)
+    }
+}
+
+fn substitute(p: &Poly, x: &Constant, b: &mut Budget) -> Result<Constant, Fault> {
+    if x.0.is_empty() {
+        b.charge(1)?;
+        return Ok(Constant::rational(p.0.first().cloned().unwrap_or_default()));
+    }
+    if x.0.len() == 1
+        && let Some(q) = x.0.get(&Basis::ONE)
+    {
+        return Ok(Constant::rational(p.evaluate_at(q, b)?));
+    }
+    // Horner evaluation in the exact constant ring also covers
+    // nonrational members such as radicals and rational multiples of pi.
+    b.charge(1)?;
+    let Some((leading, lower)) = p.0.split_last() else {
+        return Ok(Constant::default());
+    };
+    let mut y = Constant::rational(leading.clone());
+    for c in lower.iter().rev() {
+        b.charge(1)?;
+        y = y.mul(x, b)?.add(Constant::rational(c.clone()), false, b)?;
+    }
+    Ok(y)
+}
 
 // Even an explicit vector call can contain a digit grouping separator
 // whose reading changes the coordinates. Keep the same conservative rule
@@ -508,13 +592,11 @@ impl Parser<'_, '_, '_> {
                 );
             }
             self.variable_in_scope = true;
-            let predicate = self.set_predicate(depth + 1);
+            let included = self.filter_members(depth + 1, &candidates, domain_at);
             self.variable_in_scope = false;
-            let predicate = predicate?;
-            for member in candidates {
-                let point =
-                    Point::from_constant(&member, self.budget).map_err(|e| e.at(domain_at))?;
-                if predicate.contains(&point, self.budget)? {
+            // Both iterations visit the same distinct entries in sorted order.
+            for (member, selected) in candidates.into_iter().zip(included?) {
+                if selected {
                     insert(member, self.budget)?;
                 }
             }
@@ -557,7 +639,13 @@ impl Parser<'_, '_, '_> {
         self.close_collection(sized, close)
     }
 
-    fn set_predicate(&mut self, depth: usize) -> Result<Solution, Fault> {
+    fn filter_members(
+        &mut self,
+        depth: usize,
+        entries: &BTreeSet<Constant>,
+        domain_at: usize,
+    ) -> Result<[bool; MAX_ENTRIES], Fault> {
+        let cursor = self.cursor;
         let lhs = self.sum(depth)?;
         if !matches!(self.peek(), Kind::Relation(_)) {
             return Err(
@@ -565,7 +653,60 @@ impl Parser<'_, '_, '_> {
                     .at(self.offset()),
             );
         }
-        self.conjunction(lhs, depth)?.finish(self.budget)
+        debug_assert!(entries.len() <= MAX_ENTRIES);
+        let mut included = [false; MAX_ENTRIES];
+        let mut chart = Conjunction::default();
+        let mut can_substitute = false;
+        // Prefer the existing chart. It can decide membership without
+        // forming high powers of large values or approximating surds.
+        let attempt = self
+            .each_comparison(lhs, depth, |parser, left, op, right| {
+                let supported = total(&left) && total(right);
+                let link = chart.intersect(left, op, right, parser.budget);
+                can_substitute = supported && link.is_err();
+                link
+            })
+            .and_then(|()| {
+                let solved = chart.finish(self.budget)?;
+                for (member, flag) in entries.iter().zip(&mut included) {
+                    let point = Point::from_constant(member, self.budget).map_err(|e| {
+                        can_substitute = true;
+                        e.at(domain_at)
+                    })?;
+                    *flag = solved.contains(&point, self.budget)?;
+                }
+                Ok(())
+            });
+        match attempt {
+            Ok(()) => return Ok(included),
+            Err(e) if can_substitute && e.status == Status::UnsupportedExpression => {}
+            Err(e) => return Err(e),
+        };
+        // An unrepresentable boundary or member can still admit a
+        // finite proof. Reuse the same tokens once. Keep all prior charges.
+        self.cursor = cursor;
+        included.fill(true);
+        let first = self.sum(depth)?;
+        self.each_comparison(first, depth, |parser, lhs, op, rhs| {
+            if !total(&lhs) || !total(rhs) {
+                return Err(Fault::unsupported(FILTER_OPERANDS));
+            }
+            let b = &mut *parser.budget;
+            b.charge(entries.len() as u64)?;
+            // A false link cannot hide an unsupported later condition.
+            // Cancel equal polynomial terms once before evaluation.
+            let (left, right) = match (lhs, rhs) {
+                (Term::Polynomial(p), Term::Polynomial(q)) => {
+                    (Term::Polynomial(p.add(q, true, b)?), None)
+                }
+                (l, r) => (l, Some(r)),
+            };
+            for (x, keep) in entries.iter().zip(&mut included) {
+                *keep &= op.holds(sign_of_difference(&left, right, x, b)?);
+            }
+            Ok(())
+        })?;
+        Ok(included)
     }
 
     fn close_collection(&mut self, sized: bool, close: Kind<'_>) -> Result<(), Fault> {

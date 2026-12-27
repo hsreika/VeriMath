@@ -46,5 +46,12 @@
 {"id":"undefined-filter","answer_type":"set","expected":"{}","actual":"{x in {} | 1/0=x}","expected_decision":"review"}
 {"id":"infinite-domain","answer_type":"set","expected":"{1}","actual":"\\{x\\in\\mathbb{Z}\\mid 0<x<2\\}","expected_decision":"review"}
 {"id":"partial-function","answer_type":"set","expected":"{1}","actual":"{x in {0,1} | x/x=1}","expected_decision":"review"}
-{"id":"unordered-boundary","answer_type":"set","expected":"{pi}","actual":"{x in {pi} | x>0}","expected_decision":"review"}
+{"id":"unordered-boundary","answer_type":"set","expected":"{pi}","actual":"{x in {pi} | x>0}","expected_decision":"equivalent"}
+{"id":"pi-member-near-miss","answer_type":"set","expected":"{pi}","actual":"{x in {pi} | x<0}","expected_decision":"not_equivalent"}
+{"id":"finite-no-cube-root","answer_type":"set","expected":"{}","actual":"{x in {0,1,2} | x^3=2}","expected_decision":"equivalent"}
+{"id":"finite-cubic-chain","answer_type":"set","expected":"{-1,0,1}","actual":"{x in {-2,-1,0,1,2} | -2<x^3<=2}","expected_decision":"equivalent"}
+{"id":"finite-absolute-pi","answer_type":"set","expected":"{0,1}","actual":"{x in {0,1,pi} | abs(x^3-2)<pi}","expected_decision":"equivalent"}
+{"id":"finite-radical-bound","answer_type":"set","expected":"{1,sqrt(2)}","actual":"{x in {0,1,sqrt(2),pi} | 0<x<sqrt(2)}","expected_decision":"not_equivalent"}
+{"id":"finite-late-undefined","answer_type":"set","expected":"{}","actual":"{x in {0,1} | x^3=2<1/x}","expected_decision":"review"}
+{"id":"finite-empty-late-undefined","answer_type":"set","expected":"{}","actual":"{x in {} | x^3=2<1/0}","expected_decision":"review"}
 {"id":"decimal-boxed-operand","answer_type":"set","expected":"{2}","actual":"The difference between {1.5} and the set \\boxed{\\{2\\}}.","expected_decision":"review","extraction":"completion"}

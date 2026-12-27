@@ -34,7 +34,18 @@ impl Poly {
         let Some((leading, rest)) = self.0.split_last() else {
             return checked(Q::zero(), b);
         };
-        let mut value = checked(leading.clone(), b)?;
+        // Debit the same multiply/add pairs in one bounded step.
+        // The initial check still applies to the current clock, degree
+        // and center. With smaller bit limits, check each intermediate.
+        let (mut value, rest) = if b.limits.bits >= 64
+            && b.remaining_work() > 2 * rest.len() as u64
+            && let Some((v, left)) = center.integer_horner(&self.0)
+        {
+            b.charge(1 + 2 * (rest.len() - left.len()) as u64)?;
+            (v, left)
+        } else {
+            (checked(leading.clone(), b)?, rest)
+        };
         for coefficient in rest.iter().rev() {
             value = checked(product(&value, center, b)? + coefficient, b)?;
         }
@@ -242,6 +253,50 @@ mod tests {
                 b,
             )
             .unwrap()
+    }
+
+    #[test]
+    fn integer_horner_keeps_charges_and_checks_intermediate_products() {
+        let p = polynomial(&[1, 2, 3]);
+        for bits in [63, 64, 1024] {
+            let mut limits = Limits {
+                bits,
+                work: 6,
+                ..Limits::default()
+            };
+            let mut b = Budget::new(&limits, None);
+            assert_eq!(p.evaluate_at(&integer(2), &mut b).unwrap(), integer(17));
+            assert_eq!(b.remaining_work(), 0);
+            limits.work -= 1;
+            let err = p
+                .evaluate_at(&integer(2), &mut Budget::new(&limits, None))
+                .unwrap_err();
+            assert_eq!(err.status, Status::ResourceLimitExceeded);
+        }
+        // The product 2^63 exceeds 63 bits before the subtraction.
+        let overflow = polynomial(&[-1, 1_i64 << 62]);
+        let mut limits = Limits {
+            bits: 63,
+            ..Limits::default()
+        };
+        let err = overflow
+            .evaluate_at(&integer(2), &mut Budget::new(&limits, None))
+            .unwrap_err();
+        assert_eq!(err.status, Status::ResourceLimitExceeded);
+        limits.bits = 64;
+        assert_eq!(
+            overflow
+                .evaluate_at(&integer(2), &mut Budget::new(&limits, None))
+                .unwrap(),
+            integer(i64::MAX)
+        );
+        let mixed = Poly::normalize(vec![ratio(1, 2), integer(2), integer(3)]);
+        assert_eq!(
+            mixed
+                .evaluate_at(&integer(2), &mut Budget::new(&limits, None))
+                .unwrap(),
+            ratio(33, 2)
+        );
     }
 
     #[test]
