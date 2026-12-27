@@ -46,6 +46,9 @@ fn variable(domain: &Domain, word: &str) -> bool {
         Domain::Multivariate(names) => names.contains_word(word),
         Domain::Periodic(_) => word.len() == 1 && word.as_bytes()[0].is_ascii_lowercase(),
         Domain::RationalFunction(variable) | Domain::Math(variable, _) => {
+            if variable.is_ascii() {
+                return word.as_bytes() == [*variable as u8];
+            }
             word.starts_with(*variable) && word.len() == variable.len_utf8()
                 || crate::variable::greek(*variable).is_some_and(|g| &g.command[1..] == word)
         }
@@ -113,9 +116,22 @@ pub(crate) fn check_domain_history(
     let periodic = matches!(domain, Domain::Periodic(_));
     // Work in clauses to avoid joining a subject in one equation to a
     // comparison or conditional explanation in an unrelated step.
-    let restricted = prior
-        .split(['.', ';', '。', '；', ',', '，'])
-        .any(|clause| restricted_clause(clause, domain) || periodic && partial_family(clause));
+    let check =
+        |clause: &str| restricted_clause(clause, domain) || periodic && partial_family(clause);
+    let restricted = if prior.is_ascii() {
+        // Exactly three separators are possible here. Check every clause
+        // in source order, including the one after the final separator.
+        let mut start = 0;
+        memchr::memchr3_iter(b'.', b';', b',', prior.as_bytes())
+            .chain(std::iter::once(prior.len()))
+            .any(|end| {
+                let clause = &prior[start..end];
+                start = end + 1;
+                check(clause)
+            })
+    } else {
+        prior.split(['.', ';', '。', '；', ',', '，']).any(check)
+    };
     if restricted {
         return Err(ambiguous(if periodic {
             "put index restrictions and all solution families inside the final periodic answer"

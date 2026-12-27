@@ -392,6 +392,23 @@ def test_visible_domain_conditions_survive_sentence_and_heading_boundaries(optio
         assert grader.verify("x-1", text).equivalent is False
 
 
+@pytest.mark.parametrize("variable,spelling", [("x", "x"), ("t", "t"), ("θ", "θ"), ("θ", r"\theta")])
+@pytest.mark.parametrize("separator", [",", ";", ".", "，", "；", "。"])
+def test_domain_history_respects_clause_boundaries_and_byte_offsets(variable, spelling, separator):
+    grade = Verifier(variable=variable, completion=True)
+    answer = variable + "+1"
+    end = f"\nFinal answer: {answer}"
+    for prior in [f"We simplify{separator} Assume {spelling} > 0",
+                  f"Assume {spelling} > 0{separator} We simplify",
+                  f"First{separator}{separator} Assume {spelling} > 0{separator} We simplify"]:
+        text = prior + end
+        result = grade.verify(answer, text)
+        assert (result.status, result.side, result.offset) == (
+            "inconclusive", "actual", text.encode().rindex(answer.encode()))
+    example = f"We simplify{separator} For {spelling}=2 we get 3" + end
+    assert grade.verify(answer, example).equivalent is True
+
+
 def test_domain_history_uses_the_declared_greek_variable():
     grader = Verifier(variable="θ", completion=True)
     assert grader.verify("θ", r"For \theta>2. Simplify. Thus \boxed{θ}").equivalent is None
