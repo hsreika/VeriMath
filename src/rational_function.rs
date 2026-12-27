@@ -1,3 +1,4 @@
+mod integral;
 mod local_series;
 mod log_derivative;
 mod modular_gcd;
@@ -106,6 +107,16 @@ impl Poly {
             other = remainder.scaled_to_monic(b)?;
         }
         self.scaled_to_monic(b)
+    }
+
+    /// For a monic nonconstant denominator Q, split off its repeated
+    /// factors D = gcd(Q, Q'). Return D, W = Q/D and Q'/D.
+    fn pole_factors(&self, b: &mut Budget) -> Result<(Self, Self, Self), Fault> {
+        let slope = self.derivative(b)?;
+        let repeated = self.clone().gcd(slope.clone(), b)?;
+        let radical = self.clone().quotient(&repeated, b)?;
+        let factor = slope.quotient(&repeated, b)?;
+        Ok((repeated, radical, factor))
     }
 
     fn square_free(self, b: &mut Budget) -> Result<Self, Fault> {
@@ -310,10 +321,7 @@ impl RationalFunction {
         // steps, and the original exclusions (including holes) stay put.
         // Differentiating P_k/(Q W^k) gives
         // P_{k+1} = W P_k' - (Q'/D + k W') P_k.
-        let dq = self.denominator.derivative(b)?;
-        let d = self.denominator.clone().gcd(dq.clone(), b)?;
-        let w = self.denominator.clone().quotient(&d, b)?;
-        let mut factor = dq.quotient(&d, b)?;
+        let (_, w, mut factor) = self.denominator.pole_factors(b)?;
         let dw = if order > 1 {
             Some(w.derivative(b)?)
         } else {

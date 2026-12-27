@@ -149,6 +149,9 @@ impl Parser<'_, '_, '_> {
                 f.into_full_polynomial(self.budget)?
                     .integral(axis, lo, hi, self.budget)?,
             ),
+            Term::Function(f) if matches!(self.domain, Domain::RationalFunction(_)) => {
+                Term::Polynomial(f.integral(lo, hi, self.budget)?)
+            }
             Term::Function(f) => Term::Polynomial(f.into_full_polynomial(self.budget)?.integral(
                 lo,
                 hi,

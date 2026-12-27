@@ -600,6 +600,65 @@ def test_definite_integral_proves_original_real_domain():
     assert v.verify("1", "integrate(1/(x^2+1),x,0,1)").equivalent is None
 
 
+def test_rational_integrals_from_independently_differentiated_functions():
+    grade = Verifier(answer_type="rational_function", workers=1, cache_size=0)
+    x = sp.Symbol("x")
+    rng = random.Random(12027)
+    for i in range(24):
+        a, b, c, h = (rng.randint(-3, 3) for _ in range(4))
+        q = (x + h)**2 + rng.randint(1, 4)
+        f = c*x**3/3 + ((a or 1)*x + b)/q**(1 + i % 3)
+        lo, hi = sp.Rational(a, 3), sp.Rational(b, 2)
+        exact = f.subs(x, hi) - f.subs(x, lo)
+        # Supply expanded coprime polynomials, without a diff() shortcut.
+        body = str(sp.cancel(sp.diff(f, x))).replace("**", "^")
+        expression = f"integrate({body},x,{lo},{hi})"
+        key = grade.prepare(expression)
+        assert key.verify(str(exact)).equivalent is True, expression
+        assert key.verify(str(exact + sp.Rational(1, 13))).equivalent is False
+        reverse = f"integrate({body},x,{hi},{lo})"
+        assert grade.verify(str(-exact), reverse).equivalent is True
+
+
+def test_rational_integrals_prove_the_whole_primitive_and_domain():
+    grade = Verifier(answer_type="rational_function")
+    for expected, body in [
+        ("1/2", "(1-x^2)/(1+x^2)^2"),
+        ("-7/18", "diff(1/(1+x^2)+x/(x^2+2)^2,x)"),
+        ("1/2", "diff(x/(x^4+1),x)"),
+        ("1/2", "2*x/(1+x^2)^2+0/(1+x^2)"),
+        ("3/2", "(x^4+2*x^2+2*x+1)/(1+x^2)^2"),
+        ("1/2", "diff(2*x/(1+x^2)^2,x)"),
+        ("-1/2", "diff(atan(x),x,2)"),
+        ("1", "diff(ln(1+x^2),x,2)"),
+    ]:
+        assert grade.verify(expected, f"integrate({body},x,0,1)").equivalent is True
+    # Even a zero-width interval or equal endpoint values cannot justify
+    # discarding a nonrational part, a pole or a cancelled exclusion.
+    for body in [
+        "x/(1+x^2)", "(1-x^2+1/97)/(1+x^2)^2", "1/(1+x^2)^2",
+        "1/x^3", "1/(x-7)^2", "2*x/(1+x^2)^2+0/(x-1)", "diff(atan(1/x),x,2)",
+        "2*x/(1+x^2)^2+0/(x^2-2)", "diff(1/(1+x^2)+0/(x-3),x)",
+    ]:
+        for lo, hi in [(-1, 1), (1, 1)]:
+            result = grade.verify("0", f"integrate({body},x,{lo},{hi})")
+            assert result.status == "unsupported_expression" and result.side == "actual", body
+
+    call = "integrate(2*x/(1+x^2)^2,x,0,1)"
+    for other in [Verifier(), Verifier(answer_type="interval")]:
+        assert other.verify("x=1/2", "x=" + call).equivalent is None
+    assert Verifier(variables="x,y").verify("1/2", call).equivalent is None
+    assert Verifier(answer_type="rational_function", degree=4).verify("1/2", call).equivalent is True
+    # The endpoint itself fits in eight bits but 1 + 16^2 does not.
+    small = Verifier(answer_type="rational_function", bits=8)
+    assert small.verify("0", "integrate(2*x/(1+x^2)^2,x,0,16)").status == "resource_limit_exceeded"
+    assert small.verify("1/2", call).equivalent is True
+    for limits in [{"degree": 3}, {"depth": 1}, {"tokens": 12}, {"work": 220}]:
+        bounded = Verifier(answer_type="rational_function", **limits)
+        assert bounded.verify("0", call).status == "resource_limit_exceeded"
+        assert bounded.verify("1", "1").equivalent is True
+
+
 def test_symbolic_derivatives_and_definite_integrals_against_sympy():
     v = Verifier(variables="y,x", workers=1)
     x, y = sp.symbols("x y")

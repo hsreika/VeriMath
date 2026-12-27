@@ -583,7 +583,32 @@ With `answer_type="rational_function"`, differentiate grouped natural logarithms
 
 The first derivative of each supported logarithm is P′/P. VeriMath combines these derivatives linearly with derivatives of rational terms, then differentiates further on the same domain. A logarithmic term needs a positive derivative order and can be scaled by a rational constant. Products with a nonconstant factor, division by a logarithm and ungrouped arguments require review.
 
-Definite integration evaluates polynomial terms at exact rational bounds in the supplied order. In the univariate rational-function rubric the reduced integrand must be a polynomial and the original guard must have no real root. For example, `integrate((x^2+1)/(x^2+1),x,0,1)` equals 1. The same expression with `x^2-1` in place of `x^2+1` requires review, even if both integration bounds avoid the holes. Variable bounds, integrands with excluded points, indefinite integrals and general transcendental differentiation require review. The parser accepts the operator spellings above. It does not infer calculus operations from a question or from arbitrary TeX. The same token, depth, degree, coefficient and work limits apply to intermediate expressions and comparisons.
+Definite integration evaluates polynomial terms at exact rational bounds in the supplied order. The univariate rational-function rubric requires the original expression to be defined on the whole real line. On the v0.4 development branch, it also handles [some nonpolynomial fractions](#definite-integrals-with-a-rational-antiderivative). For example, `integrate((x^2+1)/(x^2+1),x,0,1)` equals 1. The same expression with `x^2-1` in place of `x^2+1` requires review, even if both integration bounds avoid the holes. Variable bounds, integrands with excluded points, indefinite integrals and general transcendental differentiation require review. The parser accepts the operator spellings above. It does not infer calculus operations from a question or from arbitrary TeX. The same token, depth, degree, coefficient and work limits apply to intermediate expressions and comparisons.
+
+### Definite integrals with a rational antiderivative
+
+On `development/v0.4`, use `answer_type="rational_function"` to evaluate a rational integrand with a rational antiderivative. The integrand must be defined on the entire real line, even outside the integration interval. Bounds must be exact rational constants.
+
+```python
+from verimath import Verifier
+
+grade = Verifier(answer_type="rational_function")
+area = "integrate(2*x/(1+x^2)^2,x,0,1)"
+assert grade.verify("1/2", area).equivalent is True
+assert grade.verify("1/2", "integrate(2*x/(1+x^2)^2,x,1,0)").equivalent is False
+assert grade.verify("-2", "integrate(1/x^2,x,-1,1)").equivalent is None
+assert grade.verify("0", "integrate(x/(1+x^2),x,-1,1)").equivalent is None
+```
+
+The first integrand has primitive `-1/(1+x^2)`. Reversing the bounds changes the sign. The third example crosses a pole. The last integral is zero by symmetry, but its antiderivative needs a logarithm and falls outside this method.
+
+After polynomial division, write the proper part as `R/Q` in lowest terms with monic Q. Differentiating a pole increases its order by one. A proper rational primitive therefore has the form `U/D`, where `D = gcd(Q,Q')` and `deg U < deg D`. Set `W = Q/D`. Differentiating `U/D` and clearing the denominator gives
+
+```text
+W U' - (Q'/D - W') U = R
+```
+
+For a monomial `x^k` in U the leading coefficient on the left is `k - deg D`, which cannot vanish in this range. VeriMath solves for the coefficients from highest to lowest and requires the residual polynomial to vanish exactly. It then evaluates the primitive at both bounds. A nonzero residual, an original exclusion, or a limit on the work or coefficient size leaves the comparison for review.
 
 ### Derivatives of inverse tangent
 

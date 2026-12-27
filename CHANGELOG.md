@@ -2,6 +2,7 @@
 
 ## In development
 
+- Evaluate definite integrals of rational functions with a rational antiderivative and no real exclusions. [Examples and limits](docs/semantics.md#definite-integrals-with-a-rational-antiderivative)
 - Combine complete real comparisons with explicit logical operators. [Examples and limits](docs/semantics.md#logical-combinations-of-real-comparisons)
 - Check exact arithmetic on labelled physical quantities with a declared unit. [Examples and limits](docs/semantics.md#arithmetic-with-physical-quantities)
 - Recognize a standalone distance between named points and flag competing distance claims. [Examples and limits](docs/semantics.md#distances-between-named-points)
