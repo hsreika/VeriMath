@@ -67,6 +67,39 @@ pub(crate) struct Equation {
 }
 
 impl Equation {
+    /// For the automatic x,y grammar, compare the residual with
+    /// y - graph(x) up to a nonzero rational factor. No other monomial,
+    /// missing coefficient, or extra coordinate can be discarded.
+    pub(crate) fn matches_graph(
+        &self,
+        graph: &crate::algebra::Poly,
+        b: &mut Budget,
+    ) -> Result<bool, Fault> {
+        let mut y = CONSTANT;
+        y[1] = 1;
+        let Some(scale) = self.residual.0.get(&y) else {
+            return Ok(false);
+        };
+        b.charge(1 + self.residual.len() as u64 + graph.0.len() as u64)?;
+        let mut matched = 0;
+        for (powers, q) in &self.residual.0 {
+            if *powers == y {
+                continue;
+            }
+            if powers[1..].iter().any(|&power| power != 0) {
+                return Ok(false);
+            }
+            let Some(coefficient) = graph.0.get(usize::from(powers[0])) else {
+                return Ok(false);
+            };
+            if q != &-product(scale, coefficient, b)? {
+                return Ok(false);
+            }
+            matched += 1;
+        }
+        Ok(matched == graph.0.iter().filter(|q| !q.is_zero()).count())
+    }
+
     // Same pivot order as the sparse polynomial (constant, y, x).
     // The lexer shortcut supplies at most nine decimal digits per factor,
     // so each product of two factors fits in a signed 64-bit word.

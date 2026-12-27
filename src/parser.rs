@@ -4,6 +4,7 @@ mod calculus;
 mod collection;
 pub(crate) mod definition;
 mod factorization;
+mod line_claims;
 mod linear_system;
 mod literal;
 mod logarithm;
@@ -146,6 +147,21 @@ fn field_position(tokens: &[Token<'_>]) -> bool {
         prefix.last().map(|t| t.kind),
         None | Some(Comma | Semicolon | And | InlineOpen | DollarOpen)
     )
+}
+
+fn coordinate_domain(spatial: bool) -> &'static Domain {
+    static XY: std::sync::OnceLock<Domain> = std::sync::OnceLock::new();
+    static XYZ: std::sync::OnceLock<Domain> = std::sync::OnceLock::new();
+    let (cache, names) = if spatial {
+        (&XYZ, "x,y,z")
+    } else {
+        (&XY, "x,y")
+    };
+    cache.get_or_init(|| {
+        Domain::Multivariate(std::sync::Arc::new(
+            crate::multivariate::declarations(names).expect("valid coordinate names"),
+        ))
+    })
 }
 
 fn lex<'a>(
@@ -2431,7 +2447,17 @@ pub(crate) fn parse(
                     matches!(value, Value::Definition(..)),
                 )?,
                 Value::Definition(definition::Output::CartesianLine, _) => {
-                    crate::extraction::check_cartesian_line(input, s, domain)?
+                    if let Some(prior) =
+                        crate::extraction::check_cartesian_line(input, s, domain, budget)?
+                    {
+                        line_claims::check(
+                            input,
+                            crate::extraction::LineHistory::Explicit(prior),
+                            &value,
+                            used,
+                            budget,
+                        )?;
+                    }
                 }
                 Value::Definition(definition::Output::PolynomialGraph, polynomial) => {
                     if let Some(earlier) =
@@ -2470,21 +2496,7 @@ pub(crate) fn parse(
     // domain in the verifier. Only the local parser uses the generators.
     let coordinates = coordinates && single.is_none();
     let (domain, variable) = if coordinates {
-        static XY: std::sync::OnceLock<Domain> = std::sync::OnceLock::new();
-        static XYZ: std::sync::OnceLock<Domain> = std::sync::OnceLock::new();
-        let (cache, names) = if spatial {
-            (&XYZ, "x,y,z")
-        } else {
-            (&XY, "x,y")
-        };
-        (
-            cache.get_or_init(|| {
-                Domain::Multivariate(std::sync::Arc::new(
-                    crate::multivariate::declarations(names).expect("valid coordinate names"),
-                ))
-            }),
-            None,
-        )
+        (coordinate_domain(spatial), None)
     } else {
         (domain, variable)
     };
@@ -2735,56 +2747,69 @@ pub(crate) fn parse(
             && mode != Extraction::Strict
         {
             let mut used = parser.tokens.len() - 1;
+            let mut history = crate::extraction::LineHistory::Worked(s);
             match crate::extraction::check_equation(input, s, domain) {
-                Ok(Some(display)) => parser.check_repeated_equation(display, &value, &mut used)?,
+                Ok(Some(display)) => {
+                    parser.check_repeated_equation(display, &value, &mut used)?;
+                    history = crate::extraction::LineHistory::BeforeDisplay(display);
+                }
                 Ok(None) => {}
                 Err(fault) if coordinates && !spatial && mode == Extraction::Completion => {
-                    let work =
+                    if let Some(work) =
                         crate::extraction::worked_equations(input, s, equation, parser.budget)?
-                            .ok_or(fault)?;
-                    if let Some(given) = work.given {
-                        let at = crate::extraction::pos(input, given.source);
-                        let boxed_tokens = used;
-                        let reference = parser.earlier_equation(given.source, &mut used)?;
-                        let consistent = match &reference {
-                            Value::MultivariateEquation(line, _) => equation
-                                .verifies_line_through(
-                                    line,
-                                    given.point,
-                                    given.perpendicular,
-                                    parser.budget,
+                    {
+                        if let Some(given) = work.given {
+                            history = crate::extraction::LineHistory::Construction(s);
+                            let at = crate::extraction::pos(input, given.source);
+                            let boxed_tokens = used;
+                            let reference = parser.earlier_equation(given.source, &mut used)?;
+                            let consistent = match &reference {
+                                Value::MultivariateEquation(line, _) => equation
+                                    .verifies_line_through(
+                                        line,
+                                        given.point,
+                                        given.perpendicular,
+                                        parser.budget,
+                                    )
+                                    .map_err(|e| e.at(at))?,
+                                _ => false,
+                            };
+                            if !consistent {
+                                return Err(Fault::new(
+                                    Status::Inconclusive,
+                                    "boxed line does not confirm the stated point and direction",
                                 )
-                                .map_err(|e| e.at(at))?,
-                            _ => false,
-                        };
-                        if !consistent {
-                            return Err(Fault::new(
-                                Status::Inconclusive,
-                                "boxed line does not confirm the stated point and direction",
-                            )
-                            .at(at));
+                                .at(at));
+                            }
+                            parser.check_rewrites(
+                                given.source,
+                                used - boxed_tokens,
+                                &reference,
+                                &given.rewrites,
+                                &mut used,
+                            )?;
+                            parser.check_rewrites(
+                                s,
+                                boxed_tokens,
+                                &value,
+                                &work.displays,
+                                &mut used,
+                            )?;
+                        } else {
+                            for display in work.displays {
+                                parser.check_repeated_equation(display, &value, &mut used)?;
+                            }
                         }
-                        parser.check_rewrites(
-                            given.source,
-                            used - boxed_tokens,
-                            &reference,
-                            &given.rewrites,
-                            &mut used,
-                        )?;
-                        parser.check_rewrites(
-                            s,
-                            boxed_tokens,
-                            &value,
-                            &work.displays,
-                            &mut used,
-                        )?;
+                    } else if equation.affine && fault.status == Status::Inconclusive {
+                        history = crate::extraction::LineHistory::Statements(s);
                     } else {
-                        for display in work.displays {
-                            parser.check_repeated_equation(display, &value, &mut used)?;
-                        }
+                        return Err(fault);
                     }
                 }
                 Err(fault) => return Err(fault),
+            }
+            if coordinates && !spatial && equation.affine {
+                line_claims::check(input, history, &value, used, parser.budget)?;
             }
         }
         if spatial && let Value::MultivariateEquation(_, third) = &mut value {

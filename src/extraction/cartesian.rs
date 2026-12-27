@@ -4,6 +4,7 @@ use super::{
 };
 use crate::{Domain, Fault};
 
+pub(super) mod claims;
 mod construction;
 
 pub(crate) struct WorkedEquations<'a> {
@@ -30,14 +31,29 @@ fn line_record(line: &str) -> Option<&str> {
 }
 
 fn restricted(prior: &str) -> bool {
-    // A line through a point extends in both directions. A segment, ray or
-    // branch can have the same affine formula with a different set of points.
-    super::domain_intro::has_domain_relation(prior)
-        || super::domain_intro::uses_conditional_language(prior, |w| matches!(w, "x" | "y" | "z"))
-        || prior
-            .to_ascii_lowercase()
-            .split(|c: char| !c.is_alphabetic())
-            .any(restriction_word)
+    restricted_with(prior, |_, _| false)
+}
+
+fn restricted_with(prior: &str, mut extra: impl FnMut(&str, &str) -> bool) -> bool {
+    // Check the scope and the geometric restrictions together. This is the
+    // same "for <quantifier or coordinate>" rule as uses_conditional_language.
+    if super::domain_intro::has_domain_relation(prior) {
+        return true;
+    }
+    let mut buf = [0; 192];
+    let lower = super::lowercase(prior, &mut buf);
+    let mut after_for = false;
+    super::any_word(&lower, false, |word| {
+        let bound = after_for
+            && (super::domain_intro::quantifier(word)
+                || matches!(word, "x" | "y" | "z")
+                    && prior.as_bytes()[pos(&lower, word)].is_ascii_lowercase());
+        after_for = word == "for";
+        bound
+            || super::domain_intro::conditional_marker(word)
+            || restriction_word(word)
+            || extra(&lower, word)
+    })
 }
 
 fn restriction_word(word: &str) -> bool {
@@ -716,40 +732,39 @@ pub(crate) fn check_graph<'a>(
     Ok(earlier)
 }
 
-pub(crate) fn check_cartesian_line(
-    input: &str,
+pub(crate) fn check_cartesian_line<'a>(
+    input: &'a str,
     answer: &str,
     domain: &Domain,
-) -> Result<(), Fault> {
+    budget: &mut crate::Budget,
+) -> Result<Option<&'a str>, Fault> {
     let lead = record_prefix(input, answer)?.trim_end();
     let (prior, line) = lead.rsplit_once('\n').unwrap_or(("", lead));
     let at = pos(input, answer);
     if prior.trim().is_empty() && (line.trim().is_empty() || declaration(line, domain) == Some(""))
     {
-        return Ok(());
+        return Ok(None);
     }
     check_answer_history(prior, domain, at)?;
-    let previous_line = prior.lines().any(|row| {
-        if line_record(row).is_some() {
-            return true;
-        }
-        let field = row
-            .trim()
-            .trim_start_matches('$')
-            .trim_start_matches(r"\[")
-            .trim_start_matches(r"\(")
-            .trim_start();
-        field
-            .strip_prefix('y')
-            .is_some_and(|rest| rest.trim_start().starts_with('='))
-    });
-    if line_record(line) != Some("")
-        || restricted(prior)
-        || previous_line
-        || prior.contains(r"\boxed")
-        || !may_introduce_record(prior, domain, true)
-    {
-        return Err(ambiguous("expected a complete unrestricted Cartesian line equation").at(at));
+    let review = || ambiguous("expected a complete unrestricted Cartesian line equation").at(at);
+    if line_record(line) != Some("") {
+        return Err(review());
     }
-    Ok(())
+    if prior.is_empty() {
+        return Ok(None);
+    }
+    claims::charge_history(prior, at, budget)?;
+    let (restricted, needs) = claims::needs_history(prior);
+    if restricted || prior.contains(r"\boxed") || !may_introduce_record(prior, domain, true) {
+        return Err(review());
+    }
+    if !needs {
+        return Ok(None);
+    }
+    // A second declaration is ambiguous. A mathematical display beginning
+    // with y= can instead be checked term by term against the final line.
+    if prior.lines().any(|row| line_record(row).is_some()) {
+        return Err(review());
+    }
+    Ok(Some(prior))
 }

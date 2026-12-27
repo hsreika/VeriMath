@@ -804,6 +804,34 @@ fn compare(a: &Value, b: &Value, domain: &Domain, budget: &mut Budget) -> Verdic
         ) => Fault::unsupported("unexpected third coordinate in a planar graph")
             .at(*at)
             .on("actual"),
+        (
+            Value::Definition(
+                parser::definition::Output::CartesianLine
+                | parser::definition::Output::PolynomialGraph,
+                graph,
+            ),
+            Value::MultivariateEquation(equation, None),
+        )
+        | (
+            Value::MultivariateEquation(equation, None),
+            Value::Definition(
+                parser::definition::Output::CartesianLine
+                | parser::definition::Output::PolynomialGraph,
+                graph,
+            ),
+        ) if matches!(domain, Domain::Math('x', AnswerType::Auto)) => {
+            match equation.matches_graph(graph, budget) {
+                Ok(true) => Verdict::new(
+                    Status::Equivalent,
+                    "identical polynomial graph and normalized Cartesian equation",
+                ),
+                Ok(false) => Verdict::new(
+                    Status::Inconclusive,
+                    "expected polynomial rules for the same output",
+                ),
+                Err(fault) => fault.on("comparison"),
+            }
+        }
         (Value::RationalDefinition(f, p), Value::RationalDefinition(g, q)) if f == g => {
             confirm_identity(p.compare(q, 'x', budget))
         }

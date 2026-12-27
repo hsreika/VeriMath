@@ -226,6 +226,8 @@ Automatic grading with the x variable can also compare complete affine equations
 
 **Polynomial graphs.** In the same automatic mode, two complete equations `y=p(x)` with rational polynomial right-hand sides can be compared by coefficients. For example, `y=(x+1)^2` agrees with `y=x^2+2x+1`. A nonzero constant vertical shift proves disagreement at every input. Other unequal coefficient patterns require review because the graphs may intersect. A variable denominator, a restricted branch or a line heading on a quadratic also requires review. This rule does not turn an arbitrary implicit relation into a function.
 
+On `development/v0.4`, [automatic Cartesian comparison](#polynomial-equations) also recognizes proportional implicit equations.
+
 A single preceding display can confirm the boxed graph. Both polynomial rules must parse within a shared work and token budget and agree exactly. For example, `\[y=x*x\]` on one line followed by `The equation of the parabola is \boxed{y=x^2}.` confirms the same graph. Several different equations in the derivation can still prevent extraction.
 
 ## Polynomial function definitions
@@ -370,7 +372,19 @@ With `variables="x,y"`, an equation asks for its zero set over the declared real
 
 Different normalized affine equations have different solution sets. In higher degrees, different polynomials can vanish at the same points. Comparing `x=y` with `(x-y)^2=0` therefore requires review. Variable denominators, restrictions, chained equations and comparisons between a polynomial and an equation also need review. Use a separate assignments rubric for a system. In completion mode, submit one standalone equation, optionally under an answer heading or “The equation is”.
 
-Automatic grading can confirm an identity when both residuals involve both `x` and `y` and differ only by a nonzero rational scale. For instance, `x+y=1` agrees with `2-2x=2y`. Without a declared domain, `x+y=2` stays in review against either equation. The separate `y=…` line rule above still applies to explicit output formulas. Use `variables="x,y"` to compare implicit and explicit forms together.
+Automatic grading can confirm an identity when both residuals involve both `x` and `y` and differ only by a nonzero rational scale. For instance, `x+y=1` agrees with `2-2x=2y`. Without a declared domain, `x+y=2` stays in review against either equation. On `development/v0.4`, the explicit polynomial graph `y=P(x)` can also agree with a planar implicit equation. For example, `y=(x-1)^2` agrees with `x^2-2x-y=-1` in either order. The implicit residual must be exactly a nonzero rational multiple of `y-P(x)`. Variable denominators, extra coordinates, additional conditions and a different output such as `f(x)` remain outside this comparison. Distinct residuals across these two forms require review.
+
+In completion mode VeriMath checks recognized earlier line claims against the submitted equation before comparing it with the reference. Blank lines, intervening explanations and repeated displays cannot erase a conflicting claim. For a line derivation such as `y-1=x-3 \implies y=x-2`, every equation in the chain must hold. An intercept needs a named axis. A given line can play a separate role in a construction. The verifier checks explicit statements about the answer, without certifying the entire geometric argument.
+
+| Earlier statement | Boxed line | Result against `x-y=2` |
+| --- | --- | --- |
+| The slope is 1. The line passes through (3,1). | `y=x-2` | Equivalent |
+| The x-intercept is (2,0). | `y=x-2` | Equivalent |
+| The x-intercept is (0,-2). | `y=x-2` | Review even though the point lies on the line |
+| The slope is 8. We simplify. | `y=x-2` | Review |
+| `x-y=7` | `y=x-2` | Review |
+
+Use a heading such as “The equation of the line is” before the final box. The line history check accepts up to 16 earlier claims in 8,192 bytes of visible history, with up to 256 bytes per mathematical expression. The final equation, previous displays and property checks share the configured token and work budgets. In arithmetic following an explicit point substitution, `3(1)` can mean multiplication by an integer coefficient. Calculations with slash division or powers require explicit multiplication. Decimal repetitions stay outside this rule.
 
 In completion mode an immediately preceding display can confirm the same equation. For example, `\[2x+2y=2\]` followed on the next line by `The equation of the line is \boxed{x+y=1}.` gives one result. Both expressions must parse under the same grammar, share the token and work budgets and have identical normalized residuals. A contradictory display, multiple boxes or a restricted branch needs review. This checks the equation alone. The geometric description and the reasoning leading up to it are outside the comparison.
 

@@ -25,6 +25,10 @@ fn point(text: &str) -> Option<[i32; 2]> {
     } else {
         text
     };
+    point_coordinates(text)
+}
+
+pub(super) fn point_coordinates(text: &str) -> Option<[i32; 2]> {
     let text = text
         .strip_prefix(|c: char| c.is_ascii_uppercase())
         .unwrap_or(text)
@@ -134,7 +138,7 @@ fn formula(math: &str, lead: &str) -> bool {
 
 // Match the entire instruction, not a suffix such as "in slope-intercept
 // form" which might just as easily describe the desired line.
-fn setup_cue(text: &str, rewritten: bool) -> bool {
+pub(super) fn setup_cue(text: &str, rewritten: bool) -> bool {
     let line = text
         .trim_end_matches([':', '*', ' ', '\n', '\r'])
         .rsplit(['.', '\n'])
