@@ -2728,9 +2728,17 @@ pub(crate) fn parse(
         && let Some((q, tokens)) = literal::short_number(s, offset, budget)?
     {
         let value = Value::Scalar(q);
-        if let Operand::Candidate(Extraction::Completion, context) = operand {
-            context.label =
-                crate::extraction::check_scalar(input, visible, s, domain, &value, tokens, budget)?;
+        if mode != Extraction::Strict {
+            let prior = crate::extraction::visible_prefix(visible, s);
+            let confirmed = crate::extraction::may_repeat_fraction(prior, 'x')
+                && symbolic::confirm_rational_display(
+                    input, visible, s, domain, &value, tokens, budget,
+                )?;
+            if !confirmed && let Operand::Candidate(Extraction::Completion, context) = operand {
+                context.label = crate::extraction::check_scalar(
+                    input, prior, s, domain, &value, tokens, budget,
+                )?;
+            }
         }
         budget.charge(0)?;
         return Ok(value);
@@ -3321,13 +3329,33 @@ pub(crate) fn parse(
             .at(crate::extraction::pos(input, s)));
         }
     }
-    // Reject unrelated work before scanning it for conditions. A surviving
-    // display still has to pass the ordinary history check below.
-    if mode != Extraction::Strict
-        && let Value::InferredFunction(f) = &value
-    {
-        symbolic::confirm_rational_display(&mut parser, visible, s, f)?;
-    }
+    // A simplified polynomial may have lost a real exclusion. Check
+    // the preceding calculation independently of the reference.
+    let repeated = if matches!(mode, Extraction::Completion | Extraction::FinalLine) {
+        let confirm = match (domain, &value) {
+            (_, Value::InferredFunction(_) | Value::Function(_)) => true,
+            (Domain::Math(var, AnswerType::Auto), Value::Scalar(p)) => {
+                p.0.len() > 1
+                    || crate::extraction::may_repeat_fraction(
+                        crate::extraction::visible_prefix(visible, s),
+                        *var,
+                    )
+            }
+            _ => false,
+        };
+        confirm
+            && symbolic::confirm_rational_display(
+                input,
+                visible,
+                s,
+                domain,
+                &value,
+                parser.tokens.len() - 1,
+                parser.budget,
+            )?
+    } else {
+        false
+    };
     if matches!(mode, Extraction::Completion | Extraction::FinalLine)
         && matches!(
             domain,
@@ -3356,13 +3384,22 @@ pub(crate) fn parse(
             context.standalone_polynomial =
                 crate::extraction::standalone_answer(visible, s, domain);
         }
+        // For a literal after a confirmed repetition, the entire
+        // prefix has already been proved. The scalar checker only
+        // accepts closed arithmetic and cannot reparse that formula.
+        let confirmed_literal = repeated
+            && s.strip_prefix(['+', '-'])
+                .unwrap_or(s)
+                .bytes()
+                .all(|c| c.is_ascii_digit() || c == b'.');
         if mode == Extraction::Completion
+            && !confirmed_literal
             && matches!(domain, Domain::Math('x', AnswerType::Auto))
             && matches!(value, Value::Scalar(_) | Value::Constant(_))
         {
             context.label = crate::extraction::check_scalar(
                 input,
-                visible,
+                crate::extraction::visible_prefix(visible, s),
                 s,
                 domain,
                 &value,

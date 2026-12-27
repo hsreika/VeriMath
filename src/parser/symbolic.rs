@@ -61,24 +61,34 @@ pub(super) fn rational_syntax(input: &str, tokens: &[super::Token<'_>]) -> bool 
         })
 }
 
+/// Returns true only after every step of the repeated formula has
+/// been checked on the same real domain as the submitted result.
 pub(super) fn confirm_rational_display(
-    parser: &mut Parser<'_, '_, '_>,
+    input: &str,
     visible: &str,
     answer: &str,
-    expected: &crate::rational_function::RationalFunction,
-) -> Result<(), Fault> {
-    let input = parser.input;
+    domain: &Domain,
+    submitted: &Value,
+    mut used: usize,
+    budget: &mut crate::Budget,
+) -> Result<bool, Fault> {
     let at = crate::extraction::pos(input, answer);
-    let Some(display) = crate::extraction::rational_display(visible, answer, parser.domain, at)?
+    let Some(display) =
+        crate::extraction::rational_display(visible, answer, domain, at, budget, submitted)?
     else {
-        return Ok(());
+        return Ok(false);
     };
-    let Domain::Math(variable, AnswerType::Auto) = parser.domain else {
+    let (Domain::Math(variable, AnswerType::Auto) | Domain::RationalFunction(variable)) = domain
+    else {
         unreachable!()
     };
-    let mut used = parser.tokens.len() - 1;
     for (i, step) in display.split('=').map(str::trim).enumerate() {
-        let at = crate::extraction::pos(input, step);
+        // Empty links have no token position. Point to the submission.
+        let at = if step.is_empty() {
+            at
+        } else {
+            crate::extraction::pos(input, step)
+        };
         let conflict = || {
             Fault::new(
                 crate::Status::Inconclusive,
@@ -89,40 +99,32 @@ pub(super) fn confirm_rational_display(
         if i >= 8 || step.is_empty() {
             return Err(conflict());
         }
-        let tokens = lex(
-            step,
-            at,
-            Some(*variable),
-            AnswerType::Auto,
-            parser.domain,
-            parser.budget,
-        )?;
+        let tokens = lex(step, at, Some(*variable), AnswerType::Auto, domain, budget)?;
         used += tokens.len() - 1 + usize::from(i != 0);
-        if used > parser.budget.limits.tokens {
+        if used > budget.limits.tokens {
             return Err(Fault::limit("syntax token limit exceeded by repeated expression").at(at));
         }
-        parser
-            .budget
-            .charge(tokens.len() as u64)
-            .map_err(|e| e.at(at))?;
+        budget.charge(tokens.len() as u64).map_err(|e| e.at(at))?;
         if !rational_syntax(input, &tokens) {
             return Err(conflict());
         }
-        let mut earlier = Parser::new(input, parser.domain, tokens, parser.budget);
+        let mut earlier = Parser::new(input, domain, tokens, budget);
         earlier.real_fraction = Some(true);
         earlier.standalone_symbolic = true;
         let f = earlier.sum(0)?.into_function().map_err(|e| e.at(at))?;
         earlier.end()?;
-        if expected
-            .compare(&f, *variable, earlier.budget)
-            .map_err(|e| e.at(at))?
-            .equivalent()
-            != Some(true)
-        {
+        let agreement = match submitted {
+            Value::Scalar(p) => f.compare_polynomial(p, earlier.budget),
+            Value::Function(q) | Value::InferredFunction(q) => {
+                q.compare(&f, *variable, earlier.budget)
+            }
+            _ => unreachable!(),
+        };
+        if agreement.map_err(|e| e.at(at))?.equivalent() != Some(true) {
             return Err(conflict());
         }
     }
-    Ok(())
+    Ok(true)
 }
 
 pub(super) fn names(s: &str) -> Option<u32> {

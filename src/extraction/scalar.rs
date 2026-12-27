@@ -369,26 +369,26 @@ fn claims<'a>(lead: &'a str, domain: &Domain, at: usize) -> Result<Vec<&'a str>,
 
 pub(crate) fn check_scalar(
     input: &str,
-    visible: &str,
+    prior: &str,
     answer: &str,
     domain: &Domain,
     value: &Value,
     mut used: usize,
     budget: &mut Budget,
 ) -> Result<Option<char>, Fault> {
-    let at = pos(visible, answer);
-    if at == 0 {
+    let lead = prior.trim();
+    if lead.is_empty() {
         return Ok(None);
     }
-    let lead = super::visible_prefix(visible, answer).trim();
+    let at = pos(input, answer);
     // Only a heading ending in a delimited parameter and " is"
     // can label a number. An empty answer or result heading can
     // follow another complete scalar result.
     let heading = lead.trim_end_matches(':').trim_end();
     if let Some(subject) = heading.strip_suffix(" is") {
         if subject.trim_end().ends_with([')', '$']) {
-            reject_final(lead, pos(input, answer))?;
-            if used < budget.limits.tokens && visible[..at].trim_end().ends_with(r"\boxed{") {
+            reject_final(lead, at)?;
+            if used < budget.limits.tokens && input[..at].trim_end().ends_with(r"\boxed{") {
                 return Ok(super::binding::scalar_label(lead, answer, domain, at));
             }
             return Ok(None);
@@ -396,14 +396,14 @@ pub(crate) fn check_scalar(
         if !subject.as_bytes().last_chunk::<6>().is_some_and(|word| {
             word.eq_ignore_ascii_case(b"answer") || word.eq_ignore_ascii_case(b"result")
         }) {
-            reject_final(lead, pos(input, answer))?;
+            reject_final(lead, at)?;
             return Ok(None);
         }
     }
     if matches!(value, Value::Scalar(p) if p.0.len() > 1) {
         return Ok(None);
     }
-    let fields = claims(lead, domain, pos(input, answer))?;
+    let fields = claims(lead, domain, at)?;
     if fields.is_empty() {
         return Ok(None);
     }

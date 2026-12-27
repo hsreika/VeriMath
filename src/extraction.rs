@@ -906,7 +906,7 @@ fn following_display(rest: &str) -> Option<(&str, &str)> {
     None
 }
 
-fn visible_prefix<'a>(visible: &'a str, answer: &str) -> &'a str {
+pub(crate) fn visible_prefix<'a>(visible: &'a str, answer: &str) -> &'a str {
     let prefix = &visible[..pos(visible, answer)];
     let heading = prefix.trim_end().strip_suffix(r"\boxed{").unwrap_or(prefix);
     // Strip only the current math opener. A preceding display may itself
@@ -977,14 +977,53 @@ fn standalone_lead(lead: &str, domain: &Domain) -> bool {
     lead.is_empty() || (!lead.contains('\n') && declaration(lead, domain) == Some(""))
 }
 
-// For a fraction inferred without a declared domain, accept at most one
-// independently confirmed display before the result. Other work might
-// restrict the variable, even if the last displayed formula is unchanged.
+// Numeric answers normally go through the scalar claim checker. A
+// separate formula in the variable can simplify to a number too.
+pub(crate) fn may_repeat_fraction(prior: &str, variable: char) -> bool {
+    let prior = prior.trim_start();
+    if prior.is_empty() {
+        return false;
+    }
+    // An introductory sentence can only precede one terminal display.
+    // A longer span between delimiters is a derivation, or exceeds
+    // terminal_math's bound on a single formula.
+    let first = polynomial::formula_lead(prior);
+    if !first.starts_with(|c: char| {
+        c == variable
+            || matches!(
+                c,
+                '0'..='9' | '\\' | '$' | '(' | '{' | '.' | '+' | '−' | '-' | '='
+            )
+    }) {
+        let Some(i) = memchr::memchr2(b'\\', b'$', prior.as_bytes()) else {
+            return false;
+        };
+        let rest = &prior[i..];
+        // Count up to four bytes of delimiters around the body.
+        if let Some(tail) = rest.as_bytes().get(calculation::DISPLAY_BYTES + 4..)
+            && memchr::memrchr2(b'\\', b'$', tail).is_some()
+        {
+            return false;
+        }
+        return following_display(rest).is_some_and(|(body, tail)| {
+            polynomial::mentions_variable(body, variable)
+                && memchr::memchr2(b'\\', b'$', tail.as_bytes()).is_none()
+        });
+    }
+    polynomial::mentions_variable(prior, variable)
+        && (memchr::memchr3(b'/', b'^', b'\\', prior.as_bytes()).is_some()
+            || !prior.is_ascii() && prior.contains(['÷', '⁄', '∕']))
+}
+
+// A preceding display must be confirmed even with a declared domain.
+// Cancellation in an earlier fraction can remove an excluded input.
 pub(crate) fn rational_display<'a>(
     visible: &'a str,
     answer: &str,
     domain: &Domain,
     at: usize,
+    budget: &mut crate::Budget,
+    submitted: &crate::Value,
 ) -> Result<Option<&'a str>, Fault> {
     let lead = visible_prefix(visible, answer).trim_end();
     let (prior, line) = lead.rsplit_once('\n').unwrap_or(("", lead));
@@ -993,9 +1032,28 @@ pub(crate) fn rational_display<'a>(
     } else {
         lead
     };
+    match (domain, submitted) {
+        (Domain::Math(variable, AnswerType::Auto), crate::Value::Scalar(p)) => {
+            return polynomial::repeated_calculation(prior, *variable, p.0.len() <= 1, at);
+        }
+        (Domain::RationalFunction(variable), _) if polynomial::bare_formula(prior, *variable) => {
+            let text = prior.trim();
+            return Ok(Some(text.strip_suffix('.').unwrap_or(text).trim_end()));
+        }
+        _ => {}
+    }
     let (work, display) = polynomial::previous_display(prior);
     if !work.trim().is_empty() {
-        return Err(ambiguous("expected an unconditional rational expression").at(at));
+        let Domain::RationalFunction(variable) = domain else {
+            return Err(ambiguous("expected an unconditional rational expression").at(at));
+        };
+        budget.charge(work.len() as u64).map_err(|e| e.at(at))?;
+        if polynomial::unconfirmed_rational_work(work, *variable) {
+            return Err(ambiguous(
+                "an earlier expression may change the rational function or its domain",
+            )
+            .at(at));
+        }
     }
     Ok(display)
 }

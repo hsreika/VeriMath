@@ -1461,5 +1461,33 @@
     "status": "equivalent",
     "reason": "The derivative of the reciprocal excludes zero.",
     "completion": false
+  },
+  {
+    "expected": "x+1",
+    "actual": "\\[(x+1)*(x^2+1)/(x^2+1)=x+1\\]\nFinal answer: \\boxed{x+1}",
+    "status": "equivalent",
+    "reason": "The cancelled factor has no real zeros.",
+    "completion": true
+  },
+  {
+    "expected": "x+2",
+    "actual": "\\[(x+1)*(x^2+1)/(x^2+1)=x+1\\]\nFinal answer: \\boxed{x+1}",
+    "status": "not_equivalent",
+    "reason": "Both submitted forms give x+1 on the real line.",
+    "completion": true
+  },
+  {
+    "expected": "x+1",
+    "actual": "\\[(x^2-1)/(x-1)=x+1\\]\nFinal answer: \\boxed{x+1}",
+    "status": "inconclusive",
+    "reason": "The earlier expression excludes 1, which the boxed answer restores.",
+    "completion": true
+  },
+  {
+    "expected": "1",
+    "actual": "\\[x/x=1\\]\nFinal answer: \\boxed{1}",
+    "status": "inconclusive",
+    "reason": "A numeric conclusion cannot restore the input zero.",
+    "completion": true
   }
 ]

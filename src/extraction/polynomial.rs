@@ -412,6 +412,197 @@ fn qualified_prose(lower: &str) -> bool {
     })
 }
 
+pub(super) fn mentions_variable(text: &str, variable: char) -> bool {
+    text.contains(variable)
+        || (!variable.is_ascii()
+            && crate::variable::greek(variable).is_some_and(|g| text.contains(g.command)))
+}
+
+pub(super) fn formula_lead(prior: &str) -> &str {
+    let prior = without_connector(prior);
+    let heads: &[&str] = match prior.as_bytes().first().map(u8::to_ascii_lowercase) {
+        Some(b't') => &["the result is", "the final result is", "the expression is"],
+        Some(b'w') => &["we obtain", "we get"],
+        Some(b'i') => &["i get"],
+        _ => return prior,
+    };
+    after_lead(prior, heads).unwrap_or(prior)
+}
+
+// Split a possible arithmetic preamble from following prose. The parser
+// still has to certify all its tokens, grouping, values and exclusions.
+fn formula_prefix(text: &str, variable: char) -> (&str, &str) {
+    let mut rest = text;
+    while !rest.is_empty() {
+        rest = rest.trim_start_matches(|c: char| {
+            c == variable
+                || c.is_ascii_digit()
+                || c.is_whitespace()
+                || "+-−×*=(){}.^/÷⁄∕".contains(c)
+        });
+        let Some(tail) = rest.strip_prefix('\\') else {
+            break;
+        };
+        let next = tail.trim_start_matches(|c: char| c.is_ascii_alphabetic());
+        if !variable.is_ascii()
+            && crate::variable::greek(variable)
+                .is_some_and(|g| g.command == &rest[..rest.len() - next.len()])
+        {
+            rest = next;
+            continue;
+        }
+        if !matches!(
+            &tail[..tail.len() - next.len()],
+            "frac" | "dfrac" | "tfrac" | "left" | "right" | "cdot" | "times" | "div" | "over"
+        ) {
+            break;
+        }
+        rest = next;
+    }
+    text.split_at(text.len() - rest.len())
+}
+
+pub(super) fn bare_formula(line: &str, variable: char) -> bool {
+    !line.trim().is_empty() && formula_prefix(line, variable).1.is_empty()
+}
+
+// The entire visible preamble must be a separate formula. Do not
+// reclassify intermediate steps in a derivation as repeated answers.
+pub(super) fn repeated_calculation(
+    prior: &str,
+    variable: char,
+    constant: bool,
+    at: usize,
+) -> Result<Option<&str>, Fault> {
+    let prior = prior.trim();
+    let prior = match prior.rsplit_once('\n') {
+        Some((before, line)) if without_connector(line.trim()).is_empty() => before.trim_end(),
+        _ => prior,
+    };
+    let prior = formula_lead(prior);
+    if prior.is_empty() {
+        return Ok(None);
+    }
+    let (body, tail) = formula_prefix(prior, variable);
+    let math = if tail.is_empty() {
+        prior.strip_suffix('.').unwrap_or(prior).trim_end()
+    } else if let Some((before, display)) = super::calculation::terminal_math(prior) {
+        if !before.trim().is_empty() {
+            // A qualifier, earlier result, or another stand-alone
+            // display can invalidate a cancellation. Leave multi-step
+            // derivations with intermediate notation to their own checks.
+            let subject = if !before.contains(['\\', '$']) {
+                display
+            } else if only_displays(before) {
+                prior
+            } else {
+                return Ok(None);
+            };
+            if bare_formula(display, variable)
+                && mentions_variable(subject, variable)
+                && possible_exclusion(subject)
+            {
+                return Err(ambiguous("expected a single unconditional calculation").at(at));
+            }
+            return Ok(None);
+        }
+        display
+    } else {
+        let first = if body.is_empty() {
+            if !prior.starts_with(['\\', '$']) {
+                return Ok(None);
+            }
+            let mut rest = prior;
+            let Some(("", Some(first))) = next_math(&mut rest) else {
+                return Ok(None);
+            };
+            first
+        } else {
+            body
+        };
+        if bare_formula(first, variable)
+            && mentions_variable(first, variable)
+            && possible_exclusion(first)
+            && (first.contains('=')
+                || super::domain_intro::uses_conditional_language(tail, |word| {
+                    word.len() == variable.len_utf8() && word.starts_with(variable)
+                }))
+        {
+            return Err(ambiguous("expected a single unconditional calculation").at(at));
+        }
+        return Ok(None);
+    };
+    Ok(
+        (!constant || mentions_variable(math, variable) && possible_exclusion(math))
+            .then_some(math),
+    )
+}
+
+fn only_displays(mut text: &str) -> bool {
+    for _ in 0..8 {
+        let Some(("", Some(_))) = next_math(&mut text) else {
+            return false;
+        };
+        text = text.trim_start();
+        if text.is_empty() {
+            return true;
+        }
+    }
+    // More displays than the proof can account for.
+    true
+}
+
+fn possible_exclusion(work: &str) -> bool {
+    !super::safe_divisors(work, "")
+        || work
+            .match_indices('^')
+            .any(|(i, _)| unsafe_power(&work[i + 1..]))
+}
+
+fn auxiliary_quotient(before: &str, after: &str, variable: char) -> bool {
+    let mut tail = after.trim_start().chars();
+    let Some(c) = tail.next() else { return false };
+    c.is_ascii_alphabetic()
+        && c != variable
+        && before.trim_end().ends_with(c)
+        && (tail.as_str().is_empty() || tail.as_str().starts_with([',', '.', ')', ']', '}']))
+        && before.match_indices(c).any(|(at, name)| {
+            let suffix = before[at + name.len()..].trim_start();
+            suffix
+                .strip_prefix(r"\neq")
+                .or_else(|| suffix.strip_prefix(r"\ne"))
+                .or_else(|| suffix.strip_prefix('≠'))
+                .and_then(|s| s.trim_start().strip_prefix('0'))
+                .is_some_and(|rest| rest.starts_with([',', '.', ')', ']', '\\', '$']))
+        })
+}
+
+// Declared functions allow explanatory prose and point checks. A
+// separate expression is a possible rival answer. A quotient or an
+// unchecked exponent anywhere in the work can conceal a restriction.
+pub(super) fn unconfirmed_rational_work(work: &str, variable: char) -> bool {
+    let possible = if let Some((before, after)) = work.split_once('/') {
+        // A single auxiliary self-quotient can be used in prose when
+        // the other variable is explicitly nonzero and unassigned.
+        possible_exclusion(before)
+            || possible_exclusion(after)
+            || work.contains('=')
+            || !auxiliary_quotient(before, after, variable)
+    } else {
+        possible_exclusion(work)
+    };
+    possible
+        || work.contains(r"\[")
+        || work.contains("$$")
+        || work.lines().any(|s| {
+            let line = s.trim().trim_end_matches('.').trim_end();
+            !line.is_empty()
+                && ((line.starts_with('$') && line.ends_with('$'))
+                    || (line.starts_with(r"\(") && line.ends_with(r"\)"))
+                    || bare_formula(line, variable))
+        })
+}
+
 // A noninteger or negative exponent in unchecked work can hide an
 // excluded base. Bound the scan of an exponent group independently.
 fn unsafe_power(tail: &str) -> bool {

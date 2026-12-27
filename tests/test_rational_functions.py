@@ -150,6 +150,135 @@ def test_completion_keeps_conditions_with_the_answer(intro):
     assert grade.verify("1", r"We used a formula. Thus, the answer is \boxed{1}.").equivalent is True
 
 
+@pytest.mark.parametrize("mode", ["completion", "final_line"])
+@pytest.mark.parametrize("options", [{}, {"answer_type": "rational_function"}])
+def test_repeated_calculations_keep_the_original_domain(mode, options):
+    grade = Verifier(extraction=mode, **options)
+
+    def response(work, answer):
+        if mode == "completion":
+            answer = r"\boxed{" + answer + "}"
+        return r"\[" + work + "\\]\nFinal answer: " + answer
+
+    for body, answer in [
+        ("x/x=1", "1"),
+        (r"\frac{0}{x-1}=0", "0"),
+        ("(x^2-1)/(x-1)=x+1", "x+1"),
+        ("x+1+0*(x-1)^(-2)=x+1", "x+1"),
+        ("x+1=x+1+0/(x-1)=x+1", "x+1"),
+        ("1/(x+1)+0/(x-1)=1/(x+1)", "1/(x+1)"),
+        ("-diff(atan(1/x),x)=1/(1+x^2)", "1/(1+x^2)"),
+    ]:
+        for key in (answer, "17"):
+            result = grade.verify(key, response(body, answer))
+            assert (result.equivalent, result.side) == (None, "actual")
+            assert result.offset is not None
+
+    good = response("(x+1)*(x^2+1)/(x^2+1)=x+1", "x+1")
+    assert grade.verify("x+1", good).equivalent is True
+    assert grade.verify("x+2", good).equivalent is False
+    assert grade.verify("1", response("(x^2+1)/(x^2+1)=1", "1")).equivalent is True
+    repeated = response("1/x=1/x=1/x", "1/x")
+    for limits in ({"tokens": 12}, {"work": 48}):
+        small = Verifier(extraction=mode, **limits, **options)
+        assert small.verify("1/x", repeated).status == "resource_limit_exceeded"
+
+
+def test_repeated_polynomial_reports_the_conflicting_link_in_utf8():
+    grade = Verifier(variable="θ", completion=True)
+    source = r"\[θ+1=θ+1+0/(θ-1)=θ+1\]" + "\n" + r"Final answer: \boxed{θ+1}"
+    result = grade.verify("θ+1", source)
+    assert (result.status, result.side) == ("inconclusive", "actual")
+    assert result.offset == source.encode().index("θ+1+0".encode())
+
+
+def test_declared_function_rejects_unchecked_quotients_in_prior_work():
+    grade = Verifier(answer_type="rational_function", completion=True)
+    end = "\n" + r"Final answer: \boxed{1/x}"
+    for prefix in [
+        r"\[1/x+0/(x-1)\]" + "\nWe simplify.",
+        "The result is 1/x+0/(x-1).",
+        r"\[1/x+0/(x-1)\]" + "\n" + r"\[1/x\]",
+    ]:
+        assert grade.verify("1/x", prefix + end).equivalent is None
+    assert grade.verify("1/x", r"Check at \(x=3\)." + end).equivalent is True
+
+
+def test_derivative_notation_in_a_derivation_is_not_a_repeated_quotient():
+    grade = Verifier(completion=True)
+    text = "Differentiate the polynomial:\n" + r"\[\frac{dy}{dx}=2x\]" + "\nFinal answer: 2x"
+    assert grade.verify("2x", text).equivalent is True
+
+
+@pytest.mark.parametrize("mode", ["completion", "final_line"])
+def test_numeric_literal_cannot_hide_a_restricted_quotient(mode):
+    grade = Verifier(extraction=mode)
+    end = "\nFinal answer: 1"
+    for work in ("x/x if x!=0", r"\frac{x}{x}", "x/x=0. The result is 1.",
+                 r"\[x/x=1\]" + "\n" + r"\[1\]"):
+        assert grade.verify("1", work + end).equivalent is None
+    valid = "The result is (x^2+1)/(x^2+1)." + end
+    assert grade.verify("1", valid).equivalent is True
+    assert grade.verify("2", valid).equivalent is False
+
+
+@pytest.mark.parametrize("mode", ["completion", "final_line"])
+def test_introductory_prose_does_not_hide_an_excluded_input(mode):
+    grade = Verifier(extraction=mode)
+
+    def conclusion(number):
+        final = r"\boxed{" + number + "}" if mode == "completion" else number
+        return "\nFinal answer: " + final
+
+    for intro in ("", "We get "):
+        for key in (".5", "2"):
+            actual = intro + ".5*x/x=.5" + conclusion(".5")
+            assert grade.verify(key, actual).equivalent is None
+    for left, right in [(r"\(", r"\)"), (r"\[", r"\]"), ("$", "$"), ("$$", "$$")]:
+        # Check the last legal byte of a display, including its delimiters.
+        for body in ("x/x", "x/x".rjust(512)):
+            actual = "Discard " + left + body + right + "." + conclusion("1")
+            for key in ("1", "2"):
+                assert grade.verify(key, actual).equivalent is None
+
+
+@pytest.mark.parametrize("mode", ["completion", "final_line"])
+def test_repetition_offsets_after_connectors_and_empty_links(mode):
+    grade = Verifier(extraction=mode)
+    for intro in ("Thus,", "Hence,", "So,", "Therefore,"):
+        assert grade.verify("x", intro + "\nFinal answer: x").equivalent is True
+
+    for display in ("=x", "x=", "x==x", "x= =x"):
+        source = r"\[" + display + "\\]\nFinal answer: x"
+        result = grade.verify("x", source)
+        assert (result.status, result.side) == ("inconclusive", "actual")
+        assert result.offset == source.encode().rindex(b"x")
+
+
+@pytest.mark.parametrize("mode", ["completion", "final_line"])
+def test_a_condition_or_another_result_changes_the_scope_of_a_quotient(mode):
+    grade = Verifier(extraction=mode)
+    for prior in [
+        "x^2/x=x and x must be 1.",
+        r"\[x^2/x=x\] but the result is 7.",
+        r"Discard \(x^2/x=x\).",
+        r"Assume x>0. \[x^2/x=x\]",
+        r"\[x\]" + "\n" + r"\[x^2/x=x\]",
+        r"\[x^2/x=x\]" + "\n" + r"\[x\]",
+    ]:
+        text = prior + "\nFinal answer: x"
+        for key in ("x", "x-1"):
+            assert grade.verify(key, text).equivalent is None
+
+    theta = Verifier(extraction=mode, variable="θ")
+    assert theta.verify("1", r"\[\theta/\theta=1\]" + "\nFinal answer: 1").equivalent is None
+    typed = Verifier(extraction=mode, answer_type="rational_function")
+    for prior in ("Using a/a.", "Let a=x-1. We cancel a/a."):
+        assert typed.verify("1", prior + "\nFinal answer: 1").equivalent is None
+    for prior in ("We factored.", r"We used \frac{1}{2} as a coefficient."):
+        assert typed.verify("1", prior + "\nFinal answer: 1").equivalent is True
+
+
 def test_final_line_does_not_strip_domain_conditions():
     grade = Verifier(answer_type="rational_function", extraction="final_line")
     assert grade.verify("1", "For x != 0,\nFinal answer: 1").equivalent is None

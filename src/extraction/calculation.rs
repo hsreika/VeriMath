@@ -134,13 +134,15 @@ fn derivation_tail<'a>(text: &'a str, subject: &str, value: &str) -> Option<&'a 
     Some(text)
 }
 
+pub(super) const DISPLAY_BYTES: usize = 512;
+
 pub(super) fn terminal_math(prior: &str) -> Option<(&str, &str)> {
     let end = prior.trim_end();
     let end = end.strip_suffix('.').unwrap_or(end).trim_end();
     for (open, close) in [(r"\[", r"\]"), (r"\(", r"\)"), ("$$", "$$"), ("$", "$")] {
         if let Some(body) = end.strip_suffix(close) {
             let (work, math) = body.rsplit_once(open)?;
-            if math.len() > 512 || work.ends_with('$') || math.contains(close) {
+            if math.len() > DISPLAY_BYTES || work.ends_with('$') || math.contains(close) {
                 return None;
             }
             let math = math.trim();

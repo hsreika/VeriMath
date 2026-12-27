@@ -2,6 +2,7 @@
 
 ## In development
 
+- Check for excluded real inputs when a standalone calculation repeats a simplified answer. [Examples and limits](docs/semantics.md#cancellations-in-earlier-calculations)
 - Differentiate inverse tangents of rational functions, preserving all excluded inputs through higher derivatives. [Examples and limits](docs/semantics.md#derivatives-of-inverse-tangent)
 - Confirm nonconstant rational identities in one variable with automatic grading. Check the real domain before accepting cancellations. [Examples and limits](docs/semantics.md#automatic-rational-identities)
 - Accept a single real variable after sine or cosine and check positive integer powers on the function name. [Examples and limits](docs/semantics.md#symbolic-sine-and-cosine-notation)

@@ -427,6 +427,29 @@ Write each fraction on one line. Use parentheses or braced TeX fractions, and wr
 
 In completion and final-line modes, give a standalone result or an unconditional answer heading. A preceding math display can repeat a fraction through at most eight expressions joined by equality signs. VeriMath checks every link against the submission, including its exclusions, using the same token and work budgets. Other visible work can hide conditions and requires review.
 
+### Cancellations in earlier calculations
+
+In completion and final-line modes, a standalone formula immediately before a simplified answer can change its meaning. For example, cancelling `x-1` removes the evidence that the original expression was undefined at 1. Cancelling `x^2+1` preserves every real input.
+
+```python
+from verimath import Verifier
+
+grade = Verifier(completion=True)
+answer = "\n" + r"Final answer: \boxed{x+1}"
+hole = r"\[(x^2-1)/(x-1)=x+1\]"
+total = r"\[(x+1)*(x^2+1)/(x^2+1)=x+1\]"
+assert grade.verify("x+1", hole + answer).equivalent is None
+assert grade.verify("x+1", total + answer).equivalent is True
+assert grade.verify("x+2", total + answer).equivalent is False
+
+typed = Verifier(answer_type="rational_function")
+assert typed.verify("x+1, x!=1", "(x^2-1)/(x-1)").equivalent is True
+```
+
+The check compares each expression in one repeated calculation with the submitted result before consulting the reference. A conflict requires review, even if the last expression agrees with the reference. A separate quotient such as `x/x` can also hide a restriction when the answer is a number. Use `answer_type="rational_function"` and include all exclusions in the answer to make its domain explicit.
+
+The default polynomial check is limited to a separate calculation. It does not reconstruct a domain from a full derivation or verify the reasoning in prose.
+
 ### Rational expressions in several variables
 
 Declare up to eight independent real variables with `variables`. For example, with `variables="x,y"`, the expressions `1/x+1/y` and `(x+y)/(x*y)` agree wherever both x and y are nonzero. Replacing the plus with a minus changes the function on that domain. The verifier compares exact rational coefficients after cross multiplication.
