@@ -411,6 +411,15 @@ impl IntervalUnion {
         Ok(())
     }
 
+    pub fn insert_point(&mut self, point: Point, b: &mut Budget) -> Result<(), Fault> {
+        self.changes.event(point, b)?.at += 1;
+        Ok(())
+    }
+
+    pub fn finish_complement(self, b: &mut Budget) -> Result<Solution, Fault> {
+        Solution::from_counts(self.left_count, self.changes, |n| n == 0, b)
+    }
+
     pub fn finish(self, b: &mut Budget) -> Result<Solution, Fault> {
         Solution::from_counts(self.left_count, self.changes, |n| n > 0, b)
     }

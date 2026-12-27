@@ -1224,3 +1224,126 @@ fn principal_root_chain_uses_the_shared_denominator_under_a_degree_limit() {
     assert_eq!(review.status, Status::ResourceLimitExceeded);
     assert_eq!(review.side, Some("actual"));
 }
+
+#[test]
+fn finite_real_exclusions_and_solved_pairs_compare_exactly() {
+    let v = interval_verifier();
+    for (key, submission, expected) in [
+        ("x=x", r"\mathbb R\setminus\emptyset", Some(true)),
+        (
+            "x^2!=2",
+            r"x\in\mathbb{R}\setminus\{-\sqrt{2},\sqrt{2}\}",
+            Some(true),
+        ),
+        ("1/(x^2-4)=1/(x^2-4)", "ℝ∖{2,-2,2}", Some(true)),
+        ("x!=1", "ℝ∖{1,3}", Some(false)),
+        ("x^2=2", r"x=\pm\sqrt{2}", Some(true)),
+        ("x=0", "x=±0", Some(true)),
+        ("x^2=9", "x=±(1+2)", Some(true)),
+        ("x=-2", "x=±2", Some(false)),
+        ("x=3", "x=±1+2", None),
+        ("x=x", "x in ℝ∖{x-x}", None),
+        ("x=x", "ℝ∖{1/0}", None),
+        ("x=x", "ℝ∖{π}", None),
+        ("x=1", "ℝ∖{1,000}", None),
+        ("x=1", "ℝ∖{2, 001}", None),
+        ("x!=1000", "ℝ∖{1000}", Some(true)),
+        ("x=x", "ℝ∖{1} + 1", None),
+        ("x=1", "x=±(x/x)", None),
+        ("x=1", "x=±±1", None),
+        ("x=1", "±1", None),
+        ("x=1", "x=±1 or x=3", None),
+    ] {
+        for (a, b) in [(key, submission), (submission, key)] {
+            assert_eq!(v.verify(a, b).equivalent(), expected, "{a:?} vs {b:?}");
+        }
+    }
+    assert_eq!(verify("x=±2", "x^2=4").equivalent(), Some(true));
+    assert_eq!(verify("2", "x=±2").equivalent(), None);
+}
+
+#[test]
+fn explicit_points_share_limits_with_their_interval() {
+    let v = interval_verifier();
+    let bits = Verifier::new(Config {
+        limits: Limits {
+            bits: 8,
+            ..Limits::default()
+        },
+        ..Config::default()
+    })
+    .unwrap();
+    let answer = "ℝ∖{1,257}";
+    let entry = bits.verify("x!=1", answer);
+    assert_eq!(entry.status, Status::ResourceLimitExceeded);
+    assert_eq!(entry.offset, answer.find("257"));
+    assert_eq!(entry.side, Some("actual"));
+    let points = |n| format!("ℝ∖{{{}}}", vec!["1"; n].join(","));
+    assert_eq!(v.verify("x!=1", &points(64)).equivalent(), Some(true));
+    let too_many = v.verify("x!=1", &points(65));
+    assert_eq!(too_many.status, Status::ResourceLimitExceeded);
+    assert_eq!(too_many.side, Some("actual"));
+    let submission =
+        "The domain is \\(x∈ℝ∖{1}\\).\nExcluding \\(x=2\\), the solution set is: \\boxed{(1,2)}";
+    let grade = |tokens| {
+        Verifier::with_answer_type(
+            Config {
+                extraction: Extraction::Completion,
+                limits: Limits {
+                    tokens,
+                    ..Limits::default()
+                },
+                ..Config::default()
+            },
+            'x',
+            AnswerType::Interval,
+        )
+        .unwrap()
+        .verify("(1,2)", submission)
+    };
+    assert_eq!(grade(15).equivalent(), Some(true));
+    let limited = grade(14);
+    assert_eq!(limited.status, Status::ResourceLimitExceeded);
+    assert_eq!(limited.side, Some("actual"));
+    assert_eq!(limited.offset, submission.find("x=2"));
+}
+
+#[test]
+fn explicit_membership_keeps_the_real_subject_and_every_point() {
+    let v = interval_verifier();
+    for (a, b, result) in [
+        (
+            "x^2=2",
+            r"x\in\left\{-\sqrt{2},\sqrt{8}/2\right\}",
+            Some(true),
+        ),
+        ("x^2!=2", r"x\notin\{-\sqrt{2},\sqrt{2}\}", Some(true)),
+        ("x=0", "x in {0,0.0,0/2}", Some(true)),
+        ("x!=x", "x∈∅", Some(true)),
+        ("x=x", r"x\notin\emptyset", Some(true)),
+        ("x^2=2", "x∈{sqrt(2)}", Some(false)),
+        ("x!=2", "x∉{2,3}", Some(false)),
+        ("x=1", "x∈{x-x+1}", None),
+        ("x=1", "x∈{1,1/0}", None),
+        ("x=1", "x∉(1,2)", None),
+        ("x=1", "x∈{1,000}", None),
+        ("x=1", "ℝ∖{1,000}", None),
+        ("x=1", "x∈{1,}", None),
+        ("x=1", r"x\in\{1\} cm", None),
+        ("x=1", "x∈{1} or x=2", None),
+    ] {
+        assert_eq!(v.verify(a, b).equivalent(), result, "{a} vs {b}");
+        assert_eq!(v.verify(b, a).equivalent(), result, "{b} vs {a}");
+    }
+    for op in ["∈", "∉"] {
+        let large = format!("x{op}{{{}}}", vec!["3"; 65].join(","));
+        let over = v.verify("x=3", &large);
+        assert_eq!(over.status, Status::ResourceLimitExceeded);
+        assert_eq!(over.side, Some("actual"));
+    }
+    // The braces have a declared real-set interpretation. Keep automatic
+    // collection and scalar grading distinct from this typed grammar.
+    assert_eq!(verify("x^2=4", "x∈{-2,2}").equivalent(), None);
+    assert_eq!(verify("x!=2", "x∉{2}").equivalent(), None);
+    assert_eq!(verify("2", "x∈{2}").equivalent(), None);
+}

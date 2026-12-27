@@ -7,7 +7,7 @@ use crate::term::Term;
 use crate::{Budget, Fault, Status, Value};
 use num_traits::Zero;
 
-const MAX_ENTRIES: usize = 64;
+pub(super) const MAX_ENTRIES: usize = 64;
 const FILTER_OPERANDS: &str =
     "a finite filter needs polynomials, absolute values of polynomials or exact real constants";
 
@@ -417,7 +417,7 @@ impl Parser<'_, '_, '_> {
         remaining: &mut usize,
     ) -> Result<Vec<Constant>, Fault> {
         let mut tuple = Vec::new();
-        self.collection_entries(AnswerType::Tuple, depth, remaining, |entry, _| {
+        self.collection_entries(AnswerType::Tuple, depth, remaining, |entry, _, _| {
             tuple.push(entry);
             Ok(())
         })?;
@@ -549,7 +549,7 @@ impl Parser<'_, '_, '_> {
         }
         let mut set = BTreeSet::new();
         if !self.take(Kind::EmptySet) {
-            self.collection_entries(AnswerType::Set, depth, remaining, |entry, budget| {
+            self.collection_entries(AnswerType::Set, depth, remaining, |entry, budget, _| {
                 budget.charge(1 + (set.len() * entry.0.len()) as u64)?;
                 set.insert(entry);
                 Ok(())
@@ -558,12 +558,12 @@ impl Parser<'_, '_, '_> {
         Ok(set)
     }
 
-    fn collection_entries(
+    pub(super) fn collection_entries(
         &mut self,
         answer_type: AnswerType,
         depth: usize,
         remaining: &mut usize,
-        mut insert: impl FnMut(Constant, &mut Budget) -> Result<(), Fault>,
+        mut insert: impl FnMut(Constant, &mut Budget, usize) -> Result<(), Fault>,
     ) -> Result<(), Fault> {
         let sized = self.take(Kind::LeftSize);
         let close = match (answer_type, self.peek()) {
@@ -597,7 +597,7 @@ impl Parser<'_, '_, '_> {
             // Both iterations visit the same distinct entries in sorted order.
             for (member, selected) in candidates.into_iter().zip(included?) {
                 if selected {
-                    insert(member, self.budget)?;
+                    insert(member, self.budget, domain_at)?;
                 }
             }
             return self.close_collection(sized, close);
@@ -623,7 +623,7 @@ impl Parser<'_, '_, '_> {
                     .into_constant()
                     .map_err(|e| e.at(pos))?
             };
-            insert(entry, self.budget)?;
+            insert(entry, self.budget, pos)?;
             if !self.take(Kind::Comma) {
                 if answer_type == AnswerType::Tuple && first {
                     return Err(Fault::unsupported("use (value,) for a one-element tuple")

@@ -202,3 +202,53 @@ def test_named_variable_keeps_identifiers_and_commands_distinct():
     assert Verifier(completion=True).verify("3", r"y \boxed{3}").equivalent is None
     with pytest.raises(ValueError, match="lowercase"):
         Verifier(variable="T")
+
+
+@settings(derandomize=True, deadline=None, max_examples=120)
+@given(st.lists(st.fractions(-5, 5, max_denominator=6), min_size=1, max_size=7))
+def test_finite_exclusions_split_the_real_line(values):
+    ordered = sorted(set(values))
+    parts = [(a, b, False, False) for a, b in zip([None] + ordered, ordered + [None])]
+    expr = "ℝ∖{" + ",".join(map(str, values + values[:1])) + "}"
+    assert verify(source(parts), expr).equivalent is True
+    # Change membership at exactly one point, keeping every open cell.
+    changed = parts[:]
+    changed[0] = (None, ordered[0], False, True)
+    assert verify(expr, source(changed)).equivalent is False
+
+
+@settings(derandomize=True, deadline=None, max_examples=70)
+@given(st.fractions(-10, 10, max_denominator=10))
+def test_solved_pair_includes_both_signs_and_coalesces_zero(value):
+    expr = f"x=±({value})"
+    parts = [(v, v, True, True) for v in (value, -value)]
+    assert verify(expr, source(parts)).equivalent is True
+    assert verify(f"x={value}", expr).equivalent is (value == 0)
+    assert verify(expr, f"x^2={value ** 2}").equivalent is True
+
+
+@settings(derandomize=True, deadline=None, max_examples=100)
+@given(st.lists(st.fractions(-6, 6, max_denominator=7), min_size=1, max_size=6))
+def test_real_membership_uses_exact_singletons_and_open_complements(values):
+    grade = Verifier(answer_type="interval")
+    points = sorted(set(values))
+    members = "{" + ",".join(map(str, values[::-1] + values[:1])) + "}"
+    inside = [(a, a, True, True) for a in points]
+    outside = [(a, b, False, False) for a, b in zip([None] + points, points + [None])]
+    assert grade.verify("x∈" + members, source(inside)).equivalent is True
+    assert grade.verify("x∉" + members, source(outside)).equivalent is True
+    assert grade.verify("x∈" + members, source(outside)).equivalent is False
+    assert grade.verify("x∈" + members, source(inside + [(7, 7, True, True)])).equivalent is False
+
+
+def test_real_membership_binds_only_the_declared_subject():
+    v = Verifier(answer_type="interval", variable="θ")
+    assert v.verify("θ^2=4", r"\theta\in\{-2,2\}").equivalent is True
+    assert v.verify("θ^2!=4", r"\theta\notin\{-2,2\}").equivalent is True
+    assert v.verify("θ^2=4", "x∈{-2,2}").equivalent is None
+    assert v.verify("θ^2=4", "θ∈{-2,2+θ-θ}").equivalent is None
+
+    for statement in ("x∈{1,2}", r"n \in \{1,2\}"):
+        result = verify("x=1", statement)
+        assert (result.status, result.side) == ("unsupported_expression", "actual")
+        assert "interval" in result.message and "variable" in result.message

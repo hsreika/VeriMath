@@ -71,7 +71,7 @@ impl Point {
         }
     }
 
-    pub(super) fn negative(&self) -> Self {
+    pub(crate) fn negative(&self) -> Self {
         match self {
             Self::Rational(q) => Self::Rational(-q),
             Self::Irrational(s) => Self::irrational(-&s.center, s.square.clone(), !s.upper),

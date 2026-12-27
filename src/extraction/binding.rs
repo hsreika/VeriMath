@@ -304,10 +304,7 @@ pub(super) fn part_heading(line: &str) -> bool {
             || tag.len() == 1 && tag.as_bytes()[0].is_ascii_alphabetic())
 }
 
-/// Only a complete, independently named conclusion supplies a field.
-/// Never infer the name of a boxed number from the reference answer.
-pub(super) fn scalar_label(lead: &str, answer: &str, domain: &Domain, at: usize) -> Option<char> {
-    let (prior, line) = lead.rsplit_once('\n').unwrap_or(("", lead));
+pub(super) fn subject_spelling(line: &str) -> Option<&str> {
     let heading = without_connector(line.trim())
         .trim_end_matches(':')
         .trim_end();
@@ -323,13 +320,20 @@ pub(super) fn scalar_label(lead: &str, answer: &str, domain: &Domain, at: usize)
         ],
     )?
     .trim();
-    let name = subject
-        .strip_prefix(r"\(")
-        .and_then(|s| s.strip_suffix(r"\)"))
-        .or_else(|| subject.strip_prefix('$').and_then(|s| s.strip_suffix('$')))?
-        .trim()
-        .parse::<char>()
-        .ok()?;
+    Some(
+        subject
+            .strip_prefix(r"\(")
+            .and_then(|s| s.strip_suffix(r"\)"))
+            .or_else(|| subject.strip_prefix('$').and_then(|s| s.strip_suffix('$')))?
+            .trim(),
+    )
+}
+
+/// Only a complete, independently named conclusion supplies a field.
+/// Never infer the name of a boxed number from the reference answer.
+pub(super) fn scalar_label(lead: &str, answer: &str, domain: &Domain, at: usize) -> Option<char> {
+    let (prior, line) = lead.rsplit_once('\n').unwrap_or(("", lead));
+    let name = subject_spelling(line)?.parse::<char>().ok()?;
     if !crate::assignments::parameter(name) {
         return None;
     }

@@ -407,3 +407,135 @@ def test_explicit_final_scalar_keeps_its_scope_across_intervening_prose():
                  "Known quantities.\nThe final result is approximately 2.9.",
                  "Calculate both coordinates.\nThe final result is " + r"\(x=3\)."):
         assert grade.verify("2", work + "\n" + r"Final answer: \boxed{2}").equivalent is True
+
+
+@pytest.mark.parametrize("extraction", ["completion", "final_line"])
+def test_solved_pairs_and_exclusions_are_not_discarded(extraction):
+    def submission(prior, answer):
+        final = rf"\boxed{{{answer}}}" if extraction == "completion" else answer
+        return f"{prior}\nFinal answer: {final}"
+
+    for name, spell in [("t", "t"), ("θ", r"\theta")]:
+        v = Verifier(variable=name, extraction=extraction)
+        for ans in ("2", f"{name}=2", "[0,3)"):
+            for claim in [
+                f"{name}=±2", rf"{spell}\,\in\,\mathbb{{R}}\setminus\{{2\}}",
+                rf"The solutions are \({spell} = \pm 2\).",
+                rf"Thus, the domain is \({spell}∈ℝ∖{{2}}\).",
+            ]:
+                actual = submission(claim, ans)
+                for key in (ans, f"{name}=7"):
+                    result = v.verify(key, actual)
+                    assert result.equivalent is None and result.side == "actual"
+            for claim in ("y=±2", f"2{name}=±2", "y∈ℝ∖{2}", f"<think>{name}=±2</think>"):
+                assert v.verify(ans, submission(claim, ans)).equivalent is True
+
+
+def test_distinguish_a_count_and_an_independently_named_root():
+    v = Verifier(completion=True)
+    box = r"\boxed{2}"
+    for heading in ("The number of roots is ", r"The value of \(y\) is ", "The positive root is "):
+        assert v.verify("2", "x=±2.\n" + heading + box).equivalent is True
+    for heading in (r"The value of \(x\) is ", "The value of x is ", "Final answer: "):
+        assert v.verify("2", "x=±2.\n" + heading + box).equivalent is None
+    for count in ("there are two roots", "the number of solutions is 2"):
+        prior = f"x=±5, {count}.\nFinal answer: "
+        assert v.verify("2", prior + box).equivalent is True
+        assert v.verify("5", prior + r"\boxed{5}").equivalent is None
+    claim = "The solutions are:\n" + r"\[x=\pm2\]" + "\nMore work.\n"
+    assert v.verify("x=2", claim + r"\boxed{x=2}").equivalent is None
+
+
+def test_interval_respects_all_stated_exclusions():
+    v = Verifier(completion=True, answer_type="interval")
+    domain = "Thus, the domain is " + r"\(x \in \mathbb{R} \setminus \{0, 3\}\)." + "\n"
+    final = "The solution set is " + r"\boxed{(0,3)}"
+    assert v.verify("(0,3)", domain + final).equivalent is True
+    assert v.verify("[0,3)", domain + final).equivalent is False
+    for bad in ("[0,3)", "(0,3]", "[-1,4]"):
+        assert v.verify(bad, domain + final.replace("(0,3)", bad)).equivalent is None
+    for extra in (domain, "Given x>1.\n", "Given x≠2.\n", "x∈ℤ.\n", "The solutions are x=±2.\n"):
+        assert v.verify("(0,3)", extra + "Simplify.\n" + domain + final).equivalent is None
+    assert v.verify("(0,3)", domain + final.replace("solution set", "domain")).equivalent is None
+    prior = r"Excluding \(x=0\) and \(x=3\)." + "\n"
+    assert v.verify("(0,3)", prior + final).equivalent is True
+    assert v.verify("(0,3)", prior.replace("x=3", "x=2") + final).equivalent is None
+    for extra in ("is not equal to 2", "∉{1}", "cannot equal 1"):
+        assert v.verify("(0,3)", f"x {extra}.\n" + final).equivalent is None
+    for value in ("1", "1/0", "x-x", "0 or x=2", "2/3"):
+        response = rf"Excluding \(x={value}\), the solution set is \boxed{{(0,3)}}"
+        assert v.verify("(0,3)", response).equivalent is None
+    response = r"Excluding \(x=0\) (as the function is undefined there), the solution set is \boxed{(0,3)}"
+    assert v.verify("(0,3)", response).equivalent is True
+    assert v.verify("(0,3)", response.replace("undefined there", "wrong")).equivalent is None
+
+
+@pytest.mark.parametrize("extraction", ["completion", "final_line"])
+def test_exclusion_lists_are_checked_through_the_last_field(extraction):
+    v = Verifier(extraction=extraction)
+    record = "[-2,-2]∪[2,2]"
+    final = rf"\boxed{{{record}}}" if extraction == "completion" else record
+    end = f"\nFinal answer: {final}"
+
+    for join in (", ", " and ", ", and "):
+        before = r"Excluding \(x=3\)" + join
+        assert v.verify("x=±2", before + r"\(x=-3\)." + end).equivalent is True
+        assert v.verify("x=±2", before + r"\(x=-2\)." + end).equivalent is None
+        assert v.verify("x=±2", before + "x=-2." + end).equivalent is None
+
+    for prefix in (
+        r"Excluding \(x=3\), we also exclude \(x=2\).",
+        r"Excluding \(x=3\) (except \(x=-2\)).",
+        r"Excluding \(x=3\),",
+        r"Excluding \(x=3\) (this is only a guess).",
+        r"Excluding \(y=3\) and \(x=2\).",
+        r"Exclude \(x=3\), \(x=-3\), and \(x=1/0\).",
+        r"Excluding \(x=3\), we get \(x\ne 2\).",
+        "x∉{2}.\nMore work.",
+        "**The solutions are:**\n" + r"\[x=\pm1\]" + "\nMore work.",
+        "The roots are:\n\\(\nx=±1\n\\)\nMore work.",
+    ):
+        assert v.verify("x=±2", prefix + end).equivalent is None, prefix
+    for separator in ("\r\n", "\n", "\v", "\f", "\x85", "\u2028", "\u2029"):
+        for formula in (r"x\in\mathbb{R}" + separator + r"\setminus\{2\}",
+                        "x∈ℝ" + separator + "∖{2}", "x=" + separator + r"\pm 1",
+                        "x" + separator + r"=\pm 1"):
+            assert v.verify("x=±2", rf"Given \[{formula}\]" + end).equivalent is None
+
+
+def test_raw_disequality_must_match_the_complete_submitted_set():
+    v = Verifier(completion=True)
+    prior = r"\[x\ne -4\]" + "\nIn interval notation:\n"
+    whole = r"(-inf,-4)∪(-4,inf)"
+    assert v.verify("x≠-4", prior + rf"\boxed{{{whole}}}").equivalent is True
+    for ans in ("[-5,-4)", "(-inf,4)∪(4,inf)", "[-4,-4]"):
+        assert v.verify(ans, prior + rf"\boxed{{{ans}}}").equivalent is None
+    for rhs in ("1/0", "-4+x-x", "2", "-4 or x=1"):
+        claim = f"x≠{rhs}\nMore work.\n"
+        assert v.verify("x≠-4", claim + rf"\boxed{{{whole}}}").equivalent is None
+
+
+def test_explicit_count_of_a_solved_pair_needs_consistent_cardinality():
+    v = Verifier(completion=True)
+    for magnitude, size in (("0", "1"), ("000", "1"), ("7", "2")):
+        for count in ("0", "1", "2", "7"):
+            text = f"x=±{magnitude}, the number of roots is {count}.\n" + rf"Final answer: \boxed{{{count}}}"
+            assert v.verify(count, text).equivalent is (True if count == size else None)
+
+
+@pytest.mark.parametrize("extraction", ["completion", "final_line"])
+def test_explicit_membership_cannot_be_narrowed_to_a_single_answer(extraction):
+    grade = Verifier(extraction=extraction, answer_type="interval")
+
+    def reply(text):
+        answer = rf"\boxed{{{text}}}" if extraction == "completion" else text
+        return "\nFinal answer: " + answer
+
+    assert grade.verify("x=±2", reply("x∈{2,-2}")).equivalent is True
+    full = "[-2,-2]∪[2,2]"
+    assert grade.verify("x=±2", r"\(x\in\{-2,2\}\)" + reply(full)).equivalent is True
+    for claim in ("x∈{1,3}", r"x \notin \{2\}", "The solutions are " + r"\(x∈{3,4}\).",
+                  "x in {3,4}", "x∈\n{1,2}", "x\n∉{2}", "x\n=±3", "x∈{1/0}"):
+        for expected, answer in (("x=2", "x=2"), ("x=±2", full)):
+            assert grade.verify(expected, claim + reply(answer)).equivalent is None, claim
+    assert grade.verify("x=±2", "<think>x∉{2}</think>" + reply("x∈{-2,2}")).equivalent is True

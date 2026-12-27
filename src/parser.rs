@@ -21,6 +21,7 @@ mod percentage;
 pub(crate) mod periodic;
 mod point;
 pub(crate) mod power;
+mod real_set;
 mod substitution;
 pub(crate) mod symbolic;
 mod vector;
@@ -100,10 +101,13 @@ enum Kind<'a> {
     LeftSize,
     RightSize,
     In,
+    NotIn,
     Union,
     Intersection,
     SuchThat,
     Integers,
+    Reals,
+    BothSigns,
     Difference,
     Infinity,
     LBrace,
@@ -220,6 +224,7 @@ fn lex_expression<'a>(
         domain,
         Domain::Math(_, AnswerType::Auto | AnswerType::Interval)
     );
+    let typed_sets = matches!(domain, Domain::Math(_, AnswerType::Interval));
     let periodic = matches!(domain, Domain::Periodic(_));
     let tuple_set = matches!(domain, Domain::TupleSet);
     let inline_members = fields.is_some() || tuple_set;
@@ -353,14 +358,22 @@ fn lex_expression<'a>(
                 }
             }
             b'\\'
-                if (answer_type == AnswerType::Set || periodic || tuple_set)
-                    && s.starts_with(r"\{") =>
+                if bytes.get(1) == Some(&b'{')
+                    && (answer_type == AnswerType::Set
+                        || periodic
+                        || tuple_set
+                        || real_set::universe(&tokens)
+                        || typed_sets && real_set::membership(&tokens)) =>
             {
                 (EscapedLeftBrace, 2)
             }
             b'\\'
-                if (answer_type == AnswerType::Set || periodic || tuple_set)
-                    && s.starts_with(r"\}") =>
+                if bytes.get(1) == Some(&b'}')
+                    && (answer_type == AnswerType::Set
+                        || periodic
+                        || tuple_set
+                        || real_set::universe(&tokens)
+                        || typed_sets && real_set::membership(&tokens)) =>
             {
                 (EscapedRightBrace, 2)
             }
@@ -374,6 +387,16 @@ fn lex_expression<'a>(
                 (
                     match &s[..len] {
                         "Z" if periodic => Integers,
+                        r"\mathbb"
+                            if real_predicates
+                                && real_set::can_start_universe(&tokens)
+                                && let Some(n) = real_set::blackboard(&s[len..]) =>
+                        {
+                            len += n;
+                            Reals
+                        }
+                        r"\notin" if typed_sets && real_set::subject(&tokens) => NotIn,
+                        r"\pm" if real_predicates && real_set::can_start_pair(&tokens) => BothSigns,
                         r"\mathbb" if periodic && s[len..].starts_with("{Z}") => {
                             len += 3;
                             Integers
@@ -477,6 +500,7 @@ fn lex_expression<'a>(
                         r"\emptyset" | r"\varnothing"
                             if periodic
                                 || tuple_set
+                                || real_set::universe(&tokens)
                                 || matches!(
                                     answer_type,
                                     AnswerType::Set | AnswerType::Interval
@@ -545,7 +569,7 @@ fn lex_expression<'a>(
                         r"\mid" if answer_type == AnswerType::Set || periodic => Kind::SuchThat,
                         r"\cap" if answer_type == AnswerType::Set => Intersection,
                         r"\setminus" | r"\smallsetminus" | r"\backslash"
-                            if answer_type == AnswerType::Set =>
+                            if answer_type == AnswerType::Set || real_set::universe(&tokens) =>
                         {
                             Difference
                         }
@@ -604,8 +628,15 @@ fn lex_expression<'a>(
                             ';' => Semicolon,
                             ':' | '∶' if answer_type == AnswerType::Ratio => Colon,
                             'ℤ' if periodic => Integers,
+                            'ℝ' if real_predicates && real_set::can_start_universe(&tokens) => {
+                                Reals
+                            }
+                            '±' if real_predicates && real_set::can_start_pair(&tokens) => {
+                                BothSigns
+                            }
                             '∅' if periodic
                                 || tuple_set
+                                || real_set::universe(&tokens)
                                 || matches!(
                                     answer_type,
                                     AnswerType::Set | AnswerType::Interval
@@ -613,10 +644,15 @@ fn lex_expression<'a>(
                             {
                                 EmptySet
                             }
+                            '∉' if typed_sets && real_set::subject(&tokens) => NotIn,
                             '∈' => In,
                             '∪' => Union,
                             '∩' if answer_type == AnswerType::Set => Intersection,
-                            '∖' if answer_type == AnswerType::Set => Difference,
+                            '∖' if answer_type == AnswerType::Set
+                                || real_set::universe(&tokens) =>
+                            {
+                                Difference
+                            }
                             '∞' => Infinity,
                             _ if let Some(index) = polynomial_names
                                 .and_then(|names| names.lookup(&s[..c.len_utf8()])) =>
@@ -827,6 +863,14 @@ impl<'a, 'b, 'c> Parser<'a, 'b, 'c> {
         if let Kind::Variable(name) = self.peek()
             && self.tokens[1].kind == Kind::In
         {
+            // Only the top-level interval rubric accepts explicit point
+            // lists. An inferred parameter has no such declaration.
+            if real_set::finite(&self.tokens) {
+                return Err(Fault::unsupported(
+                    "finite membership requires the interval rubric and a declared variable",
+                )
+                .at(self.tokens[2].offset));
+            }
             self.cursor += 2;
             return self
                 .interval_union()
@@ -2905,6 +2949,7 @@ pub(crate) fn parse(
         let value = Value::Scalar(q);
         if mode != Extraction::Strict {
             let prior = crate::extraction::visible_prefix(visible, s);
+            crate::extraction::check_scalar_subject(prior, 'x', s, offset)?;
             let confirmed = crate::extraction::may_repeat_fraction(prior, 'x')
                 && symbolic::confirm_rational_display(
                     input, visible, s, domain, &value, tokens, budget,
@@ -3437,6 +3482,29 @@ pub(crate) fn parse(
         context.label = Some(name);
         return Ok(range);
     }
+    if real_set::starts(&parser.tokens)
+        || matches!(domain, Domain::Math(_, AnswerType::Interval))
+            && real_set::finite(&parser.tokens)
+    {
+        if let Some(reason) = call_context {
+            return Err(reason);
+        }
+        if suffix.found.is_some()
+            || mode == Extraction::Gsm8k
+            || crosses_line(s)
+            || mode != Extraction::Strict
+                && !crate::extraction::standalone_real_set(visible, s, domain)
+        {
+            return Err(Fault::new(
+                Status::Inconclusive,
+                "expected one standalone real solution set",
+            )
+            .at(offset));
+        }
+        let value = parser.real_set()?;
+        parser.budget.charge(0)?;
+        return Ok(value);
+    }
     let value = if listed_set {
         parser.automatic_listed_set(s, mode)?
     } else if matches!(domain, Domain::TupleSet) {
@@ -3581,6 +3649,39 @@ pub(crate) fn parse(
             )
             .at(crate::extraction::pos(input, s)));
         }
+    }
+    if matches!(mode, Extraction::Completion | Extraction::FinalLine)
+        && let Domain::Math(name, AnswerType::Auto | AnswerType::Interval) = domain
+        && matches!(value, Value::Predicate(_, None) | Value::OpenRange(_))
+        && let Some(premise) = crate::extraction::interval_premise(
+            visible,
+            s,
+            *name,
+            matches!(value, Value::OpenRange(_)),
+            offset,
+        )?
+        && let Value::Predicate(solution, _) = &value
+    {
+        real_set::check_premises(
+            input,
+            premise,
+            *name,
+            solution,
+            parser.tokens.len() - 1,
+            parser.budget,
+        )?;
+    }
+    if matches!(mode, Extraction::Completion | Extraction::FinalLine)
+        && let Domain::Math(name, AnswerType::Auto) = domain
+        && (matches!(&value, Value::Scalar(p) if p.0.len() <= 1)
+            || matches!(&value, Value::Constant(_)))
+    {
+        crate::extraction::check_scalar_subject(
+            crate::extraction::visible_prefix(visible, s),
+            *name,
+            s,
+            offset,
+        )?;
     }
     // A simplified polynomial may have lost a real exclusion. Check
     // the preceding calculation independently of the reference.

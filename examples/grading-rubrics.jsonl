@@ -72,3 +72,11 @@
 {"id":"root-sign-earlier","extraction":"completion","expected":"x^3>2","actual":"Suppose x>3.\nFinal answer: \\boxed{x^3-2>0}","expected_decision":"review","reason":"The final box follows a domain restriction."}
 {"id":"root-sign-mixed","answer_type":"interval","expected":"x^3=2","actual":"(x^3-2)^2<=0","expected_decision":"equivalent","reason":"The square can only be nonpositive at a zero."}
 {"id":"root-sign-automatic","expected":"x^3=2","actual":"(x^3-2)^2<=0","expected_decision":"review","reason":"The additional mixed proof requires a declared interval rubric."}
+{"id":"real-set-exclusion","answer_type":"interval","expected":"x^2!=2","actual":"x\\in\\mathbb{R}\\setminus\\{-\\sqrt{2},\\sqrt{2}\\}","expected_decision":"equivalent","reason":"Both real roots are removed."}
+{"id":"paired-roots","expected":"x^2=9","actual":"x = ±(1+2)","expected_decision":"equivalent","reason":"The sign applies to the grouped sum."}
+{"id":"paired-root-missing","expected":"x = ±2","actual":"x = 2","expected_decision":"not_equivalent","reason":"The negative root is missing."}
+{"id":"paired-root-ambiguous","extraction":"completion","expected":"x=2","actual":"The roots are x=±2.\nFinal answer: \\boxed{x=2}","expected_decision":"review","reason":"The single root conflicts with the stated pair."}
+{"id":"domain-missing-exclusion","answer_type":"interval","extraction":"completion","expected":"[-1,0]","actual":"The domain is \\(x∈ℝ∖{0}\\).\nThe solution set is \\boxed{[-1,0]}","expected_decision":"review","reason":"The submitted interval includes the excluded endpoint."}
+{"id":"finite-real-membership","answer_type":"interval","expected":"x^2=2","actual":"x ∈ {-sqrt(2),sqrt(2)}","expected_decision":"equivalent","reason":"The list contains both real roots."}
+{"id":"finite-real-extra-exclusion","answer_type":"interval","expected":"x!=2","actual":"x∉{2,-2}","expected_decision":"not_equivalent","reason":"The list also excludes the negative point."}
+{"id":"finite-real-undefined","answer_type":"interval","expected":"x=1","actual":"x∈{1, 1/0}","expected_decision":"review","reason":"Every submitted point must be defined."}

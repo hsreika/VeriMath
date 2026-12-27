@@ -892,6 +892,31 @@ Endpoints may be rational constant expressions or open infinities on the appropr
 
 For each finite endpoint, the verifier records how many intervals cover the point and how many cover the open segment immediately to its right, relative to the segment on its left. Membership means that at least one interval covers the location. The same boundary representation used for inequalities makes overlaps, duplicates, isolated points and open holes comparable exactly.
 
+### Real exclusions and paired roots
+
+**Development.** In automatic or interval grading, `ℝ` and `x ∈ ℝ` denote the entire real line. Remove a finite list of points with `ℝ ∖ {0, 1}` or `\mathbb{R} \setminus \{0,1\}`. The TeX forms `\smallsetminus` and `\backslash` are also supported. An empty list removes nothing. Duplicate points count toward the limit of 64 entries but create just one hole. Ambiguous digit grouping such as `ℝ ∖ {1,000}` requires review. Write `ℝ ∖ {1000}` for one exclusion or `ℝ ∖ {0, 1}` for two.
+
+With `answer_type="interval"`, write `x ∈ {-2, 2}` or `x \in \{-2,2\}` for a complete finite solution set. Use `x ∉ {-2, 2}` or `x \notin \{-2,2\}` for its complement. Each point must be a closed real constant that the interval solver can order exactly. Order and repetition do not affect equality. The same 64-entry limit applies before deduplication. For a different subject, set `variable` explicitly. Automatic grading leaves these finite membership statements for review. The separate `set` rubric compares collections of values.
+
+A solved pair such as `x = ±sqrt(2)` denotes both roots. Use `x = ±(1+sqrt(2))` to apply the sign to a sum. An ungrouped sum, repeated signs, a free parameter or a bare `±` expression goes to review. The two signs of zero denote one point. The same exact boundary rules as for intervals apply to both forms.
+
+```python
+from verimath import Verifier
+
+grade = Verifier(answer_type="interval")
+assert grade.verify("x^2 != 2", r"ℝ ∖ {-sqrt(2), sqrt(2)}").equivalent is True
+assert grade.verify("x^2 = 2", r"x = \pm\sqrt{2}").equivalent is True
+assert grade.verify("x = 2", "x = ±2").equivalent is False
+assert grade.verify("x^2 = 4", "x ∈ {2, -2}").equivalent is True
+assert grade.verify("x != 2", "x ∉ {2, -2}").equivalent is False
+assert grade.verify("x = 1", "x ∈ {1, 1/0}").equivalent is None
+assert grade.verify("x = 3", "x = ±1 + 2").equivalent is None
+```
+
+Submit the entire set or pair on one line. In a completion, place it alone or under a neutral answer heading or an unambiguous matching range heading. A worked derivation before a finite list, complement or paired solution goes to review. To compare a bare open interval with a predicate, select the interval rubric explicitly.
+
+For a literal interval following a stated domain, the verifier can check that every submitted point belongs to that domain. For example, after `The domain is \(x ∈ ℝ ∖ {0}\).`, a solution of `[-1,0)` respects the restriction. A solution of `[-1,0]` requires review. The verifier checks up to eight independently displayed exclusions against the submitted interval. An incomplete list goes to review. A separate, unlabelled `x ≠ a` or explicit membership list may itself be an answer. The interval must then describe precisely that set. All extra parsing uses the same token and work budgets. A pair of roots followed by just one root can also require review. A separately stated count or another named quantity can be a different answer. When a count directly follows a pair with an integer magnitude in the same sentence, the count must also agree with the number of distinct roots. These checks cover explicit statements and do not validate an entire natural-language derivation.
+
 ### Agreement across open range claims
 
 On `development/v0.4`, a heading can name the parameter whose values make up the range. If the response gives the range more than once, the verifier can check up to eight earlier claims. Each must state the same role and subject. Each bound, membership statement or interval must describe exactly the boxed set.

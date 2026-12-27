@@ -3,7 +3,7 @@
 use super::{DELIMITERS, after_lead, following_display, record_prefix, without_connector};
 use crate::{AnswerType, Domain, Fault};
 
-const MAX_PRIOR: usize = 8;
+pub(super) const MAX_PRIOR: usize = 8;
 
 /// An explicitly named, single-letter range heading. Parse its components
 /// rather than enumerating every ordering of the optional real-value phrase.
@@ -77,6 +77,17 @@ fn role(heading: &str) -> Option<Role> {
     } else {
         None
     }
+}
+
+pub(super) fn solution_heading(line: &str) -> bool {
+    role(line) == Some(Role::Solution)
+}
+
+pub(super) fn stated_domain(line: &str) -> Option<&str> {
+    let (Role::Domain, body) = inline_claim(line)? else {
+        return None;
+    };
+    Some(body)
 }
 
 fn inline_claim(line: &str) -> Option<(Role, &str)> {

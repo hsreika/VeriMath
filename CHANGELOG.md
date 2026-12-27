@@ -2,6 +2,7 @@
 
 ## In development
 
+- Compare real exclusions and both roots of a leading ±. Support finite membership and nonmembership in the interval rubric. Check earlier stated exclusions before accepting an interval. [Examples and limits](docs/semantics.md#real-exclusions-and-paired-roots)
 - Compare real polynomial inequalities with unresolved endpoints, including isolated zeros and strict boundaries. [Examples and limits](docs/semantics.md#real-inequalities-without-explicit-endpoints)
 - Compare two real polynomial equations or exclusions when their real roots cannot be listed as supported endpoints. [Examples and limits](docs/semantics.md#real-equations-without-explicit-endpoints)
 - Evaluate definite integrals of rational functions with a rational antiderivative and no real exclusions. [Examples and limits](docs/semantics.md#definite-integrals-with-a-rational-antiderivative)

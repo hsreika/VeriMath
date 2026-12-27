@@ -20,6 +20,8 @@ mod choices;
 mod computed_choice;
 mod domain_intro;
 pub(crate) use domain_intro::check_domain_history;
+mod real_history;
+pub(crate) use real_history::{IntervalPremises, check_scalar_subject, interval_premise};
 mod listed_set;
 mod marked_quantity;
 mod operand;
@@ -125,19 +127,32 @@ pub(crate) fn written_fields(
     mode: Extraction,
     domain: &Domain,
 ) -> Option<crate::assignments::Fields> {
-    if mode == Extraction::Completion
-        && let Some((_, record)) = assignment_display(input)
-    {
-        return crate::assignments::Fields::written(record);
-    }
     let end = input.trim_end();
-    let line = &end[memchr::memrchr(b'\n', end.as_bytes()).map_or(0, |i| i + 1)..];
-    // An inferred record has at least two fields. In strict mode those
-    // fields can span lines. In completion mode only this line is used.
-    let mut equals = memchr::memchr_iter(b'=', line.as_bytes());
-    equals.next()?;
+    // Every inferred record needs at least two equal signs. A completion
+    // can span lines only between the display delimiters and its body.
+    // If the closing delimiter is on its own line the plain fallback
+    // cannot produce fields, so the last body line covers both cases.
     if mode != Extraction::Strict {
-        equals.next()?;
+        let display = if mode == Extraction::Completion {
+            end.strip_suffix(r"\]")
+        } else {
+            None
+        };
+        let tail = display.map_or(end, str::trim_end);
+        let bytes = tail.as_bytes();
+        let mut markers = memchr::memrchr2_iter(b'=', b'\n', bytes);
+        if bytes[markers.next()?] != b'=' || bytes[markers.next()?] != b'=' {
+            return None;
+        }
+        if display.is_some()
+            && let Some((_, record)) = assignment_display(end)
+        {
+            return crate::assignments::Fields::written(record);
+        }
+    }
+    let line = &end[memchr::memrchr(b'\n', end.as_bytes()).map_or(0, |i| i + 1)..];
+    if mode == Extraction::Strict && !line.contains('=') {
+        return None;
     }
     let text = if mode == Extraction::Strict {
         input
@@ -147,6 +162,23 @@ pub(crate) fn written_fields(
             .unwrap_or(line)
     };
     crate::assignments::Fields::written(text)
+}
+
+#[test]
+fn written_assignments_require_two_fields_on_the_body_line() {
+    let domain = Domain::Math('x', AnswerType::Auto);
+    for whitespace in ["", "\n", "\r\n  ", "\n\t\n\u{2003}"] {
+        let text =
+            format!("Prior a = 9\n\\[{whitespace}\\boxed{{a=1}}, \\boxed{{b=2}}{whitespace}\\]");
+        let fields = written_fields(&text, Extraction::Completion, &domain).unwrap();
+        assert_eq!(fields, crate::assignments::Fields::parse("a,b").unwrap());
+        let single = format!("a = 1\n\\[{whitespace}\\boxed{{b=2}}{whitespace}\\]");
+        assert!(written_fields(&single, Extraction::Completion, &domain).is_none());
+    }
+    let separate = "a=1,\nb=2";
+    assert!(written_fields(separate, Extraction::Strict, &domain).is_some());
+    assert!(written_fields(separate, Extraction::Completion, &domain).is_none());
+    assert!(written_fields(separate, Extraction::FinalLine, &domain).is_none());
 }
 
 fn assignment_display(text: &str) -> Option<(&str, &str)> {
@@ -966,6 +998,15 @@ fn safe_divisors(prior: &str, answer: &str) -> bool {
         }
     }
     true
+}
+
+pub(crate) fn standalone_real_set(visible: &str, answer: &str, domain: &Domain) -> bool {
+    let lead = visible_prefix(visible, answer).trim();
+    !crate::parser::crosses_line(lead)
+        && (standalone_lead(lead, domain)
+            || open_range::typed_heading(lead)
+                && open_range::range_parameter(lead)
+                    .is_none_or(|c| matches!(domain,Domain::Math(name,_) if c == *name)))
 }
 
 pub(crate) fn standalone_answer(visible: &str, answer: &str, domain: &Domain) -> bool {

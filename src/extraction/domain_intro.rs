@@ -132,7 +132,9 @@ pub(crate) fn check_domain_history(
     } else {
         prior.split(['.', ';', '。', '；', ',', '，']).any(check)
     };
-    if restricted {
+    if restricted
+        || matches!(domain,Domain::Math(name,kind) if super::real_history::exceptional_claim(prior, *name,*kind==crate::AnswerType::Interval))
+    {
         return Err(ambiguous(if periodic {
             "put index restrictions and all solution families inside the final periodic answer"
         } else {
@@ -201,7 +203,7 @@ fn variable_subject(before: &str) -> bool {
 // Look only at a short predicate immediately attached to the variable.
 // In particular the ')' in f(x) and the '^' in x^2 cannot be skipped.
 // TeX closing delimiters are allowed directly after a single symbol.
-fn variable_predicate(tail: &str, scoped: bool) -> bool {
+pub(super) fn variable_predicate(tail: &str, scoped: bool) -> bool {
     let tail = tail
         .strip_prefix(r"\)")
         .or_else(|| tail.strip_prefix(r"\]"))
