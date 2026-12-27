@@ -2,6 +2,7 @@
 
 ## In development
 
+- Recognize point names and coordinate lists before an explicit multiple-choice selection. [Example and limits](docs/semantics.md#point-names-before-an-explicit-choice)
 - Check principal square roots in real equations, inequalities and chains with all domain restrictions. [Examples](docs/semantics.md#principal-square-roots-in-real-predicates)
 - Compare the real solution sets of quadratic equations in two declared coordinates, including points, lines and empty sets. [Examples and limits](docs/semantics.md#quadratic-equations-in-a-real-plane)
 - Check earlier results before accepting a repeated Cartesian display. Verify each step in a chain of explicit coordinate equations and each stated value of a repeated right-hand side. [Examples and limits](docs/semantics.md#repeated-cartesian-results)

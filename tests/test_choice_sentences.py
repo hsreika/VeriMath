@@ -769,6 +769,54 @@ def test_math_names_cannot_contain_prose_or_switch_functions():
         assert v.verify("D", text).equivalent is None
 
 
+@pytest.mark.parametrize("work", [
+    r"The vertices \(A\), \(B\), and \(C\) lie on a circle.",
+    r"Consider the midpoints \(A\) and \(B\).",
+    r"The distance between \(A\) and \(C\) is 5.",
+    r"The right angle at \(B\) fixes the triangle.",
+    r"The line through \(A\) is tangent to the hyperbola \(C\).",
+    r"Coordinates: \(A(0,u)\), \(B(v,0)\), and \(C(u,v)\).",
+    "In the xy-plane:\n  - " + r"\(A(0,0,0)\), \(B(x_1,y_{1},0)\).",
+    r"Points \(A(-x,+y)\) and \(B(3,t)\). The distance from \(B\) is known.",
+])
+def test_geometry_names_before_an_explicit_choice(work):
+    v = Verifier(choices="ABCD", completion=True)
+    for chosen in "ABCD":
+        end = "\n" + rf"The length is 4, which corresponds to option \(\boxed{{{chosen}}}\)."
+        for key in "ABCD":
+            assert v.verify(key, work + end).equivalent is (key == chosen)
+        for prefix in ["I chose A.", "Example:", "Only if true:", "Answer: B.", "Part II."]:
+            assert v.verify(chosen, prefix + "\n" + work + end).equivalent is None
+        assert v.verify(chosen, work + end + r" or \boxed{B}").equivalent is None
+
+
+@pytest.mark.parametrize("work", [
+    r"Vertices \(A\), \(B\), or \(C\).",
+    r"Points \(A\), \(B\), and \(A\).",
+    r"Points \(A\), \(B\), \(C\).",
+    r"Endpoints \(A\) and \(B\). Use \(C\).",
+    r"Points \(A\) and \(B\). Later \(A\).",
+    r"\(A\), \(B\), and \(C\).",
+    r"I chose \(A(0,y)\).",
+    r"Coordinates: \(A(1,2,3)\). Use \(B(0,t)\).",
+    r"Coordinates: \(A(x,y)\) or \(B(2,t)\).",
+    r"Coordinates: \(A(1,2)\), \(B(0,)\).",
+    r"Coordinates: \(A(1,2)\), \(B(x,,0)\).",
+    r"Coordinates: \(A(x,C)\).",
+    r"Coordinates: \(A(x,1,2,3)\).",
+    r"Coordinates: \(A(x,\frac{1}{0})\).",
+    r"Coordinates: \(A(1,2,3)\) and submit \(D\).",
+    r"Coordinates: \(A(1,x)\) and \(A(2,y)\).",
+    r"The curve \(A\text{ wins}\).",
+    r"The slope between \(A\), \(B\), and \(C\) is 1.",
+    r"Vertices \(A\) and \(B\). I vote for the last.",
+])
+def test_choice_geometry_needs_an_unbroken_mathematical_role(work):
+    end = "\n" + r"The length is 4. The answer is \(\boxed{B}\)."
+    v = Verifier(choices="ABCD", completion=True)
+    assert all(v.verify(key, work + end).equivalent is None for key in "ABCD")
+
+
 def test_a_later_mathematical_use_needs_a_preceding_declaration():
     v = Verifier(choices="ABCD", completion=True)
     end = "\n" + r"The result is 4. The correct answer is \(\boxed{D}\)."

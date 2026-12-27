@@ -580,6 +580,23 @@ An earlier choice such as “I chose A” or “The true statement is **A**” c
 
 In v0.2.0, automatic grading also recognizes a finite set written with displayed TeX braces and at least two listed constants. Entries may repeat. For example, `\{1,2\}` equals `\{2,1,2\}`, and `\{\}` equals `∅`. A singleton such as `\{1/2\}` still needs an explicit set rubric because braces around a single value can mean its fractional part. [Completion forms, limits and evidence](https://github.com/hsreika/VeriMath/blob/43603f8f095f6f89624083c78cb4a98267036953/benchmarks/listed-sets.md)
 
+### Point names before an explicit choice
+
+On `development/v0.4`, a point name in the calculation can share a letter with a choice. “The distance between” identifies two points. A phrase such as “the vertices” can introduce two to eight distinct point names. The final name must follow “and”. A coordinate heading can also introduce points with two or three coordinates, including signed variables and single-digit subscripts.
+
+```python
+from verimath import Verifier
+
+grade = Verifier(choices="ABCD", completion=True)
+work = r"Coordinates: \(A(0,t)\) and \(B(4,t)\)."
+end = "\n" + r"The distance is 4. The correct answer is \(\boxed{C}\)."
+assert grade.verify("C", work + end).equivalent is True
+assert grade.verify("B", work + end).equivalent is False
+assert grade.verify("C", r"I chose \(A(0,t)\)." + end).equivalent is None
+```
+
+The final selection supplies the letter. The calculation establishes the role of each point name. VeriMath does not infer which option represents the distance, or whether the reasoning is sound. An ambiguous list, an earlier conflicting selection or a conditional submission can still require review.
+
 ### Finite sets of ordered solutions
 
 In v0.2.0, use `answer_type="tuple_set"` when the question asks for **every** coordinate solution. For example, `{(1,2),(3,4)}` equals `(3,4), (1,2), (1,2)`. Swapping the coordinates of a member or omitting a member changes the set. The empty set `{}` differs from `{()}`, which contains the empty tuple. Use `(v,)` for one coordinate.

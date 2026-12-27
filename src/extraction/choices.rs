@@ -1,3 +1,5 @@
+mod letters;
+
 // Keep slices of the submission so the choice parser can report byte offsets.
 fn word<'a>(text: &'a str, name: &str) -> Option<&'a str> {
     let (head, tail) = text.split_at_checked(name.len())?;
@@ -552,7 +554,7 @@ pub(super) fn conclusion(prior: &str, line: &str, answer: &str, domain: &crate::
 fn explicit_history(prior: &str, claim: &str, labels: u32, comparison: bool) -> bool {
     if comparison || mentions_label(prior, labels) || mentions_label(claim, labels) {
         for text in [prior, claim] {
-            if text.len() > 16_384 || !mathematical_letters(text, labels) {
+            if text.len() > 16_384 || !letters::mathematical_letters(text, labels) {
                 return false;
             }
             let lower = text.to_ascii_lowercase();
@@ -606,6 +608,9 @@ fn explicit_history(prior: &str, claim: &str, labels: u32, comparison: bool) -> 
                             "pick",
                             "letter",
                             "chosen",
+                            "chose",
+                            "vote",
+                            "voted",
                             "proposed",
                             "reject",
                             "withhold",
@@ -681,139 +686,6 @@ pub(super) fn article(before: &str, word: &str, after: &str) -> bool {
                         | ("arithmetic" | "geometric", "sequence")
                 )
         })
-}
-
-fn mathematical_letters(text: &str, labels: u32) -> bool {
-    let mut scalars = 0u32;
-    let mut points = 0u32;
-    let mut paired_point = None;
-    for at in label_positions(text, labels, char::is_alphabetic) {
-        let (left, right) = text.split_at(at);
-        let word = &right[..1];
-        let letter = right.as_bytes()[0];
-        let bit = 1 << (letter - b'A');
-        let before = left.trim_end();
-        let after = &right[1..];
-        if article(before, word, after) {
-            continue;
-        }
-        if [r"\sin", r"\cos", r"\tan", r"\angle", r"\vec{", r"\widehat{"]
-            .iter()
-            .any(|tag| before.ends_with(tag))
-        {
-            continue;
-        }
-        // A single inline symbol must be introduced by its role, e.g.
-        // "point \(A\)" or "discriminant \(D\)". A labelled coordinate
-        // already supplies that role. Never treat just "\(A\)" as a point.
-        let (intro, close) = if let Some(prefix) = before.strip_suffix(r"\(") {
-            (prefix, r"\)")
-        } else if let Some(prefix) = before.strip_suffix(r"\[") {
-            (prefix, r"\]")
-        } else if let Some(prefix) = before.strip_suffix('$') {
-            (prefix, "$")
-        } else {
-            return false;
-        };
-        let field = &right[..right.floor_char_boundary(right.len().min(512))];
-        let Some((math, rest)) = field.split_once(close) else {
-            return false;
-        };
-        if math.contains(r"\(") || math.contains(r"\[") || !complete_boundaries(math) {
-            return false;
-        }
-        // One explicit introduction can license later calculations with the
-        // same symbol. An isolated label or a directive still has no role.
-        let suffix = math[1..].trim();
-        if scalars & bit != 0 && scalar_relation(suffix) {
-            continue;
-        }
-        if close == r"\]" {
-            return false;
-        }
-        let noun = intro
-            .trim_end()
-            .rsplit(|c: char| !c.is_alphabetic())
-            .next()
-            .unwrap_or("");
-        if suffix.is_empty() {
-            if noun.eq_ignore_ascii_case("discriminant") || noun.eq_ignore_ascii_case("coefficient")
-            {
-                scalars |= bit;
-            }
-            if noun.eq_ignore_ascii_case("point") || noun.eq_ignore_ascii_case("vertex") {
-                points |= bit;
-            }
-            if points & bit != 0
-                && ["coordinates of", "distance from", "distance to", "slope at"]
-                    .iter()
-                    .any(|phrase| intro.trim_end().ends_with(phrase))
-            {
-                continue;
-            }
-            // The second point must immediately follow the first. A bare
-            // conjunction anywhere else could list two competing choices.
-            if paired_point == Some(left.len()) {
-                points |= bit;
-                continue;
-            }
-            if close == r"\)"
-                && noun.eq_ignore_ascii_case("points")
-                && let Some(next) = rest.trim_start().strip_prefix(r"and \(")
-                && let Some((other, _)) = next.split_once(r"\)")
-                && matches!(other.trim().as_bytes(), [b'A'..=b'Z'])
-                && other.trim() != word
-            {
-                points |= bit;
-                paired_point = Some(super::pos(text, other.trim()));
-                continue;
-            }
-        }
-        if [
-            "point",
-            "circle",
-            "ellipse",
-            "center",
-            "angle",
-            "line",
-            "vertex",
-            "plane",
-            "parabola",
-            "discriminant",
-            "matrix",
-            "vector",
-            "coefficient",
-            "set",
-        ]
-        .iter()
-        .any(|name| noun.eq_ignore_ascii_case(name))
-        {
-            continue;
-        }
-        if let Some(pair) = math[1..]
-            .trim()
-            .strip_prefix('(')
-            .and_then(|s| s.strip_suffix(')'))
-            && let Some((a, b)) = pair.split_once(',')
-            && super::calculation::literal(a.trim())
-            && super::calculation::literal(b.trim())
-        {
-            continue;
-        }
-        return false;
-    }
-    true
-}
-
-fn scalar_relation(suffix: &str) -> bool {
-    let Some(rhs) = suffix.strip_prefix(['=', '<', '>', '≤', '≥']) else {
-        return false;
-    };
-    rhs.split('=').all(|step| {
-        step.bytes().any(|b| b.is_ascii_digit())
-            && !step.bytes().any(|b| b.is_ascii_uppercase())
-            && super::calculation::field(step.trim())
-    })
 }
 
 // These modifiers belong to the mathematical subject, never to the
