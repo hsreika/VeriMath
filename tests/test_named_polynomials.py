@@ -121,3 +121,123 @@ def test_real_exclusions_use_a_common_axis_and_ignore_multiplicity():
     assert v.verify("1+0/(x^2-2)", "1+0/(y^2-2)").equivalent is None
     assert v.verify("x/x", "(x^2+1)/(x^2+1)").equivalent is None
     assert v.verify("x/x", "x^3/x^3").equivalent is True
+
+
+def test_every_term_in_a_repeated_symbolic_result_must_match_the_submission():
+    grade = Verifier(completion=True, workers=2)
+    for key, repeat, wrong in [
+        ("2n+3", "3+2*n", "2n+4"),
+        ("(n-2)^2", "n^2-4n+4", "n^2+4n+4"),
+        ("(a+b)^2", "b^2+2*a*b+a^2", "(a-b)^2"),
+        ("(a+b)/b", "(2*b+2*a)/(2*b)", "(a+b)/b+0/a"),
+        ("(t+2)/(t+1)", "(2*t+4)/(2*t+2)", "(t+2)/(t+1)+0/(t-1)"),
+    ]:
+        prepared = grade.prepare(key)
+        for left, right in [(r"\[", r"\]"), (r"\(", r"\)"), ("$", "$"), ("$$", "$$")]:
+            def show(steps):
+                return left + steps + right + "\r\nFinal answer: \\boxed{" + key + "}"
+
+            assert prepared.verify(show(f"{repeat} = {key}")).equivalent is True
+            for claim in [wrong, f"{wrong}={key}", f"{key}={wrong}={repeat}",
+                          f"{repeat}={wrong}", f"7=3={repeat}", f"{key}=={key}"]:
+                text = show(claim)
+                assert prepared.verify(text).equivalent is None, text
+        earlier = "Work with π.\n\\[\n" + key + " = " + wrong + " = " + key + "\n\\]"
+        text = earlier + "\nFinal answer: \\boxed{" + key + "}"
+        for result in [prepared.verify(text), grade.verify(key, text), grade.verify(wrong, text)]:
+            assert result.equivalent is None and result.side == "actual"
+            assert result.offset == text.encode().index(wrong.encode()), (key, result)
+
+
+def test_repeated_form_preserves_domains_and_inferred_multiplication_rules():
+    v = Verifier(completion=True)
+    last = "\nFinal answer: " + r"\boxed{t+1}"
+    key = v.prepare("t+1")
+    assert key.verify(r"\[\frac{(t+1)*(t^2+1)}{t^2+1}\]" + last).equivalent is True
+    for step in ["(t^2-1)/(t-1)", "(t+1)+0/(t^2-2)", "t+0^0", "t(1)+1",
+                 r"t\left(1\right)+1", "t+9\n-8", "s+1", "t+1..", "t+1=1+t=3", "t+1>0"]:
+        assert key.verify(r"\[" + step + r"\]" + last).equivalent is None, step
+    fraction = r"\frac{1}{t+1}"
+    for power in ["^-1", "^(-1)", "^ {-1}", "^{-1}"]:
+        claim = f"{fraction}+0*(t-1){power}={fraction}"
+        text = "\\[\n" + claim + "\n\\]\nFinal answer: \\boxed{" + fraction + "}"
+        assert v.verify(fraction, text).equivalent is None
+    # Declaring a factorization supplies the interpretation of the product.
+    form = Verifier(completion=True, answer_type="linear_factorization", variable="n")
+    last = "\nFinal answer: " + r"\boxed{n(n-1)}"
+    assert form.verify("n^2-n", r"\[n(n-1)=n^2-n\]" + last).equivalent is True
+    assert form.verify("n^2-n", r"\[n(n+1)=n^2-n\]" + last).equivalent is None
+
+
+def test_auxiliary_work_cannot_bind_a_parameter_or_replace_a_displayed_result():
+    v = Verifier(completion=True)
+    last = "\n\\[\nn+1\n\\]\nFinal answer: \\boxed{n+1}"
+    assert v.verify("n+1", r"Expand \(n(n+1)=n^2+n\) first." + last).equivalent is True
+    for intro in [r"Use \(n(n-1)=n^2\) here.", r"Use \(n+1=2+2\) here.",
+                  r"Use \(n+1=2*n\) here.", r"Start with \(2=n\).", r"Use \(7=3\) here.",
+                  r"First \(n\) is positive.", "n is fixed.", "This is a draft.",
+                  r"The answer is \(n+2\).", r"\[n+3\]", r"Use \(0*\sqrt{n}\) here.",
+                  r"Use \(n^0.5\) here.", "Use n⁻¹.", "All variables are integers.",
+                  "5!", "2*", "The result has been withdrawn."]:
+        assert v.verify("n+1", intro + last).equivalent is None, intro
+    last = "\n\\[\n(a+b)^2\n\\]\nFinal answer: \\boxed{(a+b)^2}"
+    proof = r"Expand \(a^{1+1}b^2=(a*b)^2\) first."
+    assert v.verify("(a+b)^2", proof + last).equivalent is True
+    for intro in [proof.replace("1+1", "1+2"), r"Use \(a+1=b+1\) here.",
+                  r"Check \((a-b)^2=(a+b)^2\) here.", r"\[(a-b)^2\]"]:
+        assert v.verify("(a+b)^2", intro + last).equivalent is None, intro
+
+
+def test_symbolic_display_budgets_cover_every_link():
+    for key in ["n+1", "n^2", "a/b", "(a+b)^2"]:
+        suffix = "\nFinal answer: \\boxed{" + key + "}"
+        two = r"\[" + key + "=" + key + r"\]" + suffix
+        n = 3 * len(key) + 1
+        assert Verifier(completion=True, tokens=n).verify(key, two).equivalent is True
+        low = Verifier(completion=True, tokens=n - 1).verify(key, two)
+        assert (low.status, low.side) == ("resource_limit_exceeded", "actual")
+        for count in (8, 9):
+            text = r"\[" + "=".join([key] * count) + r"\]" + suffix
+            assert Verifier(completion=True).verify(key, text).equivalent is (True if count == 8 else None)
+        name = "n" if "n" in key else "a"
+        for options, prefix in [({"degree": 3}, f"{name}^4-{name}^4+"),
+                                ({"bits": 12}, "100000-100000+"), ({"depth": 1}, "((1))-1+")]:
+            text = r"\[" + prefix + key + r"\]" + suffix
+            result = Verifier(completion=True, **options).verify(key, text)
+            assert (result.status, result.side) == ("resource_limit_exceeded", "actual")
+
+
+@settings(max_examples=32, derandomize=True, deadline=None)
+@given(st.integers(2, 999_999), st.sampled_from("anpq"))
+def test_a_factorial_shorthand_does_not_bind_the_reference(k, name):
+    # The factorial never needs to be materialized.
+    n = k + 1
+    v = Verifier(completion=True)
+    key = f"{n}{name}-1"
+    given = f"Given that \\({k}! = {name}\\), "
+    rewrite = f"write \\({n}!\\) as \\({n} \\cdot {k}! = {n}{name}\\). Combine:"
+    last = f"\n\\[\n{key}\n\\]\nFinal answer: \\boxed{{{key}}}"
+    assert v.verify(key, given + rewrite + last).equivalent is True
+    for invalid in [
+        given + "continue.",
+        given + given.replace(f"{k}!", f"{k+1}!") + rewrite,
+        given + rewrite.replace(f"{n}{name}", f"{n-1}{name}"),
+        given + rewrite.replace(f"{n}!", f"{n+2}!"),
+        given + rewrite.replace(f"{n} \\cdot", f"{n+1} \\cdot"),
+        given + rewrite.replace(f"{k}!", f"{k+1}!"),
+        rewrite,
+    ]:
+        assert v.verify(key, invalid + last).equivalent is None
+
+
+def test_introductory_operation_checks_both_the_expansion_and_the_named_subject():
+    v = Verifier(completion=True)
+    last = "\n" + r"The factorization of \(n^2-9\) is \boxed{(n+3)(n-3)}."
+    work = r"We expand \((n-3)(n+3)=n^2-9\)."
+    key = "(n-3)(n+3)"
+    assert v.verify(key, work + last).equivalent is True
+    for prior in [work.replace("n+3", "n+4"), work.replace("-9", "-8"),
+                  work.replace("We expand", "Do not submit"),
+                  work.replace("We expand", "2 *")]:
+        assert v.verify(key, prior + last).equivalent is None
+    assert v.verify(key, work + last.replace("-9", "-8")).equivalent is None

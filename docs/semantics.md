@@ -233,6 +233,29 @@ assert grade.verify("1/2", r"$3/6 = 0.6 = \boxed{0.5}$").equivalent is None
 
 A bare box on the next line can also confirm a complete display enclosed in `\[ … \]` or `$$ … $$`. The check allows up to eight expressions before the box. Each fits on one line and uses numbers with at most nine consecutive digits. The links, expressions and boxed value share the token and work limits. Use explicit arithmetic with exact numbers. Unknowns, unit suffixes, division by zero and `0^0` in a calculation require review. An equation such as `x+1=3` does not establish that the submitted answer is 3.
 
+### Earlier symbolic calculations
+
+On the v0.4 development branch, completion mode checks a separate display immediately before a submitted expression in inferred parameters. For example, when a response expands a square and then boxes the expansion, every term in that display must agree with the submission. VeriMath checks the response before comparing it with the reference.
+
+```python
+from verimath import Verifier
+
+grade = Verifier(completion=True)
+answer = "\nFinal answer: " + r"\boxed{a^2+2*a*b+b^2}"
+right = r"\[(a+b)^2=(b+a)^2\]"
+wrong = r"\[(a-b)^2=(a+b)^2\]"
+assert grade.verify("(a+b)^2", right + answer).equivalent is True
+assert grade.verify("(a+b)^2", wrong + answer).equivalent is None
+
+# Cancelling t-1 would discard the exclusion at t = 1.
+result = r"\[(t^2-1)/(t-1)\]" + "\nFinal answer: " + r"\boxed{t+1}"
+assert grade.verify("t+1", result).equivalent is None
+```
+
+Use explicit multiplication between parameter names. An inferred variable followed by parentheses can look like a function call. A declared linear factorization has its own product grammar. Keep each term on one line. The display may span several lines and contain up to eight terms joined by equals signs, with at most 512 bytes inside the delimiters. Terms, equals signs and submitted expression share the token and work budgets.
+
+A different parameter, a conflicting result or a possible change of domain requires review. The verifier also checks for restrictions in earlier work, including simple equations that could fix a parameter. In an intermediate calculation it can check a sum of positive integer exponents and a factorial rewrite phrased as `Given that \(6! = a\), write \(7!\) as \(7 × 6! = 7a\).`. These checks concern the submitted expression. They do not certify a proof or validate every line of prose.
+
 ### Checking a calculation before a choice
 
 On the 0.4 development branch, the last line of a calculation can end in an exact expression such as `\sqrt{2}-1` or `3(1-3^{-8})`. In this form each equality must link expressions with the same exact value. The verifier uses that result to distinguish a choice letter from a variable. It still grades the submitted letter against the key.

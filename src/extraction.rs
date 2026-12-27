@@ -898,6 +898,8 @@ pub(crate) fn check_symbolic<'a>(
     answer: &str,
     domain: &Domain,
     letters: &[char],
+    ring: &Domain,
+    budget: &mut crate::Budget,
 ) -> Result<Option<&'a str>, Fault> {
     let lead = record_prefix(input, answer)?.trim_end();
     if lead.is_empty() {
@@ -906,28 +908,26 @@ pub(crate) fn check_symbolic<'a>(
     let at = pos(input, answer);
     let (prior, line) = lead.rsplit_once('\n').unwrap_or(("", lead));
     let review = || ambiguous("expected one unconditional symbolic expression").at(at);
-    if declaration(line, domain) != Some("") && affine::affine_record(line) != Some("") {
+    let marked = declaration(line, domain) == Some("") || affine::affine_record(line) == Some("");
+    let prior = if marked { prior } else { lead };
+    let (work, display) = polynomial::previous_display(prior);
+    if !marked && (display.is_none() || !work.is_empty()) {
         return Err(review());
     }
-    if prior.is_empty() {
-        return Ok(None);
+    if work.is_empty() {
+        return Ok(display);
     }
-    check_answer_history(prior, domain, at)?;
+    check_answer_history(work, domain, at)?;
     let is_name = |s: &str| s.len() == 1 && letters.contains(&(s.as_bytes()[0] as char));
-    let standalone_display = prior
-        .trim()
-        .strip_prefix(r"\[")
-        .and_then(|s| s.strip_suffix(r"\]"))
-        .is_some_and(|s| !s.contains(r"\]") && !s.contains(r"\[") && !s.contains('='));
-    if domain_intro::has_domain_relation(prior)
-        || domain_intro::uses_conditional_language(prior, is_name)
-        || !(standalone_display || may_introduce_record(prior, domain, true))
-        || !safe_divisors(prior, answer)
-        || has_code_mark(prior)
-        || memchr::memchr2(b';', b'?', prior.as_bytes()).is_some()
-        || prior.contains(r"\boxed")
-        || prior.lines().any(|s| affine::affine_record(s).is_some())
-        || prior
+    if domain_intro::has_domain_relation(work)
+        || domain_intro::uses_conditional_language(work, is_name)
+        || !may_introduce_record(prior, domain, true)
+        || !safe_divisors(work, answer)
+        || has_code_mark(work)
+        || memchr::memchr2(b';', b'?', work.as_bytes()).is_some()
+        || work.contains(r"\boxed")
+        || work.lines().any(|s| affine::affine_record(s).is_some())
+        || work
             .to_ascii_lowercase()
             .split(|c: char| !(c.is_alphabetic() || matches!(c, '\'' | '’')))
             .any(|w| {
@@ -966,30 +966,14 @@ pub(crate) fn check_symbolic<'a>(
     {
         return Err(review());
     }
-    for (i, _) in prior.char_indices().filter(|(_, c)| letters.contains(c)) {
-        if prior[..i].ends_with(char::is_alphabetic) {
-            continue;
-        }
-        let tail = prior[i + 1..].trim_start_matches([' ', '\t', '$', '\\', ')', ']', '}']);
-        if tail.starts_with('=')
-            || ["is ", "be ", "equals ", "denotes "]
-                .iter()
-                .any(|lead| tail.starts_with(lead))
-        {
-            return Err(review());
-        }
-    }
-    // A terminal display can compete with the boxed expression. Require
-    // its result to agree in the same ring, including denominator guards.
-    let tail = prior.trim_end().trim_end_matches('.').trim_end();
-    for (open, close) in [(r"\[", r"\]"), ("$$", "$$")] {
-        if let Some(body) = tail.strip_suffix(close) {
-            let (_, math) = body.rsplit_once(open).ok_or_else(review)?;
-            let result = math.rsplit_once('=').map_or(math, |(_, rhs)| rhs);
-            return Ok(Some(result.trim()));
-        }
-    }
-    Ok(None)
+    polynomial::check_work(
+        input,
+        work,
+        display.is_some(),
+        polynomial::Parameters::Inferred(letters, ring),
+        budget,
+    )?;
+    Ok(display)
 }
 
 /// Accept a standalone formula, optionally preceded by a short note

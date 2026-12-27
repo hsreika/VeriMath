@@ -1181,5 +1181,68 @@
     "status": "inconclusive",
     "reason": "The submitted radical does not give the stated integer.",
     "completion": true
+  },
+  {
+    "expected": "(a+b)^2",
+    "actual": "\\[(b+a)^2=a^2+2*a*b+b^2\\]\nFinal answer: \\boxed{(a+b)^2}",
+    "status": "equivalent",
+    "reason": "Every expression agrees as a polynomial in the submitted symbols.",
+    "completion": true
+  },
+  {
+    "expected": "(a+b)^2",
+    "actual": "\\[(a-b)^2=(a+b)^2\\]\nFinal answer: \\boxed{(a+b)^2}",
+    "status": "inconclusive",
+    "reason": "A correct final term does not repair the false first equality.",
+    "completion": true
+  },
+  {
+    "expected": "2n+3",
+    "actual": "\\[\n2n+4\n\\]\nFinal answer: \\boxed{2n+3}",
+    "status": "inconclusive",
+    "reason": "The preceding affine result has a different intercept.",
+    "completion": true
+  },
+  {
+    "expected": "n^2-1",
+    "actual": "$$(n+1)(n-1)=n^2-1$$\nFinal answer: \\boxed{n^2-1}",
+    "status": "equivalent",
+    "reason": "Both expressions have the same polynomial coefficients.",
+    "completion": true
+  },
+  {
+    "expected": "n^2",
+    "actual": "\\[n^2=n^2+1=n^2\\]\nFinal answer: \\boxed{n^2}",
+    "status": "inconclusive",
+    "reason": "A false middle term contradicts both neighboring terms.",
+    "completion": true
+  },
+  {
+    "expected": "t+1",
+    "actual": "\\[\\frac{(t+1)*(t^2+1)}{t^2+1}\\]\nFinal answer: \\boxed{t+1}",
+    "status": "equivalent",
+    "reason": "The cancelled factor is strictly positive for all real t.",
+    "completion": true
+  },
+  {
+    "expected": "t+1",
+    "actual": "\\[\\frac{t^2-1}{t-1}\\]\nFinal answer: \\boxed{t+1}",
+    "status": "inconclusive",
+    "reason": "The repeated expression would hide an exclusion at t = 1.",
+    "completion": true
+  },
+  {
+    "expected": "1/(t+1)",
+    "actual": "\\[1/(t+1)+0*(t-1)^(-1)=1/(t+1)\\]\nFinal answer: \\boxed{1/(t+1)}",
+    "status": "inconclusive",
+    "reason": "A zero multiplier cannot restore an excluded argument.",
+    "completion": true
+  },
+  {
+    "expected": "a/b",
+    "actual": "\\[2*a/(2*b)=a/b\\]\nFinal answer: \\boxed{a/b}",
+    "status": "equivalent",
+    "reason": "All three terms exclude exactly b = 0.",
+    "completion": true
   }
 ]

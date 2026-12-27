@@ -144,6 +144,7 @@ pub(super) fn parse(
     text: &str,
     offset: usize,
     name: char,
+    display: Option<&str>,
     budget: &mut Budget,
 ) -> Result<Value, Fault> {
     let domain = Domain::Math(name, AnswerType::Auto);
@@ -172,6 +173,15 @@ pub(super) fn parse(
     let mut parser = Parser::new(input, &domain, tokens, budget);
     let coefficients = parser.sum(0)?.polynomial()?;
     parser.end()?;
+    if let Some(earlier) = display {
+        super::power::check_display(
+            input,
+            earlier,
+            name,
+            super::power::Corroboration::Inferred(&coefficients, parser.tokens.len() - 1),
+            parser.budget,
+        )?;
+    }
     parser.budget.charge(0)?;
     Ok(Value::NamedPolynomial(name, coefficients))
 }

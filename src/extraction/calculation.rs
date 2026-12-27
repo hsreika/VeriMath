@@ -1035,7 +1035,7 @@ pub(super) fn computed_result(subject: &str, rhs: &str) -> bool {
 
 // The small-coefficient rule for a lone radical must also hold inside
 // a longer calculation. Reject adjacent signs, even across whitespace.
-fn closed_step(step: &str) -> bool {
+pub(super) fn closed_step(step: &str) -> bool {
     let mut digits = 0;
     let mut sign = false;
     let mut numeric = false;

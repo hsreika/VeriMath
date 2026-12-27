@@ -4,7 +4,14 @@ use super::{Kind, Parser, Term, factorization, lex, power};
 use crate::{AnswerType, Budget, Domain, Extraction, Fault, Value, multivariate, units::Unit};
 
 pub(super) fn names(s: &str) -> Option<u32> {
-    if s.len() > 1024 || s.len() < 3 {
+    if s.len() < 3 {
+        return None;
+    }
+    scan(s, false)
+}
+
+fn scan(s: &str, auxiliary: bool) -> Option<u32> {
+    if s.len() > 1024 || s.is_empty() {
         return None;
     }
     let mut mask = 0_u32;
@@ -62,6 +69,7 @@ pub(super) fn names(s: &str) -> Option<u32> {
         rest = &rest[rest.chars().next()?.len_utf8()..];
     }
     match mask.count_ones() {
+        1..=8 if auxiliary => Some(mask),
         1 if fraction && !super::power::indexed(s) => Some(mask),
         2..=8 if operation || fraction => Some(mask),
         _ => None,
@@ -87,7 +95,7 @@ pub(super) fn parse(
     let domain = Domain::Multivariate(std::sync::Arc::new(
         multivariate::declarations(&list).map_err(Fault::unsupported)?,
     ));
-    let (term, used) = expression(input, s, &domain, letters[0], budget)?;
+    let (term, used) = expression(input, s, &domain, letters[0], false, budget)?;
     let result = match (letters.as_slice(), term) {
         ([name], Term::Multivariate(p)) if p.nonconstant() => {
             Value::NamedPolynomial(*name, p.univariate(budget)?)
@@ -98,41 +106,43 @@ pub(super) fn parse(
         if let Value::NamedPolynomial(name, poly) = &result
             && poly.0.len() > 2
         {
-            if let Some((subject, factored)) =
-                crate::extraction::check_polynomial_expression(input, s, outer, *name, budget)?
-            {
-                factorization::check_subject(input, subject, s, *name, poly, factored, budget)?;
-            }
-        } else if let Some(display) = crate::extraction::check_symbolic(input, s, outer, &letters)?
+            factorization::check_completion(input, s, outer, *name, poly, used, budget)?;
+        } else if let Some(display) =
+            crate::extraction::check_symbolic(input, s, outer, &letters, &domain, budget)?
         {
-            let at = crate::extraction::pos(input, display);
-            let conflict = || {
-                Fault::new(
-                    crate::Status::Inconclusive,
-                    "the preceding symbolic result is unconfirmed",
-                )
-                .at(at)
-            };
-            if self::names(display) != Some(names) {
-                return Err(conflict());
-            }
-            let (previous, count) = expression(input, display, &domain, letters[0], budget)?;
-            if used + count > budget.limits.tokens {
-                return Err(
-                    Fault::limit("syntax token limit exceeded by repeated expression").at(at),
-                );
-            }
-            let agrees = match (&result, previous) {
-                (Value::NamedPolynomial(_, p), Term::Multivariate(q)) => {
-                    *p == q.univariate(budget)?
+            let mut total = used;
+            for (index, step) in display.split('=').map(str::trim).enumerate() {
+                let at = crate::extraction::pos(input, step);
+                let conflict = || {
+                    Fault::new(
+                        crate::Status::Inconclusive,
+                        "the preceding symbolic result is unconfirmed",
+                    )
+                    .at(at)
+                };
+                if index >= 8 || self::names(step) != Some(names) {
+                    return Err(conflict());
                 }
-                (Value::Symbolic(_, p), q) => {
-                    p.compare(&q.into_fraction()?, false, budget)?.equivalent() == Some(true)
+                let (previous, count) =
+                    expression(input, step, &domain, letters[0], false, budget)?;
+                total += count + usize::from(index != 0);
+                if total > budget.limits.tokens {
+                    return Err(
+                        Fault::limit("syntax token limit exceeded by repeated expression").at(at),
+                    );
                 }
-                _ => false,
-            };
-            if !agrees {
-                return Err(conflict());
+                let agrees = match (&result, previous) {
+                    (Value::NamedPolynomial(_, p), Term::Multivariate(q)) => {
+                        *p == q.univariate(budget)?
+                    }
+                    (Value::Symbolic(_, p), q) => {
+                        p.compare(&q.into_fraction()?, false, budget)?.equivalent() == Some(true)
+                    }
+                    _ => false,
+                };
+                if !agrees {
+                    return Err(conflict());
+                }
             }
         }
     }
@@ -140,11 +150,68 @@ pub(super) fn parse(
     Ok(result)
 }
 
+// Check an auxiliary equation in the independently established parameter
+// ring. A formal identity can use only a subset of the submitted names.
+// Other intermediate notation supplies no evidence for the conclusion.
+pub(crate) fn check_auxiliary(
+    input: &str,
+    math: &str,
+    letters: &[char],
+    ring: &Domain,
+    budget: &mut Budget,
+) -> Result<bool, Fault> {
+    let mask = letters
+        .iter()
+        .fold(0_u32, |m, c| m | 1 << (*c as u8 - b'a'));
+    let mut steps = math.split('=').map(str::trim);
+    if !steps
+        .clone()
+        .all(|step| scan(step, true).is_some_and(|m| m & !mask == 0))
+    {
+        return Ok(false);
+    }
+    let links = math.bytes().filter(|b| *b == b'=').count();
+    if links >= 8 {
+        return Err(
+            Fault::new(crate::Status::Inconclusive, "too many auxiliary steps")
+                .at(crate::extraction::pos(input, math)),
+        );
+    }
+    let mut total = links;
+    let mut read = |s: &str, budget: &mut Budget| {
+        let (term, count) = expression(input, s, ring, letters[0], true, budget)?;
+        total += count;
+        if total > budget.limits.tokens {
+            return Err(
+                Fault::limit("syntax token limit exceeded by auxiliary equation")
+                    .at(crate::extraction::pos(input, s)),
+            );
+        }
+        term.into_fraction()
+    };
+    let first = read(steps.next().expect("nonempty split"), budget)?;
+    for step in steps {
+        if first
+            .compare(&read(step, budget)?, false, budget)?
+            .equivalent()
+            != Some(true)
+        {
+            return Err(Fault::new(
+                crate::Status::Inconclusive,
+                "the derivation may restrict the symbolic parameters",
+            )
+            .at(crate::extraction::pos(input, step)));
+        }
+    }
+    Ok(true)
+}
+
 fn expression(
     input: &str,
     s: &str,
     domain: &Domain,
     name: char,
+    auxiliary: bool,
     budget: &mut Budget,
 ) -> Result<(Term, usize), Fault> {
     let offset = crate::extraction::pos(input, s);
@@ -173,6 +240,7 @@ fn expression(
         }
     }
     let mut parser = Parser::new(input, domain, tokens, budget);
+    parser.checking_calculation = auxiliary;
     let term = parser.sum(0)?;
     parser.end()?;
     Ok((term, parser.tokens.len() - 1))

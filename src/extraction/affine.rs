@@ -17,23 +17,34 @@ pub(super) fn affine_record(line: &str) -> Option<&str> {
     )
 }
 
-pub(crate) fn check_affine_expression(
-    input: &str,
+pub(crate) fn check_affine_expression<'a>(
+    input: &'a str,
     answer: &str,
     domain: &Domain,
     name: char,
-) -> Result<(), Fault> {
+    budget: &mut crate::Budget,
+) -> Result<Option<&'a str>, Fault> {
     let lead = record_prefix(input, answer)?.trim_end();
     let (prior, line) = lead.rsplit_once('\n').unwrap_or(("", lead));
     let at = pos(input, answer);
     let marked = declaration(line, domain) == Some("") || affine_record(line) == Some("");
     if name == 'i' {
-        return check_cartesian_value(lead, prior, line, marked, domain, at);
+        return check_cartesian_value(lead, prior, line, marked, domain, at).map(|_| None);
     }
-    if !(lead.is_empty() || marked) {
+    let prior = if marked { prior } else { lead };
+    let (work, display) = super::polynomial::previous_display(prior);
+    if !(lead.is_empty() || marked || (display.is_some() && work.is_empty())) {
         return Err(ambiguous("expected a complete unconditional affine expression").at(at));
     }
-    check_expression_history(prior, domain, name, at)
+    check_expression_history(prior, work, domain, name, at)?;
+    super::polynomial::check_work(
+        input,
+        work,
+        display.is_some(),
+        super::polynomial::Parameters::Affine(name),
+        budget,
+    )?;
+    Ok(display)
 }
 
 // A Cartesian literal is already closed under the complex
@@ -110,6 +121,7 @@ fn cartesian_subject(s: &str) -> bool {
 
 pub(super) fn check_expression_history(
     prior: &str,
+    work: &str,
     domain: &Domain,
     name: char,
     at: usize,
@@ -118,10 +130,10 @@ pub(super) fn check_expression_history(
     let lower = prior.to_ascii_lowercase();
     // Cancellation can hide a hole in the original expression even when
     // the terminal affine forms have identical coefficients.
-    let has_division = domain_intro::has_division_sign(prior)
+    let has_division = domain_intro::has_division_sign(work)
         || [r"\frac", r"\dfrac", r"\tfrac", r"\div", r"\over"]
             .iter()
-            .any(|mark| prior.contains(mark));
+            .any(|mark| work.contains(mark));
     let qualified = has_division
         || prior.contains("```")
         || prior.contains("~~~")
@@ -174,7 +186,7 @@ pub(super) fn check_expression_history(
         affine_record(row).is_some()
             || sentence_starts(row).any(|(_, tail)| affine_record(tail).is_some())
     });
-    if prior_field || qualified || !may_introduce_record(prior, domain, true) {
+    if prior_field || qualified || !work.is_empty() && !may_introduce_record(prior, domain, true) {
         return Err(ambiguous("affine expression follows a competing or qualified result").at(at));
     }
     Ok(())

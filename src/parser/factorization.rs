@@ -21,18 +21,32 @@ pub(super) fn parse(
         )
         .at(at));
     }
-    if mode != crate::Extraction::Strict
-        && let Some((subject, _)) =
-            crate::extraction::check_polynomial_expression(input, answer, domain, name, budget)?
-        && coefficients_in(input, subject, name, domain, budget)? != polynomial
-    {
-        return Err(Fault::new(
-            crate::Status::Inconclusive,
-            "the stated polynomial disagrees with the result",
-        )
-        .at(subject.as_ptr() as usize - input.as_ptr() as usize));
-    }
+    let previous = if mode != crate::Extraction::Strict {
+        let history =
+            crate::extraction::check_polynomial_expression(input, answer, domain, name, budget)?;
+        if let Some((subject, _)) = history.subject
+            && coefficients_in(input, subject, name, domain, budget)? != polynomial
+        {
+            return Err(Fault::new(
+                crate::Status::Inconclusive,
+                "the stated polynomial disagrees with the result",
+            )
+            .at(crate::extraction::pos(input, subject)));
+        }
+        history.display
+    } else {
+        None
+    };
     let mut parser = arithmetic_parser(input, answer, at, Notation::Named(name), domain, budget)?;
+    if let Some(display) = previous {
+        super::power::check_display(
+            input,
+            display,
+            name,
+            super::power::Corroboration::Factored(&polynomial, parser.tokens.len() - 1),
+            parser.budget,
+        )?;
+    }
     let missing_form = match parser.linear_factors(name) {
         Ok(()) => None,
         Err(fault)
@@ -51,7 +65,33 @@ pub(super) fn parse(
     Ok(Value::LinearFactorization(polynomial, missing_form))
 }
 
-pub(super) fn check_subject(
+pub(super) fn check_completion(
+    input: &str,
+    answer: &str,
+    domain: &Domain,
+    name: char,
+    coefficients: &Poly,
+    used: usize,
+    budget: &mut Budget,
+) -> Result<(), Fault> {
+    let history =
+        crate::extraction::check_polynomial_expression(input, answer, domain, name, budget)?;
+    if let Some(display) = history.display {
+        super::power::check_display(
+            input,
+            display,
+            name,
+            super::power::Corroboration::Inferred(coefficients, used),
+            budget,
+        )?;
+    }
+    if let Some((subject, factored)) = history.subject {
+        check_subject(input, subject, answer, name, coefficients, factored, budget)?;
+    }
+    Ok(())
+}
+
+fn check_subject(
     input: &str,
     subject: &str,
     answer: &str,

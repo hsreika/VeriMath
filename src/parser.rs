@@ -18,7 +18,7 @@ pub(crate) mod periodic;
 mod point;
 pub(crate) mod power;
 mod substitution;
-mod symbolic;
+pub(crate) mod symbolic;
 mod vector;
 
 use crate::algebra::{Poly, Q, binomial, checked, decimal, factorial};
@@ -2199,7 +2199,15 @@ impl<'a, 'b, 'c> Parser<'a, 'b, 'c> {
         // A worked choice can show a substitution before reducing an
         // exponent, e.g. 2^{(5+3)/4}. Evaluate that group with the same
         // limits and feed the result to the usual power checks below.
-        let calculated = closing.is_some() && matches!(self.domain, Domain::Choices(_));
+        // In earlier symbolic working only, the domain screen has
+        // limited grouped powers to sums of unsigned integer literals.
+        let calculated = closing.is_some()
+            && (matches!(self.domain, Domain::Choices(_))
+                || self.checking_calculation
+                    && matches!(
+                        self.domain,
+                        Domain::Multivariate(_) | Domain::RationalFunction(_)
+                    ));
         let mut negative = !calculated && self.negative_sign();
         let (mut n, mut d) = if calculated {
             let q = self.sum(depth + 1)?.constant()?;
@@ -2836,10 +2844,12 @@ pub(crate) fn parse(
                 && let Some(at) = fault.offset.and_then(|p| p.checked_sub(offset))
                 && let Some(name) = affine::parameter(s, at) =>
         {
-            if mode != Extraction::Strict {
-                crate::extraction::check_affine_expression(input, s, domain, name)?;
-            }
-            return affine::parse(input, s, offset, name, budget);
+            let display = if mode != Extraction::Strict {
+                crate::extraction::check_affine_expression(input, s, domain, name, budget)?
+            } else {
+                None
+            };
+            return affine::parse(input, s, offset, name, display, budget);
         }
         Err(fault)
             if fault.status == Status::UnsupportedExpression
@@ -2856,29 +2866,21 @@ pub(crate) fn parse(
                 }
                 return power::indexed_power(input, s, offset, None, budget);
             }
-            let value = power::parse(input, s, offset, notation, budget)?;
-            let subject = match (mode, notation) {
-                (Extraction::Strict, _) | (_, power::Notation::Exp) => None,
-                (_, power::Notation::Named('e')) => {
+            let (value, used) = power::parse(input, s, offset, notation, budget)?;
+            if mode != Extraction::Strict {
+                if notation == power::Notation::Named('e') {
                     crate::extraction::check_exponential(input, s, domain)?;
-                    None
+                } else if let Value::NamedPolynomial(name, coefficients) = &value {
+                    factorization::check_completion(
+                        input,
+                        s,
+                        domain,
+                        *name,
+                        coefficients,
+                        used,
+                        budget,
+                    )?;
                 }
-                (_, power::Notation::Named(name)) => {
-                    crate::extraction::check_polynomial_expression(input, s, domain, name, budget)?
-                }
-            };
-            if let (Some((subject, factored)), Value::NamedPolynomial(name, coefficients)) =
-                (subject, &value)
-            {
-                factorization::check_subject(
-                    input,
-                    subject,
-                    s,
-                    *name,
-                    coefficients,
-                    factored,
-                    budget,
-                )?;
             }
             return Ok(value);
         }

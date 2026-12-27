@@ -2,6 +2,7 @@
 
 ## In development
 
+- Check every term and domain in a repeated symbolic result. Conflicting terms require review even when the last expression matches the reference. [Examples and limits](docs/semantics.md#earlier-symbolic-calculations)
 - Check each step of a self-contained numeric calculation before grading its boxed result. [Examples and limits](docs/semantics.md#boxed-arithmetic-results)
 - Verify exact dot products, Euclidean norms and three-dimensional cross products. Simplify principal roots with a common even power of π. [Examples and limits](docs/semantics.md#exact-real-vector-operations)
 - Check exact compound results, measurement ranges and earlier bounds before accepting an indirect choice. [Examples and limits](docs/semantics.md#checking-a-calculation-before-a-choice)

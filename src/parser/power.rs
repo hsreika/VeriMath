@@ -238,7 +238,7 @@ pub(super) fn parse(
     offset: usize,
     notation: Notation,
     budget: &mut Budget,
-) -> Result<Value, Fault> {
+) -> Result<(Value, usize), Fault> {
     let domain = match notation {
         Notation::Exp => Domain::RationalFunction('e'),
         Notation::Named(name) => Domain::Math(name, AnswerType::Auto),
@@ -247,9 +247,9 @@ pub(super) fn parse(
     let term = parser.sum(0)?;
     parser.end()?;
     parser.budget.charge(0)?;
-    match notation {
-        Notation::Exp => Ok(term.into_function()?.into_exponential()),
-        Notation::Named('e') => Ok(Value::PowerBase(term.polynomial()?)),
+    let value = match notation {
+        Notation::Exp => term.into_function()?.into_exponential(),
+        Notation::Named('e') => Value::PowerBase(term.polynomial()?),
         Notation::Named(name) => {
             let poly = term.polynomial()?;
             if poly.0.len() <= 2 {
@@ -258,9 +258,108 @@ pub(super) fn parse(
                 )
                 .at(offset));
             }
-            Ok(Value::NamedPolynomial(name, poly))
+            Value::NamedPolynomial(name, poly)
+        }
+    };
+    Ok((value, parser.tokens.len() - 1))
+}
+
+pub(crate) enum Corroboration<'a> {
+    Inferred(&'a Poly, usize),
+    Factored(&'a Poly, usize),
+    Auxiliary,
+}
+
+// Certify a previous result under the same name as the conclusion.
+// Each non-final step must be a genuine polynomial on the full domain.
+pub(crate) fn check_display(
+    input: &str,
+    display: &str,
+    name: char,
+    claim: Corroboration<'_>,
+    budget: &mut Budget,
+) -> Result<(), Fault> {
+    use crate::extraction::pos;
+    let ring = Domain::RationalFunction(name);
+    let polynomial = Domain::Math(name, AnswerType::Auto);
+    let mut steps = display.split('=').map(str::trim).enumerate();
+    let used = match claim {
+        Corroboration::Inferred(_, used) | Corroboration::Factored(_, used) => used,
+        Corroboration::Auxiliary => 0,
+    };
+    let mut total = used + display.bytes().filter(|b| *b == b'=').count();
+    let mut read = |term: &str| {
+        let at = pos(input, term);
+        if term.is_empty() {
+            return Err(Fault::unsupported("expected a term in the calculation").at(at));
+        }
+        let mut p = arithmetic_parser(input, term, at, Notation::Named(name), &ring, budget)?;
+        p.checking_calculation = matches!(claim, Corroboration::Auxiliary);
+        // An inferred answer cannot establish on its own that n(3)
+        // is multiplication. Factorization has an explicit variable.
+        if matches!(claim, Corroboration::Inferred(..))
+            && p.tokens.windows(2).any(|pair| {
+                matches!(pair[0].kind, Kind::Variable(_))
+                    && matches!(pair[1].kind, Kind::LParen | Kind::LeftSize)
+            })
+        {
+            return Err(Fault::unsupported(
+                "a parameter needs an explicit multiplication sign here",
+            )
+            .at(at));
+        }
+        // arithmetic_parser has already limited powers of a named
+        // symbol to positive integers. In a division-free expression
+        // the polynomial parser therefore cannot lose a domain guard.
+        if matches!(claim, Corroboration::Inferred(..))
+            && !p
+                .tokens
+                .iter()
+                .any(|t| matches!(t.kind, Kind::Div | Kind::Frac))
+        {
+            p.domain = &polynomial;
+        }
+        total += p.tokens.len() - 1;
+        if total > p.budget.limits.tokens {
+            return Err(Fault::limit("syntax token limit exceeded by repeated expression").at(at));
+        }
+        let poly = match p.sum(0)? {
+            Term::Function(f) => f.into_full_polynomial(p.budget)?,
+            t => t.polynomial()?,
+        };
+        p.end()?;
+        Ok(poly)
+    };
+    let first;
+    let value = match claim {
+        Corroboration::Inferred(value, _) | Corroboration::Factored(value, _) => value,
+        Corroboration::Auxiliary => {
+            first = read(steps.next().expect("nonempty split").1)?;
+            &first
+        }
+    };
+    for (index, step) in steps {
+        let uncertain = || {
+            Fault::new(
+                crate::Status::Inconclusive,
+                "the preceding polynomial result is unconfirmed",
+            )
+            .at(pos(input, step))
+        };
+        if index >= 8 || step.contains(['\r', '\n']) {
+            return Err(uncertain());
+        }
+        let other = read(step).map_err(|e| match e.status {
+            crate::Status::ResourceLimitExceeded
+            | crate::Status::Timeout
+            | crate::Status::Cancelled => e,
+            _ => uncertain(),
+        })?;
+        if other != *value {
+            return Err(uncertain());
         }
     }
+    Ok(())
 }
 
 pub(crate) fn coefficients(
