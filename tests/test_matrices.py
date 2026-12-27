@@ -292,3 +292,236 @@ def test_matrix_scalar_limits_and_unconditional_heading():
     for prefix in ("The trace is ", "If A is invertible, ", "Answer: 3.\n", "Part (b): "):
         assert v.verify("1", prefix + box).equivalent is None
     assert v.verify("1", box + " + 2").equivalent is None
+
+
+def render_tuple(entries):
+    if len(entries) == 1:
+        return f"({entries[0]},)"
+    return "(" + ", ".join(map(str, entries)) + ")"
+
+
+def test_vector_dot_norm_and_squared_norm_exact_rational_properties():
+    v = Verifier(cache_size=0)
+    rng = Random(2026122601)
+    for size in range(1, 8):
+        for _ in range(5):
+            a = [Fraction(rng.randrange(-6, 7), rng.randrange(1, 7)) for _ in range(size)]
+            b = [Fraction(rng.randrange(-6, 7), rng.randrange(1, 7)) for _ in range(size)]
+            expected = sum(x*y for x, y in zip(a, b, strict=True))
+            squared = sum(x*x for x in a)
+            A, B = render_tuple(a), render_tuple(b)
+            for left, right in ((A, B), (render([a]), render([[x] for x in b])),
+                                (A, render([[x] for x in b]))):
+                expr = f"dot({left},{right})"
+                assert v.verify(str(expected), expr).equivalent is True
+                assert v.verify(str(expected + 1), expr).equivalent is False
+            for vector in (A, render([a]), render([[x] for x in a])):
+                expr = f"squared_norm({vector})"
+                assert v.prepare(expr).compare(v.prepare(str(squared))).equivalent is True
+                assert v.verify(str(squared + 1), expr).equivalent is False
+                norm = f"norm({vector})"
+                root = f"sqrt({squared})"
+                assert v.verify(root, norm).equivalent is True
+                assert v.verify(root + "+1", norm).equivalent is False
+
+    for expected, expr in [
+        ("5", "norm((3,-4))"),
+        ("0", "norm((0,0))"),
+        ("3", "norm((-3,))"),
+        ("1", "norm((3/5,4/5))"),
+        ("sqrt(5)", "norm((sqrt(2),sqrt(3)))"),
+        ("-2", "dot((sqrt(2),sqrt(3)),(sqrt(8),-sqrt(12)))"),
+        ("pi^2+1", "squared_norm((pi,1))"),
+        ("5*pi", "norm((3*pi,4*pi))"),
+        ("(sqrt(2)-1)/pi", "norm(((1-sqrt(2))/pi,0))"),
+        ("2", "dot((pi,1/pi),(1/pi,pi))"),
+        ("11", r"dot\left(\left(1,2\right),(3,4)\right)"),
+    ]:
+        assert v.verify(expected, expr).equivalent is True, expr
+    assert v.verify("-5", "norm((3,-4))").equivalent is False
+    assert v.verify("1+sqrt(2)", "norm((1+sqrt(2),0))").equivalent is True
+    assert v.verify("sqrt(2)-1", "norm((1-sqrt(2),0))").equivalent is True
+    assert v.verify("1-sqrt(2)", "norm((1-sqrt(2),0))").equivalent is False
+    assert v.verify("1+sqrt(2)", "norm((1+sqrt(2),1))").equivalent is None
+
+
+def test_vector_cross_uses_ordered_right_handed_coordinates():
+    rng = Random(2026122602)
+    tuple_grade = Verifier(answer_type="tuple", cache_size=0)
+    matrix_grade = Verifier(answer_type="matrix", cache_size=0)
+    auto = Verifier(cache_size=0)
+    for a, b in [
+        ([1,0,0], [0,1,0]),
+        ([2,-3,5], [-1,0,4]),
+        ([2,3,4], [4,6,8]),  # parallel, including the zero cross product
+        ([0,0,0], [1,2,3]),
+        *[([Fraction(rng.randrange(-6, 7), rng.randrange(1, 7)) for _ in range(3)],
+           [Fraction(rng.randrange(-6, 7), rng.randrange(1, 7)) for _ in range(3)])
+          for _ in range(12)],
+    ]:
+        x,y,z = a
+        u,v,w = b
+        # Independent formula, with the middle coordinate's sign explicit.
+        product = [y*w-z*v, -(x*w-z*u), x*v-y*u]
+        assert sum(x*y for x, y in zip(product, a, strict=True)) == 0
+        assert sum(x*y for x, y in zip(product, b, strict=True)) == 0
+        wrong = product.copy()
+        wrong[1] += 1
+        for grade, form in ((tuple_grade, render_tuple),
+                            (matrix_grade, lambda xs: render([xs])),
+                            (matrix_grade, lambda xs: render([[x] for x in xs]))):
+            expr = f"cross({form(a)},{form(b)})"
+            reversed_expr = f"cross({form(b)},{form(a)})"
+            expected = form(product)
+            assert grade.verify(expected, expr).equivalent is True
+            assert grade.prepare(expr).compare(grade.prepare(expected)).equivalent is True
+            assert auto.verify(expected, expr).equivalent is True
+            assert grade.verify(form(wrong), expr).equivalent is False
+            assert auto.verify(form(wrong), expr).equivalent is None
+            assert grade.verify(form([-x for x in product]), reversed_expr).equivalent is True
+    assert tuple_grade.verify("(0,0,4)", "cross((sqrt(2),0,0),(0,sqrt(8),0))").equivalent is True
+
+
+def test_vector_operations_evaluate_complete_matrix_expressions():
+    v = Verifier()
+    a = render([[1, 2], [3, 4]])
+    col = render([[5], [6]])
+    row = render([[7, 8]])
+    assert v.verify("431", f"dot({a}*{col},{row})").equivalent is True
+    assert v.verify("431", f"dot(({a}*{col})^T,{row}^T)").equivalent is True
+    assert v.verify("1810", f"squared_norm({a}*{col})").equivalent is True
+    assert v.verify("226", f"dot({row},{row}+{row})").equivalent is True
+
+    matrix_grade = Verifier(answer_type="matrix")
+    ex, ey = render([[1],[0],[0]]), render([[0],[1],[0]])
+    ez = render([[0],[0],[1]])
+    expr = f"cross({ex}+{ex},{ey})"
+    assert matrix_grade.verify(render([[0],[0],[2]]), expr).equivalent is True
+    assert matrix_grade.verify(ez, f"cross({ex},{ey})").equivalent is True
+    assert matrix_grade.verify(ez, f"cross({ey},{ex})").equivalent is False
+    assert matrix_grade.verify(ez + "^T", f"cross({ex},{ey})").equivalent is False
+    assert matrix_grade.verify(ez + "^T", f"cross({ex}^T,{ey}^T)").equivalent is True
+    assert matrix_grade.verify(ez, f"cross({ex}^T,{ey})").equivalent is None
+    assert matrix_grade.verify(ez, f"cross((1,0,0),{ey})").equivalent is None
+    assert matrix_grade.verify(render([[1]]), f"dot({ex},{ey})").equivalent is None
+    assert matrix_grade.verify(ez, "cross((1,0,0),(0,1,0))").equivalent is None
+    assert Verifier(answer_type="tuple").verify("(0,0,1)", f"cross({ex},{ey})").equivalent is None
+
+
+def test_vector_operations_reject_malformed_or_ambiguous_surface():
+    v = Verifier()
+    square = render([[1, 2], [3, 4]])
+    row = render([[1, 2]])
+    for expr in [
+        "dot((1,2),(3,4))+1",
+        "dot((1,2),(3,4)) 2",
+        "dotter((1,2),(3,4))",
+        "dot((1,2),(3,4),(5,6))",
+        "dot((1,2),(3,4))cm",
+        "dot((1,2),3,4)",
+        "dot((1,2))",
+        "dot(1,2)",
+        "dot((1,2),(3))",
+        "dot((1,2),(3,4,5))",
+        "dot((1,234),(1,1))",
+        "dot((1, 002),(1,1))",
+        "dot((1,234.5),(1,1))",
+        "dot((1,2),(3,4))=11",
+        "dot((1,2),(x,4))",
+        "dot((1,2),(sqrt(-1),4))",
+        "dot((1,2),(1/0,4))",
+        "dot((0,0),((1/0)^0,1))",
+        "dot((0,0),(x-x,1))",
+        "dot((1,1),(0*sqrt(-1),2))",
+        "norm((3))",
+        "norm(())",
+        "norm((1,2),(3,4))",
+        "norm((1 cm,2 cm))",
+        r"norm\left((3,4))",
+        r"norm((3,4)\right)",
+        "norm((pi,1))",
+        f"norm({square})",
+        f"dot({square},{row})",
+        f"dot({row},{square})",
+        f"norm(({row})^2)",
+        "cross((1,2),(3,4))",
+        "cross((1,2,3,4),(4,3,2,1))",
+        "cross((1,2,3),(3,4,5)) trailing",
+    ]:
+        assert v.verify("0", expr).equivalent is None, expr
+    # Explicit vector operations do not establish tuple semantics for a
+    # separate bare pair, nor does a matching scalar supply missing entries.
+    assert v.verify("(3,4)", "(3,4)").equivalent is None
+    assert v.verify("235", "dot((1, 234),(1, 1))").equivalent is True
+    assert v.verify("(0,0,1)", "cross((1,0,0),(0,1,0))").equivalent is True
+    assert Verifier(answer_type="tuple").verify("(11,)", "dot((1,2),(3,4))").equivalent is None
+    assert Verifier(answer_type="tuple").verify("(3,4)", "norm((3,4))").equivalent is None
+
+    # A mismatching automatic structured value can itself produce review,
+    # so assert rejection under an explicitly typed tuple rubric as well.
+    tuple_grade = Verifier(answer_type="tuple")
+    key = "(0,0,1)"
+    valid = "cross((1,0,0),(0,1,0))"
+    for expr in [
+        valid + "+1",
+        valid + "(1,2,3)",
+        valid + " cm",
+        valid + "= (0,0,1)",
+        "cross((1,0,0),(0,1,0),(1,1,1))",
+        "cross((1,0,0),(0,1))",
+        "cross((1,000,2),(0,1,0))",
+        "cross((1,0,0),(0,sqrt(-1),0))",
+        "cross((1,0,0),(0,z,0))",
+        "crosses((1,0,0),(0,1,0))",
+        "cross((1,0,0),(0,1,0]",
+    ]:
+        actual = tuple_grade.verify(key, expr)
+        expected = tuple_grade.verify(expr, key)
+        assert actual.equivalent is None and actual.side == "actual", expr
+        assert expected.equivalent is None and expected.side == "expected", expr
+
+
+def test_vector_operations_resource_limits_and_completion_extraction():
+    v = Verifier()
+    full = render_tuple([1]*64)
+    half = render_tuple([1]*32)
+    assert v.verify("8", f"norm({full})").equivalent is True
+    assert v.verify("32", f"dot({half},{half})").equivalent is True
+    unit = "dot((1,),(2,))"
+    assert Verifier(tokens=12).verify("2", unit).equivalent is True
+    assert Verifier(depth=2).verify("1", "norm((1,))").equivalent is True
+    for opts, expr in [
+        ({}, f"norm({render_tuple([1]*65)})"),
+        ({}, f"dot({half},{render_tuple([1]*33)})"),
+        ({}, f"dot({half},{render([[1]*33])})"),
+        ({}, f"norm({render([[1]]*9)}*{render([[1]*9])})"),
+        ({"tokens": 11}, unit),
+        ({"depth": 1}, "norm((1,))"),
+        ({"depth": 1}, f"norm({render([[1]])})"),
+        ({"bits": 8}, "dot((127,),(127,))"),
+        ({"degree": 2}, "squared_norm((pi^2,0))"),
+        ({"work": 100}, f"norm({full})"),
+        ({}, "norm((65536,))"),  # the existing radicand-size ceiling
+    ]:
+        result = Verifier(**opts).verify("1", expr)
+        assert (result.status, result.side) == ("resource_limit_exceeded", "actual"), (opts, expr, result)
+
+    complete = Verifier(completion=True)
+    box = r"\boxed{dot((1,2),(3,4))}"
+    for prefix in ("", "The dot product is ", "The dot product is: ", "Final answer: "):
+        assert complete.verify("11", prefix+box).equivalent is True, prefix
+    for prefix in ("The cross product is ", "The dot product would be ", "Part (b): ",
+                   "The earlier dot product is 0.\nFinal answer: ", "If the angle is zero, ",
+                   "No final answer.\nThe dot product is "):
+        assert complete.verify("11", prefix+box).equivalent is None, prefix
+    assert complete.verify("11", box+"+1").equivalent is None
+    assert complete.prepare("11").verify("Final answer: "+box).equivalent is True
+    cross = r"\boxed{cross((1,0,0),(0,1,0))}"
+    assert complete.verify("(0,0,1)", "The cross product is "+cross).equivalent is True
+    assert complete.verify("(0,0,1)", "The dot product is "+cross).equivalent is None
+    assert Verifier(completion=True, answer_type="tuple").verify(
+        "(0,0,1)", "Final answer: "+cross).equivalent is True
+    malformed = "Final answer: " + r"\boxed{dot((−1,2),(3,4])}"
+    result = complete.verify("1", malformed)
+    assert result.equivalent is None and result.side == "actual"
+    assert result.offset == malformed.encode().index(b"]")

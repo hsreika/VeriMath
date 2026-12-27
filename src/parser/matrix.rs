@@ -4,7 +4,13 @@ use super::{
 use crate::algebra::{Q, checked};
 use num_traits::One;
 
-const MAX_CELLS: usize = 64;
+pub(super) const MAX_CELLS: usize = 64;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum VectorOrientation {
+    Row,
+    Column,
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Matrix {
@@ -13,6 +19,26 @@ pub(crate) struct Matrix {
 }
 
 impl Matrix {
+    pub(super) fn into_vector(self) -> Result<(Vec<Constant>, VectorOrientation), Fault> {
+        let orientation = if self.columns == self.cells.len() {
+            VectorOrientation::Row
+        } else if self.columns == 1 {
+            VectorOrientation::Column
+        } else {
+            return Err(Fault::unsupported("expected a row or column vector"));
+        };
+        Ok((self.cells, orientation))
+    }
+
+    pub(super) fn from_vector(cells: Vec<Constant>, orientation: VectorOrientation) -> Self {
+        debug_assert!(!cells.is_empty() && cells.len() <= MAX_CELLS);
+        let columns = match orientation {
+            VectorOrientation::Row => cells.len(),
+            VectorOrientation::Column => 1,
+        };
+        Self { columns, cells }
+    }
+
     pub(crate) fn size(&self) -> usize {
         self.cells.iter().map(|c| 1 + c.0.len()).sum()
     }
@@ -208,6 +234,31 @@ pub(super) fn starts(mut s: &str) -> bool {
     s.starts_with(r"\begin{pmatrix}") || s.starts_with(r"\begin{bmatrix}")
 }
 
+// Both matrix and vector operators consume one token before the
+// grouped arguments. The lexer already includes its end sentinel.
+pub(super) fn operator_tokens<'a>(
+    input: &str,
+    argument: &'a str,
+    at: usize,
+    limit_message: &'static str,
+    budget: &mut Budget,
+) -> Result<Vec<super::Token<'a>>, Fault> {
+    budget.charge(1)?;
+    let offset = crate::extraction::pos(input, argument);
+    let tokens = lex(
+        argument,
+        offset,
+        None,
+        AnswerType::Auto,
+        &Domain::Matrix,
+        budget,
+    )?;
+    if tokens.len() > budget.limits.tokens {
+        return Err(Fault::limit(limit_message).at(at));
+    }
+    Ok(tokens)
+}
+
 #[derive(Clone, Copy)]
 pub(super) enum ScalarOp {
     Determinant,
@@ -245,20 +296,13 @@ impl ScalarOp {
         at: usize,
         budget: &mut Budget,
     ) -> Result<Value, Fault> {
-        budget.charge(1)?;
-        let offset = crate::extraction::pos(input, argument);
-        let tokens = lex(
+        let tokens = operator_tokens(
+            input,
             argument,
-            offset,
-            None,
-            AnswerType::Auto,
-            &Domain::Matrix,
+            at,
+            "syntax token limit exceeded by matrix operator",
             budget,
         )?;
-        // The operator takes one token in addition to the grouped argument.
-        if tokens.len() > budget.limits.tokens {
-            return Err(Fault::limit("syntax token limit exceeded by matrix operator").at(at));
-        }
         let mut parser = Parser::new(input, &Domain::Matrix, tokens, budget).without_variable();
         let mut remaining = MAX_CELLS;
         let matrix = parser.matrix_atom(0, &mut remaining)?;
@@ -299,7 +343,11 @@ pub(super) fn parse(
 }
 
 impl Parser<'_, '_, '_> {
-    fn matrix_sum(&mut self, depth: usize, remaining: &mut usize) -> Result<Matrix, Fault> {
+    pub(super) fn matrix_sum(
+        &mut self,
+        depth: usize,
+        remaining: &mut usize,
+    ) -> Result<Matrix, Fault> {
         let mut value = self.matrix_product(depth, remaining)?;
         while matches!(self.peek(), Kind::Plus | Kind::Minus) {
             let at = self.offset();

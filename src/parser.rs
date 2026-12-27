@@ -19,6 +19,7 @@ mod point;
 pub(crate) mod power;
 mod substitution;
 mod symbolic;
+mod vector;
 
 use crate::algebra::{Poly, Q, binomial, checked, decimal, factorial};
 use crate::choice;
@@ -2595,9 +2596,34 @@ pub(crate) fn parse(
         && let Some((op, argument)) = matrix::ScalarOp::read(s)
     {
         if mode != Extraction::Strict {
-            crate::extraction::check_matrix_scalar(input, s, domain, op.heading())?;
+            crate::extraction::check_linear_operation(
+                input,
+                s,
+                domain,
+                op.heading(),
+                "expected a standalone determinant or trace",
+            )?;
         }
         return op.parse(input, argument, offset, budget);
+    }
+    if matches!(
+        domain,
+        Domain::Matrix | Domain::Math(_, AnswerType::Auto | AnswerType::Tuple)
+    ) && let Some((op, argument)) = vector::Op::read(s)
+    {
+        if let Some((_, at)) = suffix.found {
+            return Err(Fault::unsupported("units on vector operations are unsupported").at(at));
+        }
+        if mode != Extraction::Strict {
+            crate::extraction::check_linear_operation(
+                input,
+                s,
+                domain,
+                op.heading(),
+                "expected a standalone vector operation",
+            )?;
+        }
+        return op.parse(input, argument, offset, domain, budget);
     }
     if matches!(domain, Domain::Matrix)
         || (matches!(domain, Domain::Math(_, AnswerType::Auto)) && matrix::starts(s))

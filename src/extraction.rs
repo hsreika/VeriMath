@@ -1112,23 +1112,22 @@ pub(crate) fn standalone_open_range(
         }))
 }
 
-pub(crate) fn check_matrix_scalar(
+pub(crate) fn check_linear_operation(
     input: &str,
     answer: &str,
     domain: &Domain,
     heading: &str,
+    message: &'static str,
 ) -> Result<(), Fault> {
     let lead = without_connector(record_prefix(input, answer)?.trim()).trim();
+    let label = lead.trim_end_matches(':').trim_end();
     if lead.is_empty()
-        || declaration(lead, domain) == Some("")
-        || lead
-            .trim_end_matches(':')
-            .trim_end()
-            .eq_ignore_ascii_case(heading)
+        || (!lead.contains(['\n', '\r'])
+            && (declaration(lead, domain) == Some("") || label.eq_ignore_ascii_case(heading)))
     {
         return Ok(());
     }
-    Err(ambiguous("expected a standalone determinant or trace").at(pos(input, answer)))
+    Err(ambiguous(message).at(pos(input, answer)))
 }
 
 pub(crate) fn check_matrix(input: &str, answer: &str, domain: &Domain) -> Result<(), Fault> {

@@ -1,10 +1,37 @@
 use std::collections::BTreeSet;
 
-use super::{AnswerType, Constant, Kind, Parser, Point};
+use super::{AnswerType, Constant, Kind, Parser, Point, Token};
 use crate::relation::Solution;
 use crate::{Budget, Fault, Value};
 
 const MAX_ENTRIES: usize = 64;
+
+// Even an explicit vector call can contain a digit grouping separator
+// whose reading changes the coordinates. Keep the same conservative rule
+// as the automatic tuple parser.
+pub(super) fn check_tuple_separators(
+    tokens: &[Token<'_>],
+    budget: &mut Budget,
+) -> Result<(), Fault> {
+    budget.charge(tokens.len() as u64)?;
+    for three in tokens.windows(3) {
+        let [left, comma, right] = three else {
+            unreachable!()
+        };
+        if let (Kind::Number(lhs), Kind::Comma, Kind::Number(rhs)) =
+            (left.kind, comma.kind, right.kind)
+            && !lhs.contains('.')
+            && rhs.split('.').next().is_some_and(|whole| {
+                whole.len() == 3 && (comma.offset + 1 == right.offset || whole.starts_with('0'))
+            })
+        {
+            return Err(
+                Fault::unsupported("comma may be a digit grouping separator").at(comma.offset),
+            );
+        }
+    }
+    Ok(())
+}
 
 /// Leave possible decimal commas and grouped digits alone. In particular
 /// a compact pair such as 1,2 cannot supply the list interpretation.
@@ -271,23 +298,7 @@ impl Parser<'_, '_, '_> {
     // tuple grammar and its shared entry, token, coefficient and depth bounds.
     pub(super) fn automatic_tuple(&mut self) -> Result<Value, Fault> {
         let at = self.offset();
-        self.budget.charge(self.tokens.len() as u64)?;
-        for three in self.tokens.windows(3) {
-            let [left, comma, right] = three else {
-                unreachable!()
-            };
-            if let (Kind::Number(lhs), Kind::Comma, Kind::Number(rhs)) =
-                (left.kind, comma.kind, right.kind)
-                && !lhs.contains('.')
-                && rhs.split('.').next().is_some_and(|whole| {
-                    whole.len() == 3 && (comma.offset + 1 == right.offset || whole.starts_with('0'))
-                })
-            {
-                return Err(
-                    Fault::unsupported("comma may be a digit grouping separator").at(comma.offset),
-                );
-            }
-        }
+        check_tuple_separators(&self.tokens, self.budget)?;
         if let Some(t) = self.tokens.iter().find(|t| {
             matches!(
                 t.kind,

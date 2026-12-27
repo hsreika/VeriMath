@@ -151,37 +151,55 @@ impl Constant {
     }
 
     pub fn root(q: Q, b: &mut Budget) -> Result<Self, Fault> {
-        Self::root_with_fourth(q, 1, b)
+        Self::scaled_root(q, 1, 0, b)
     }
 
     pub fn nested_root(mut self, b: &mut Budget) -> Result<Self, Fault> {
-        if self.0.len() == 2
-            && let Some(offset) = self.0.remove(&Basis::ONE)
-        {
-            let (basis, coeff) = self.0.pop_first().expect("one remaining irrational term");
-            if basis.power == 0 && basis.fourth == 1 && basis.cube.is_one() {
-                return Self::quadratic_root(offset, coeff, basis.radicand, b);
+        let Some((basis, coefficient)) = self.0.pop_first() else {
+            return Ok(Self::default());
+        };
+        // A common even power of pi is a positive square, including for
+        // negative exponents. Emit the half power directly on each root
+        // term without constructing an intermediate constant.
+        if self.0.len() == 1 {
+            // The rational factor sorts before every other radical with
+            // the same pi exponent. No other arrangement can qualify.
+            let scale = Basis {
+                power: basis.power,
+                ..Basis::ONE
+            };
+            if basis == scale
+                && basis.power % 2 == 0
+                && let Some((other, coeff)) = self.0.pop_first()
+                && other.power == basis.power
+                && other.fourth == 1
+                && other.cube.is_one()
+            {
+                return Self::quadratic_root(
+                    coefficient,
+                    coeff,
+                    other.radicand,
+                    basis.power / 2,
+                    b,
+                );
             }
             return Err(Fault::unsupported(
                 "expected a rational constant plus a single square root",
             ));
         }
-        let Some((basis, coefficient)) = self.0.pop_first() else {
-            return Ok(Self::default());
-        };
-        if !self.0.is_empty() || basis.power != 0 || basis.fourth != 1 || !basis.cube.is_one() {
+        if !self.0.is_empty() || basis.power % 2 != 0 || basis.fourth != 1 || !basis.cube.is_one() {
             return Err(Fault::unsupported(
                 "nested square root requires a rational multiple of one square root",
             ));
         }
         // sqrt(c * sqrt(d)) = sqrt(c) * fourth_root(d), for real c >= 0.
-        Self::root_with_fourth(coefficient, basis.radicand, b)
+        Self::scaled_root(coefficient, basis.radicand, basis.power / 2, b)
     }
 
     /// Compute the principal root of a + c sqrt(d). If the rational norm
     /// is a square, split a into u >= v with 4uv = c²d. Then
     /// sqrt(u) + sign(c) sqrt(v) has the desired square and is nonnegative.
-    fn quadratic_root(a: Q, c: Q, d: u64, b: &mut Budget) -> Result<Self, Fault> {
+    fn quadratic_root(a: Q, c: Q, d: u64, power: i32, b: &mut Budget) -> Result<Self, Fault> {
         let negative = || {
             Fault::new(
                 Status::Inconclusive,
@@ -211,10 +229,15 @@ impl Constant {
         let difference = checked(a - diff, b)?;
         let u = checked(sum / &two, b)?;
         let v = checked(difference / two, b)?;
-        Self::root(u, b)?.add(Self::root(v, b)?, c.is_negative(), b)
+        Self::scaled_root(u, 1, power, b)?.add(
+            Self::scaled_root(v, 1, power, b)?,
+            c.is_negative(),
+            b,
+        )
     }
 
-    fn root_with_fourth(q: Q, fourth: u64, b: &mut Budget) -> Result<Self, Fault> {
+    /// pi^power times sqrt(q) times the positive fourth root of fourth.
+    fn scaled_root(q: Q, fourth: u64, power: i32, b: &mut Budget) -> Result<Self, Fault> {
         if q.is_negative() {
             return Err(Fault::new(
                 Status::Inconclusive,
@@ -231,7 +254,7 @@ impl Constant {
         // m and n are coprime because the input fraction was reduced.
         let coeff = checked(Q::new(a.into(), (c * n).into()), b)?;
         let basis = Basis {
-            power: 0,
+            power,
             radicand: m * n,
             fourth,
             ..Basis::ONE

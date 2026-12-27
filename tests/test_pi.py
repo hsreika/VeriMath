@@ -1,4 +1,5 @@
 """Independent expansions and wrong-answer controls for exact constants with pi."""
+import pytest
 import sympy as sp
 from hypothesis import given, settings, strategies as st
 
@@ -50,3 +51,32 @@ def test_completion_preserves_the_whole_pi_expression():
     for text in (r"Final: pi \boxed{3}", r"Final: π \boxed{3}", r"Final: \pi \boxed{3}",
                  r"Final: \boxed{3}\pi", r"Final: $2\boxed{\pi}$"):
         assert v.verify("3", text).equivalent is None
+
+
+@pytest.mark.parametrize("power", [-3, -1, 1, 2, 3])
+def test_principal_root_of_common_even_pi_power(power):
+    v = Verifier()
+    p = f"pi^({power})"
+    q = f"pi^({2*power})"
+    for factor, root in [("9", "3"), ("2", "sqrt(2)"),
+                         ("3+2*sqrt(2)", "1+sqrt(2)"),
+                         ("3-2*sqrt(2)", "sqrt(2)-1")]:
+        radicand = f"sqrt(({factor})*{q})"
+        expected = f"({root})*{p}"
+        assert v.verify(expected, radicand).equivalent is True
+        assert v.prepare(radicand).verify(expected).equivalent is True
+        assert v.verify(f"-({expected})", radicand).equivalent is False
+
+    z = Verifier(answer_type="complex")
+    assert z.verify(f"5*{p}", f"abs((3+4i)*{p})").equivalent is True
+    assert z.verify(f"(2-i)*{p}", f"sqrt((3-4i)*{q})").equivalent is True
+    assert z.verify(f"-i*{p}", f"sqrt(-{q})").equivalent is False
+    assert v.verify(f"sqrt(sqrt(3))*{p}", f"sqrt(sqrt(3)*{q})").equivalent is True
+
+    for bad in [f"sqrt(-2*{q})", f"sqrt(1+{q})", f"sqrt({q}*pi)",
+                f"sqrt({q}/({p}-{p}))"]:
+        assert v.verify(p, bad).equivalent is None
+
+    # The original power is checked before the square root can lower it.
+    small = Verifier(degree=abs(power))
+    assert small.verify(p, f"sqrt({q})").status == "resource_limit_exceeded"

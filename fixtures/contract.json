@@ -999,5 +999,54 @@
     "status": "equivalent",
     "reason": "The entire real cube root is boxed.",
     "completion": true
+  },
+  {
+    "expected": "11",
+    "actual": "The dot product is \\boxed{dot((1,2),(3,4))}.",
+    "status": "equivalent",
+    "reason": "The heading agrees with a complete dot product.",
+    "completion": true
+  },
+  {
+    "expected": "5*pi",
+    "actual": "norm((3*pi,4*pi))",
+    "status": "equivalent",
+    "reason": "The Euclidean length uses the positive square root of 25π².",
+    "completion": false
+  },
+  {
+    "expected": "13",
+    "actual": "squared_norm((1,2,3))",
+    "status": "not_equivalent",
+    "reason": "The squares add up to 14.",
+    "completion": false
+  },
+  {
+    "expected": "(0,0,-1)",
+    "actual": "cross((0,1,0),(1,0,0))",
+    "status": "equivalent",
+    "reason": "Reversing the two unit vectors reverses the cross product.",
+    "completion": false
+  },
+  {
+    "expected": "(0,0,1)",
+    "actual": "cross((1,0),(0,1))",
+    "status": "unsupported_expression",
+    "reason": "The three-dimensional product requires three entries per operand.",
+    "completion": false
+  },
+  {
+    "expected": "-1/pi",
+    "actual": "sqrt(pi^(-2))",
+    "status": "not_equivalent",
+    "reason": "The principal root is positive even when the exponent is negative.",
+    "completion": false
+  },
+  {
+    "expected": "5",
+    "actual": "The norm is \\boxed{dot((1,1),(2,3))}.",
+    "status": "inconclusive",
+    "reason": "A heading for the norm contradicts the boxed operation.",
+    "completion": true
   }
 ]

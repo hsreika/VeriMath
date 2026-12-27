@@ -809,6 +809,8 @@ An additional factor `cbrt(u/v)` uses coprime square-free positive integers. Eac
 
 The verifier accepts `pi`, `π` and `\pi` in exact scalar answers and in declared tuple or set entries. In v0.1.1 it represents a constant as a finite sum of terms `q * π^k * sqrt(d)`, with rational `q`, integer `k` and positive square-free `d`. Distinct powers of π are linearly independent over the algebraic numbers by the transcendence of π. Within each power, square-free radical coefficients have the independence described above. This makes equality of the normalized coefficients an exact test. [Lindemann, Ueber die Zahl π](https://doi.org/10.1007/BF01446522)
 
+On `development/v0.4`, a principal square root can remove a common even power of π. Because π is positive, `sqrt(c*pi^(2*k))` equals `sqrt(c)*pi^k` for an integer `k` and a supported nonnegative constant `c`. For example, `sqrt((3-2*sqrt(2))/pi^2)` equals `(sqrt(2)-1)/pi`. The degree limit applies before the exponent is halved. Odd or mixed powers inside the root still require review.
+
 The absolute value of every power is bounded by the verifier's degree limit. The 32-term cap applies across the entire constant. A divisor may contain one or two nonzero radical terms sharing the same power of π. For example, `1/(pi*(1+sqrt(2)))` reduces to `(sqrt(2)-1)/pi`. A zero divisor yields an inconclusive result. Multiple powers in a divisor, π-valued interval endpoints and nonrational variable coefficients are outside this fragment.
 
 Write `2π`, `\frac{3}{2}\pi` or an explicit product. A slash followed by juxtaposition requires parentheses or an explicit multiplication sign. `1/(2π)` and `(1/2)*pi` have different values. A decimal approximation to π compares unequal under exact grading.
@@ -921,3 +923,27 @@ Square matrices also support explicit signed integer postfix powers. The zeroth 
 For a scalar result, use the automatic rubric with a whole call to `det`, `\det`, `trace` or `tr`. The argument must be a complete, parenthesized square matrix expression. For example, `det(\begin{pmatrix}1&2\\3&4\end{pmatrix})` equals `-2` and the corresponding trace equals 5. Determinants use exact cofactor expansion with a shared table of at most 256 minors. This works with supported radicals and can prove a determinant is zero even when the matrix has no inverse. Use a standalone expression or a single final heading in completion mode.
 
 Use `answer_type="matrix"` for entrywise equality, including dimensions. Automatic grading accepts equal matrices and sends unequal matrices to review, since different matrices can encode valid bases or parametrizations. Scalars, tuple notation, determinants, symbolic entries and incomplete rows do not establish matrix equality. [Labelled examples and independent replay](https://github.com/hsreika/VeriMath/blob/43603f8f095f6f89624083c78cb4a98267036953/benchmarks/matrices.md)
+
+### Exact real vector operations
+
+Use `dot`, `norm`, `squared_norm` or `cross` as the complete expression on either side of a comparison. The call identifies its operands as vectors. A bare pair such as `(3,4)` stays ambiguous in automatic mode.
+
+```python
+from verimath import Verifier
+
+v = Verifier()
+assert v.verify("11", "dot((1,2),(3,4))").equivalent is True
+assert v.verify("5*pi", "norm((3*pi,4*pi))").equivalent is True
+assert v.verify("13", "squared_norm((1,2,3))").equivalent is False
+assert v.verify("0", "dot((1,2),(3,))").equivalent is None
+
+vectors = Verifier(answer_type="tuple")
+assert vectors.verify("(0,0,1)", "cross((1,0,0),(0,1,0))").equivalent is True
+assert vectors.verify("(0,0,1)", "cross((0,1,0),(1,0,0))").equivalent is False
+```
+
+Each operand must be a nonempty tuple of exact real constants or a matrix expression that evaluates to one row or one column. Write a single coordinate as `(value,)`. The dot product requires equal dimensions and accepts any combination of these representations. The squared Euclidean norm sums the squares of the coordinates. The norm takes the nonnegative square root when it can be represented exactly. All three use automatic scalar grading.
+
+The three-dimensional cross product follows the right-hand rule. Both operands must use the same representation, either two tuples, two rows or two columns. The result keeps that representation. Use `answer_type="tuple"` or `answer_type="matrix"` to grade unequal results definitively. Automatic mode sends unequal structured values to review.
+
+The limit is 64 source entries in total, including all matrices in both operands. The usual token, depth and arithmetic limits also apply. Nested vector calls, symbolic entries, ambiguous digit grouping, unsupported roots, units and dimension errors require review. In completion mode, use a standalone result, a neutral final heading or a matching heading such as `The dot product is`.

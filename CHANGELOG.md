@@ -2,6 +2,7 @@
 
 ## In development
 
+- Verify exact dot products, Euclidean norms and three-dimensional cross products. Simplify principal roots with a common even power of π. [Examples and limits](docs/semantics.md#exact-real-vector-operations)
 - Check exact compound results, measurement ranges and earlier bounds before accepting an indirect choice. [Examples and limits](docs/semantics.md#checking-a-calculation-before-a-choice)
 - Verify compact slope and intercept labels, signed equations and separate source slopes in line constructions. [Examples and limits](docs/semantics.md#earlier-claims-about-a-line)
 - Check repeated open ranges against the submitted interval, including endpoint membership. [Examples and limits](docs/semantics.md#agreement-across-open-range-claims)
