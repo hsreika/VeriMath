@@ -2,6 +2,7 @@
 
 ## In development
 
+- Compare real polynomial inequalities with unresolved endpoints, including isolated zeros and strict boundaries. [Examples and limits](docs/semantics.md#real-inequalities-without-explicit-endpoints)
 - Compare two real polynomial equations or exclusions when their real roots cannot be listed as supported endpoints. [Examples and limits](docs/semantics.md#real-equations-without-explicit-endpoints)
 - Evaluate definite integrals of rational functions with a rational antiderivative and no real exclusions. [Examples and limits](docs/semantics.md#definite-integrals-with-a-rational-antiderivative)
 - Combine complete real comparisons with explicit logical operators. [Examples and limits](docs/semantics.md#logical-combinations-of-real-comparisons)

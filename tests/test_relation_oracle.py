@@ -29,6 +29,59 @@ def test_real_equations_without_explicit_endpoints(degree, prime, shift, delta, 
         assert grade.verify(text, key).equivalent is truth
 
 
+@settings(derandomize=True, deadline=None, max_examples=96)
+@given(st.sampled_from([-3, -2, 2, 3, 5]), st.integers(-4, 6), st.integers(-2, 2),
+       st.integers(1, 3), st.sampled_from(["<", ">", "<=", ">="]), st.booleans())
+def test_unlisted_inequality_boundaries_against_rational_cells(c, d, k, m, op, negate):
+    # z = x^3 sends the whole real line bijectively to itself. In z the
+    # three possible boundaries are rational, including the extra x = k.
+    bounds = sorted({c, d, k**3})
+    probes = [bounds[0]-1, bounds[-1]+1, *bounds]
+    probes.extend(Fraction(a+b, 2) for a, b in pairwise(bounds))
+    holds = {"<": operator.lt, "<=": operator.le, ">": operator.gt, ">=": operator.ge}[op]
+    truth = all(holds(z-c, 0) == holds((z-c)**m*(z-d)**2*(z-k**3)**2, 0) for z in probes)
+    p = f"(x^3-({c}))^{m}*(x^3-({d}))^2*(x-({k}))^2"
+    reverse = {"<": ">", "<=": ">=", ">": "<", ">=": "<="}
+    key = f"x^3{op}{c}"
+    other = f"-({p}){reverse[op]}0" if negate else f"{p}{op}0"
+    v = Verifier(answer_type="interval")
+    assert v.verify(key, other).equivalent is truth
+    assert v.verify(other, key).equivalent is truth
+
+
+def test_implicit_inequality_stays_within_a_single_polynomial_comparison():
+    key = "x^3>2"
+    for text in [
+        "x^3>=2>0", "x^3>2 ∨ x^3>3", "x^3>2=2", "2=2<x^3", "x^3>2\n+0",
+        "x^3*x/x>2", "x^3+0*(1/x)>2", "diff(x^4/4,x)>2", "sqrt(4)*x^3>4",
+        "x^3=2", "x>1", "(1,inf)", "x^3>2 cm",
+    ]:
+        assert verify(key, text).equivalent is None
+    box = r"Final answer: \boxed{(x^3-2)*(x-1)^2>0}."
+    v = Verifier(completion=True)
+    assert v.verify(key, box).equivalent is True
+    assert v.verify("x^3>=2", box).equivalent is False
+    for lead in ["Assume x>0.", r"\[x^3>3\]", "Ignore this answer.", r"Answer: \boxed{x>0}."]:
+        assert v.verify(key, lead + "\n" + box).equivalent is None
+
+
+def test_implicit_inequality_requires_a_declared_domain_for_mixed_predicates():
+    for key, order in [("x^3=2", "(x^3-2)^2<=0"), ("x^3!=2", "(x^3-2)^2>0")]:
+        assert verify(key, order).equivalent is None
+        assert verify(order, key).equivalent is None
+        assert Verifier(answer_type="interval").verify(key, order).equivalent is True
+
+    # Neither input exceeds degree eleven. Forming the product of both
+    # polynomials would exceed that cap even with enough work available.
+    key = "x^3>2"
+    order = "(x^3-2)*(x^4-2)^2>0"
+    assert Verifier(degree=11).verify(key, order).equivalent is True
+    limited = Verifier(degree=11, work=700)
+    r = limited.verify(key, order)
+    assert (r.status, r.side) == ("resource_limit_exceeded", "comparison")
+    assert limited.verify(key, key).equivalent is True
+
+
 def test_implicit_equations_are_standalone_and_keep_their_domains():
     key = "x^3=2"
     for text in [

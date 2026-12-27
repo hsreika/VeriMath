@@ -1,9 +1,10 @@
 use std::collections::BTreeMap;
+mod implicit;
 mod magnitude;
 mod point;
 mod roots;
+pub(crate) use implicit::ImplicitPredicate;
 pub(crate) use point::Point;
-pub(crate) use roots::ImplicitEquation;
 
 use num_traits::Zero;
 

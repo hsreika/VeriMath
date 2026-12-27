@@ -74,7 +74,26 @@ assert grade.verify("x^3=2", "(x^3-2)/x=0").equivalent is None
 
 When both ordinary endpoint proofs are incomplete, the verifier takes the square-free part of each nonzero difference between the two sides, removes their greatest common divisor, and uses Sturm's theorem to check the remaining factors for real roots. Any such root belongs to exactly one original zero set. For two `!=` comparisons, the same test compares their excluded points. An equation has finitely many real solutions and cannot equal the complement of another finite set.
 
-This proof requires two standalone, single-line `=` or `!=` comparisons in the same real variable under `auto` or `interval`. Both must use polynomial arithmetic with rational coefficients. A completion can include a neutral final-answer heading. Variable denominators, function calls, chains, inequalities and mixed comparisons with explicit endpoints still require their own endpoint proofs. You can prepare a standalone equation even when its endpoints are unavailable. Comparing it with an interval still reports the unsupported endpoint and its source position. The proof shares the ordinary work and coefficient limits and reports no numerical witness.
+This proof requires two standalone, single-line `=` or `!=` comparisons in the same real variable under `auto` or `interval`. Both must use polynomial arithmetic with rational coefficients. A completion can include a neutral final-answer heading. Variable denominators, function calls, chains and explicit intervals still require their own endpoint proofs. You can prepare a standalone equation even when its endpoints are unavailable. Comparing it with an interval still reports the unsupported endpoint and its source position. The proof shares the ordinary work and coefficient limits and reports no numerical witness.
+
+### Real inequalities without explicit endpoints
+
+Two inequalities can agree on every open interval and disagree at a single root. For example, multiplying by `(x-1)^2` adds a zero where `x^3>2` is already false. A factor of `(x-2)^2` removes the valid solution `x=2`.
+
+```python
+from verimath import Verifier
+
+grade = Verifier(answer_type="interval")
+assert grade.verify("x^3>2", "(x^3-2)*(x-1)^2>0").equivalent is True
+assert grade.verify("x^3>2", "(x^3-2)*(x-2)^2>0").equivalent is False
+assert grade.verify("x^3>2", "x^3>=2").equivalent is False
+assert grade.verify("x^3=2", "(x^3-2)^2<=0").equivalent is True
+assert grade.verify("x^3>2", "(x^3-2)*x/x>0").equivalent is None
+```
+
+On `development/v0.4`, this comparison applies when each inequality has at least one unresolved endpoint. The standalone and resource limits above still apply. Use `answer_type="interval"` to compare an equation or exclusion with an inequality in this case. Automatic grading leaves that combination for review. A predicate paired with an explicit interval still needs a complete endpoint proof.
+
+The verifier compares signs at positive infinity and checks whether shared zeros are included on both sides. It divides both polynomials by their monic greatest common divisor. An odd-multiplicity real root in either remaining factor forces disagreement on an open interval. At each unshared even-multiplicity root, the sign of the common divisor determines the other predicate's truth. A [Sturm–Tarski query](https://isa-afp.org/browser_info/current/AFP/Sturm_Tarski/Sturm_Tarski.html) checks those signs exactly, without rounding the roots or constructing the product of the two original polynomials.
 
 ### Logical combinations of real comparisons
 

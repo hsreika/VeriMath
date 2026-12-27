@@ -146,6 +146,41 @@ fn implicit_equations_check_both_prepared_operands_under_current_limits() {
 }
 
 #[test]
+fn algebraic_inequality_zeros_have_independent_point_and_interval_truth() {
+    let v = interval_verifier();
+    for (left, right, truth) in [
+        ("x^3>2", "(x^3-2)*(x-1)^2>0", true),
+        ("x^3>2", "(x^3-2)*(x-2)^2>0", false),
+        ("x^3>=2", "(x^3-2)*(x-1)^2>=0", false),
+        ("x^3>=2", "(x^3-2)*(x-2)^2>=0", true),
+        ("x^3>2", "(x^3-2)*(x^2-2)^2>0", false),
+        ("x^3>2", "(x^3-2)*(x^4-2)^2>0", true),
+        ("x^3>2", "(x^3-2)*(x^3+3)^2>0", true),
+        ("x^3>2", "(x^3-2)*(x^3-3)^2>0", false),
+        ("x^3>2", "(x^3-2)^3>0", true),
+        ("x^3>2", "(x^3-2)^2>0", false),
+        ("x^3>2", "x^3>=2", false),
+        ("x^3>2", "2-x^3<0", true),
+        ("(x^3-2)^2>=0", "(x^3-3)^2>=0", true),
+        ("(x^3-2)^2>0", "(x^3-3)^2>0", false),
+        ("x^3=2", "(x^3-2)^2<=0", true),
+        ("x^3=2", "(x^3-2)^2<0", false),
+        ("x^3!=2", "(x^3-2)^2>0", true),
+        ("x^3!=2", "(x^3-2)^2>=0", false),
+        ("x^3!=2", "x^3>2", false),
+    ] {
+        let a = v.prepare(left).unwrap();
+        let b = v.prepare(right).unwrap();
+        assert_eq!(a.compare(&b).equivalent(), Some(truth), "{left} vs {right}");
+        assert_eq!(b.compare(&a).equivalent(), Some(truth), "{right} vs {left}");
+        assert_eq!(a.verify(right).equivalent(), Some(truth), "{right}");
+    }
+    let (answer, witness) = v.inspect("x^3>2", "x^3>=2");
+    assert_eq!(answer.equivalent(), Some(false));
+    assert!(witness.is_none());
+}
+
+#[test]
 fn rational_predicates_exclude_every_undefined_input() {
     let v = interval_verifier();
     for (expected, actual, equivalent) in [

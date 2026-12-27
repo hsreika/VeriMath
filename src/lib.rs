@@ -230,7 +230,7 @@ enum Value {
     // Bare intervals can answer a predicate without naming its variable.
     // Two explicitly named predicates must agree on the subject.
     Predicate(Solution, Option<char>),
-    ImplicitEquation(Box<relation::ImplicitEquation>),
+    ImplicitPredicate(Box<relation::ImplicitPredicate>),
     // A single open pair containing infinity has no declared solution-set domain.
     OpenRange(Solution),
     ParameterRange(char, Solution),
@@ -560,21 +560,13 @@ fn confirm_identity(result: Result<Verdict, Fault>) -> Verdict {
 
 fn compare(a: &Value, b: &Value, domain: &Domain, budget: &mut Budget) -> Verdict {
     match (a, b) {
-        (Value::ImplicitEquation(p), Value::ImplicitEquation(q)) => {
-            if p.variable != q.variable {
-                return Verdict::new(
-                    Status::Inconclusive,
-                    "the ranges describe different variables",
-                );
-            }
-            match p.same_solutions(q, budget) {
-                Ok(true) => Verdict::new(Status::Equivalent, "identical real solution sets"),
-                Ok(false) => Verdict::new(Status::NotEquivalent, "real solution sets differ"),
-                Err(e) => e.on("comparison"),
-            }
-        }
-        (Value::ImplicitEquation(p), _) => p.unresolved().on("expected"),
-        (_, Value::ImplicitEquation(q)) => q.unresolved().on("actual"),
+        (Value::ImplicitPredicate(p), Value::ImplicitPredicate(q)) => p.compare(
+            q,
+            matches!(domain, Domain::Math(_, AnswerType::Interval)),
+            budget,
+        ),
+        (Value::ImplicitPredicate(p), _) => p.unresolved().on("expected"),
+        (_, Value::ImplicitPredicate(q)) => q.unresolved().on("actual"),
         (Value::Measurement(u, p), Value::Measurement(v, q)) if u == v && p == q => Verdict::new(
             Status::Equivalent,
             "equal explicitly labelled physical quantities",
@@ -1684,7 +1676,7 @@ impl Prepared {
             | Value::InferredFunction(f)
             | Value::Exponential(f)
             | Value::RationalDefinition(_, f) => f.size(),
-            Value::ImplicitEquation(p) => p.size(),
+            Value::ImplicitPredicate(p) => p.size(),
             Value::Predicate(s, _) | Value::OpenRange(s) | Value::ParameterRange(_, s) => s.size(),
             Value::NamedTuple(v) => v.iter().map(|(_, r)| 1 + r.0.len()).sum(),
             Value::NamedPoint(_, v)

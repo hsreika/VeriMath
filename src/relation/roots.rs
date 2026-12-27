@@ -6,66 +6,21 @@ use super::{Point, quadratic_roots};
 use crate::algebra::{Poly, Q, checked};
 use crate::{Budget, Fault, Status};
 
-fn unsupported() -> Fault {
+pub(super) fn unsupported() -> Fault {
     Fault::unsupported("could not certify all real roots in supported exact endpoint forms")
 }
 
-/// A complete real polynomial equation whose roots could not all be
-/// represented as ordered endpoints. Keep it separate from a sign chart:
-/// it can be compared with another such equation, never swept as an interval.
-#[derive(Debug, PartialEq, Eq)]
-pub(crate) struct ImplicitEquation {
-    pub(crate) variable: char,
-    residual: Poly,
-    excluded: bool,
-    at: usize,
-}
-
-impl ImplicitEquation {
-    pub(crate) fn new(variable: char, residual: Poly, op: super::Op, at: usize) -> Self {
-        debug_assert!(matches!(op, super::Op::Eq | super::Op::Ne));
-        debug_assert!(residual.0.len() > 3);
-        Self {
-            variable,
-            residual,
-            excluded: op == super::Op::Ne,
-            at,
-        }
-    }
-
-    pub(crate) fn size(&self) -> usize {
-        self.residual.0.len()
-    }
-
-    pub(crate) fn unresolved(&self) -> Fault {
-        unsupported().at(self.at)
-    }
-
-    pub(crate) fn same_solutions(&self, other: &Self, b: &mut Budget) -> Result<bool, Fault> {
-        debug_assert_eq!(self.variable, other.variable);
-        // Independently prepared operands may have different limits. Apply
-        // the current limits before copying or comparing either residual.
-        b.charge((self.size() + other.size()) as u64)?;
-        for p in [&self.residual, &other.residual] {
-            if p.0.len() > b.limits.degree + 1 {
-                return Err(Fault::limit("degree limit exceeded"));
-            }
-            if p.0.iter().any(|c| c.bits() > b.limits.bits) {
-                return Err(Fault::limit("coefficient bit limit exceeded"));
-            }
-        }
-        // Nonzero polynomials have finite real zero sets. One such set
-        // cannot equal the complement of another in the real line.
-        if self.excluded != other.excluded {
-            return Ok(false);
-        }
-        if self.residual == other.residual {
-            return Ok(true);
-        }
-        self.residual
-            .clone()
-            .same_real_zeros(other.residual.clone(), b)
-    }
+/// One square-free layer contains each factor still present. Split out
+/// factors of exactly this multiplicity from those shared with the next.
+pub(super) fn split_layer(
+    layer: Poly,
+    repeated: &Poly,
+    b: &mut Budget,
+) -> Result<(Poly, Poly), Fault> {
+    b.charge(1)?;
+    let shared = layer.clone().gcd(repeated.clone(), b)?;
+    let exact = layer.quotient(&shared, b)?;
+    Ok((exact, shared))
 }
 
 /// A complete list of real roots, recording each occurrence. Every branch
@@ -140,9 +95,7 @@ fn append_roots(
             }
             let mut multiplicity = 1usize;
             while layer.0.len() > 1 {
-                b.charge(1)?;
-                let shared = layer.clone().gcd(repeated.clone(), b)?;
-                let exact = layer.quotient(&shared, b)?;
+                let (exact, shared) = split_layer(layer, &repeated, b)?;
                 let start = roots.len();
                 append_roots(exact, true, roots, b)?;
                 let end = roots.len();

@@ -60,3 +60,15 @@
 {"id":"implicit-domain","expected":"x^3=2","actual":"0*(1/x)+x^3=2","expected_decision":"review","reason":"The rational term retains its exclusion at zero."}
 {"id":"implicit-box","extraction":"completion","expected":"x^3=2","actual":"Final answer: \\boxed{(x^3-2)^2=0}.","expected_decision":"equivalent","reason":"The only submission is an unconditional equation."}
 {"id":"implicit-restricted","extraction":"completion","expected":"x^3=2","actual":"For x>0.\nFinal answer: \\boxed{(x^3-2)^2=0}.","expected_decision":"review","reason":"The real domain is qualified before the box."}
+{"id":"root-sign-invisible","expected":"x^3>2","actual":"(x^3-2)*(x-1)^2>0","expected_decision":"equivalent","reason":"The new zero is already outside the solution set."}
+{"id":"root-sign-hole","expected":"x^3>2","actual":"(x^3-2)*(x-2)^2>0","expected_decision":"not_equivalent","reason":"At x=2 the right side becomes zero."}
+{"id":"root-sign-quartic","expected":"x^3>2","actual":"(x^3-2)*(x^4-2)^2>0","expected_decision":"equivalent","reason":"Both extra zeros lie below the real cube root of two."}
+{"id":"root-sign-shared","expected":"x^3>2","actual":"x^3>=2","expected_decision":"not_equivalent","reason":"Exactly the real cube root of two separates the sets."}
+{"id":"root-sign-scaled","expected":"x^3>2","actual":"-(x^3-2)^3<0","expected_decision":"equivalent","reason":"An odd power preserves sign and the negative coefficient reverses it."}
+{"id":"root-sign-straddle","expected":"x^3>2","actual":"(x^3-2)*(x^2-2)^2>0","expected_decision":"not_equivalent","reason":"The positive square root of two is an omitted solution."}
+{"id":"root-sign-weak","expected":"x^3>=2","actual":"(x^3-2)*(x^3-3)^2>=0","expected_decision":"equivalent","reason":"A zero at the cube root of three remains included."}
+{"id":"root-sign-partial","expected":"x^3>2","actual":"x^3*x/x>2","expected_decision":"review","reason":"This predicate contains a variable denominator."}
+{"id":"root-sign-typed","answer_type":"interval","variable":"α","expected":"α^3>2","actual":"(α^3-2)*(α^2+1)>0","expected_decision":"equivalent","reason":"The same variable and a positive factor preserve the inequality."}
+{"id":"root-sign-earlier","extraction":"completion","expected":"x^3>2","actual":"Suppose x>3.\nFinal answer: \\boxed{x^3-2>0}","expected_decision":"review","reason":"The final box follows a domain restriction."}
+{"id":"root-sign-mixed","answer_type":"interval","expected":"x^3=2","actual":"(x^3-2)^2<=0","expected_decision":"equivalent","reason":"The square can only be nonpositive at a zero."}
+{"id":"root-sign-automatic","expected":"x^3=2","actual":"(x^3-2)^2<=0","expected_decision":"review","reason":"The additional mixed proof requires a declared interval rubric."}

@@ -180,15 +180,22 @@ impl Poly {
 
     /// Nonzero square-free polynomial. Sturm's theorem counts distinct real
     /// roots by the loss of sign variations from minus to plus infinity.
-    pub(crate) fn has_real_root(mut self, b: &mut Budget) -> Result<bool, Fault> {
+    pub(crate) fn has_real_root(self, b: &mut Budget) -> Result<bool, Fault> {
         if self.0.len() <= 1 {
             return Ok(false);
         }
         if self.0.len().is_multiple_of(2) {
             return Ok(true);
         }
-        let mut next = self.derivative(b)?;
-        let mut variations = [0usize; 2];
+        let next = self.derivative(b)?;
+        Ok(self.sturm_index(next, b)? > 0)
+    }
+
+    /// Difference of sign variations at the two infinities for a signed
+    /// remainder sequence. A weighted root query can be negative.
+    pub(crate) fn sturm_index(mut self, mut next: Self, b: &mut Budget) -> Result<i32, Fault> {
+        debug_assert!(!self.0.is_empty() && next.0.len() < self.0.len());
+        let mut variations = [0i32; 2];
         while !next.0.is_empty() {
             b.charge(1)?;
             let signs = |p: &Poly| {
@@ -198,13 +205,13 @@ impl Poly {
             for ((count, prev), following) in
                 variations.iter_mut().zip(signs(&self)).zip(signs(&next))
             {
-                *count += usize::from(prev != following);
+                *count += i32::from(prev != following);
             }
             let (_, rem) = self.div_rem(&next, b)?;
             self = next;
             next = rem.neg();
         }
-        Ok(variations[0] > variations[1])
+        Ok(variations[0] - variations[1])
     }
 
     /// An arbitrary univariate polynomial is everywhere nonzero exactly
