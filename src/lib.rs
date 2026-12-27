@@ -174,7 +174,8 @@ pub struct Config {
     pub limits: Limits,
     /// Candidate extraction policy. GSM8K also accepts a marked numeric reference.
     pub extraction: Extraction,
-    /// Number of successful reference preparations to retain in FIFO order.
+    /// Maximum FIFO entries for prepared references and deterministic
+    /// syntax or unsupported-expression diagnostics. Zero disables the cache.
     pub cache_size: usize,
     /// Maximum threads in this verifier's lazy batch pool.
     pub workers: usize,
@@ -1230,10 +1231,87 @@ fn compare(a: &Value, b: &Value, domain: &Domain, budget: &mut Budget) -> Verdic
 
 type CachedParse = Result<Arc<Value>, Arc<Verdict>>;
 
+const MAX_CACHE_SIZE: usize = 64;
+
+// Keep a one-byte fingerprint beside each FIFO entry. These bytes
+// can disprove a match, never establish one. Every hit still checks
+// the complete original text, including case, whitespace and Unicode.
+struct ReferenceCache {
+    entries: VecDeque<(String, CachedParse)>,
+    marks: [u8; MAX_CACHE_SIZE],
+    revision: u64,
+}
+
+impl Default for ReferenceCache {
+    fn default() -> Self {
+        Self {
+            entries: VecDeque::new(),
+            marks: [0; MAX_CACHE_SIZE],
+            revision: 0,
+        }
+    }
+}
+
+impl ReferenceCache {
+    fn mark(key: &str) -> u8 {
+        let bytes = key.as_bytes();
+        let first = bytes.first().copied().unwrap_or(0);
+        let last = bytes.last().copied().unwrap_or(0);
+        let middle = bytes.get(bytes.len() / 2).copied().unwrap_or(0);
+        first.rotate_left(4) ^ middle.rotate_left(2) ^ last ^ (bytes.len() as u8).wrapping_mul(37)
+    }
+
+    fn get(&self, key: &str) -> Option<&CachedParse> {
+        let (newest, value) = self.entries.back()?;
+        if newest == key {
+            return Some(value);
+        }
+        let marks = &self.marks[..self.entries.len() - 1];
+        let upper = memchr::memrchr(Self::mark(key), marks)?;
+        let (text, value) = &self.entries[upper];
+        if key == text {
+            return Some(value);
+        }
+        // A collision falls back to at most one linear pass over earlier
+        // entries, even if the entire cache shares the same mark.
+        self.entries
+            .range(..upper)
+            .rev()
+            .find(|(text, _)| key == text)
+            .map(|(_, v)| v)
+    }
+
+    fn insert(&mut self, key: &str, value: &CachedParse, revision: u64, capacity: usize) {
+        // Only insertions since the miss can have added this key.
+        // Once the counter saturates, fall back to a complete lookup.
+        let recent = if self.revision == u64::MAX {
+            self.entries.len()
+        } else {
+            (self.revision - revision).min(self.entries.len() as u64) as usize
+        };
+        if self
+            .entries
+            .iter()
+            .rev()
+            .take(recent)
+            .any(|(text, _)| text == key)
+        {
+            return;
+        }
+        self.revision = self.revision.saturating_add(1);
+        if self.entries.len() == capacity {
+            self.entries.pop_front();
+            self.marks.copy_within(1..capacity, 0);
+        }
+        self.marks[self.entries.len()] = Self::mark(key);
+        self.entries.push_back((key.to_owned(), value.clone()));
+    }
+}
+
 struct Engine {
     config: Config,
     domain: Domain,
-    references: Mutex<VecDeque<(String, CachedParse)>>,
+    references: Mutex<ReferenceCache>,
     pool: OnceLock<Result<ThreadPool, rayon::ThreadPoolBuildError>>,
     batch_slot: Mutex<()>,
 }
@@ -1395,7 +1473,7 @@ impl Verifier {
         {
             return Err("abs_tol exceeds the configured coefficient bit limit");
         }
-        if config.cache_size > 64 || !(1..=MAX_WORKERS).contains(&config.workers) {
+        if config.cache_size > MAX_CACHE_SIZE || !(1..=MAX_WORKERS).contains(&config.workers) {
             return Err("cache_size must be at most 64 and workers must be in 1..=16");
         }
         Ok(Self(Arc::new(Engine {
@@ -1428,16 +1506,13 @@ impl Verifier {
             return Err(Fault::limit("input byte limit exceeded").on("expected"));
         }
         let cache = || self.0.references.lock().unwrap_or_else(|e| e.into_inner());
+        let mut revision = 0;
         let cached = if config.cache_size == 0 {
             None
         } else {
-            // Consecutive generations often share a key. Search from
-            // the insertion end without changing the FIFO eviction order.
-            cache()
-                .iter()
-                .rev()
-                .find(|(key, _)| key == expected)
-                .map(|(_, v)| v.clone())
+            let state = cache();
+            revision = state.revision;
+            state.get(expected).cloned()
         };
         let reference = match cached {
             Some(v) => v,
@@ -1467,13 +1542,7 @@ impl Verifier {
                     Err(e) => return Err(e),
                 };
                 if config.cache_size != 0 {
-                    let mut entries = cache();
-                    if !entries.iter().any(|(k, _)| k == expected) {
-                        if entries.len() == config.cache_size {
-                            entries.pop_front();
-                        }
-                        entries.push_back((expected.to_owned(), value.clone()));
-                    }
+                    cache().insert(expected, &value, revision, config.cache_size);
                 }
                 value
             }
@@ -1863,10 +1932,55 @@ mod tests {
             v.verify(&too_large, "1").status,
             Status::ResourceLimitExceeded
         );
-        let entries = v.0.references.lock().unwrap();
+        let entries = &v.0.references.lock().unwrap().entries;
         assert_eq!(entries.len(), 1);
         assert_eq!(entries[0].0, "x/x");
         assert!(entries[0].1.is_err());
+    }
+
+    #[test]
+    fn cache_collisions_preserve_the_complete_key_and_fifo_order() {
+        let v = Verifier::new(Config {
+            cache_size: 3,
+            ..Config::default()
+        })
+        .unwrap();
+        // The sampled bytes match even though the complete inputs differ.
+        let keys = ["10000", "12000", "1+000", "13000"];
+        for key in keys {
+            assert_eq!(ReferenceCache::mark(key), ReferenceCache::mark(keys[0]));
+        }
+        for key in &keys[..3] {
+            v.prepare(key).unwrap();
+        }
+        assert_eq!(v.verify(keys[0], "10000").equivalent(), Some(true));
+        assert_eq!(v.verify(keys[1], "10000").equivalent(), Some(false));
+        assert_eq!(v.verify(keys[2], "1").equivalent(), Some(true));
+        v.prepare(keys[3]).unwrap();
+        let state = v.0.references.lock().unwrap();
+        assert!(state.get(keys[0]).is_none());
+        for (i, key) in keys[1..].iter().enumerate() {
+            assert_eq!(state.entries[i].0, *key);
+            assert!(state.get(key).is_some());
+        }
+    }
+
+    #[test]
+    fn delayed_reference_insert_rechecks_races_and_saturation() {
+        let v = Verifier::default();
+        let a = Ok(v.prepare("1").unwrap().reference);
+        let b = Ok(v.prepare("2").unwrap().reference);
+        let mut state = ReferenceCache::default();
+        for revision in [0, u64::MAX - 1] {
+            state.revision = revision;
+            state.entries.clear();
+            state.insert("1", &a, revision, 2);
+            state.insert("2", &b, state.revision, 2);
+            state.insert("1", &a, revision, 2);
+            assert_eq!(state.entries.len(), 2);
+            assert_eq!(state.entries[0].0, "1");
+            assert_eq!(state.entries[1].0, "2");
+        }
     }
 
     #[test]
@@ -1892,7 +2006,7 @@ mod tests {
         .unwrap();
         let first = v.prepare("x").unwrap();
         v.prepare("3").unwrap();
-        assert_eq!(v.0.references.lock().unwrap().len(), 1);
+        assert_eq!(v.0.references.lock().unwrap().entries.len(), 1);
         assert_eq!(first.verify("x+0").status, Status::Equivalent);
     }
 }
