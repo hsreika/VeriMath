@@ -110,7 +110,7 @@ To identify a solution set, record membership on the leftmost open interval, the
 
 The verifier accepts matched TeX-sized parentheses wherever a scalar group can appear. For example, `\left(\frac{13}{2}\right)^2` equals `169/4`, and `\left(x-1\right)(x+1)` equals `x^2-1`. Each group closes with its own delimiter pair. The size commands count toward the token and work budgets, and a diagnostic points into the original answer. Tuple and interval rubrics retain their delimiter rules.
 
-The verifier accepts a signed numeric literal or parenthesized factor followed by a parenthesized factor. At least one of the two factors must contain the declared variable. Thus `3(x-2)^2` means `3*(x-2)^2`, and `(t-1)(t+1)` equals `t^2-1` when the question declares `t`. An ordinary space or tab may separate the factors. A line break or an earlier division slash at the same product level requires an explicit multiplication sign.
+The verifier accepts a signed numeric literal or parenthesized factor followed by a parenthesized factor. In the polynomial grammar, at least one of the two factors must contain the declared variable. The [grouped constants](#grouped-constants-and-powered-roots) rule covers a separate set of numeric products. Thus `3(x-2)^2` means `3*(x-2)^2`, and `(t-1)(t+1)` equals `t^2-1` when the question declares `t`. An ordinary space or tab may separate the factors. A line break or an earlier division slash at the same product level requires an explicit multiplication sign.
 
 Write `x*(x+1)` for a variable followed by parentheses and `0.1*6` for a product of two numbers. Spellings such as `0.1(6)` can express a recurring decimal or measurement uncertainty. The parser leaves these ungraded. Polynomial expansion uses the existing degree, coefficient and work limits. A match certifies equal values for every real assignment. A question that requires a particular factored form also needs a separate check on the submitted form.
 
@@ -189,7 +189,7 @@ Two given equations can introduce the work. For example, “We know the followin
 
 The history check also recognizes assignments such as “x is 9”, “x has value 9”, “\(x\) equals 9” and `x = 4 + 5 = 9`. For a single addition, subtraction, multiplication or division of two written decimal numbers in a calculation, the intermediate value must agree exactly with the last value. This check allows up to 18 digits across both operands. For example, `x = 1/2 = 0.5` can establish a result. The rounded step `x = 1/3 = 0.33` requires review. Phrases that withdraw or qualify the work, such as “skip this calculation” or “for comparison only”, also require review.
 
-In the final calculation, the verifier also checks compound arithmetic that uses only numbers, grouped operations, fractions, square roots and π. For example, `x = 2(3 + 1) = 8` supports a declared choice, while `x = 2^3 = 5` requires review. A product such as `3[5+25]` can support a choice when the bracketed sum or difference is an exact integer. A list, a nonintegral subtotal or a bare bracketed number cannot establish the calculation. A grouped exponent can show a substitution such as `2^{(5+3)/4}`. An integer before a fraction can denote a product in this check only when the numerator is a formula and the factor evaluates to a rational number of at least one. Literal mixed numbers and decimals followed by parentheses remain ambiguous. A previous complete assignment to the same quantity, including a reversed equation like `2^3 = x`, must agree. The calculations share the submission’s resource limits. These rules apply only to the work preceding a choice. Standalone answers still require explicit multiplication between numeric factors. An earlier value can conflict even in an aligned row, alongside a second equation or before a TeX equation number. For instance, `w=1, 37=x` prevents `x=5` from supporting a later boxed choice.
+In the final calculation, the verifier also checks compound arithmetic that uses only numbers, grouped operations, fractions, square roots and π. For example, `x = 2(3 + 1) = 8` supports a declared choice, while `x = 2^3 = 5` requires review. A product such as `3[5+25]` can support a choice when the bracketed sum or difference is an exact integer. A list, a nonintegral subtotal or a bare bracketed number cannot establish the calculation. A grouped exponent can show a substitution such as `2^{(5+3)/4}`. An integer before a fraction can denote a product in this check only when the numerator is a formula and the factor evaluates to a rational number of at least one. Literal mixed numbers and decimals followed by parentheses remain ambiguous. A previous complete assignment to the same quantity, including a reversed equation like `2^3 = x`, must agree. The calculations share the submission’s resource limits. These rules apply only to the work preceding a choice. For standalone answers, use explicit multiplication between numeric factors except for the [supported grouped constants](#grouped-constants-and-powered-roots). An earlier value can conflict even in an aligned row, alongside a second equation or before a TeX equation number. For instance, `w=1, 37=x` prevents `x=5` from supporting a later boxed choice.
 
 A prior `\(x\neq 5\)` conflicts with a later `x = 5` calculation. A conflict or an unsupported comparison between recognized literals requires review. This check covers a single bound on the named quantity in a math span. It cannot establish consistency of an entire derivation.
 
@@ -853,7 +853,25 @@ Addition, subtraction, multiplication and nonnegative integer powers operate on 
 
 VeriMath v0.2.0 also accepts a braced TeX fraction followed on the same line by a square root. For example, `\frac{5}{4}\sqrt{3}` means `(5/4)*sqrt(3)`. The closing denominator brace establishes the product boundary. A preceding ungrouped slash, a line break before the root, an undefined operand or a resource limit still prevents a mathematical decision. [Field evaluation](https://github.com/hsreika/VeriMath/blob/43603f8f095f6f89624083c78cb4a98267036953/benchmarks/radicals.md#fractional-coefficients-on-square-roots)
 
-Each reduced radicand numerator and denominator fits an unsigned 32-bit integer. Trial division charges the work budget. A normalized sum contains at most 32 basis terms, each with a square-free key fitting an unsigned 64-bit integer. Exceeding any of these bounds produces a resource-limit result.
+Each reduced numerator and denominator passed to radical factorization must fit an unsigned 32-bit integer. Trial division charges the work budget. A normalized sum contains at most 32 basis terms, each with a square-free key fitting an unsigned 64-bit integer. Exceeding any of these bounds produces a resource-limit result.
+
+### Grouped constants and powered roots
+
+On the v0.4 development branch, a signed integer may multiply a parenthesized expression containing a radical or π. It can also multiply a parenthesized TeX fraction with unsigned integer components when the group carries its own exponent. The exponent acts on the group first. Keep the coefficient and opening parenthesis on one line. Use an explicit multiplication sign after a slash or a decimal coefficient. `2(1/2)` and `2(\frac{1}{2})` still require review.
+
+```python
+from verimath import verify
+
+assert verify("3*sqrt(2)+3", r"3(\sqrt{2}+1)").equivalent is True
+assert verify("9/2*sqrt(3/2)", r"2(\frac{3}{2})^{5/2}").equivalent is True
+assert verify("1048576", "sqrt((-2)^40)").equivalent is True
+assert verify("524288*sqrt(2)", r"\sqrt{2^{39}}").equivalent is True
+assert verify("1", "sqrt(4294967296)").status == "resource_limit_exceeded"
+```
+
+For an explicit real square root of a complete rational power, the verifier evaluates the original power under the configured limits. If the resulting positive fraction exceeds the factorization bound, an even exponent permits an exact nonnegative rational square root. For an odd exponent of magnitude `n`, it recovers a positive rational `r`, checks `r^n` against the entire radicand and verifies that dividing by `r` leaves a rational square. Only `r` enters factorization. Negative exponents use the reciprocal base.
+
+This rule applies to an integer exponent on a number, a grouped rational calculation or a TeX fraction. Extra terms outside the power, large bare radicands, variables and complex roots cannot use it. A zero denominator or negative real radicand still prevents a decision.
 
 ### Principal roots of quadratic surds
 

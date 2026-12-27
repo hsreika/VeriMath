@@ -1,4 +1,6 @@
 """Check exact radical arithmetic against a separately constructed SymPy expression."""
+from fractions import Fraction
+
 import sympy as sp
 from hypothesis import given, settings, strategies as st
 from verimath import Verifier, verify
@@ -229,3 +231,83 @@ def test_radical_factorization_preserves_sign_and_component_limits():
     for large in (2**32, 2**63, 2**127 + 1):
         assert verify("0", f"cbrt(-{large})").status == "resource_limit_exceeded"
         assert verify("0", f"sqrt(-{large})").status == "inconclusive"
+
+
+def test_complete_powers_inside_real_principal_roots():
+    v = Verifier()
+    for base in (Fraction(2), Fraction(2, 3), Fraction(9, 16), Fraction(17, 5)):
+        for n in (-43, -40, 41, 42):
+            assert max((base**n).numerator.bit_length(), (base**n).denominator.bit_length()) > 32
+            # Use the written base for the independent comparison, even
+            # when the negative exponent reverses the engine's residual.
+            scale = base ** (n // 2)
+            key = f"({scale})*sqrt({base if n % 2 else 1})"
+            f = rf"\frac{{{base.numerator}}}{{{base.denominator}}}"
+            for submitted in [
+                f"sqrt(({base})^({n}))",
+                rf"\sqrt[2]{{{f}^{{{n}}}}}",
+                rf"\sqrt{{\left(({f})^{{{n}}}\right)}}",
+                f"sqrt((1+({base - 1}))^({n}))",
+            ]:
+                assert v.prepare(key).verify(submitted).equivalent is True
+                assert v.verify(submitted, key + "+1/100003").equivalent is False
+                assert v.verify(submitted, "-" + key).equivalent is False
+            if n % 2 == 0:
+                assert v.verify(key, f"sqrt((-{base})^({n}))").equivalent is True
+            else:
+                assert v.verify(key, f"sqrt((-{base})^({n}))").equivalent is None
+
+
+def test_root_power_is_a_whole_checked_operand_with_a_bounded_residual():
+    for text in ("sqrt(4294967296)", "sqrt(4294967297^3)", "sqrt(2^40+0)",
+                 "sqrt(4*2^40)", "sqrt(2^40/4)", "sqrt((2^40)+1)", "sqrt(2^40+2^40)"):
+        assert verify("1", text).status == "resource_limit_exceeded", text
+    for text in ("sqrt((1/0)^40)", "sqrt(0^(-39))", "sqrt(-(2^40))", "sqrt((x/x)^41)"):
+        assert verify("1", text).equivalent is None, text
+    assert Verifier(answer_type="rational_function").verify("1", "sqrt((x/x)^41)").equivalent is None
+    assert Verifier(answer_type="complex").verify("1048576", "sqrt(2^40)").equivalent is None
+    assert Verifier(degree=0, bits=41).verify("1048576", "sqrt((-2)^40)").equivalent is True
+    actual = "解答\n" + r"Final answer: \boxed{\sqrt{2^{40}}}"
+    above = Verifier(bits=40, completion=True).verify("1048576", actual)
+    assert (above.status, above.side, above.offset) == (
+        "resource_limit_exceeded", "actual", actual.encode().index(b"^"))
+    assert Verifier(completion=True).verify("1048576", actual).equivalent is True
+    assert verify("1099511627776", "sqrt(2^40)^2").equivalent is True
+
+
+def test_integral_coefficients_on_unambiguous_grouped_constants():
+    for k in (-7, -1, 0, 2, 13):
+        for a, b in ((1, 2), (-2, 5), (11, 9)):
+            key = f"({k*(a*a+b)})+({2*k*a})*sqrt({b})"
+            value = rf"{k} \left({a}+\sqrt{{{b}}}\right)^2"
+            assert verify(key, value).equivalent is True
+            assert verify(value, key + "+1/97").equivalent is False
+        assert verify(f"{2*k}*pi+({k})", f"{k}(2*pi+1)").equivalent is True
+    assert verify(r"\frac{9}{2}\sqrt{\frac{3}{2}}", r"2(\frac{3}{2})^{5/2}").equivalent is True
+    assert verify(r"\frac{9}{2}\sqrt{\frac{3}{2}}",
+                  r"2\left(\dfrac{2}{3}\right)^{-\frac{5}{2}}").equivalent is True
+    assert verify("sqrt(2)/2-1/2", r"\frac{1}{2(\sqrt{2}+1)}").equivalent is True
+    assert verify("3*(cbrt(5)-1)^4", r"3(\sqrt[3]{5}-1)^4").equivalent is True
+    for text in (
+        "0.1(6)", "2.0(sqrt(5))", "3(3)", "2(1/2)", r"2(\frac{1}{2})", "(1)(3)",
+        "1/3(sqrt(4))", "0(sqrt(-1)+3)", r"0(\frac{0}{1})^{-1}", "0(sqrt(3)+1/0)",
+        r"1/2(\frac{3}{4})^{5/2}", "2\n(sqrt(4))", "-\n2(sqrt(4))", "2\\left\n(\\sqrt{4}\\right)",
+    ):
+        assert verify("4", text).equivalent is None, text
+    for value in (r"2\boxed{(\sqrt{5}+1)}", r"\boxed{2}(\sqrt{5}+1)",
+                  r"\sqrt{\boxed{2^40}}", r"Do not submit \boxed{2(\sqrt{5}+1)}"):
+        assert Verifier(completion=True).verify("2", value).equivalent is None, value
+
+
+def test_spacing_commands_cannot_hide_an_implicit_product_across_records():
+    for kind, key, pattern in [
+        ("periodic", "{4+3*k | k in Z}", "{X+3*k | k in Z}"),
+        ("tuple_set", "{(4,3)}", "{(X,3)}"),
+    ]:
+        grade = Verifier(answer_type=kind)
+        for space in (r"\quad", r"\qquad", r"\,", r"\;"):
+            group = space + r"(\sqrt{4})"
+            assert grade.verify(key, pattern.replace("X", "2 " + group)).equivalent is True
+            for line in ("\n", "\r\n", "\u2028"):
+                text = pattern.replace("X", "2" + line + group)
+                assert grade.verify(key, text).equivalent is None, text

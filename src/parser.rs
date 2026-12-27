@@ -6,6 +6,7 @@ mod collection;
 mod conic;
 pub(crate) mod definition;
 mod factorization;
+mod grouped_constant;
 mod line_claims;
 mod linear_system;
 mod literal;
@@ -1974,7 +1975,11 @@ impl<'a, 'b, 'c> Parser<'a, 'b, 'c> {
                         t.kind,
                         Kind::Variable(_) | Kind::Indeterminate(_) | Kind::Imaginary
                     )
-                }) {
+                }) && !grouped_constant::scaled_product(
+                    self.input,
+                    &self.tokens[previous..start],
+                    &self.tokens[start..self.cursor],
+                ) {
                     return Err(Fault::unsupported(
                         "use explicit multiplication between numeric factors",
                     )
@@ -2105,6 +2110,7 @@ impl<'a, 'b, 'c> Parser<'a, 'b, 'c> {
                     }
                     _ => 2,
                 };
+                let start = self.cursor;
                 let arg = if kind == Kind::TexRoot {
                     self.group(depth)?
                 } else {
@@ -2113,7 +2119,23 @@ impl<'a, 'b, 'c> Parser<'a, 'b, 'c> {
                     self.require(Kind::RParen, "expected closing root parenthesis")?;
                     arg
                 };
-                self.root(arg, index).map_err(|e| e.at(offset))?
+                if index == 2
+                    && !matches!(self.domain, Domain::Complex)
+                    && let Term::Polynomial(p) = &arg
+                    && let [q] = p.0.as_slice()
+                    && q.bits() > 32
+                    && q.is_positive()
+                    && let Some(root) = grouped_constant::square_root(
+                        q,
+                        &self.tokens[start + 1..self.cursor - 1],
+                        self.budget,
+                    )
+                    .map_err(|e| e.at(offset))?
+                {
+                    root
+                } else {
+                    self.root(arg, index).map_err(|e| e.at(offset))?
+                }
             }
             open @ (Kind::Bar | Kind::Abs | Kind::LVert | Kind::LeftBar) => {
                 self.cursor += 1;
