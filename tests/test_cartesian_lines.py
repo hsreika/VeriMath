@@ -633,6 +633,20 @@ def test_perpendicular_bisector_bullets_must_contain_the_circumcenter():
     assert v.verify(work.replace("Equation:", "The final equation is") + repeat).equivalent is None
 
 
+def test_short_result_words_and_delimiters_remain_part_of_the_history():
+    grade = Verifier(completion=True)
+    tail = "\n" + r"The equation of the line is \boxed{y=x-2}."
+    for intro in ["So, we get ", "π. So, we get ", ""]:
+        valid = intro + r"\(x-y=2\)." + tail
+        assert grade.verify("x-y=2", valid).equivalent is True
+        conflict = valid.replace("x-y=2", "x-y=3")
+        result = grade.verify("x-y=2", conflict)
+        assert (result.status, result.side) == ("inconclusive", "actual")
+        assert result.offset == conflict.encode().index(b"x-y=3")
+    for word in ["can't", "can’t"]:
+        assert grade.verify("x-y=2", f"We {word} use this." + tail).equivalent is None
+
+
 def test_result_verbs_inside_a_clause_cannot_hide_a_conflict():
     key = "x^2+y^2=1"
     grade = Verifier(completion=True).prepare(key)
@@ -641,6 +655,7 @@ def test_result_verbs_inside_a_clause_cannot_hide_a_conflict():
         "Applying the formula we obtain", "From this we get", "First I found",
         "After simplifying we have", "Rearranging gives", "This leads to",
         "We then obtain", "Finally we see that", "After expansion the equation becomes",
+        "I get", "I got", "π. I GET", "So, I got",
     ]:
         assert grade.verify(lead + r" \(2*x^2+2*y^2=2\)." + tail).equivalent is True
         assert grade.verify(lead + r" \(x^2+y^2=4\)." + tail).equivalent is None

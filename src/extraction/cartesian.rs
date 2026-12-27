@@ -211,8 +211,9 @@ pub(crate) fn check_equation<'a>(
             && input[..at].trim_end().ends_with(r"\boxed{")
             && preceding.ends_with('.')
             && !prior.lines().any(|row| {
-                let row = row.to_ascii_lowercase();
-                (row.contains('=') && row.contains(['x', 'y', 'z']))
+                let mut buf = [0; 192];
+                let row = super::lowercase(row, &mut buf);
+                (row.contains('=') && memchr::memchr3(b'x', b'y', b'z', row.as_bytes()).is_some())
                     || row.contains("equation is")
                     || row.contains("equation of")
                     || row.contains("solution is")
@@ -227,7 +228,8 @@ pub(crate) fn check_equation<'a>(
         }
         return Err(review());
     };
-    let work = work.trim_end().to_ascii_lowercase();
+    let mut buf = [0; 512];
+    let work = super::lowercase(work.trim_end(), &mut buf);
     if !input[..at].trim_end().ends_with(r"\boxed{")
         || (!work.is_empty() && !work.ends_with(':'))
         || work.lines().any(|line| {
@@ -317,8 +319,9 @@ pub(crate) fn worked_equations<'a>(
         .map_or(line, |(_, tail)| tail);
     let title = without_connector(heading.trim())
         .trim_end_matches(':')
-        .trim_end()
-        .to_ascii_lowercase();
+        .trim_end();
+    let mut buf = [0; 128];
+    let title = super::lowercase(title, &mut buf);
     let prior = prefix[..pos(prefix, heading)].trim_end();
     if subject == "line" && construction::introduced_by(prior.trim_start()) {
         budget.charge(prior.len() as u64).map_err(|e| e.at(at))?;
@@ -337,7 +340,7 @@ pub(crate) fn worked_equations<'a>(
         .or_else(|| title.strip_prefix("the standard equation of the "))
         .or_else(|| title.strip_prefix("the standard form of the "))
         .and_then(|s| s.strip_suffix(" is"));
-    if named != Some(subject) && !matches!(title.as_str(), "the final answer is" | "final answer") {
+    if named != Some(subject) && !matches!(title.as_ref(), "the final answer is" | "final answer") {
         return Ok(None);
     }
     budget.charge(prior.len() as u64).map_err(|e| e.at(at))?;
@@ -594,8 +597,9 @@ fn derivation<'a>(prior: &'a str, subject: &str) -> Option<Vec<&'a str>> {
             let before = &prior[..pos(prior, span) - 2];
             let intro = before[before.ceil_char_boundary(before.len().saturating_sub(180))..]
                 .rsplit(['.', ';'])
-                .next()?
-                .to_ascii_lowercase();
+                .next()?;
+            let mut buf = [0; 180];
+            let intro = super::lowercase(intro, &mut buf);
             if [
                 "standard form",
                 "standard equation",
@@ -627,7 +631,8 @@ fn derivation<'a>(prior: &'a str, subject: &str) -> Option<Vec<&'a str>> {
     if displays.is_empty() {
         return None;
     }
-    let lower = prior.to_ascii_lowercase();
+    let mut buf = [0; 512];
+    let lower = super::lowercase(prior, &mut buf);
     let calculation = [
         "substitut",
         "simplif",
@@ -658,7 +663,7 @@ fn derivation<'a>(prior: &'a str, subject: &str) -> Option<Vec<&'a str>> {
     }
     // Examine prose only after the cheap structural checks. Every delimiter
     // in this pass has been paired by the scan above.
-    let mut rest = lower.as_str();
+    let mut rest: &str = &lower;
     while let Some((text, tail)) = rest.split_once('\\') {
         if !plain_lower(text) {
             return None;

@@ -133,6 +133,15 @@ enum Statement {
 }
 
 fn equation_intro(text: &str) -> Option<(Statement, &str)> {
+    // Titles, result verbs and the shortest recognized predicates
+    // ("get", "got") all require three adjacent ASCII letters.
+    if !text
+        .as_bytes()
+        .windows(3)
+        .any(|s| s.iter().all(u8::is_ascii_alphabetic))
+    {
+        return None;
+    }
     let subject = after_lead(text, &["the", "our", "this", "its", "a"]).unwrap_or(text);
     let subject = after_lead(
         subject,
@@ -263,9 +272,13 @@ fn other_equation(text: &str) -> bool {
     if !text.contains('x') || !text.contains('y') {
         return false;
     }
+    let start = text.trim_start();
+    if [r"\(", r"\[", "$"].iter().any(|d| start.starts_with(d)) {
+        return true;
+    }
     let mut buf = [0; 192];
     let lead = lowercase(before, &mut buf);
-    if lead.split(|c: char| !c.is_alphabetic()).any(|w| {
+    if crate::extraction::any_word(&lead, false, |w| {
         matches!(
             w,
             "answer"
@@ -281,10 +294,6 @@ fn other_equation(text: &str) -> bool {
                 | "proposed"
         )
     }) {
-        return true;
-    }
-    let start = text.trim_start();
-    if [r"\(", r"\[", "$"].iter().any(|d| start.starts_with(d)) {
         return true;
     }
     let subject = after_lead(&lead, &["the", "our", "this", "its"]).unwrap_or(&lead);
@@ -380,7 +389,10 @@ fn prior_result<'a>(
 // "Equation:" bullet. Only that bullet can use the auxiliary role.
 // Any other statement, including an answer label, ends this context.
 fn bisector_equation<'a>(line: &'a str, active: &mut bool) -> Option<&'a str> {
-    if !*active && (!line.contains(['p', 'P']) || !line.contains(['b', 'B'])) {
+    if !*active
+        && (memchr::memchr2(b'p', b'P', line.as_bytes()).is_none()
+            || memchr::memchr2(b'b', b'B', line.as_bytes()).is_none())
+    {
         return None;
     }
     let heading = line

@@ -416,6 +416,10 @@ pub(crate) enum LineHistory<'a> {
 // minus from a numeric property or the first term of a coordinate equation.
 pub(super) fn statement(text: &str) -> &str {
     let text = text.trim().trim_start_matches('#').trim_start();
+    // Common mathematical delimiters cannot begin a heading or a bullet.
+    if text.starts_with(['\\', '$', '(', '[']) {
+        return text;
+    }
     let text = ["- ", "* ", "+ ", "• "]
         .into_iter()
         .find_map(|prefix| text.strip_prefix(prefix))
@@ -437,7 +441,13 @@ pub(super) fn statement(text: &str) -> &str {
         .strip_prefix("**")
         .map_or(text, |t| t.strip_suffix("**").unwrap_or(t))
         .trim();
-    if !text.as_bytes().first().is_some_and(u8::is_ascii_alphabetic) {
+    // Even the shortest introductory word ("so", "we", "it")
+    // begins with two letters. Preserve a leading coordinate unchanged.
+    if !text
+        .as_bytes()
+        .get(..2)
+        .is_some_and(|s| s.iter().all(u8::is_ascii_alphabetic))
+    {
         return text;
     }
     let text = without_connector(text);
@@ -707,7 +717,7 @@ fn label_word(word: &str) -> bool {
 // Detect them during the existing restriction pass. Contractions and
 // alternatives still go through the sentence-level qualification check.
 pub(super) fn needs_history(prior: &str) -> (bool, bool) {
-    let mut needs = prior.contains(['=', '\'', '’']);
+    let mut needs = memchr::memchr2(b'=', b'\'', prior.as_bytes()).is_some() || prior.contains('’');
     let restricted = super::restricted_with(prior, |text, word| {
         needs = needs || label_word(word);
         !needs && disowned(text, word)
@@ -735,7 +745,8 @@ fn inspect_statement(input: &str, text: &str) -> Result<bool, Fault> {
     let mut line = false;
     // Every possible declaration has a label, an equation, or a colon
     // (including a given heading). Keep apostrophes for contractions.
-    let mut candidate = text.contains(['=', ':', '\'', '’']);
+    let mut candidate =
+        memchr::memchr3(b'=', b':', b'\'', text.as_bytes()).is_some() || text.contains('’');
     let qualified = any_word(&lower, true, |word| {
         // Single letters may name coordinates, never prose qualifiers.
         if word.len() == 1 {
@@ -764,6 +775,9 @@ fn claim_text<'a>(input: &str, text: &'a str, pending: bool) -> Result<&'a str, 
     } else {
         statement(text)
     };
+    if !text.contains('*') {
+        return Ok(text);
+    }
     // A bold instruction ("Calculate the slope") is distinct
     // from a bold subject ("The slope") followed by a value.
     Ok(
