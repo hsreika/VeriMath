@@ -2,6 +2,7 @@
 
 ## In development
 
+- Compare unions of integer-indexed families with rational and π terms in both the start and the step. [Examples and limits](docs/semantics.md#mixed-rational-and-π-periods)
 - Recognize point names and coordinate lists before an explicit multiple-choice selection. [Example and limits](docs/semantics.md#point-names-before-an-explicit-choice)
 - Check principal square roots in real equations, inequalities and chains with all domain restrictions. [Examples](docs/semantics.md#principal-square-roots-in-real-predicates)
 - Compare the real solution sets of quadratic equations in two declared coordinates, including points, lines and empty sets. [Examples and limits](docs/semantics.md#quadratic-equations-in-a-real-plane)

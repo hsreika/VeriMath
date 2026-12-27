@@ -25,7 +25,10 @@
 {"id":"domain-hole","expected":"k,k in Z","actual":"k^2/k,k in Z","expected_decision":"review","answer_type":"periodic"}
 {"id":"multicomponent","expected":"k,k in Z","actual":"2,k,k in Z","expected_decision":"review","answer_type":"periodic"}
 {"id":"finite-list","expected":"k,k in Z","actual":"{0,1,2}","expected_decision":"review","answer_type":"periodic"}
-{"id":"mixed-bases","expected":"k,k in Z","actual":"1+πk,k in Z","expected_decision":"review","answer_type":"periodic"}
+{"id":"mixed-bases","expected":"k,k in Z","actual":"1+πk,k in Z","expected_decision":"not_equivalent","answer_type":"periodic"}
+{"id":"mixed-split","expected":"{1+(2+π)*k|k∈ℤ}","actual":"{1+(4+2*π)*m|m∈ℤ} ∪ {3+π+(4+2*π)*n|n∈ℤ}","expected_decision":"equivalent","answer_type":"periodic"}
+{"id":"mixed-crossing","expected":"{k|k∈ℤ} ∪ {1+π*m|m∈ℤ}","actual":"{2*k|k∈ℤ} ∪ {1+π*m|m∈ℤ}","expected_decision":"not_equivalent","answer_type":"periodic"}
+{"id":"mixed-zero-step","expected":"{1+π*k|k∈ℤ}","actual":"{1+π+(m-m)|m∈ℤ}","expected_decision":"review","answer_type":"periodic"}
 {"id":"repeat-parameter","expected":"k,k in Z","actual":"x=x+1,x in Z","expected_decision":"review","answer_type":"periodic"}
 {"id":"wrong-target","expected":"k,k in Z","actual":"y=k,k in Z","expected_decision":"review","answer_type":"periodic"}
 {"id":"boxed-inside","expected":"πk,k in Z","actual":"Final answer: \\boxed{x=n\\pi,n\\in\\mathbb{Z}}.","expected_decision":"equivalent","answer_type":"periodic","extraction":"completion"}

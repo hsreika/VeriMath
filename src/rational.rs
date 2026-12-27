@@ -163,6 +163,32 @@ impl Q {
         }
     }
 
+    // For reduced n/d with d>1 the remainder is nonzero. The truncated
+    // magnitude fits in 63 bits, even for n=i64::MIN or d>i64::MAX.
+    pub(crate) fn floor(&self) -> Self {
+        match &self.0 {
+            Repr::Small(_, NonZeroU64::MIN) => self.clone(),
+            Repr::Small(n, d) => {
+                let q = (n.unsigned_abs() / d.get()) as i64;
+                Self::reduced(if *n < 0 { -q - 1 } else { q }, 1)
+            }
+            Repr::Big(q) => Self::from_integer(q.numer().div_floor(q.denom())),
+        }
+    }
+
+    /// Least common multiple of two positive rational periods. The
+    /// numerator LCM is coprime to the denominator GCD because each
+    /// input is reduced. Inline numerators have a product below 2^126.
+    pub(crate) fn period_lcm(&self, other: &Self) -> Self {
+        debug_assert!(self.is_positive() && other.is_positive());
+        if let (Repr::Small(a, b), Repr::Small(c, d)) = (&self.0, &other.0) {
+            let num = i128::from(*a).lcm(&i128::from(*c));
+            return Self::wide(num, u128::from(b.get().gcd(&d.get())));
+        }
+        let (p, q) = (self.ratio(), other.ratio());
+        Self::from_reduced_parts(p.numer().lcm(q.numer()), p.denom().gcd(q.denom()))
+    }
+
     pub(crate) fn is_integer(&self) -> bool {
         match &self.0 {
             Repr::Small(_, d) => d.get() == 1,
@@ -535,12 +561,21 @@ mod tests {
             let p = BigRational::new(a.into(), b.into());
             check(x.clone(), p.clone());
             check(-&x, -&p);
+            check(x.floor(), p.floor());
             if !p.is_zero() {
                 check(x.recip(), p.recip());
             }
             for (c, d) in pairs {
                 let y = Q::new(c.into(), d.into());
                 let r = BigRational::new(c.into(), d.into());
+                if !p.is_zero() && !r.is_zero() {
+                    let a = p.numer() * r.denom();
+                    let c = r.numer() * p.denom();
+                    check(
+                        x.abs().period_lcm(&y.abs()),
+                        BigRational::new(a.lcm(&c), p.denom() * r.denom()),
+                    );
+                }
                 assert_eq!(x.cmp(&y), p.cmp(&r));
                 assert_eq!(x == y, p == r);
                 check(&x + &y, &p + &r);

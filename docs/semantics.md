@@ -756,6 +756,29 @@ Write `2π`, `\frac{3}{2}\pi` or an explicit product. A slash followed by juxtap
 
 Use `answer_type="periodic"` when the question asks for all members of one or more discrete periodic families. Each family names an integer index, for example `{2k+1 | k∈ℤ}`. Renaming or shifting the index preserves the set. A union can cover a period in several parts. An omitted integer declaration, a restricted index or a nonlinear formula goes to review. [Supported grammar, proof and resource limits](https://github.com/hsreika/VeriMath/blob/43603f8f095f6f89624083c78cb4a98267036953/benchmarks/periodic.md)
 
+### Mixed rational and π periods
+
+On `development/v0.4`, the offset and step of a periodic family can each have the form `a + bπ`, where both coefficients are rational. Families in a union can have different steps. The integer index still ranges over all integers.
+
+```python
+from verimath import Verifier
+
+grade = Verifier(answer_type="periodic")
+all_terms = "{1+(2+pi)*k | k in Z}"
+shifted = "{3+pi+(2+pi)*m | m in Z}"
+even = "{1+(4+2*pi)*j | j in Z}"
+odd = "{3+pi+(4+2*pi)*n | n in Z}"
+
+assert grade.verify(all_terms, shifted).equivalent is True
+assert grade.verify(all_terms, even + " ∪ " + odd).equivalent is True
+assert grade.verify(all_terms, even).equivalent is False
+assert grade.verify(all_terms, "{1+(2+pi)*k | k>=0}").equivalent is None
+```
+
+Because π is irrational, each term has a unique pair of rational coefficients. These pairs lie on a line. On that line VeriMath compares repeating sets of rational values. A missing class repeats infinitely often, so a finite number of crossings by other lines cannot make up the difference.
+
+The existing 32-family input cap, coefficient and work limits apply. A comparison enumerates at most 4,096 residues per operand across all lines when simpler equality or containment proofs do not suffice. A zero step, residual nonlinear dependence on the index, higher powers of π in the normalized family or a denominator depending on the index or π requires review. Declare the integer index in each family.
+
 ## Explicit angle measures
 
 The default verifier compares two explicitly labelled angle measures in exact radians. It accepts `90°` against `π/2 rad` and distinguishes `0°` from `360°`. Whole turns count. With a unit on only one side the result is inconclusive. A question that specifies the scale for bare numbers can use a declared `unit` such as `deg`.
