@@ -12,7 +12,7 @@
 - Recognize point names and coordinate lists before an explicit multiple-choice selection. [Example and limits](docs/semantics.md#point-names-before-an-explicit-choice)
 - Check principal square roots in real equations, inequalities and chains with all domain restrictions. [Examples](docs/semantics.md#principal-square-roots-in-real-predicates)
 - Compare the real solution sets of quadratic equations in two declared coordinates, including points, lines and empty sets. [Examples and limits](docs/semantics.md#quadratic-equations-in-a-real-plane)
-- Check earlier results before accepting a repeated Cartesian display. Verify each step in a chain of explicit coordinate equations and each stated value of a repeated right-hand side. [Examples and limits](docs/semantics.md#repeated-cartesian-results)
+- Check reported line and curve equations, including earlier claims in the same sentence and formulas after bold headings. Verify each step in a chain of explicit coordinate equations and each stated value of a repeated right-hand side. [Examples and limits](docs/semantics.md#repeated-cartesian-results)
 - Check named Cartesian curves and stated centers, points and circle measurements against the submitted equation. [Examples and limits](docs/semantics.md#named-real-curves)
 - Simplify principal real square roots of quadratic surds when the rational norm is a square. [Examples and limits](docs/semantics.md#principal-roots-of-quadratic-surds)
 - Check more higher-degree real equations and inequalities within the same factor search limit. [Method and limits](docs/semantics.md#higher-degree-real-predicates)

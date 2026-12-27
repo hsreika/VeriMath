@@ -58,11 +58,53 @@ fn restricted_words(prior: &str, lower: &str, mut extra: impl FnMut(&str, &str) 
                 || matches!(word, "x" | "y" | "z")
                     && prior.as_bytes()[pos(lower, word)].is_ascii_lowercase());
         after_for = word == "for";
+        // Only a bound coordinate can be a single-letter restriction.
+        if word.len() == 1 {
+            return bound;
+        }
         bound
             || super::domain_intro::conditional_marker(word)
             || restriction_word(word)
             || extra(lower, word)
     })
+}
+
+#[inline]
+fn disputed(text: &str, word: &str) -> bool {
+    if word.len() < 4 {
+        return false;
+    }
+    super::binding::uncertain_result(word)
+        || super::binding::disowns_calculation(text, word)
+        || matches!(
+            word,
+            "think"
+                | "thought"
+                | "suspect"
+                | "suspected"
+                | "believe"
+                | "believed"
+                | "guessed"
+                | "invalidated"
+                | "withdrew"
+                | "approximately"
+                | "approx"
+        )
+        || word == "approximation" && {
+            // A tangent line can be exact and still be used for
+            // linear approximation. Reject qualifications of the result.
+            let prefix = text[..pos(text, word)].trim_end();
+            prefix.is_empty()
+                || prefix.ends_with(['.', ':', ';'])
+                || matches!(
+                    prefix.split_whitespace().next_back(),
+                    Some("an" | "my" | "our")
+                )
+        }
+}
+
+fn negated_work(lower: &str) -> bool {
+    lower.contains('\'') && lower.contains("n't") || !lower.is_ascii() && lower.contains("n’t")
 }
 
 fn restriction_word(word: &str) -> bool {
@@ -254,8 +296,10 @@ pub(crate) fn check_equation<'a>(
                 })
         })
         || work.contains(r"\boxed")
-        || restricted_words(&work, &work, |_, word| {
+        || negated_work(&work)
+        || restricted_words(&work, &work, |text, word| {
             super::disclaims_answer(word)
+                || disputed(text, word)
                 || matches!(word, "answer" | "example" | "illustration" | "hypothetical")
         })
         || work.match_indices("the ").any(|(at, prefix)| {
@@ -428,11 +472,15 @@ fn qualified_work(lower: &str, construction: bool) -> bool {
     {
         return true;
     }
-    (!construction && restricted_work(lower))
+    negated_work(lower)
+        || (!construction && restricted_work(lower))
         || lower
             .lines()
             .any(|s| super::binding::part_heading(s) || !calculation_step(s, construction))
         || super::any_word(lower, false, |w| {
+            if w.len() == 1 {
+                return false;
+            }
             if construction {
                 // Line constructions only admit a closed list of TeX
                 // commands. Test conditionals during this same word pass.
@@ -469,7 +517,7 @@ fn qualified_work(lower: &str, construction: bool) -> bool {
             }
             restriction_word(w)
                 || super::disclaims_answer(w)
-                || super::binding::uncertain_result(w)
+                || disputed(lower, w)
                 || matches!(
                     w,
                     "answer"

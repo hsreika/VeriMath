@@ -647,6 +647,39 @@ def test_short_result_words_and_delimiters_remain_part_of_the_history():
         assert grade.verify("x-y=2", f"We {word} use this." + tail).equivalent is None
 
 
+def test_reported_equations_keep_the_first_claim_and_its_source_offset():
+    grade = Verifier(completion=True)
+    tail = "\n" + r"The equation of the line is \boxed{y=x-2}."
+    for lead in [
+        "I got", "We found", "I have obtained", "We can conclude that",
+        "Our result is", "My line is", "**We get**", "**I got:**",
+    ]:
+        text = "π. " + lead + r" \(x-y=2\)." + tail
+        assert grade.verify("x-y=2", text).equivalent is True
+        assert grade.verify("y=x-3", text).equivalent is False
+        conflict = text.replace("x-y=2", "x-y=3")
+        for key in ("x-y=2", "x-y=3"):
+            result = grade.prepare(key).verify(conflict)
+            assert (result.status, result.side) == ("inconclusive", "actual")
+            assert result.offset == conflict.encode().index(b"x-y=3")
+
+    for prior in [
+        "y=0, I derived y=x-2.", "2*x+3*y=4 and we derived y=x-2.",
+        r"\(y=0\), we get \(x-y=2\).", "y=0, we derived the slope is 1.",
+        "y=0, we derived the line passes through (2,0).", "My line was y=0.",
+        r"From \(x=1\), I obtained \(x-y=3\).", r"I got **\(x-y=2\).",
+    ]:
+        assert grade.verify("x-y=2", prior + tail).equivalent is None
+    for prior in [
+        "The given line is y=0.", r"I got **\(x-y=2\)**.",
+        r"Substituting \(x=1\) into the function gives \(y=-1\).",
+    ]:
+        assert grade.verify("x-y=2", prior + tail).equivalent is True
+    work = "I got x-y=2.\n" * 2 + tail
+    assert Verifier(completion=True, tokens=15).verify("x-y=2", work).equivalent is True
+    assert Verifier(completion=True, tokens=14).verify("x-y=2", work).status == "resource_limit_exceeded"
+
+
 def test_result_verbs_inside_a_clause_cannot_hide_a_conflict():
     key = "x^2+y^2=1"
     grade = Verifier(completion=True).prepare(key)
@@ -662,6 +695,13 @@ def test_result_verbs_inside_a_clause_cannot_hide_a_conflict():
     for lead in ["Equation of circle C:", "The new equation is", "The circle C is", "Now our circle has the equation"]:
         assert grade.verify(lead + r" \(x^2+y^2=4\)." + tail).equivalent is None
     assert grade.verify(r"We get \(x^2+y^2=4\), we get \(x^2+y^2=1\)." + tail).equivalent is None
+    for prior in [
+        "I retracted this.", "I haven't verified this.", "We didn’t verify this.",
+        "I suspected this.", "This was invalidated.", "This is an approximation.",
+        r"**I got** \(x^2+y^2=4\).", "y=0, I derived x^2+y^2=1.",
+        r"x^2+y^2=4, **We found** \(x^2+y^2=1\).",
+    ]:
+        assert grade.verify(prior + tail).equivalent is None
     # A stated input equation can describe another object in the construction.
     assert grade.verify(r"The given ellipse is \(x^2+4*y^2=4\)." + tail).equivalent is True
 

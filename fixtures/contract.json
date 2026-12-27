@@ -1244,5 +1244,33 @@
     "status": "equivalent",
     "reason": "All three terms exclude exactly b = 0.",
     "completion": true
+  },
+  {
+    "expected": "x-y=2",
+    "actual": "**We found** \\(2*x-2*y=4\\).\nThe equation of the line is \\boxed{y=x-2}.",
+    "status": "equivalent",
+    "reason": "The reported equation and the boxed line have proportional coefficients.",
+    "completion": true
+  },
+  {
+    "expected": "y=x-3",
+    "actual": "**We found** \\(2*x-2*y=4\\).\nThe equation of the line is \\boxed{y=x-2}.",
+    "status": "not_equivalent",
+    "reason": "The two claims agree on a different parallel line.",
+    "completion": true
+  },
+  {
+    "expected": "x-y=2",
+    "actual": "**We found** \\(2*x-2*y=6\\).\nThe equation of the line is \\boxed{y=x-2}.",
+    "status": "inconclusive",
+    "reason": "An earlier reported line conflicts with the box.",
+    "completion": true
+  },
+  {
+    "expected": "y=x-2",
+    "actual": "y=0, I derived y=x-2.\nThe equation of the line is \\boxed{y=x-2}.",
+    "status": "inconclusive",
+    "reason": "The reported line cannot hide the first equation in its sentence.",
+    "completion": true
   }
 ]

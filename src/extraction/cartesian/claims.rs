@@ -129,7 +129,7 @@ fn math_value(text: &str) -> bool {
 // subject, as the object of a property or in an equation heading.
 // "given", "other" and "original" must retain their separate roles.
 fn target_name(text: &str) -> &str {
-    let name = after_lead(text, &["the", "our", "this", "its", "a", "an"]).unwrap_or(text);
+    let name = after_lead(text, &["the", "our", "my", "this", "its", "a", "an"]).unwrap_or(text);
     after_lead(
         name,
         &[
@@ -326,7 +326,7 @@ fn labelled_equation(text: &str) -> Option<&str> {
     {
         return Some(rest);
     }
-    claim_lead(rest, &["is", "equals", "should be"])
+    claim_lead(rest, &["is", "was", "equals", "should be"])
         .or_else(|| bare_equation(body(rest)).then_some(rest))
 }
 
@@ -387,7 +387,56 @@ fn math_word(w: &str) -> bool {
                 | "sqrt"
         )
 }
-fn bare_equation(text: &str) -> bool {
+// A calculation like "substituting x=1 into f, we get y=2" is
+// about a point. A result with both coordinates may assert a line.
+fn point_evaluation(lead: &str, value: &str) -> bool {
+    use crate::extraction::{any_word, lowercase};
+    if !lead.contains('=') {
+        return false;
+    }
+    let mut buf = [0; 128];
+    if !any_word(&lowercase(lead, &mut buf), false, |w| {
+        matches!(w, "substituting" | "plugging" | "evaluating")
+    }) {
+        return false;
+    }
+    let mut x = false;
+    let mut y = false;
+    !any_word(value, false, |word| {
+        x |= word == "x";
+        y |= word == "y";
+        x && y
+    })
+}
+
+// A shared result introduction can name a slope, a line, or an equation.
+// An intact statement signals that no safe split was possible.
+fn reported_claim(text: &str) -> Option<(LineFact, &str)> {
+    let value = super::rewrites::reported_equation(text)?;
+    if value.len() == text.len() {
+        return Some((LineFact::Equation, text));
+    }
+    if let Some(claim) = property(value) {
+        return Some(claim);
+    }
+    if let Some(formula) = line_heading(value) {
+        return Some((LineFact::Equation, formula));
+    }
+    let lhs = value.split_once('=')?.0;
+    // Instructions like "we find the derivative of y=..." and a
+    // position such as "at x=1" do not report a coordinate equation.
+    let first = lhs.split(|c: char| !c.is_alphabetic()).next()?;
+    if first.len() > 1 && !math_word(first) {
+        return None;
+    }
+    if point_evaluation(&text[..pos(text, value)], value) {
+        return None;
+    }
+    let axis = crate::extraction::any_word(lhs, false, |w| matches!(w, "x" | "y"));
+    (axis || coordinate_claim(value)).then_some((LineFact::Equation, value))
+}
+
+pub(super) fn bare_equation(text: &str) -> bool {
     // Validate the entire statement if it starts with a coordinate
     // equation. Prose after '=' cannot erase the preceding claim.
     coordinate_claim(text)
@@ -726,47 +775,48 @@ pub(super) fn needs_history(prior: &str) -> (bool, bool) {
 }
 
 fn disowned(text: &str, word: &str) -> bool {
-    use crate::extraction::{binding, disclaims_answer, option_review};
+    use crate::extraction::{disclaims_answer, option_review};
     disclaims_answer(word)
-        || binding::uncertain_result(word)
-        || binding::disowns_calculation(text, word)
+        || super::disputed(text, word)
         || option_review::qualified(word)
-        || matches!(word, "approximately" | "approx" | "unclear")
+        || word == "unclear"
 }
 
 // Earlier retractions and tentative submissions still matter when a
 // calculation separates them from the final heading. "Or" in a derivation
 // only signals a competing line if the sentence itself names that subject.
-fn inspect_statement(input: &str, text: &str) -> Result<bool, Fault> {
+fn inspect_statement(input: &str, text: &str) -> Result<(bool, bool), Fault> {
     use crate::extraction::{any_word, lowercase};
     let mut buf = [0; 160];
     let lower = lowercase(text, &mut buf);
     let mut alternative = false;
     let mut line = false;
+    let mut reports = false;
     // Every possible declaration has a label, an equation, or a colon
     // (including a given heading). Keep apostrophes for contractions.
     let mut candidate =
         memchr::memchr3(b'=', b':', b'\'', text.as_bytes()).is_some() || text.contains('’');
     let qualified = any_word(&lower, true, |word| {
-        // Single letters may name coordinates, never prose qualifiers.
-        if word.len() == 1 {
-            return false;
+        // Keep the first-person subject "I" before skipping coordinates.
+        reports = reports || super::rewrites::report_word(word);
+        if word.len() <= 2 {
+            if word == "or" {
+                candidate = true;
+                alternative = true;
+            }
+            return word == "if";
         }
         candidate = candidate || label_word(word);
         line |= matches!(
             word,
             "line" | "slope" | "gradient" | "intercept" | "answer" | "equation" | "graph"
         );
-        if word == "or" {
-            alternative = true;
-            return false;
-        }
         disowned(&lower, word)
     });
     if qualified || alternative && (line || coordinate_claim(text)) {
         return Err(ambiguous("earlier line work is qualified or withdrawn").at(pos(input, text)));
     }
-    Ok(candidate)
+    Ok((candidate, reports))
 }
 
 fn claim_text<'a>(input: &str, text: &'a str, pending: bool) -> Result<&'a str, Fault> {
@@ -844,7 +894,8 @@ impl<'a> LineRecords<'a> {
         let statements = matches!(history, LineHistory::Statements(_));
         let previous_given = std::mem::take(&mut self.given);
         let about_given = std::mem::take(&mut self.previous_source);
-        if !inspect_statement(input, text)? && self.pending.is_none() && !statements {
+        let (candidate, reports) = inspect_statement(input, text)?;
+        if !candidate && self.pending.is_none() && !statements {
             return Ok(());
         }
         let text = claim_text(input, text, self.pending.is_some())?;
@@ -917,6 +968,8 @@ impl<'a> LineRecords<'a> {
             return Ok(());
         } else if let Some(value) = line_heading(text) {
             (LineFact::Equation, value)
+        } else if reports && let Some(claim) = reported_claim(text) {
+            claim
         } else if let Some(value) = after_lead(text, &["we get", "we obtain", "we have"])
             && coordinate_claim(value)
         {

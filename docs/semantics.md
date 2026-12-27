@@ -579,10 +579,19 @@ This rule compares equations over the whole declared real plane. It does not ass
 
 In completion mode a repeated display must agree with the boxed equation and any earlier recognized results. With automatic coordinates or a declared `x,y` plane, `\implies`, `\Rightarrow` and `\Longrightarrow` can separate complete equations. VeriMath requires each equation to have the same normalized residual as the submission. A single one-way implication cannot establish equality of solution sets.
 
+VeriMath checks earlier statements such as “I got” and “We found” against the submitted line or curve, including a bold heading followed by a formula. An earlier equation in the same sentence still matters. A given line or a calculation at a specified point can describe a separate object. A withdrawn or tentative result requires review.
+
 An earlier calculation may also simplify a number on the right of the equation. In `x^2+y^2=(2*sqrt(5))^2=20`, both values must reduce to the same exact rational. This rule allows up to eight values and applies only to the work before the answer. Keep one equation in the final box. A conflicting result introduced by a phrase such as “From this we get” still requires review, even when a later display repeats the box.
 
 ```python
 from verimath import Verifier
+
+line = Verifier(completion=True).prepare("x-y=2")
+reported = r"**We found** \(2*x-2*y=4\)."
+final = r"The equation of the line is \boxed{y=x-2}."
+assert line.verify(reported + "\n" + final).equivalent is True
+assert line.verify(reported.replace("=4", "=6") + "\n" + final).equivalent is None
+assert line.verify("y=0, I derived y=x-2.\n" + final).equivalent is None
 
 unit = Verifier(completion=True).prepare("x^2+y^2=1")
 answer = r"The equation of the circle is \boxed{x^2+y^2=1}."

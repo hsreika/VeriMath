@@ -132,7 +132,108 @@ enum Statement {
     Calculation,
 }
 
+// Line histories use an explicit author or result subject. A bare
+// operation, e.g. evaluating a derivative at a point, may concern
+// the source curve. The conic rewrite grammar checks those separately.
+#[inline]
+pub(super) fn report_word(word: &str) -> bool {
+    matches!(
+        word,
+        "i" | "we"
+            | "i've"
+            | "we've"
+            | "i’ve"
+            | "we’ve"
+            | "this"
+            | "my"
+            | "our"
+            | "solution"
+            | "result"
+            | "answer"
+            | "conclusion"
+    )
+}
+
+pub(super) fn reported_equation(text: &str) -> Option<&str> {
+    equation_intro(text).map(|(_, value)| value)
+}
+
 fn equation_intro(text: &str) -> Option<(Statement, &str)> {
+    // statement() peels an opening pair at the start of a record.
+    // Keep an emphasized introduction separate from its formula.
+    if text.contains('*')
+        && let Some((heading, rest)) = text.split_once("**")
+    {
+        if !heading.contains('=')
+            && let Some((kind, "")) = plain_intro(heading.trim())
+        {
+            if heading.ends_with(char::is_whitespace) {
+                // A separately emphasized formula needs its closing pair.
+                let formula = rest.strip_suffix(['.', ';', '。', '；']).unwrap_or(rest);
+                return Some((
+                    kind,
+                    formula
+                        .strip_suffix("**")
+                        .map(str::trim_end)
+                        .unwrap_or(text),
+                ));
+            }
+            let tail = rest.trim_start();
+            return Some((kind, tail.strip_prefix(':').unwrap_or(tail).trim_start()));
+        }
+        if let Some((title, tail)) = rest.split_once("**")
+            && !title.contains('=')
+            && let Some((kind, "")) = plain_intro(title.trim())
+        {
+            if heading.contains('=') {
+                return Some((Statement::Result, text));
+            }
+            let tail = tail.trim_start();
+            return Some((kind, tail.strip_prefix(':').unwrap_or(tail).trim_start()));
+        }
+    }
+    plain_intro(text)
+}
+
+fn author_result(text: &str) -> Option<&str> {
+    let rest = after_lead(text, &["we", "i", "we've", "i've", "we’ve", "i’ve"])?;
+    let adverbs = ["then", "also", "finally", "now", "therefore", "thus"];
+    let rest = after_lead(rest, &adverbs).unwrap_or(rest);
+    let verb = after_lead(rest, &["have", "can"]).unwrap_or(rest);
+    let verb = after_lead(verb, &adverbs).unwrap_or(verb);
+    let result = after_lead(
+        verb,
+        &[
+            "get",
+            "got",
+            "obtain",
+            "obtained",
+            "derive",
+            "derived",
+            "find",
+            "found",
+            "compute",
+            "computed",
+            "calculate",
+            "calculated",
+            "determine",
+            "determined",
+            "conclude",
+            "concluded",
+            "deduce",
+            "deduced",
+            "see that",
+            "arrive at",
+            "arrived at",
+            "write",
+            "wrote",
+        ],
+    )
+    .or_else(|| after_lead(rest, &["have"]))?;
+    Some(after_lead(result, &["that", "is", "was"]).unwrap_or(result))
+}
+
+fn plain_intro(text: &str) -> Option<(Statement, &str)> {
     // Titles, result verbs and the shortest recognized predicates
     // ("get", "got") all require three adjacent ASCII letters.
     if !text
@@ -142,7 +243,7 @@ fn equation_intro(text: &str) -> Option<(Statement, &str)> {
     {
         return None;
     }
-    let subject = after_lead(text, &["the", "our", "this", "its", "a"]).unwrap_or(text);
+    let subject = after_lead(text, &["the", "our", "my", "this", "its", "a"]).unwrap_or(text);
     let subject = after_lead(
         subject,
         &[
@@ -190,6 +291,7 @@ fn equation_intro(text: &str) -> Option<(Statement, &str)> {
                 "has equation",
                 "is given by",
                 "is",
+                "was",
                 "equals",
                 "satisfies",
                 "is**",
@@ -214,32 +316,15 @@ fn equation_intro(text: &str) -> Option<(Statement, &str)> {
         let tail = &text[at..];
         // split_whitespace never yields an empty word.
         let first = word.as_bytes()[0].to_ascii_lowercase();
-        let value = if matches!(first, b'w' | b'i')
-            && let Some(rest) = after_lead(tail, &["we", "i"])
-        {
-            let rest = after_lead(rest, &["then", "also", "finally", "now"]).unwrap_or(rest);
-            after_lead(
-                rest,
-                &[
-                    "get",
-                    "got",
-                    "have",
-                    "obtain",
-                    "derive",
-                    "find that",
-                    "find",
-                    "found",
-                    "compute",
-                    "calculate",
-                    "see that",
-                    "arrive at",
-                ],
-            )
+        let value = if matches!(first, b'w' | b'i') {
+            author_result(tail)
         } else if matches!(first, b'g' | b'y' | b'l' | b'b' | b't') {
             after_lead(
                 tail,
                 &[
                     "gives",
+                    "give",
+                    "yield",
                     "yields",
                     "leads to",
                     "becomes",
@@ -252,7 +337,10 @@ fn equation_intro(text: &str) -> Option<(Statement, &str)> {
         };
         if let Some(value) = value {
             let earlier = &text[..at];
-            if other_equation(earlier.trim_end_matches([',', ' '])) {
+            if earlier.contains('=')
+                && (super::claims::bare_equation(text)
+                    || other_equation(earlier.trim_end_matches([',', ' '])))
+            {
                 return Some((Statement::Result, text));
             }
             return Some((Statement::Calculation, value));
@@ -266,7 +354,7 @@ fn equation_intro(text: &str) -> Option<(Statement, &str)> {
 // A formula in the middle of a derivation without such a declaration
 // may describe an auxiliary object, e.g. a given line or a standard form.
 fn other_equation(text: &str) -> bool {
-    let Some((before, _)) = text.split_once('=') else {
+    let Some((before, rhs)) = text.split_once('=') else {
         return false;
     };
     if !text.contains('x') || !text.contains('y') {
@@ -275,6 +363,14 @@ fn other_equation(text: &str) -> bool {
     let start = text.trim_start();
     if [r"\(", r"\[", "$"].iter().any(|d| start.starts_with(d)) {
         return true;
+    }
+    // A later report in the same sentence must not hide an initial
+    // equation. An ordinary chain of algebraic steps can be auxiliary.
+    if rhs.contains('=') && super::claims::bare_equation(text) {
+        let mut buf = [0; 128];
+        if crate::extraction::any_word(&lowercase(rhs, &mut buf), true, report_word) {
+            return true;
+        }
     }
     let mut buf = [0; 192];
     let lead = lowercase(before, &mut buf);
