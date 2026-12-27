@@ -1419,5 +1419,47 @@
     "status": "equivalent",
     "reason": "The cancelled factor has no real zeros.",
     "completion": false
+  },
+  {
+    "expected": "1/(1+x^2)",
+    "actual": "diff(atan(x),x)",
+    "status": "equivalent",
+    "reason": "The derivative is defined for every real input.",
+    "completion": false
+  },
+  {
+    "expected": "-1/(1+x^2)",
+    "actual": "diff(atan(1/x),x)",
+    "status": "inconclusive",
+    "reason": "The formula alone would restore zero to the domain.",
+    "completion": false
+  },
+  {
+    "expected": "-1/(1+x^2)+0/x",
+    "actual": "diff(atan(1/x),x)",
+    "status": "equivalent",
+    "reason": "Both expressions preserve the exclusion at zero.",
+    "completion": false
+  },
+  {
+    "expected": "1/(1+x^2)",
+    "actual": "diff(atan(x),x,0)",
+    "status": "unsupported_expression",
+    "reason": "Order zero requires the original inverse tangent.",
+    "completion": false
+  },
+  {
+    "expected": "-2*x/(1+x^2)^2",
+    "actual": "Final answer: \\boxed{diff(\\arctan(x),x,2)}",
+    "status": "equivalent",
+    "reason": "The second derivative is the derivative of the rational slope.",
+    "completion": true
+  },
+  {
+    "expected": "-1/x^2",
+    "actual": "0+diff(1/x,x)",
+    "status": "equivalent",
+    "reason": "The derivative of the reciprocal excludes zero.",
+    "completion": false
   }
 ]

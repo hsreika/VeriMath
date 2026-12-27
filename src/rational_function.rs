@@ -260,6 +260,31 @@ impl RationalFunction {
         }
     }
 
+    /// For R = P/Q, d atan(R)/dx = (P'Q - PQ') / (P² + Q²).
+    /// Coprime P,Q have no common real zero. The new denominator is
+    /// strictly positive, so keep exactly the original exclusion guard,
+    /// including poles of R and holes left by cancellation.
+    pub(crate) fn arctangent_derivative(self, b: &mut Budget) -> Result<Self, Fault> {
+        b.charge(1)?;
+        if self.constant_on_domain() {
+            return Ok(Self {
+                numerator: Poly::constant(Q::zero()),
+                denominator: one(),
+                excluded: self.excluded,
+            });
+        }
+        let p = self.numerator;
+        let q = self.denominator;
+        let first = p.derivative(b)?.mul(&q, b)?;
+        let second = q.derivative(b)?.mul(&p, b)?;
+        let top = first.add(&second, true, b)?;
+        let bottom = p.pow(2, b)?.add(&q.pow(2, b)?, false, b)?;
+        // The slope of a nonconstant rational function in characteristic
+        // zero cannot vanish identically.
+        let (numerator, denominator) = top.cancel(bottom, b)?;
+        Self::from_coprime(numerator, denominator, self.excluded, b)
+    }
+
     pub(crate) fn nth_derivative(mut self, order: usize, b: &mut Budget) -> Result<Self, Fault> {
         if order == 0 {
             return Ok(self);
@@ -387,7 +412,7 @@ impl RationalFunction {
 
     pub fn calculate(self, op: Arithmetic, rhs: Self, b: &mut Budget) -> Result<Self, Fault> {
         let mut excluded = Self::union(self.excluded, rhs.excluded, b)?;
-        let (mut numerator, mut denominator) = match op {
+        let (numerator, denominator) = match op {
             Arithmetic::Add | Arithmetic::Subtract => Self::sum(
                 self.numerator,
                 self.denominator,
@@ -425,7 +450,17 @@ impl RationalFunction {
                 (p.times(q, b)?, a.times(d, b)?)
             }
         };
-        // Only reciprocation can introduce a nonmonic denominator.
+        Self::from_coprime(numerator, denominator, excluded, b)
+    }
+
+    // Reciprocation and an inverse-tangent slope can both produce
+    // coprime polynomials with a nonmonic denominator.
+    fn from_coprime(
+        mut numerator: Poly,
+        mut denominator: Poly,
+        excluded: Poly,
+        b: &mut Budget,
+    ) -> Result<Self, Fault> {
         let leading = denominator.0.last().expect("nonzero denominator");
         if !leading.is_one() {
             numerator = numerator.div(Poly::constant(leading.clone()), b)?;

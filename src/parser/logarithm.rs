@@ -7,7 +7,7 @@ impl Parser<'_, '_, '_> {
     pub(super) fn logarithm(&mut self, depth: usize) -> Result<Term, Fault> {
         let call = self.offset();
         let based = self.peek() == Kind::Log;
-        if matches!(self.domain, Domain::RationalFunction(_)) && !self.rational_log_derivative {
+        if matches!(self.domain, Domain::RationalFunction(_)) && !self.declared_derivative() {
             return Err(Fault::unsupported(
                 "a natural logarithm in a rational function requires differentiation",
             )
@@ -61,7 +61,7 @@ impl Parser<'_, '_, '_> {
         } else {
             None
         };
-        if self.rational_log_derivative && !based {
+        if self.declared_derivative() && !based {
             // Certify the original domain before an outer sum or zero
             // multiplier can cancel this operand. Its value is not known.
             let (argument, absolute) = match grouped {

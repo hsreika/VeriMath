@@ -258,6 +258,105 @@ def test_derivative_orders_and_domain_preserving_rational_recurrence():
     assert (large.status, large.offset) == ("resource_limit_exceeded", text.encode().index(b"129"))
 
 
+def test_arctangent_chain_rule_against_independent_rational_derivatives():
+    x = sp.Symbol("x", real=True)
+    auto = Verifier(cache_size=0)
+    typed = Verifier(answer_type="rational_function", cache_size=0)
+    for k, (p, q) in enumerate([
+        (x, 1), (-2*x+1, x+3), (2*x, 1-x**2), (1, x),
+        (x**2-1, x-1), (x**2+2, x**2+1), (x**2+1, x**2-2),
+    ]):
+        name = ("atan", "arctan", r"\arctan")[k % 3]
+        arg = f"({p})/({q})".replace("**", "^")
+        # All written zeros of q are excluded, including any that SymPy
+        # removes before differentiation. The slope has no other real poles.
+        guard = str(q).replace("**", "^")
+        holes = bool(sp.Poly(q, x).real_roots())
+        for n in (1, 2, 3):
+            actual = f"diff({name}({arg}),x,{n})"
+            exact = sp.cancel(sp.diff(sp.atan(p/q), x, n))
+            formula = str(exact).replace("**", "^")
+            expected = f"({formula})+0/({guard})"
+            assert typed.verify(formula, actual).equivalent is (not holes)
+            assert typed.verify(expected, actual).equivalent is True
+            assert typed.verify(expected + "+1", actual).equivalent is False
+            assert auto.verify(formula, actual).equivalent is (None if holes else True)
+            assert auto.prepare(actual).compare(auto.prepare(expected)).equivalent is True
+            assert auto.verify(expected + "+1", actual).equivalent is None
+
+
+def test_arctangent_linear_combinations_keep_original_exclusions():
+    typed = Verifier(answer_type="rational_function")
+    for expected, source in [
+        ("0", "diff(atan(-7),x,128)"),
+        ("0", "diff(atan(0),x,0)"),
+        ("0", "diff(pi,x)"),
+        ("0", "diff(sqrt(2),x)"),
+        ("0, x!=0", "diff(atan(x/x),x,128)"),
+        ("0, x!=0", "diff(atan(x)+atan(1/x),x)"),
+        ("0, x!=0", "diff(0*atan(1/x),x)"),
+        ("0, x!=1", "diff(atan(1/(x-1))-atan(1/(x-1)),x)"),
+        ("1/(1+x^2), x!=0", "diff((x/x)*atan(x),x)"),
+        ("2/(1+x^2), x^2!=1", "diff(atan(2*x/(1-x^2)),x)"),
+        ("(2*x+1)/(1+x^2)", "diff(atan(x)+ln(1+x^2),x)"),
+        ("(x+1)/(1+x^2)", "diff(atan(x)+ln(1+x^2)/2,x)"),
+        ("-2*x/(1+x^2)^2", "diff(diff(atan(x),x),x)"),
+        ("6*x-2*x/(1+x^2)^2", "diff(atan(x)+x^3,x,2)"),
+        ("(1+x^4)/(2*x), x!=1", "1/diff(atan(x^2*(x-1)/(x-1)),x)"),
+    ]:
+        assert typed.verify(expected, source).equivalent is True, source
+        if "," in expected:
+            assert typed.verify(expected.split(",")[0], source).equivalent is False, source
+    assert typed.verify("-1/(1+x^2)", "diff(atan(1/x),x)").witness == "x = 0"
+    assert Verifier().verify("0", "diff(atan(x)+atan(1/x),x)").equivalent is None
+
+
+def test_inferred_derivatives_respect_argument_and_answer_boundaries():
+    grade = Verifier()
+    assert grade.verify("0", "diff(atan(0),x)").equivalent is True
+    assert grade.verify("1", "diff(atan(0),x)").equivalent is False
+    assert grade.verify("-1/x^2", "0+diff(1/x,x)").equivalent is True
+    assert grade.verify("-1/x^2", "diff(x^-1,x)+0").equivalent is True
+    greek = Verifier(variable="θ")
+    call = r"diff(\arctan\left(\theta\right),θ)"
+    assert greek.verify("1/(1+θ^2)", call).equivalent is True
+    long = call[:-1] + ",129)"
+    limit = greek.verify("0", long)
+    assert (limit.status, limit.side, limit.offset) == (
+        "resource_limit_exceeded", "actual", long.encode().index(b"129")
+    )
+    key = "1/(1+x^2)"
+    box = "\n" + r"Final answer: \boxed{diff(atan(x),x)}"
+    answers = [
+        r"\[1/(1+x^2)=diff(atan(x),x)\]" + box,
+        r"\[1/(1+x^2)=-diff(atan(1/x),x)\]" + box,
+        r"For x>0" + box,
+        "Final answer: 0" + box,
+    ]
+    results = Verifier(completion=True).verify_batch([(key, s) for s in answers])
+    assert [r.equivalent for r in results] == [True, None, None, None]
+
+
+@pytest.mark.parametrize("options", [{}, {"answer_type": "rational_function"}])
+def test_a_known_derivative_cannot_substitute_for_the_function(options):
+    grade = Verifier(**options)
+    key = "1/(1+x^2)"
+    for actual in [
+        "atan(x)", "diff(atan(x),x,0)", "diff(atan(x),x,-1)", "diff(atan(x),x,1/2)",
+        "diff(atan(x),y)", "diff(atan x,x)", "diff(atan(x)^2,x)", "diff(x*atan(x),x)",
+        "diff(1/atan(x),x)", "diff(atan(x)*atan(x),x)", "diff(atan(1/(x-x)),x)",
+        "diff(atan(sqrt(x)),x)", "diff(atan(ln(x)),x)", "diff(atan(x),x)+atan(x)",
+        "diff(atan(x),x),1/x", "diff(atan(x),x)+0*diff(atan(1/(x-x)),x)",
+    ]:
+        result = grade.verify(key, actual)
+        assert result.equivalent is None and result.side == "actual", actual
+    for limits in [{"work": 40}, {"tokens": 6}, {"depth": 2}, {"degree": 4}]:
+        restricted = Verifier(**options, **limits)
+        result = restricted.verify("0", "diff(atan((x^3+1)/(x^2-1)),x,3)")
+        assert result.status == "resource_limit_exceeded"
+        assert restricted.verify("1", "1").equivalent is True
+
+
 def test_mixed_orders_and_guard_powers():
     v = Verifier(variables="x,y")
     assert v.verify("diff(diff(x^3*y^2,x,2),y,2)", "12x").equivalent is True

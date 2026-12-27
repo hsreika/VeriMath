@@ -507,7 +507,17 @@ fn lex_expression<'a>(
                         }
                         "arcsin" | "asin" | r"\arcsin" => InverseTrig(Function::Sin),
                         "arccos" | "acos" | r"\arccos" => InverseTrig(Function::Cos),
-                        "arctan" | "atan" | r"\arctan" => InverseTrig(Function::Tan),
+                        "arctan" | "atan" | "arctg" | r"\arctan" | r"\arctg" => {
+                            InverseTrig(Function::Tan)
+                        }
+                        r"\operatorname"
+                            if let Some(name) = ["{arctan}", "{arctg}", "{atan}"]
+                                .into_iter()
+                                .find(|name| s[len..].starts_with(name)) =>
+                        {
+                            len += name.len();
+                            InverseTrig(Function::Tan)
+                        }
                         "sin" | r"\sin" => Trig(Function::Sin),
                         "cos" | r"\cos" => Trig(Function::Cos),
                         "tan" | r"\tan" => Trig(Function::Tan),
@@ -658,8 +668,8 @@ struct Parser<'a, 'b, 'c> {
     variable_in_scope: bool,
     standalone_symbolic: bool,
     real_fraction: Option<bool>,
-    inferred_division: Option<usize>,
-    rational_log_derivative: bool,
+    inferred_fraction: Option<usize>,
+    in_derivative: bool,
     checking_calculation: bool,
     budget: &'b mut Budget<'c>,
 }
@@ -679,8 +689,8 @@ impl<'a, 'b, 'c> Parser<'a, 'b, 'c> {
             variable_in_scope: true,
             standalone_symbolic: false,
             real_fraction: None,
-            inferred_division: None,
-            rational_log_derivative: false,
+            inferred_fraction: None,
+            in_derivative: false,
             checking_calculation: false,
             budget,
         }
@@ -840,7 +850,7 @@ impl<'a, 'b, 'c> Parser<'a, 'b, 'c> {
                     "expected an interval or a real predicate",
                 ));
             }
-            if let Some(at) = self.inferred_division
+            if let Some(at) = self.inferred_fraction
                 && let Term::Function(f) = lhs
             {
                 if f.constant_on_domain() {
@@ -914,7 +924,14 @@ impl<'a, 'b, 'c> Parser<'a, 'b, 'c> {
     // select the inferred identity grammar. In particular, x/2 and x/(1+x-x)
     // keep their existing polynomial arithmetic and comparison rules.
     fn can_divide_by_polynomial(&mut self, at: usize) -> Result<bool, Fault> {
-        if self.allows_real_fraction()? || self.inferred_division.is_some() {
+        if self.allows_real_fraction()? {
+            return Ok(true);
+        }
+        self.infer_fraction(at)
+    }
+
+    fn infer_fraction(&mut self, at: usize) -> Result<bool, Fault> {
+        if self.inferred_fraction.is_some() {
             return Ok(true);
         }
         if !self.standalone_symbolic || !matches!(self.domain, Domain::Math(_, AnswerType::Auto)) {
@@ -924,7 +941,7 @@ impl<'a, 'b, 'c> Parser<'a, 'b, 'c> {
         if !symbolic::rational_syntax(self.input, &self.tokens) {
             return Ok(false);
         }
-        self.inferred_division = Some(at);
+        self.inferred_fraction = Some(at);
         Ok(true)
     }
 
@@ -1809,7 +1826,20 @@ impl<'a, 'b, 'c> Parser<'a, 'b, 'c> {
                 )
                 .at(call));
             };
-            if inverse {
+            if inverse
+                && function == Function::Tan
+                && closing.is_some()
+                && self.in_derivative
+                && (matches!(&angle, Term::Function(_))
+                    || matches!(&angle, Term::Polynomial(p) if p.0.len() > 1))
+                && (matches!(self.domain, Domain::RationalFunction(_))
+                    || self.infer_fraction(call).map_err(|e| e.at(call))?)
+            {
+                angle
+                    .into_function()?
+                    .arctangent_derivative(self.budget)
+                    .map(|slope| Term::KnownDerivative(Box::new(slope)))
+            } else if inverse {
                 function.inverse(angle.into_constant().map_err(|e| e.at(call))?, self.budget)
             } else if let Term::Angle(a) = angle {
                 a.apply(function, self.budget)
@@ -2292,7 +2322,7 @@ impl<'a, 'b, 'c> Parser<'a, 'b, 'c> {
                     )
                 } else {
                     let real_fraction = matches!(&inner, Term::Function(_))
-                        && (self.rational_log_derivative
+                        && (self.declared_derivative()
                             || self.allows_real_fraction().map_err(|e| e.at(offset))?);
                     inner.absolute(real_fraction).map_err(|e| e.at(offset))?
                 }
@@ -3091,14 +3121,22 @@ pub(crate) fn parse(
             domain,
             Domain::Math(_, AnswerType::Auto) | Domain::Multivariate(_)
         );
+    // A call usually needs a standalone conclusion. An automatic rational
+    // derivative can also be repeated in a display if every link is proved
+    // below. Only the ordinary expression path can defer this check.
+    let mut call_context = None;
     if mode == Extraction::Completion
         && s.contains(',')
         && parser
             .tokens
             .iter()
             .any(|t| matches!(t.kind, Kind::Call(_)))
+        && let Err(reason) = crate::extraction::standalone_constraint(input, s, domain)
     {
-        crate::extraction::standalone_constraint(input, s, domain)?;
+        if !parser.standalone_symbolic || !matches!(domain, Domain::Math(_, AnswerType::Auto)) {
+            return Err(reason);
+        }
+        call_context = Some(reason);
     }
     if written_parts {
         let parts = parser.ratio_parts()?;
@@ -3185,6 +3223,9 @@ pub(crate) fn parse(
         && let Some((name, prior)) = crate::extraction::parameter_heading(input, s, domain)
         && let Operand::Candidate(_, context) = operand
     {
+        if let Some(reason) = call_context {
+            return Err(reason);
+        }
         let range = parser.boxed_range(s, name, prior)?;
         context.label = Some(name);
         return Ok(range);
@@ -3245,6 +3286,11 @@ pub(crate) fn parse(
     } else {
         parser.answer(answer_type)?
     };
+    if let Some(reason) = call_context
+        && !matches!(value, Value::InferredFunction(_))
+    {
+        return Err(reason);
+    }
     if mode != Extraction::Strict && matches!(value, Value::Waves(_) | Value::BaseExp(_)) {
         crate::extraction::check_elementary(input, visible, s, domain)?;
     }

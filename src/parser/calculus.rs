@@ -1,6 +1,12 @@
+use num_traits::Zero;
+
 use super::{Builtin, Domain, Fault, Kind, Parser, Poly, Term};
 
 impl Parser<'_, '_, '_> {
+    pub(super) fn declared_derivative(&self) -> bool {
+        self.in_derivative && matches!(self.domain, Domain::RationalFunction(_))
+    }
+
     pub(super) fn axis(&mut self, message: &'static str) -> Result<usize, Fault> {
         let axis = match self.peek() {
             Kind::Variable(_) if self.variable_in_scope => 0,
@@ -68,14 +74,13 @@ impl Parser<'_, '_, '_> {
         }
         self.cursor += 1;
         self.require(Kind::LParen, "expected a parenthesized calculus expression")?;
-        // A symbolic natural logarithm is admissible only as the body of a
-        // declared univariate rational derivative. Restore this scope before
-        // parsing the remaining arguments, even when parsing the body fails.
-        let previous = self.rational_log_derivative;
-        self.rational_log_derivative =
-            op == Builtin::Differentiate && matches!(self.domain, Domain::RationalFunction(_));
+        // A symbolic ln or atan may supply a rational slope while parsing
+        // the body of diff. Restore the scope before reading any further
+        // arguments, including when the body fails.
+        let previous = self.in_derivative;
+        self.in_derivative = op == Builtin::Differentiate;
         let value = self.sum(depth + 1);
-        self.rational_log_derivative = previous;
+        self.in_derivative = previous;
         let value = value?;
         self.require(Kind::Comma, "specify the calculus variable")?;
         let axis = self.axis("expected a declared calculus variable")?;
@@ -106,9 +111,16 @@ impl Parser<'_, '_, '_> {
                 Term::Function(f) => {
                     Term::Function(Box::new(f.nth_derivative(order, self.budget)?))
                 }
+                // A closed angle or algebraic constant has no free variable.
+                // A partial rational function never takes either form.
+                Term::Angle(_) | Term::Constant(_)
+                    if order > 0 && matches!(self.domain, Domain::RationalFunction(_)) =>
+                {
+                    Term::Polynomial(Poly::constant(super::Q::zero()))
+                }
                 Term::KnownDerivative(slope) => {
                     let remaining = order.checked_sub(1).ok_or_else(|| {
-                        Fault::unsupported("a logarithmic sum requires a positive derivative order")
+                        Fault::unsupported("a known slope needs a positive derivative order")
                     })?;
                     Term::Function(Box::new(slope.nth_derivative(remaining, self.budget)?))
                 }

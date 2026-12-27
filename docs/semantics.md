@@ -494,6 +494,29 @@ The first derivative of each supported logarithm is P′/P. VeriMath combines th
 
 Definite integration evaluates polynomial terms at exact rational bounds in the supplied order. In the univariate rational-function rubric the reduced integrand must be a polynomial and the original guard must have no real root. For example, `integrate((x^2+1)/(x^2+1),x,0,1)` equals 1. The same expression with `x^2-1` in place of `x^2+1` requires review, even if both integration bounds avoid the holes. Variable bounds, integrands with excluded points, indefinite integrals and general transcendental differentiation require review. The parser accepts the operator spellings above. It does not infer calculus operations from a question or from arbitrary TeX. The same token, depth, degree, coefficient and work limits apply to intermediate expressions and comparisons.
 
+### Derivatives of inverse tangent
+
+On the v0.4 development branch, use `diff(atan(R),x)` with a grouped rational expression R. You can also write `arctan`, `arctg`, `\arctan`, `\arctg` or the corresponding TeX operator name, such as `\operatorname{arctg}(2x)`. [Automatic rational identities](#automatic-rational-identities) cover nonconstant rational results, including explicit derivatives of quotients. Use the rational-function rubric to check differing domains, constant results or an explicit restriction.
+
+```python
+from verimath import Verifier
+
+grade = Verifier()
+assert grade.verify("1/(1+x^2)", "diff(atan(x),x)").equivalent is True
+assert grade.verify("-2*x/(1+x^2)^2", "diff(arctan(x),x,2)").equivalent is True
+assert grade.verify("-1/x^2", "diff(1/x,x)").equivalent is True
+
+slope = "diff(atan(1/x),x)"
+assert grade.verify("-1/(1+x^2)", slope).equivalent is None
+typed = Verifier(answer_type="rational_function")
+assert typed.verify("-1/(1+x^2)", slope).equivalent is False
+assert typed.verify("-1/(1+x^2), x!=0", slope).equivalent is True
+```
+
+For a reduced fraction P/Q, the [chain rule for inverse tangent](https://dlmf.nist.gov/4.24.E9) gives (P′Q − PQ′)/(P² + Q²). The denominator is positive for every real input because P and Q have no common root. The derivative still excludes every point where the original expression was undefined. This includes both poles and holes removed by cancellation.
+
+Use a positive derivative order for a variable inverse tangent. You can add rational terms, multiply by rational constants and differentiate again. With `answer_type="rational_function"`, you can also add supported logarithms. A product such as `x*atan(x)`, the power `atan(x)^2` and the undifferentiated function `atan(x)` require review.
+
 ### Symbolic sine and cosine notation
 
 In the v0.4 development version, a sine or cosine call can take one real variable without parentheses. The default variable is `x`. A declared multi-letter name also counts as one symbol. A sign must touch its symbol in this shorthand. Group a signed argument when the function name carries a power, as in `sin^2(-x)`. Keep the function name and the argument on the same line.

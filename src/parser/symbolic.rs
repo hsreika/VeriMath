@@ -5,7 +5,8 @@ use crate::{AnswerType, Budget, Domain, Extraction, Fault, Value, multivariate, 
 
 // This is a check on the whole operand, before cancellation. The ordinary
 // parser still checks parentheses, braced fractions, factor boundaries,
-// integer exponents and division by zero. Never extend a call or a predicate.
+// integer exponents and division by zero. For diff it also enforces the
+// declared variable and derivative order.
 pub(super) fn rational_syntax(input: &str, tokens: &[super::Token<'_>]) -> bool {
     let Some((first, last)) = tokens.first().zip(tokens.last()) else {
         return false;
@@ -16,10 +17,33 @@ pub(super) fn rational_syntax(input: &str, tokens: &[super::Token<'_>]) -> bool 
     {
         return false;
     }
+    // Commas belong to derivative calls only. Remember the outermost
+    // such call so its result can appear on either side of an operation.
+    let mut parentheses = 0usize;
+    let mut derivative = None;
     tokens
         .iter()
         .enumerate()
         .all(|(i, token)| match token.kind {
+            Kind::Call(super::Builtin::Differentiate) => {
+                derivative.get_or_insert(parentheses);
+                true
+            }
+            Kind::InverseTrig(super::Function::Tan) | Kind::Comma => derivative.is_some(),
+            Kind::LParen => {
+                parentheses += 1;
+                true
+            }
+            Kind::RParen => {
+                let Some(n) = parentheses.checked_sub(1) else {
+                    return false;
+                };
+                parentheses = n;
+                if derivative == Some(n) {
+                    derivative = None;
+                }
+                true
+            }
             Kind::Pow => power::integer_power(tokens, i, true),
             Kind::Number(_)
             | Kind::Variable(_)
@@ -28,8 +52,6 @@ pub(super) fn rational_syntax(input: &str, tokens: &[super::Token<'_>]) -> bool 
             | Kind::Mul
             | Kind::Div
             | Kind::Frac
-            | Kind::LParen
-            | Kind::RParen
             | Kind::LBrace
             | Kind::RBrace
             | Kind::LeftSize
@@ -88,6 +110,7 @@ pub(super) fn confirm_rational_display(
         }
         let mut earlier = Parser::new(input, parser.domain, tokens, parser.budget);
         earlier.real_fraction = Some(true);
+        earlier.standalone_symbolic = true;
         let f = earlier.sum(0)?.into_function().map_err(|e| e.at(at))?;
         earlier.end()?;
         if expected

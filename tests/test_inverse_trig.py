@@ -19,6 +19,18 @@ def test_entire_principal_grid(name, steps, function):
         assert grade.verify(sp.latex(angle + 2 * sp.pi), expression).equivalent is False
 
 
+@pytest.mark.parametrize("name", [
+    "arctg", r"\arctg", r"\operatorname{arctg}", r"\operatorname{arctan}", r"\operatorname{atan}",
+])
+def test_alternate_arctangent_names_keep_the_principal_branch(name):
+    grade = Verifier()
+    assert grade.verify("-pi/4", f"{name}(-1)").equivalent is True
+    assert grade.verify("3*pi/4", f"{name}(-1)").equivalent is False
+    assert grade.verify("2/(1+4*x^2)", f"diff({name}(2*x),x)").equivalent is True
+    assert grade.verify("0", f"diff({name} x,x)").equivalent is None
+    assert grade.verify("0", r"diff(\operatorname{arctgx}(x),x)").equivalent is None
+
+
 def test_signed_rational_triangle_and_revolutions():
     # The acute angle in a rational right triangle is fixed by any two sides.
     grade = Verifier()

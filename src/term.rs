@@ -56,7 +56,7 @@ impl Term {
                 "this operation requires a polynomial without domain restrictions",
             )),
             Self::KnownDerivative(_) => Err(Fault::unsupported(
-                "a variable natural logarithm requires differentiation",
+                "a derivative cannot stand for the original function",
             )),
             Self::Waves(_) | Self::BaseExp(_) => Err(Fault::unsupported(
                 "an elementary function is not a polynomial operand",
@@ -223,7 +223,7 @@ impl Term {
             let f = term.into_function()?;
             if !f.constant_on_domain() {
                 return Err(Fault::unsupported(
-                    "a logarithmic term requires a constant scale",
+                    "an expression with only a known slope requires a constant scale",
                 ));
             }
             Ok(f)
@@ -237,7 +237,7 @@ impl Term {
                 }
                 _ => {
                     return Err(Fault::unsupported(
-                        "division by a logarithmic term is unsupported",
+                        "cannot divide by an expression with only a known slope",
                     ));
                 }
             },
