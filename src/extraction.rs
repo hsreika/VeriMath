@@ -24,9 +24,11 @@ mod listed_set;
 mod marked_quantity;
 mod operand;
 mod option_review;
+mod scalar;
 mod shape;
 pub(crate) use listed_set::{check_integer_list, check_listed_set};
 pub(crate) use marked_quantity::check_measurement;
+pub(crate) use scalar::check_scalar;
 mod percentage;
 pub(crate) use percentage::check_percentage;
 pub(crate) use shape::{
@@ -38,7 +40,7 @@ mod box_instruction;
 mod named_tuple;
 mod open_range;
 mod tuple_set;
-pub(crate) use binding::{check_single, point_claims, point_label, scalar_label};
+pub(crate) use binding::{check_single, point_claims, point_label};
 pub(crate) use named_tuple::{check_named_tuple, tuple_heading_names};
 pub(crate) use open_range::{open_range_history, prior_bounds};
 
@@ -285,24 +287,68 @@ fn markdown_declaration(line: &str) -> Option<&str> {
     Some(value.trim())
 }
 
+// All of the heading markers checked here have at least six ASCII
+// bytes. Check 32 overlapping starts with five lookahead bytes. The
+// compiler can vectorize the fixed, branch-free loop. Every potential
+// match and the remaining suffix still undergo the full grammar check.
+#[inline]
+fn heading_window(bytes: &[u8], possible: impl Fn(&[u8]) -> bool) -> usize {
+    let mut start = 0;
+    while let Some(window) = bytes[start..].first_chunk::<37>() {
+        let mut found = false;
+        for i in 0..32 {
+            found |= possible(&window[i..i + 6]);
+        }
+        if found {
+            break;
+        }
+        start += 32;
+    }
+    start
+}
+
 // Every plain or Markdown math declaration contains "answer" or "final:".
 // Keep the entire first possible line and everything that follows it.
 // A heading can introduce an answer on the next line, so a later marker
 // cannot be considered in isolation.
 fn math_declaration_history(text: &str) -> Option<&str> {
     let bytes = text.as_bytes();
-    let end = memchr::memchr3_iter(b'w', b'W', b':', bytes).find(|&i| {
-        let (prefix, word) = if bytes[i] == b':' {
-            (5, b"final:")
-        } else {
-            (3, b"answer")
-        };
-        i >= prefix
-            && bytes
-                .get(i - prefix..i - prefix + word.len())
-                .is_some_and(|s| s.eq_ignore_ascii_case(word))
-    })?;
+    let start = heading_window(bytes, |s| {
+        let first = s[0] | 32;
+        ((first == b'a') & ((s[3] | 32) == b'w')) | ((first == b'f') & (s[5] == b':'))
+    });
+    let end = memchr::memchr3_iter(b'w', b'W', b':', &bytes[start..])
+        .map(|i| i + start)
+        .find(|&i| {
+            let (prefix, word) = if bytes[i] == b':' {
+                (5, b"final:")
+            } else {
+                (3, b"answer")
+            };
+            i >= prefix
+                && bytes
+                    .get(i - prefix..i - prefix + word.len())
+                    .is_some_and(|s| s.eq_ignore_ascii_case(word))
+        })?;
     Some(&text[text[..end].rfind('\n').map_or(0, |i| i + 1)..])
+}
+
+#[test]
+fn math_declaration_filter_preserves_first_candidate_at_every_alignment() {
+    for prefix in ["", "λ", "计算。", "🙃"] {
+        for len in 0..80 {
+            let padding = format!("{prefix}{}\n", "x".repeat(len));
+            for title in ["answer", "FiNaL:", "ANSWER", "final:", "AnSwEr"] {
+                for suffix in ["", " 17", "\nMore work follows.\nAnswer: 18"] {
+                    let tail = format!("{title}{suffix}");
+                    assert_eq!(
+                        math_declaration_history(&format!("{padding}{tail}")),
+                        Some(tail.as_str())
+                    );
+                }
+            }
+        }
+    }
 }
 
 // Index two adjacent three-byte windows in each selection cue. Every cue
@@ -865,9 +911,10 @@ fn visible_prefix<'a>(visible: &'a str, answer: &str) -> &'a str {
     let heading = prefix.trim_end().strip_suffix(r"\boxed{").unwrap_or(prefix);
     // Strip only the current math opener. A preceding display may itself
     // end in dollars, and its closing delimiter belongs to the history.
+    let trimmed = heading.trim_end();
     [r"\(", r"\[", "$$", "$"]
         .into_iter()
-        .find_map(|opener| heading.trim_end().strip_suffix(opener))
+        .find_map(|opener| trimmed.strip_suffix(opener))
         .unwrap_or(heading)
 }
 

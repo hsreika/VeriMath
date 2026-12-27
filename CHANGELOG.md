@@ -2,6 +2,7 @@
 
 ## In development
 
+- Check independent numeric conclusions before comparing an answer. Use an explicit multiplication sign between factors on separate lines. [Examples and limits](docs/semantics.md#independent-scalar-results)
 - Verify integer coefficients on grouped radicals and π expressions, and simplify exact powers under principal square roots. [Examples and limits](docs/semantics.md#grouped-constants-and-powered-roots)
 - Check earlier percentage calculations against the submitted value on both automatic and declared scales. [Examples and limits](docs/semantics.md#earlier-percentage-calculations)
 - Check every term and domain in a repeated symbolic result. Conflicting terms require review even when the last expression matches the reference. [Examples and limits](docs/semantics.md#earlier-symbolic-calculations)

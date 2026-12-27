@@ -167,6 +167,15 @@ impl Parser<'_, '_, '_> {
         false
     }
 
+    fn coefficient_join(&mut self) -> Result<(), Fault> {
+        if !self.take(Kind::Mul) && !self.continues_line() {
+            return Err(
+                Fault::unsupported("implicit factors must be on the same line").at(self.offset()),
+            );
+        }
+        Ok(())
+    }
+
     fn vector_sum(
         &mut self,
         bindings: &[(char, Vec<Constant>)],
@@ -181,7 +190,7 @@ impl Parser<'_, '_, '_> {
             arithmetic |= subtract;
             let mut scale = if matches!(self.peek(), Kind::Number(_) | Kind::Frac) {
                 let factor = self.signed(0)?.into_constant().map_err(|e| e.at(at))?;
-                self.take(Kind::Mul);
+                self.coefficient_join()?;
                 arithmetic = true;
                 Some(factor)
             } else {
@@ -196,7 +205,7 @@ impl Parser<'_, '_, '_> {
                 } else {
                     factor
                 });
-                self.take(Kind::Mul);
+                self.coefficient_join()?;
                 arithmetic = true;
             }
             let values = if let Kind::PointName(name) = self.peek() {

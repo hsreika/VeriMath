@@ -170,6 +170,12 @@ fn coordinate_domain(spatial: bool) -> &'static Domain {
     })
 }
 
+pub(crate) fn crosses_line(text: &str) -> bool {
+    text.contains([
+        '\n', '\r', '\u{b}', '\u{c}', '\u{85}', '\u{2028}', '\u{2029}',
+    ])
+}
+
 fn lex<'a>(
     s: &'a str,
     offset: usize,
@@ -1617,10 +1623,30 @@ impl<'a, 'b, 'c> Parser<'a, 'b, 'c> {
     }
 
     fn follows_on_same_line(&self) -> bool {
-        // A line break can separate two submitted answers.
+        // Preserve the space/tab convention immediately before the
+        // factor. Thin spaces inside a TeX sizing command are harmless.
         !self.input[..self.offset()]
             .trim_end_matches([' ', '\t'])
             .ends_with(char::is_whitespace)
+            && self.continues_line()
+    }
+
+    // Existing numeric coefficients can be separated from their
+    // symbols by horizontal typesetting spaces, e.g. a thin space.
+    fn continues_line(&self) -> bool {
+        self.factor_gap()
+            .is_some_and(|text| text.len() <= 1 || !crosses_line(text))
+    }
+
+    fn factor_gap(&self) -> Option<&str> {
+        // Inspect the original source, including skipped TeX spacing
+        // and the actual opening delimiter after a sizing command.
+        let start = self.tokens[self.cursor.saturating_sub(1)].offset;
+        let end = self
+            .tokens
+            .get(self.cursor + usize::from(self.peek() == Kind::LeftSize))?
+            .offset;
+        self.input.get(start..end)
     }
 
     fn trig_argument(&mut self, function: Function, depth: usize) -> Result<Term, Fault> {
@@ -1909,6 +1935,11 @@ impl<'a, 'b, 'c> Parser<'a, 'b, 'c> {
                         "implicit complex factors must be on the same line",
                     )
                     .at(offset));
+                }
+                if !self.continues_line() {
+                    return Err(
+                        Fault::unsupported("implicit factors must be on the same line").at(offset),
+                    );
                 }
                 let factor = &self.tokens[start..self.cursor];
                 let mut primary = factor
@@ -2383,10 +2414,10 @@ pub(crate) fn calculation_constant(
     used: &mut usize,
     budget: &mut Budget,
 ) -> Result<Constant, Fault> {
-    debug_assert!(matches!(
-        domain,
-        Domain::Choices(_) | Domain::Math('x', AnswerType::Auto)
-    ));
+    let syntax = match domain {
+        Domain::Math('x', AnswerType::Count) => AnswerType::Count,
+        _ => AnswerType::Auto,
+    };
     let at = crate::extraction::pos(input, s);
     // Even a signed TeX fraction fits in eight tokens. Near the shared
     // limit leave the order of lexical and arithmetic errors to the lexer.
@@ -2397,14 +2428,7 @@ pub(crate) fn calculation_constant(
         *used += count;
         return Term::Polynomial(q).into_constant();
     }
-    let tokens = lex(
-        s,
-        at,
-        point.map(|(v, _)| v),
-        AnswerType::Auto,
-        domain,
-        budget,
-    )?;
+    let tokens = lex(s, at, point.map(|(v, _)| v), syntax, domain, budget)?;
     *used += tokens.len() - 1;
     if *used > budget.limits.tokens {
         return Err(Fault::limit(if matches!(domain, Domain::Choices(_)) {
@@ -2442,7 +2466,7 @@ pub(crate) fn calculation_constant(
     Ok(acc)
 }
 
-fn must_propagate(fault: &Fault) -> bool {
+pub(crate) fn must_propagate(fault: &Fault) -> bool {
     matches!(
         fault.status,
         Status::ResourceLimitExceeded
@@ -2562,13 +2586,13 @@ pub(crate) fn parse(
         && mode != Extraction::Gsm8k
         && let Some((q, tokens)) = literal::short_number(s, offset, budget)?
     {
-        if let Operand::Candidate(Extraction::Completion, label) = operand
-            && budget.limits.tokens > tokens
-        {
-            *label = crate::extraction::scalar_label(visible, s, domain);
+        let value = Value::Scalar(q);
+        if let Operand::Candidate(Extraction::Completion, label) = operand {
+            *label =
+                crate::extraction::check_scalar(input, visible, s, domain, &value, tokens, budget)?;
         }
         budget.charge(0)?;
-        return Ok(Value::Scalar(q));
+        return Ok(value);
     }
     if mode == Extraction::Completion
         && matches!(answer_type, AnswerType::Tuple | AnswerType::Interval)
@@ -3159,11 +3183,16 @@ pub(crate) fn parse(
     if let Operand::Candidate(Extraction::Completion, label) = operand
         && matches!(domain, Domain::Math('x', AnswerType::Auto))
         && matches!(value, Value::Scalar(_) | Value::Constant(_))
-        && parser.tokens.len() <= parser.budget.limits.tokens
     {
-        // The end sentinel leaves room for one heading token. Preserve the
-        // scalar itself for unlabelled alternatives in the same comparison.
-        *label = crate::extraction::scalar_label(visible, s, domain);
+        *label = crate::extraction::check_scalar(
+            input,
+            visible,
+            s,
+            domain,
+            &value,
+            parser.tokens.len() - 1,
+            parser.budget,
+        )?;
     }
     parser.budget.charge(0)?;
     if let Domain::Numeric { unit, .. } = domain {

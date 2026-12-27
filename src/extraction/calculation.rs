@@ -915,6 +915,9 @@ fn monomial(value: &str) -> Option<(i128, i128, i128, bool)> {
         .strip_prefix('-')
         .map_or((sign, denominator), |d| (-sign, d));
     let (coefficient, atom) = body.split_at(body.find('\\')?);
+    if crate::parser::crosses_line(coefficient) {
+        return None;
+    }
     let coefficient = coefficient.trim_end();
     let negative = coefficient.starts_with('-');
     if negative && !value.starts_with('\\') {

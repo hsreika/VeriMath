@@ -327,3 +327,83 @@ def test_boxed_calculations_preserve_offsets_and_share_the_budget():
         text = good if "depth" not in limit else r"\[((1))+1=\boxed{2}\]"
         failure = Verifier(completion=True, **limit).verify("2", text)
         assert failure.status == "resource_limit_exceeded" and failure.side == "actual"
+
+
+def test_scalar_results_must_agree_before_key_comparison():
+    grade = Verifier(completion=True)
+    for heading in ("Result:", "The calculated result is", "**Final result:**",
+                    "The exact result is", "The result is", "RESULT:"):
+        for n in (-8, 0, 5):
+            value = rf"\frac{{{2*n}}}{{4}}"
+            final = "\n" + rf"Final answer: \boxed{{{n}/2}}"
+            for claim in [heading + " " + value, heading + "\n" + rf"\[{value}\]",
+                          heading + " " + value + f". The final result is {n}/2."]:
+                assert grade.verify(f"{n}/2", claim + final).equivalent is True
+                assert grade.verify(f"{n+1}/2", claim + final).equivalent is False
+                conflict = claim.replace(value, f"{n+1}/2") + final
+                for key in (f"{n}/2", f"{n+1}/2", "17"):
+                    assert grade.prepare(key).verify(conflict).equivalent is None
+
+    final = "\n" + r"Final answer: \boxed{2(\sqrt{4})}"
+    for record in [r"\[5\]", "$5$", "\\[\n5\n\\]", "5.", "The result is 5.",
+                   "Result: 0^0+3", "Result: 4+1/0", "Result: 4 or 5",
+                   "Result: x", "Result: 4%", "Result: 4 = 3+2", "Result: 4 kg",
+                   "Result: 3; the final result is 4", r"\[5\]" + "\n" + r"\[4\]"]:
+        assert grade.verify("4", record + final).equivalent is None, record
+    assert grade.verify("4", "Result: 4! / 3! = 4" + final).equivalent is True
+    assert grade.verify("4", "Result: 3! = 4" + final).equivalent is None
+    assert grade.verify("4", "Result: 3!=4" + final).equivalent is None
+    assert grade.verify("4", r"\[2+2=4\]" + final).equivalent is True
+    assert grade.verify("0", r"\[\pi\]" + "\nResult:\n" + r"\boxed{\pi}").equivalent is False
+
+
+def test_scalar_review_offsets_and_shared_limits():
+    grade = Verifier(completion=True)
+    final = "\n" + r"Final answer: \boxed{4}"
+    for intro in ("", "π café. ", "<think>Result: 4 🙃</think>\n"):
+        actual = intro + "Result: 17" + final
+        r = grade.verify("4", actual)
+        assert (r.status, r.side, r.offset) == ("inconclusive", "actual", actual.encode().index(b"17"))
+    for claim in ("**Result**: 17", "The final result is 17", "Result:\n" + r"\[17\]"):
+        assert grade.verify("4", "Earlier work.\n" + claim + final).equivalent is None
+    assert grade.verify("4", "<think>Result: 17</think>" + final).equivalent is True
+    assert grade.verify("4", "Result: 4\n" * 8 + final).equivalent is True
+    assert grade.verify("4", "Result: 4\n" * 9 + final).equivalent is None
+    actual = "Result: 2+2" + final
+    assert Verifier(completion=True, tokens=5).verify("4", actual).equivalent is True
+    for limits in ({"tokens": 4}, {"work": 36}):
+        assert Verifier(completion=True, **limits).verify("4", actual).status == "resource_limit_exceeded"
+
+
+def test_scalar_records_do_not_assign_a_role_to_intermediate_work():
+    grade = Verifier(completion=True)
+    for work in [r"Compute the square." + "\n" + r"\[4^2=16\]",
+                 "Compute the probability. The result is " + r"\(\frac{1}{3}\).",
+                 "Calculate the first term. Result: 10.\nSubtract the second term.",
+                 "2. **Result**:\n   The last container holds four liters.",
+                 r"\[x=17\]", "Consider a separate quantity.\n17"]:
+        assert grade.verify("4", work + "\n" + r"Final answer: \boxed{4}").equivalent is True, work
+    totals = "Running totals.\n" + "\n".join(rf"\[{n}+1={n+1}\]" for n in range(15))
+    assert grade.verify("15", totals + "\n" + r"Final answer: \boxed{15}").equivalent is True
+
+
+def test_explicit_final_scalar_keeps_its_scope_across_intervening_prose():
+    grade = Verifier(completion=True)
+    for label in ("Final result:", "**Final result**:", "**The final result is**",
+                  "### Final result:", "## **Final result:**", "Hence, final result:"):
+        start = "Check the sum.\n" + label + " "
+        box = "\n" + r"Final answer: \boxed{2}"
+        assert grade.verify("2", start + "4/2" + box).equivalent is True
+        for body in ["3", "3 kg", "3 + x", r"\ln(3)", "2/0", r"\[1+2\]"]:
+            for intervening in ("", "\nWe are done.", ". We are done.", "; so we finish.",
+                                "\nThe result is 2", "\n2"):
+                assert grade.verify("2", start + body + intervening + box).equivalent is None
+        for suffix in ("The total is", r"The value of \(x\) is", "Here goes:"):
+            assert grade.verify("2", start + "3\n" + suffix + r" \boxed{2}").equivalent is None
+
+    steps = "Work backwards.\n1. Final result: 3\n2. Subtract one to recover the input."
+    assert grade.verify("2", steps + "\n" + r"The original number is \boxed{2}.").equivalent is True
+    for work in ("Section 3.\n### Final result\n- Four lengths were added.",
+                 "Known quantities.\nThe final result is approximately 2.9.",
+                 "Calculate both coordinates.\nThe final result is " + r"\(x=3\)."):
+        assert grade.verify("2", work + "\n" + r"Final answer: \boxed{2}").equivalent is True

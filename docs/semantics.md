@@ -110,6 +110,8 @@ To identify a solution set, record membership on the leftmost open interval, the
 
 The verifier accepts matched TeX-sized parentheses wherever a scalar group can appear. For example, `\left(\frac{13}{2}\right)^2` equals `169/4`, and `\left(x-1\right)(x+1)` equals `x^2-1`. Each group closes with its own delimiter pair. The size commands count toward the token and work budgets, and a diagnostic points into the original answer. Tuple and interval rubrics retain their delimiter rules.
 
+Keep adjacent factors on the same line when using implicit multiplication. For example, `2x` and `2\sqrt{4}` are products. A line break between the coefficient and the second factor can separate answers. In the v0.4 development version, use `*` or `\cdot` to continue a scalar product across lines. A TeX spacing command does not erase a line break. This restriction concerns the join between factors. A parenthesized factor can still contain more than one line.
+
 The verifier accepts a signed numeric literal or parenthesized factor followed by a parenthesized factor. In the polynomial grammar, at least one of the two factors must contain the declared variable. The [grouped constants](#grouped-constants-and-powered-roots) rule covers a separate set of numeric products. Thus `3(x-2)^2` means `3*(x-2)^2`, and `(t-1)(t+1)` equals `t^2-1` when the question declares `t`. An ordinary space or tab may separate the factors. A line break or an earlier division slash at the same product level requires an explicit multiplication sign.
 
 Write `x*(x+1)` for a variable followed by parentheses and `0.1*6` for a product of two numbers. Spellings such as `0.1(6)` can express a recurring decimal or measurement uncertainty. The parser leaves these ungraded. Polynomial expansion uses the existing degree, coefficient and work limits. A match certifies equal values for every real assignment. A question that requires a particular factored form also needs a separate check on the submitted form.
@@ -232,6 +234,25 @@ assert grade.verify("1/2", r"$3/6 = 0.6 = \boxed{0.5}$").equivalent is None
 ```
 
 A bare box on the next line can also confirm a complete display enclosed in `\[ … \]` or `$$ … $$`. The check allows up to eight expressions before the box. Each fits on one line and uses numbers with at most nine consecutive digits. The links, expressions and boxed value share the token and work limits. Use explicit arithmetic with exact numbers. Unknowns, unit suffixes, division by zero and `0^0` in a calculation require review. An equation such as `x+1=3` does not establish that the submitted answer is 3.
+
+### Independent scalar results
+
+On the v0.4 development branch, automatic completion grading checks independent numeric results before comparing the submitted value with a reference. A response containing just one or more scalar records followed by a final answer must agree throughout. A record can be a bare calculation, a math display or a declaration such as `Result: 5` or `The calculated result is 5`.
+
+```python
+from verimath import Verifier
+
+grade = Verifier(completion=True)
+answer = "\n" + r"Final answer: \boxed{2(\sqrt{4})}"
+assert grade.verify("4", "Result: 2+2" + answer).equivalent is True
+assert grade.verify("5", "Result: 2+2" + answer).equivalent is False
+assert grade.verify("4", "The calculated result is 5." + answer).equivalent is None
+assert grade.verify("5", r"\[5\]" + answer).equivalent is None
+```
+
+In a longer explanation, a separate numeric conclusion labelled `Result:` immediately before the answer can also require review. A standalone declaration such as `Final result: 3` or `**The final result is** 3` can trigger review even if more prose follows it. Numbered calculation steps and named quantities can refer to different subjects. For example, calculating a probability of 1/3 can lead to a final answer of 4 when the question asks for the sum of its numerator and denominator.
+
+This check covers the default automatic scalar domain in completion mode. Each earlier numerical expression fits on one line and is limited to 512 bytes. At most eight expressions can corroborate the submitted scalar. They share the token and work limits. An unsupported comparison, a zero divisor or an undefined arithmetic step in a recognized record prevents a decision. The verifier does not infer the intent of arbitrary prose or validate every step of a proof.
 
 ### Earlier symbolic calculations
 

@@ -90,6 +90,16 @@ def test_named_coordinates_preserve_identity_and_order(values):
             assert ref.verify(answer).equivalent is (delta == 0)
 
 
+def test_coordinate_coefficients_keep_an_explicit_connection_across_lines():
+    grade = Verifier(answer_type="tuple", completion=True)
+    text = (r"Given \(P(1,4)\) and \(M(3,3)\)." + "\n"
+            + r"\[Q=2@M-P=(6,6)-(1,4)=(5,2)\]" + "\n"
+            + r"The coordinates of point \(Q\) are \boxed{(5,2)}.")
+    assert grade.verify("Q(5,2)", text.replace("@", " ")).equivalent is True
+    assert grade.verify("Q(5,2)", text.replace("@", "\u2028")).equivalent is None
+    assert grade.verify("Q(5,2)", text.replace("@", "*\u2028")).equivalent is True
+
+
 @pytest.mark.parametrize("kind,wrong", [
     ("tuple", "The interval is"), ("tuple", "The solution set is"),
     ("tuple", "The range of x is"), ("tuple", "The ordered triple is"),

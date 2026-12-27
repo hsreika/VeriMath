@@ -74,5 +74,8 @@
   {"id":"box-context-tex-space-unclosed","expected":"3","actual":"\\[\\, \\boxed{3}","completion":null,"final_line":null},
   {"id":"box-context-tex-space-conflict","expected":"3","actual":"Final answer: 7. Therefore,\\, \\boxed{3}","completion":null,"final_line":null},
   {"id":"box-context-tex-space-introduction","expected":"3","actual":"Therefore,\\, \\boxed{3}","completion":true,"final_line":null},
-  {"id":"box-context-whole-boxed-product","expected":"6","actual":"Final answer: \\(\\boxed{2 \\cdot 3}\\)","completion":true,"final_line":true}
+  {"id":"box-context-whole-boxed-product","expected":"6","actual":"Final answer: \\(\\boxed{2 \\cdot 3}\\)","completion":true,"final_line":true},
+  {"id":"scalar-history-confirmation","expected":"4","actual":"Result: 2+2\nFinal answer: \\boxed{2(\\sqrt{4})}","completion":true,"final_line":true},
+  {"id":"scalar-history-different","expected":"5","actual":"Result: 2+2\nFinal answer: \\boxed{2(\\sqrt{4})}","completion":false,"final_line":false},
+  {"id":"scalar-history-conflict","expected":"4","actual":"The calculated result is 5.\nFinal answer: \\boxed{2(\\sqrt{4})}","completion":null,"final_line":true}
 ]

@@ -311,3 +311,48 @@ def test_spacing_commands_cannot_hide_an_implicit_product_across_records():
             for line in ("\n", "\r\n", "\u2028"):
                 text = pattern.replace("X", "2" + line + group)
                 assert grade.verify(key, text).equivalent is None, text
+
+
+def test_implicit_factors_must_share_a_line_but_explicit_products_can_continue():
+    for left, right, key in [
+        ("2", "x", "2*x"), ("2", r"\sqrt{4}", "4"), ("2", r"\pi", "2*pi"),
+        (r"\frac{3}{4}", r"\sqrt{4}", "3/2"), (r"\frac{3}{4}", r"\pi", "3*pi/4"),
+        (r"\pi", r"\sqrt{4}", "2*pi"), (r"\pi", r"\pi", "pi^2"),
+        (r"\sqrt{4}", r"\pi", "2*pi"), ("2", "(x+1)", "2*x+2"),
+    ]:
+        grade = Verifier().prepare(key)
+        assert grade.verify(left + "\t" + right).equivalent is True
+        for gap in ("\n", "\r", "\r\n", "\u0085", "\u2028", "\u2029"):
+            text = left + gap + right
+            assert grade.verify(text).equivalent is None, text
+            assert verify("7", text).equivalent is None
+            for op in ("*" + gap, gap + "*", r"\cdot" + gap):
+                assert grade.verify(left + op + right).equivalent is True, text
+    for gap in ("\u00a0", "\u2009"):
+        assert verify("2*x", "2" + gap + "x").equivalent is True
+        assert verify("2*pi", "2" + gap + r"\pi").equivalent is True
+        assert verify("2*x+2", "2\\left" + gap + "(x+1\\right)").equivalent is True
+        assert verify("0", "\\sin\\left" + gap + "(0\\right)").equivalent is True
+    assert verify("2*x+2", "2\\left\n(x+1\\right)").equivalent is None
+    assert verify("2*x+2", "2\\left(\nx+1\\right)").equivalent is True
+    assert verify("x^2-1", "(x+\n1)(x-1)").equivalent is True
+
+
+def test_skipped_tex_spacing_and_choice_calculations_preserve_line_breaks():
+    for rubric, key, text in [
+        ("periodic", "{2*k | k in Z}", r"{2@k | k in Z}"),
+        ("periodic", "{2+2*k | k in Z}", r"{2@(k+1) | k in Z}"),
+        ("tuple_set", "{(3/2,3)}", r"{(\frac{3}{4}@\sqrt{4},3)}"),
+        ("tuple_set", "{(pi/2,3)}", r"{(\frac{1}{2}@\pi,3)}"),
+    ]:
+        grade = Verifier(answer_type=rubric).prepare(key)
+        for command in (r"\quad ", r"\qquad ", r"\,", r"\;"):
+            assert grade.verify(text.replace("@", command)).equivalent is True
+            assert grade.verify(text.replace("@", "\n" + command)).equivalent is None
+    grade = Verifier(choices="ABC", completion=True)
+    for atom, result in [(r"\pi", r"2\pi"), (r"\sqrt{4}", "4")]:
+        conclusion = "\n" + r"The value of \(x\) is \(\boxed{C}\)."
+        work = rf"\[x=2@{atom}={result}\]" + conclusion
+        assert grade.verify("C", work.replace("@", " ")).equivalent is True
+        for key in ("C", "A"):
+            assert grade.verify(key, work.replace("@", "\n")).equivalent is None
