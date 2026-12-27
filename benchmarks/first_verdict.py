@@ -15,10 +15,11 @@ from tempfile import TemporaryDirectory
 from time import perf_counter, sleep
 from urllib.error import HTTPError
 from urllib.parse import unquote, urlsplit
-from urllib.request import urlopen
+from urllib.request import Request, urlopen
 
 
-SAMPLE_RELEASE = "https://raw.githubusercontent.com/hsreika/VeriMath/v0.1.0/examples"
+SAMPLE_TAG = "v0.1.0"
+SAMPLE_RELEASE = f"https://raw.githubusercontent.com/hsreika/VeriMath/{SAMPLE_TAG}/examples"
 SAMPLE_SHA256 = "1da3ab161b05cd5a4ef0068655465cd2f5b685adb1f912b10e0147b8596cdcf7"
 VERSION = "0.1.0"
 CLI_VERSION = "0.1.0"
@@ -26,18 +27,32 @@ PYPI_INDEX = "https://pypi.org/simple"
 SAMPLE = "answers.jsonl"
 
 
-def fetch(url):
+def fetch(url, *, last_attempt=None):
     # Retry transient upstream failures before the timed trials. Never
     # retry or skip a failed digest, schema or installation check.
     for attempt in range(3):
         try:
-            with urlopen(url, timeout=60) as response:
+            target = last_attempt if attempt == 2 and last_attempt is not None else url
+            with urlopen(target, timeout=60) as response:
                 return response.read()
         except HTTPError as error:
             error.close()
             if error.code not in (500, 502, 503, 504) or attempt == 2:
                 raise
             sleep(2 ** attempt)
+
+
+def public_sample():
+    # GitHub's raw host can return 503 for the whole retry window.
+    # The final attempt fetches the very same tag through the Contents API.
+    alternative = Request(
+        f"https://api.github.com/repos/hsreika/VeriMath/contents/examples/{SAMPLE}?ref={SAMPLE_TAG}",
+        headers={"Accept": "application/vnd.github.raw+json"},
+    )
+    data = fetch(f"{SAMPLE_RELEASE}/{SAMPLE}", last_attempt=alternative)
+    if hashlib.sha256(data).hexdigest() != SAMPLE_SHA256:
+        raise ValueError("public example SHA-256 mismatch")
+    return data
 
 
 def public_wheel_hashes():
@@ -163,8 +178,7 @@ def main():
         version = VERSION
         sums = public_wheel_hashes()
         sums[SAMPLE] = SAMPLE_SHA256
-        sample = fetch(f"{SAMPLE_RELEASE}/{SAMPLE}")
-        assert hashlib.sha256(sample).hexdigest() == sums[SAMPLE]
+        sample = public_sample()
     trials = []
     for index in range(args.trials):
         print(f"Trial {index + 1}: creating an empty environment and installing verimath=={version}", flush=True)

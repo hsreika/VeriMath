@@ -1,16 +1,55 @@
 """Exercise release integrity gates without changing a repository or contacting a registry."""
 import hashlib
+from io import BytesIO
 from pathlib import Path
 import sys
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
+from urllib.error import HTTPError
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import check_registry_release as registry
 import check_release_draft as draft
 import check_site_pins
 import stage_release as stage
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "benchmarks"))
+import first_verdict
+
+
+class PublicSampleChecks(unittest.TestCase):
+    @staticmethod
+    def unavailable():
+        return HTTPError("https://example.org", 503, "unavailable", {}, BytesIO())
+
+    def test_last_transient_retry_keeps_the_release_and_digest(self):
+        sample = b"pinned data\n"
+        attempts = [self.unavailable(), self.unavailable(), BytesIO(sample)]
+        with patch.object(first_verdict, "sleep"), \
+                patch.object(first_verdict, "urlopen", side_effect=attempts) as get, \
+                patch.object(first_verdict, "SAMPLE_SHA256", hashlib.sha256(sample).hexdigest()):
+            self.assertEqual(first_verdict.public_sample(), sample)
+        first, retry, last = get.call_args_list
+        self.assertEqual(first, retry)
+        self.assertEqual(first.args[0], f"{first_verdict.SAMPLE_RELEASE}/{first_verdict.SAMPLE}")
+        request = last.args[0]
+        self.assertEqual(request.get_header("Accept"), "application/vnd.github.raw+json")
+        self.assertTrue(request.full_url.endswith(
+            f"/contents/examples/{first_verdict.SAMPLE}?ref={first_verdict.SAMPLE_TAG}"))
+
+    def test_never_retry_a_bad_digest_or_missing_file(self):
+        for errors in ([], [self.unavailable(), self.unavailable()]):
+            with patch.object(first_verdict, "sleep"), \
+                    patch.object(first_verdict, "urlopen", side_effect=[*errors, BytesIO(b"wrong")]) as get:
+                with self.assertRaisesRegex(ValueError, "SHA-256"):
+                    first_verdict.public_sample()
+                self.assertEqual(get.call_count, len(errors) + 1)
+        missing = HTTPError("https://example.org", 404, "missing", {}, BytesIO())
+        with patch.object(first_verdict, "urlopen", side_effect=missing) as get:
+            with self.assertRaises(HTTPError):
+                first_verdict.public_sample()
+            get.assert_called_once()
 
 
 class PublicationChecks(unittest.TestCase):
