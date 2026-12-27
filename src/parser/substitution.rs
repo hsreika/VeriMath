@@ -40,6 +40,12 @@ impl Parser<'_, '_, '_> {
             let images = self.substitution_arguments(depth, Term::argument)?;
             return Ok(Term::Waves(Box::new(body.substitute(images, self.budget)?)));
         }
+        if let Term::BaseExp(body) = body {
+            let images = self.substitution_arguments(depth, Term::argument)?;
+            return Ok(Term::BaseExp(Box::new(
+                body.substitute(images, self.budget)?,
+            )));
+        }
         let mut args = self.substitution_arguments(depth, |arg, _| Ok(arg))?;
         if matches!(self.domain, Domain::Multivariate(_)) {
             let args = args

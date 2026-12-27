@@ -14,7 +14,7 @@
 - Check named Cartesian curves and stated centers, points and circle measurements against the submitted equation. [Examples and limits](docs/semantics.md#named-real-curves)
 - Simplify principal real square roots of quadratic surds when the rational norm is a square. [Examples and limits](docs/semantics.md#principal-roots-of-quadratic-surds)
 - Check more higher-degree real equations and inequalities within the same factor search limit. [Method and limits](docs/semantics.md#higher-degree-real-predicates)
-- Verify sums and products of positive rational bases with polynomial exponents. [Examples and limits](docs/semantics.md#positive-rational-bases)
+- Verify sums, products and simultaneous polynomial substitutions for positive rational bases with polynomial exponents. [Examples and limits](docs/semantics.md#positive-rational-bases)
 - Match polynomial graphs to proportional Cartesian equations in either order. Check earlier line equations, slopes, intercepts and points for consistency before grading the final line. [Examples and limits](docs/semantics.md#polynomial-equations)
 - Compare absolute values of real polynomials and rational functions in equations, inequalities and chains. Preserve every excluded input when factors cancel. [Examples](docs/semantics.md#absolute-values-in-real-predicates)
 - Verify identities, higher and mixed derivatives, and definite integrals with certified polynomial antiderivative coefficients of real exponential, sine and cosine expressions with polynomial arguments. [Examples and limits](docs/semantics.md#exponential-and-trigonometric-identities)

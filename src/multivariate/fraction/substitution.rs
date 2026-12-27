@@ -92,7 +92,14 @@ fn map_terms<T>(
             b.charge(1)?;
             term = product(term, *axis, powers[*axis], arg, b)?;
         }
-        out = out.calculate(Arithmetic::Add, term, b)?;
+        // A first term already has unique, checked monomials. Keep the
+        // charge for each vacant insertion while reusing its map.
+        if out.0.is_empty() && term.len() <= TERM_LIMIT {
+            b.charge(term.len() as u64)?;
+            out = term;
+        } else {
+            out = out.calculate(Arithmetic::Add, term, b)?;
+        }
     }
     Ok(out)
 }

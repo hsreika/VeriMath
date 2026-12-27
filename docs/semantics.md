@@ -277,6 +277,18 @@ On `development/v0.4`, the default real variable and explicitly declared real va
 
 A computed base must be a positive constant on the entire domain. With `variables="x,y"`, `(2*(x^2+1)/(x^2+1))^y` agrees with `2^y`. The similar expression `(2*x/x)^y` requires review because the base is undefined at zero.
 
+On the 0.4 development branch, `subs` replaces variables in both the polynomial coefficient and the exponent. The same [whole-domain checks](#simultaneous-substitution) apply to every replacement. A shift of one half contributes a factor of 2 for base 4. For base 2 it would introduce an irrational factor and requires review.
+
+```python
+from verimath import Verifier
+
+v = Verifier(variables="x,y")
+assert v.verify("2*4^y", "subs(4^x,x,y+1/2)").equivalent is True
+assert v.verify("4^y", "subs(4^x,x,y+1/2)").equivalent is False
+assert v.verify("2^y", "subs(2^x,x,y+1/2)").equivalent is None
+assert v.verify("2^(x+1)", "subs(2^x,x,(x^2-1)/(x-1))").equivalent is None
+```
+
 The verifier factors each reduced base and collects a polynomial exponent for each prime. Constant powers of primes must combine into a rational coefficient. Addition collects matching exponent lists. Products add exponents. Division requires a single exponential multiplied by a nonzero rational constant. Nonnegative integer powers use repeated squaring. As for polynomials, a zeroth power gives the empty product only after the base has been verified to be defined everywhere.
 
 A difference between two normalized sums proves that the functions differ on the full declared real domain. Unique factorization makes the logarithms of distinct primes linearly independent over the rationals. Along a generic ray the distinct nonconstant exponent polynomials eventually have a strict order. The largest exponential then dominates the other terms, even with polynomial coefficients. This argument does not assume different functions disagree at every point.

@@ -16,6 +16,7 @@ use std::{cmp::Ordering, collections::BTreeMap};
 
 use num_traits::{One, Zero};
 
+use super::fraction::PolynomialMap;
 use super::{Arithmetic, CONSTANT, Polynomial, Q};
 use crate::algebra::{Poly, checked, product, quotient};
 use crate::{Budget, Fault, Status, Verdict};
@@ -24,6 +25,34 @@ const PHASE_LIMIT: usize = 128;
 // Count prime entries, phase/coefficient monomials and each sum term.
 const SUM_SIZE_LIMIT: usize = 4096;
 const PRIME_LIMIT: usize = 32;
+
+// A constant part of a prime exponent is a rational factor exactly
+// when it is integral. Use the same bit and work bounds at construction
+// and after a change of variables.
+fn shift_coefficient(mut coefficient: Q, prime: u64, shift: Q, b: &mut Budget) -> Result<Q, Fault> {
+    if !shift.is_integer() {
+        return Err(Fault::unsupported(
+            "constant prime exponents must be integers for rational coefficients",
+        ));
+    }
+    if !shift.is_zero() {
+        let magnitude = shift
+            .factor_magnitudes()
+            .0
+            .ok_or_else(|| Fault::limit("constant prime exponent exceeds 32 bits"))?;
+        let p = if shift.is_negative() {
+            Q::from_unsigned(1, prime)
+        } else {
+            Q::from_unsigned(prime, 1)
+        };
+        let power = Poly::constant(checked(p, b)?)
+            .pow(magnitude, b)?
+            .into_constant()
+            .expect("constant prime power");
+        coefficient = product(&coefficient, &power, b)?;
+    }
+    Ok(coefficient)
+}
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 struct Phase(BTreeMap<u64, Polynomial>);
@@ -67,6 +96,25 @@ impl Phase {
             out.check_size()?;
         }
         Ok(out)
+    }
+
+    // A map need not preserve the origin. Remove each new constant
+    // exponent and omit primes with no remaining variable dependence.
+    fn substitute(self, map: &mut PolynomialMap, b: &mut Budget) -> Result<(Self, Q), Fault> {
+        let mut out = Self::default();
+        let mut scale = checked(Q::one(), b)?;
+        for (prime, p) in self.0 {
+            b.charge(1)?;
+            let mut exponent = map.apply(p, b)?;
+            if let Some(shift) = exponent.0.remove(&CONSTANT) {
+                scale = shift_coefficient(scale, prime, shift, b)?;
+            }
+            if !exponent.0.is_empty() {
+                out.0.insert(prime, exponent);
+                out.check_size()?;
+            }
+        }
+        Ok((out, scale))
     }
 
     fn neg(self) -> Self {
@@ -149,27 +197,7 @@ impl BaseExp {
             let factor = Q::from_unsigned(u64::from(multiplicity.unsigned_abs()), 1);
             let scale = checked(if multiplicity < 0 { -factor } else { factor }, b)?;
             let shift = product(&constant, &scale, b)?;
-            if !shift.is_integer() {
-                return Err(Fault::unsupported(
-                    "constant prime exponents must be integers for rational coefficients",
-                ));
-            }
-            if !shift.is_zero() {
-                let magnitude = shift
-                    .factor_magnitudes()
-                    .0
-                    .ok_or_else(|| Fault::limit("constant prime exponent exceeds 32 bits"))?;
-                let p = if shift.is_negative() {
-                    Q::from_unsigned(1, prime)
-                } else {
-                    Q::from_unsigned(prime, 1)
-                };
-                let power = Poly::constant(checked(p, b)?)
-                    .pow(magnitude, b)?
-                    .into_constant()
-                    .expect("constant prime power");
-                coefficient = product(&coefficient, &power, b)?;
-            }
+            coefficient = shift_coefficient(coefficient, prime, shift, b)?;
 
             if !exponent.0.is_empty() {
                 // Scaling by a nonzero integer preserves every monomial.
@@ -197,6 +225,27 @@ impl BaseExp {
             },
             b,
         )?;
+        Ok(out)
+    }
+
+    pub(crate) fn substitute(
+        self,
+        args: Vec<(usize, Polynomial)>,
+        b: &mut Budget,
+    ) -> Result<Self, Fault> {
+        let mut map = PolynomialMap::new(args);
+        let mut out = Self::default();
+        for term in self.terms {
+            b.charge(1)?;
+            let (phase, scale) = term.phase.substitute(&mut map, b)?;
+            let mut coefficient = map.apply(term.coefficient, b)?;
+            if !scale.is_one() {
+                for q in coefficient.0.values_mut() {
+                    *q = product(q, &scale, b)?;
+                }
+            }
+            out.insert(ExponentialTerm { phase, coefficient }, b)?;
+        }
         Ok(out)
     }
 

@@ -205,6 +205,46 @@ def test_declared_positive_base_polynomial_amplitudes_and_mismatches():
         assert v.prepare(answer).compare(v.prepare(key)).equivalent is False
 
 
+def test_substitution_normalizes_constant_prime_exponents():
+    v = Verifier(variables="x,y")
+    for key, expression in [
+        ("2*4^y", "subs(4^x,x,y+1/2)"),
+        ("7/2", "subs((4/49)^x,x,-1/2)"),
+        ("2^(y^2+2*y+1)", "subs(2^(x^2),x,y+1)"),
+        ("y*2^x+3^y", "subs(x*2^y+3^x,x,y,y,x)"),
+        ("0", "subs(4^x-2^(2*y),x,y)"),
+        ("0", "subs(2^x-2*2^y,x,y+1)"),
+        ("3^x/2^y", "subs((2^x/3^y)^(-1),x,y,y,x)"),
+        ("2^y", "subs(2^x,x,y,y,1)"),
+        ("2^x", "subs(2^x,x,(x^3+x)/(x^2+1))"),
+    ]:
+        assert v.prepare(key).verify(expression).equivalent is True, expression
+        assert v.verify(expression, key).equivalent is True, expression
+        assert v.verify(expression, f"({key})-1/5").equivalent is False, expression
+    # The fractional power of 2 alone would require a nonrational coefficient.
+    for actual in [
+        "subs(2^x,x,y+1/2)", "subs(2^x,x,x/x)", "subs(1^x,x,0*(1/x))",
+        "subs(2^x,x,(x^2-1)/(x-1))", "subs(2^x-2^x,y,1/y)",
+        "subs(2^x,x,exp(y))", "subs((-2)^x,x,2)",
+    ]:
+        assert v.verify("1", actual).equivalent is None, actual
+    assert Verifier().verify("2*4^x", "subs(4^x,x,x+1/2)").equivalent is True
+    assert Verifier().verify("4^x", "subs(2^x,x,x+1)").equivalent is None
+
+
+def test_substituted_exponential_shifts_obey_degree_and_bit_limits():
+    for limits, rule in [
+        (dict(bits=8), "subs(2^x,x,8)"),
+        (dict(bits=8), "subs((1/2)^x,x,8)"),
+        (dict(degree=5), "subs(2^(x^2),x,y^3)"),
+        (dict(degree=5), "subs(x^2*2^x,x,y^3)"),
+        (dict(work=7), "subs(2^x,x,2)"),
+        ({}, "subs(2^x,x,4294967296)"),
+    ]:
+        result = Verifier(variables="x,y", **limits).verify("1", rule)
+        assert (result.status, result.side) == ("resource_limit_exceeded", "actual"), rule
+
+
 def test_positive_base_unsupported_domains_and_exponent_scope():
     v = Verifier()
     for bad in [

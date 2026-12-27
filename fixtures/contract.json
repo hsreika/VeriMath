@@ -1097,5 +1097,40 @@
     "status": "inconclusive",
     "reason": "An extra coordinate assignment in the completion requires review.",
     "completion": true
+  },
+  {
+    "expected": "2*4^x",
+    "actual": "subs(4^x,x,x+1/2)",
+    "status": "equivalent",
+    "reason": "Shifting the exponent by one half multiplies an exponential of base four by two.",
+    "completion": false
+  },
+  {
+    "expected": "7/2",
+    "actual": "subs((4/49)^x,x,-1/2)",
+    "status": "equivalent",
+    "reason": "Both powers in the reciprocal square root are exact rational numbers.",
+    "completion": false
+  },
+  {
+    "expected": "2^x",
+    "actual": "subs(2^x,x,x+1/2)",
+    "status": "unsupported_expression",
+    "reason": "The remaining factor would require an irrational coefficient.",
+    "completion": false
+  },
+  {
+    "expected": "0",
+    "actual": "subs(2^x-2^x,x,x/x)",
+    "status": "unsupported_expression",
+    "reason": "Canceling both exponentials cannot erase the hole in a replacement.",
+    "completion": false
+  },
+  {
+    "expected": "4^x",
+    "actual": "subs(2^x,x,x+1)",
+    "status": "inconclusive",
+    "reason": "The two functions can agree on a restricted domain.",
+    "completion": false
   }
 ]
