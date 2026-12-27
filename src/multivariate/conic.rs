@@ -1,4 +1,4 @@
-//! Exact tests for geometric claims attached to a Cartesian equation.
+//! Exact real zero sets and geometric claims for plane equations.
 //! Only the submitted polynomial determines its shape.
 use super::Equation;
 use crate::algebra::{Q, checked, product, quotient};
@@ -18,6 +18,40 @@ pub(crate) enum Locus {
 /// Coefficients of ax² + bxy + cy² + dx + ey + f in that order.
 pub(crate) struct Conic([Q; 6]);
 
+/// The rank-one case still needs a univariate discriminant to decide
+/// between two parallel lines, a double line and the empty set.
+enum Geometry {
+    Proper(Locus),
+    IntersectingLines,
+    RankOne,
+    Point,
+    Empty,
+}
+
+/// Non-proportional residuals can define the same real point, line or
+/// empty set. The other plane quadratics are determined up to scale.
+#[derive(PartialEq, Eq)]
+enum PlaneSet<'a> {
+    ByResidual(&'a Equation),
+    Empty,
+    Point(Q, Q),
+    LineX(Q, Q), // x + s*y + t = 0
+    LineY(Q),    // y + t = 0
+}
+
+impl PlaneSet<'_> {
+    fn line(d: &Q, e: &Q, f: &Q, budget: &mut Budget) -> Result<Self, Fault> {
+        if d.is_zero() {
+            Ok(Self::LineY(quotient(f, e, budget)?))
+        } else {
+            Ok(Self::LineX(
+                quotient(e, d, budget)?,
+                quotient(f, d, budget)?,
+            ))
+        }
+    }
+}
+
 impl Equation {
     pub(crate) fn nonconstant_affine(&self) -> bool {
         self.affine
@@ -29,7 +63,33 @@ impl Equation {
     }
 
     pub(crate) fn conic(&self, budget: &mut Budget) -> Result<Option<Conic>, Fault> {
-        if self.affine || self.residual.len() > 6 {
+        if self.affine {
+            return Ok(None);
+        }
+        self.plane_coefficients(budget)
+    }
+
+    /// Called only for two explicitly declared real coordinates. Both
+    /// residuals must have total degree at most two, including after
+    /// moving *all* terms to one side.
+    pub(crate) fn same_plane_set(
+        &self,
+        other: &Self,
+        budget: &mut Budget,
+    ) -> Result<Option<bool>, Fault> {
+        let Some(left) = self.plane_coefficients(budget)? else {
+            return Ok(None);
+        };
+        let Some(right) = other.plane_coefficients(budget)? else {
+            return Ok(None);
+        };
+        Ok(Some(
+            left.real_set(self, budget)? == right.real_set(other, budget)?,
+        ))
+    }
+
+    fn plane_coefficients(&self, budget: &mut Budget) -> Result<Option<Conic>, Fault> {
+        if self.residual.len() > 6 {
             return Ok(None);
         }
         budget.charge(self.residual.len() as u64)?;
@@ -63,7 +123,7 @@ impl Conic {
     /// Let delta = 4ac - b². The determinant of the homogeneous
     /// conic matrix multiplied by four is w = delta*f - cd² - ae² + bde.
     /// At a finite center the polynomial takes the value w/delta.
-    pub(crate) fn shape(&self, budget: &mut Budget) -> Result<Option<Locus>, Fault> {
+    fn geometry(&self, budget: &mut Budget) -> Result<Geometry, Fault> {
         let [a, b, c, d, e, f] = &self.0;
         let delta = self.delta(budget)?;
         let head = product(&delta, f, budget)?;
@@ -75,22 +135,86 @@ impl Conic {
             budget,
         )?;
         Ok(if w.is_zero() {
-            None // a point, lines, or an empty degenerate locus
+            if delta.is_negative() {
+                Geometry::IntersectingLines
+            } else if delta.is_zero() {
+                Geometry::RankOne
+            } else {
+                Geometry::Point
+            }
         } else if delta.is_negative() {
-            Some(Locus::Hyperbola)
+            Geometry::Proper(Locus::Hyperbola)
         } else if delta.is_zero() {
-            Some(Locus::Parabola)
+            Geometry::Proper(Locus::Parabola)
         } else if w.is_positive() == a.is_positive() {
-            None // definite form with no real points
+            Geometry::Empty
         } else if a == c && b.is_zero() {
-            Some(Locus::Circle)
+            Geometry::Proper(Locus::Circle)
         } else {
-            Some(Locus::Ellipse)
+            Geometry::Proper(Locus::Ellipse)
         })
     }
 
-    /// Solve the two linear gradient equations for a non-parabolic,
-    /// non-degenerate conic. The determinant is the same delta as above.
+    /// A geometric label in a completion requires a proper real locus.
+    pub(crate) fn shape(&self, budget: &mut Budget) -> Result<Option<Locus>, Fault> {
+        Ok(match self.geometry(budget)? {
+            Geometry::Proper(kind) => Some(kind),
+            _ => None,
+        })
+    }
+
+    fn real_set<'a>(&self, eq: &'a Equation, budget: &mut Budget) -> Result<PlaneSet<'a>, Fault> {
+        let [a, b, c, d, e, f] = &self.0;
+        if eq.affine {
+            if !d.is_zero() || !e.is_zero() {
+                return PlaneSet::line(d, e, f, budget);
+            }
+            return Ok(if f.is_zero() {
+                PlaneSet::ByResidual(eq) // only the zero polynomial vanishes everywhere
+            } else {
+                PlaneSet::Empty
+            });
+        }
+        match self.geometry(budget)? {
+            // On v=u² a quadratic vanishing identically must be a
+            // multiple of v-u² (compare the five coefficients). On
+            // u²±v²=1 both signs of v occur on an interval, forcing
+            // the odd part to vanish. Substituting v² fixes the rest
+            // up to scale. Invertible affine changes preserve this.
+            // For two distinct lines both linear factors must divide
+            // the quadratic, again determining it up to scale.
+            Geometry::Proper(_) | Geometry::IntersectingLines => Ok(PlaneSet::ByResidual(eq)),
+            Geometry::Empty => Ok(PlaneSet::Empty),
+            Geometry::Point => {
+                let (x, y) = self.center(budget)?;
+                Ok(PlaneSet::Point(x, y))
+            }
+            Geometry::RankOne => {
+                // With delta=w=0 and a!=0, 2ae=bd and
+                // 4aP=(2ax+by+d)²-(d²-4af). Swap axes if needed.
+                let swap = a.is_zero();
+                let (leading, linear) = if swap { (c, e) } else { (a, d) };
+                let twice = product(&Q::from_unsigned(2, 1), leading, budget)?;
+                let twice_f = product(&Q::from_unsigned(2, 1), f, budget)?;
+                let discriminant = checked(
+                    product(linear, linear, budget)? - product(&twice, &twice_f, budget)?,
+                    budget,
+                )?;
+                if discriminant.is_negative() {
+                    Ok(PlaneSet::Empty)
+                } else if discriminant.is_positive() {
+                    Ok(PlaneSet::ByResidual(eq)) // two distinct parallel lines
+                } else if swap {
+                    PlaneSet::line(b, &twice, linear, budget)
+                } else {
+                    PlaneSet::line(&twice, b, linear, budget)
+                }
+            }
+        }
+    }
+
+    /// Solve the two linear gradient equations when delta is nonzero.
+    /// The solution also locates a singleton real zero set.
     pub(crate) fn center(&self, budget: &mut Budget) -> Result<(Q, Q), Fault> {
         let [a, b, c, d, e, _] = &self.0;
         let delta = self.delta(budget)?;

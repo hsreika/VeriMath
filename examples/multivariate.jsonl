@@ -1,7 +1,13 @@
 {"id":"translated-circle","variables":"x,y","expected":"(x-1)^2+y^2=4","actual":"2x^2+2y^2-4x=6","expected_decision":"equivalent"}
 {"id":"scaled-plane","variables":"x,y,z","expected":"x+y=3z","actual":"6z-2y=2x","expected_decision":"equivalent"}
 {"id":"distinct-planes","variables":"x,y,z","expected":"x+y=3z","actual":"6z-2y=2x+1","expected_decision":"not_equivalent"}
-{"id":"multiple-zero","variables":"x,y","expected":"x=y","actual":"(x-y)^2=0","expected_decision":"review"}
+{"id":"multiple-zero","variables":"x,y","expected":"x=y","actual":"(x-y)^2=0","expected_decision":"equivalent"}
+{"id":"different-circle-levels","variables":"x,y","expected":"x^2+y^2=1","actual":"x^2+y^2=2","expected_decision":"not_equivalent"}
+{"id":"one-real-point","variables":"x,y","expected":"x^2+y^2=0","actual":"2*x^2+(x-y)^2=0","expected_decision":"equivalent"}
+{"id":"empty-real-loci","variables":"x,y","expected":"x^2+y^2=-1","actual":"(x-y)^2=-1","expected_decision":"equivalent"}
+{"id":"extra-line","variables":"x,y","expected":"x=y","actual":"x^2=y^2","expected_decision":"not_equivalent"}
+{"id":"higher-power-of-line","variables":"x,y","expected":"x=y","actual":"(x-y)^3=0","expected_decision":"review"}
+{"id":"circle-without-domain","expected":"x^2+y^2=1","actual":"x^2+y^2=2","expected_decision":"review"}
 {"id":"lost-domain","variables":"x,y","expected":"x=y","actual":"x/y=1","expected_decision":"review"}
 {"id":"conditional-equation","variables":"x,y","expected":"x=y","actual":"For x>0, \\boxed{y=x}","extraction":"completion","expected_decision":"review"}
 {"id":"cross-term","variables":"x,y","expected":"(x+y)^2","actual":"x^2+2x y+y^2","expected_decision":"equivalent"}

@@ -889,10 +889,27 @@ fn compare(a: &Value, b: &Value, domain: &Domain, budget: &mut Budget) -> Verdic
                     "affine equations have different solution sets",
                 )
             } else {
-                Verdict::new(
-                    Status::Inconclusive,
-                    "distinct residuals need a declared domain and a proof of different zero sets",
-                )
+                let result = match domain {
+                    Domain::Multivariate(fields) if fields.len() == 2 => {
+                        p.same_plane_set(q, budget)
+                    }
+                    _ => Ok(None),
+                };
+                match result {
+                    Ok(Some(true)) => Verdict::new(
+                        Status::Equivalent,
+                        "same real solution set in the declared coordinate plane",
+                    ),
+                    Ok(Some(false)) => Verdict::new(
+                        Status::NotEquivalent,
+                        "different real solution sets in the declared coordinate plane",
+                    ),
+                    Ok(None) => Verdict::new(
+                        Status::Inconclusive,
+                        "distinct residuals need a declared domain and a proof of different zero sets",
+                    ),
+                    Err(fault) => fault.on("comparison"),
+                }
             }
         }
         (Value::MultivariateEquation(..), _) | (_, Value::MultivariateEquation(..)) => {

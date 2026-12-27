@@ -34,7 +34,8 @@ def test_circle_expansion_and_nonproportional_residuals(a, b, radius):
     key = f"(x-({a}))^2+(y-({b}))^2={radius**2}"
     v = Verifier(variables="x,y", workers=2)
     rows = [(key, f"{expanded}=0"), (key, f"({expanded})^2=0"), (key, f"{expanded}=1")]
-    assert [r.equivalent for r in v.verify_batch(rows * 8)] == [True, None, None] * 8
+    # (a + radius, b) lies on the circle and gives 0 on the scaled side.
+    assert [r.equivalent for r in v.verify_batch(rows * 8)] == [True, None, False] * 8
     assert [r.equivalent for r in Verifier().verify_batch(rows)] == [True, None, None]
 
 OPS = {"<": operator.lt, "<=": operator.le, "=": operator.eq, "!=": operator.ne,
@@ -308,3 +309,31 @@ def test_long_rational_sum_and_high_multiplicity_use_bounded_work():
     assert v.verify("x=x", "(x-1)^128>=0").equivalent is True
     assert v.verify("x!=1", "(x-1)^128>0").equivalent is True
     assert v.verify("x=0", "(x-1)^129=0").status == "resource_limit_exceeded"
+
+
+@settings(derandomize=True, deadline=None, max_examples=90)
+@given(st.lists(st.integers(-5, 5), min_size=6, max_size=6))
+def test_quadratic_sets_under_invertible_affine_coordinate_changes(coefficients):
+    a, b, c, d, e, f = coefficients
+    if a*e == b*d:
+        return
+    # Every (u,v) witness has a real preimage because the rows are independent.
+    u = f"({a}*x+({b})*y+({c}))"
+    v = f"({d}*x+({e})*y+({f}))"
+    grade = Verifier(variables="x,y", cache_size=0)
+    for first, second in [
+        (f"{u}=1", f"({u}-1)^2=0"),
+        (f"{u}^2+{v}^2=0", f"({u}+{v})^2+2*{u}^2=0"),
+        (f"{u}^2+{v}^2=-1", f"({v}+1)^2=-2"),
+    ]:
+        assert grade.verify(first, second).equivalent is True
+        assert grade.verify(second, first).equivalent is True
+    for first, second in [
+        (f"{u}^2={v}", f"{u}^2=2*{v}"),  # (1,1)
+        (f"{u}*{v}=1", f"{u}*{v}=-1"),  # (1,1)
+        (f"{u}^2=1", f"{u}=1"),  # (-1,0)
+        (f"{u}^2+{v}^2=0", f"{u}^2+({v}-1)^2=0"),  # (0,0)
+        (f"{u}^2+{v}^2=1", f"{u}^2+{v}^2=-1"),  # (1,0)
+    ]:
+        assert grade.verify(first, second).equivalent is False
+        assert grade.verify(second, first).equivalent is False

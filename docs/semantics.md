@@ -398,7 +398,7 @@ Orders start at zero, include the requested power and cannot exceed 128 or the c
 
 With `variables="x,y"`, an equation asks for its zero set over the declared real coordinates. Move both sides to the left and divide by the first nonzero rational coefficient in a fixed monomial order. For example, `(x-1)^2+y^2=4` and `2x^2+2y^2-4x=6` have the same normalized polynomial. This proves equality for equations of any supported degree. A zero polynomial holds everywhere. A nonzero constant has no solutions.
 
-Different normalized affine equations have different solution sets. In higher degrees, different polynomials can vanish at the same points. Comparing `x=y` with `(x-y)^2=0` therefore requires review. Variable denominators, restrictions, chained equations and comparisons between a polynomial and an equation also need review. Use a separate assignments rubric for a system. In completion mode, submit one standalone equation, optionally under an answer heading or “The equation is”.
+Different normalized affine equations have different solution sets. In higher degrees, different polynomials can vanish at the same points. On `development/v0.4`, two declared coordinates enable a further [quadratic comparison](#quadratic-equations-in-a-real-plane). Different residuals of higher degree can still require review. Variable denominators, restrictions, chained equations and comparisons between a polynomial and an equation also need review. Use a separate assignments rubric for a system. In completion mode, submit one standalone equation, optionally under an answer heading or “The equation is”.
 
 Automatic grading can confirm an identity when both residuals involve both `x` and `y` and differ only by a nonzero rational scale. For instance, `x+y=1` agrees with `2-2x=2y`. Without a declared domain, `x+y=2` stays in review against either equation. On `development/v0.4`, the explicit polynomial graph `y=P(x)` can also agree with a planar implicit equation. For example, `y=(x-1)^2` agrees with `x^2-2x-y=-1` in either order. The implicit residual must be exactly a nonzero rational multiple of `y-P(x)`. Variable denominators, extra coordinates, additional conditions and a different output such as `f(x)` remain outside this comparison. Distinct residuals across these two forms require review.
 
@@ -422,9 +422,30 @@ In automatic completion mode on the 0.4 development branch, a worked line or axi
 
 This rule requires a calculation step or an explicit restatement such as “We obtain” on its own line, with one to eight earlier coordinate equations inside `\(…\)` or `\[…\]`. VeriMath checks every concrete equation against the final box up to nonzero rational scale. They share one token and work budget. A recognized symbolic template such as `(x-h)^2+(y-k)^2=r^2` introduced as the standard form can explain the parameters, but cannot confirm the answer on its own. A different earlier equation, even one intended as a given, can require review. So can a restricted branch, an alternative or a competing answer. Equation agreement alone proves neither the derivation nor the existence of a real curve.
 
+### Quadratic equations in a real plane
+
+On `development/v0.4`, declaring two real coordinates enables exact comparison when both normalized residuals have total degree at most two. The comparison covers rotated and translated curves, pairs of lines, repeated lines, single points and empty sets.
+
+```python
+from verimath import Verifier
+
+plane = Verifier(variables="x,y")
+assert plane.verify("x=y", "(x-y)^2=0").equivalent is True
+assert plane.verify("x=y", "x^2=y^2").equivalent is False
+assert plane.verify("x^2+y^2=0", "2*x^2+(x-y)^2=0").equivalent is True
+assert plane.verify("x^2+y^2=1", "x^2+y^2=2").equivalent is False
+assert plane.verify("x=y", "(x-y)^3=0").equivalent is None
+```
+
+The first equation pair describes one line. In the second pair the point `(1,-1)` lies on just one of the two sets. The third pair has only the origin as a real solution. Two equations with no real points also agree, even if their coefficients differ.
+
+A proper real conic or a pair of distinct lines determines its quadratic polynomial up to nonzero scale. For the exceptional cases VeriMath compares the real point, the underlying line or the empty set. It uses exact rational arithmetic and checks the same resource limits as the rest of the comparison.
+
+This rule compares equations over the whole declared real plane. It does not assign a domain to an automatic answer, remove a denominator restriction or assume that a higher power preserves the zero set. Without declared coordinates, distinct residuals still require review.
+
 ### Repeated Cartesian results
 
-In completion mode a repeated display must agree with the boxed equation and any earlier recognized results. In a planar calculation, `\implies`, `\Rightarrow` and `\Longrightarrow` can separate complete equations. VeriMath requires each equation to have the same normalized residual as the submission. A single one-way implication cannot establish equality of solution sets.
+In completion mode a repeated display must agree with the boxed equation and any earlier recognized results. With automatic coordinates or a declared `x,y` plane, `\implies`, `\Rightarrow` and `\Longrightarrow` can separate complete equations. VeriMath requires each equation to have the same normalized residual as the submission. A single one-way implication cannot establish equality of solution sets.
 
 An earlier calculation may also simplify a number on the right of the equation. In `x^2+y^2=(2*sqrt(5))^2=20`, both values must reduce to the same exact rational. This rule allows up to eight values and applies only to the work before the answer. Keep one equation in the final box. A conflicting result introduced by a phrase such as “From this we get” still requires review, even when a later display repeats the box.
 

@@ -931,8 +931,9 @@ fn multivariate_equations_preserve_zero_sets_and_budgets() {
         ("x+y=1", "y=2-x", Some(false)),
         ("x=y", "x-y", None),
         ("x=y", "x=y=1", None),
-        ("x=y", "x^2=y^2", None),
-        ("x=y", "(x-y)^2=0", None),
+        ("x=y", "x^2=y^2", Some(false)), // (1,-1) lies only on the pair
+        ("x=y", "(x-y)^2=0", Some(true)),
+        ("x=y", "(x-y)^3=0", None),
         ("x=y", "x/y=1", None),
     ] {
         assert_eq!(v.verify(a, b).equivalent(), result);
@@ -1226,4 +1227,49 @@ fn box_boundaries_still_reject_operators_and_qualified_claims() {
         v.verify("3", r"The answer is \boxed{2}").equivalent(),
         Some(false)
     );
+}
+
+#[test]
+fn declared_plane_comparison_preserves_exceptional_real_zero_sets() {
+    let v = Verifier::with_variables(Config::default(), "x,y").unwrap();
+    for (first, second, expected) in [
+        ("x^2+y^2=1", "x^2+y^2=2", Some(false)),
+        ("x^2+2*x*y+y^2=0", "x+y=0", Some(true)),
+        ("(x+y-2)^2=1", "x+y=1", Some(false)),
+        ("x^2=y^2", "(x-y)*(y+x)=0", Some(true)),
+        ("x^2=y^2", "x^2=1", Some(false)),
+        ("(2*x+y-1)^2=0", "y=1-2*x", Some(true)),
+        ("0=(3*y+1)^2", "3*y=-1", Some(true)),
+        ("y^2=0", "x=0", Some(false)),
+        ("x^2+2*y^2=0", "(x-y)^2+x^2=0", Some(true)),
+        ("x^2+2*y^2=0", "(x-y)^2+(x-1)^2=0", Some(false)),
+        ("x^2+2*y^2=0", "x^2+y^2=-1", Some(false)),
+        ("x^2+2*y^2=-1", "0=1", Some(true)),
+        ("y^2=-1", "(x-y)^2=-2", Some(true)),
+        ("x^2=-1", "0=0", Some(false)),
+        ("x^2+y^2=1", "(x^2+y^2-1)^2=0", None),
+        ("x=y", "x/y=1", None),
+    ] {
+        for (key, answer) in [(first, second), (second, first)] {
+            assert_eq!(
+                v.verify(key, answer).equivalent(),
+                expected,
+                "{key} vs {answer}"
+            );
+        }
+    }
+    let tight = Verifier::with_variables(
+        Config {
+            limits: Limits {
+                bits: 12,
+                ..Limits::default()
+            },
+            ..Config::default()
+        },
+        "x,y",
+    )
+    .unwrap();
+    let result = tight.verify("255*x^2+255*y^2=1", "x^2+y^2=1");
+    assert_eq!(result.status, Status::ResourceLimitExceeded);
+    assert_eq!(result.side, Some("comparison"));
 }

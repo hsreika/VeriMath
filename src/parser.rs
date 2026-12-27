@@ -1179,7 +1179,12 @@ impl<'a, 'b, 'c> Parser<'a, 'b, 'c> {
         let mut history = LineHistory::Worked(s);
         match crate::extraction::check_equation(input, s, domain) {
             Ok(Some(display)) => {
-                if mode == Extraction::Completion && planar && display.matches('=').nth(1).is_some()
+                // A repeated display can occur with automatically detected
+                // coordinates or an explicitly declared x,y plane.
+                if mode == Extraction::Completion
+                    && display.matches('=').nth(1).is_some()
+                    && matches!(domain, Domain::Multivariate(fields) if fields.len() == 2
+                        && fields.contains_word("x") && fields.contains_word("y"))
                 {
                     let mut steps = Vec::new();
                     crate::extraction::append_steps(&mut steps, display).ok_or_else(|| {

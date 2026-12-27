@@ -616,7 +616,15 @@ def test_a_repeated_cartesian_equation_can_simplify_one_exact_scalar_level():
 
     good = r"(2\sqrt{5})^2=4*5=20"
     assert prep.verify(response(good)).equivalent is True
-    assert prep.verify(response(good + r" \implies 2*x^2+2*y^2=40")).equivalent is True
+    chain = response(good + r" \implies 2*x^2+2*y^2=40")
+    for options in ({}, {"variables": "x,y"}, {"variables": "y,x"}):
+        v = Verifier(completion=True, **options)
+        assert v.verify(key, chain).equivalent is True
+        assert v.verify(key, chain.replace("=40", "=41")).equivalent is None
+        assert v.verify(key, chain.replace("4*5", "4*6")).equivalent is None
+        # Only an explicitly declared plane proves the two circles differ.
+        want = False if options else None
+        assert v.verify("x^2+y^2=21", chain).equivalent is want
     for bad in [
         "21=20", "20=19=20", "20=21", "20==20", "20=20=20, x>0", "20=20=20 or 21",
         "20=x/x*20", "20=20+0/y", "20=0/0", "20=x^2+y^2", "20=20.0000000001", "20=",
