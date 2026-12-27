@@ -103,6 +103,15 @@ impl Q {
         Self::wide(if negative { -m } else { m }, u128::from(d / g))
     }
 
+    /// Magnitudes for bounded trial division. Keep the two bounds separate
+    /// so a caller can check each component when it reaches that operation.
+    pub(crate) fn factor_magnitudes(&self) -> (Option<u32>, Option<u32>) {
+        match &self.0 {
+            Repr::Small(n, d) => (n.unsigned_abs().to_u32(), d.get().to_u32()),
+            Repr::Big(q) => (q.numer().magnitude().to_u32(), q.denom().to_u32()),
+        }
+    }
+
     pub(crate) fn ratio(&self) -> Cow<'_, BigRational> {
         match &self.0 {
             Repr::Small(n, d) => Cow::Owned(BigRational::new_raw((*n).into(), d.get().into())),
@@ -419,6 +428,10 @@ mod tests {
         assert_eq!(matches!(value.0, Repr::Small(..)), short);
         assert_eq!(&*value.ratio(), &expected);
         assert_eq!(value.bits(), n.bits().max(d.bits()));
+        assert_eq!(
+            value.factor_magnitudes(),
+            (n.magnitude().to_u32(), d.to_u32())
+        );
         assert_eq!(value.to_integer(), expected.to_integer());
         assert_eq!(value.to_string(), expected.to_string());
         // Reconstruct after switching signs and adding a common large factor.
@@ -440,6 +453,7 @@ mod tests {
             (2_147_483_647, 2_147_483_646),
             (-2_147_483_648, 2_147_483_647),
             (2_147_483_649, -2_147_483_648),
+            (4_294_967_295, 4_294_967_296),
             (1, max),
             (min, 1),
             (-min, 1),

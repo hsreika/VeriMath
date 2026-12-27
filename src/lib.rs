@@ -210,6 +210,7 @@ enum Value {
     Complex(Box<complex::Complex>),
     Multivariate(multivariate::Polynomial),
     Waves(Box<multivariate::Waves>),
+    BaseExp(Box<multivariate::BaseExp>),
     // Zero denotes the explicit variable schema in the verifier. Automatic
     // operands carry their own set of letters in alphabetic generator order.
     Symbolic(u32, Box<multivariate::Fraction>),
@@ -665,6 +666,26 @@ fn compare(a: &Value, b: &Value, domain: &Domain, budget: &mut Budget) -> Verdic
         (Value::PowerBase(_), _) | (_, Value::PowerBase(_)) => Verdict::new(
             Status::Inconclusive,
             "the value of the base e is unspecified",
+        ),
+        (Value::BaseExp(p), Value::BaseExp(q)) => p
+            .compare(q, matches!(domain, Domain::Multivariate(_)), budget)
+            .unwrap_or_else(|e| e.on("comparison")),
+        (Value::BaseExp(p), Value::Multivariate(q))
+        | (Value::Multivariate(q), Value::BaseExp(p))
+            if matches!(domain, Domain::Multivariate(_)) =>
+        {
+            p.compare_polynomial(q, true, budget)
+                .unwrap_or_else(|e| e.on("comparison"))
+        }
+        (Value::BaseExp(p), Value::Scalar(q)) | (Value::Scalar(q), Value::BaseExp(p))
+            if matches!(domain, Domain::Math(_, AnswerType::Auto)) =>
+        {
+            p.compare_dense(q, budget)
+                .unwrap_or_else(|e| e.on("comparison"))
+        }
+        (Value::BaseExp(_), _) | (_, Value::BaseExp(_)) => Verdict::new(
+            Status::Inconclusive,
+            "expected compatible positive-base exponential or polynomial expressions",
         ),
         (Value::Waves(p), Value::Waves(q)) => {
             p.compare(q, budget).unwrap_or_else(|e| e.on("comparison"))
@@ -1581,6 +1602,7 @@ impl Prepared {
             Value::Complex(z) => z.re.0.len() + z.im.0.len(),
             Value::Multivariate(p) => p.len(),
             Value::Waves(w) => w.size(),
+            Value::BaseExp(w) => w.size(),
             Value::Symbolic(_, p) => p.size(),
             Value::MultivariateEquation(e, _) => e.residual.len(),
             Value::Function(f) | Value::Exponential(f) | Value::RationalDefinition(_, f) => {

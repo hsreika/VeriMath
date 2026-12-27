@@ -210,6 +210,30 @@ Automatic grading accepts integer arguments to `exp` and `\exp`, and the Unicode
 
 A plain undeclared `e` can also stand for a question-specific quantity such as eccentricity. With the default variable, `e*e` agrees with `e^2` for every scalar value of that symbol. Comparing either with `exp(2)` stays in review. In a visible derivation, a separately stated assignment must repeat the submitted power. A local binding of e or a denominator involving e sends the answer to review. A declared variable `e` uses its configured algebraic domain. [Supported forms, extraction and source checks](https://github.com/hsreika/VeriMath/blob/43603f8f095f6f89624083c78cb4a98267036953/benchmarks/exponential-values.md)
 
+### Positive rational bases
+
+On `development/v0.4`, the default real variable and explicitly declared real variables support powers of positive rationals with rational polynomial exponents. Group compound exponents in braces or parentheses. An ungrouped exponent binds a single, optionally signed variable.
+
+| Compare | With | Result |
+| --- | --- | --- |
+| `4^x` | `2^(2*x)` | Equivalent |
+| `(2/3)^x * (3/5)^x` | `(2/5)^x` | Equivalent |
+| `4^(x+1/2)` | `2*4^x` | Equivalent |
+| `(2^x+3^x)^2` | `4^x + 2*6^x + 9^x` | Equivalent |
+| `2^x` | `3^x` | Review by default. Different with `variables="x"` |
+| `2^(x+1/2)` | `sqrt(2)*2^x` | Review because the coefficient is irrational |
+| `(2^x-1)/(2^x-1)` | `1` | Review because the quotient is undefined at zero |
+
+A computed base must be a positive constant on the entire domain. With `variables="x,y"`, `(2*(x^2+1)/(x^2+1))^y` agrees with `2^y`. The similar expression `(2*x/x)^y` requires review because the base is undefined at zero.
+
+The verifier factors each reduced base and collects a polynomial exponent for each prime. Constant powers of primes must combine into a rational coefficient. Addition collects matching exponent lists. Products add exponents. Division requires a single exponential multiplied by a nonzero rational constant. Nonnegative integer powers use repeated squaring. As for polynomials, a zeroth power gives the empty product only after the base has been verified to be defined everywhere.
+
+A difference between two normalized sums proves that the functions differ on the full declared real domain. Unique factorization makes the logarithms of distinct primes linearly independent over the rationals. Along a generic ray the distinct nonconstant exponent polynomials eventually have a strict order. The largest exponential then dominates the other terms, even with polynomial coefficients. This argument does not assume different functions disagree at every point.
+
+The reduced numerator and denominator of each base must fit in 32 bits. Factoring uses the normal work budget. Each constant prime exponent has a 32-bit magnitude bound, and coefficient powers must fit the bit budget. A sum permits at most 128 distinct exponential factors, 32 primes per factor and 4,096 combined entries for the terms, prime indices and polynomial monomials. The usual degree, term, token, depth and work limits apply.
+
+Nonpositive and variable bases with variable exponents, excluded inputs, mixed trigonometric or logarithmic expressions, derivatives and equations involving these sums require review. Plain `e` and indexed sequence rules keep their existing meanings.
+
 ### Indexed sequences on the 0.4 development branch
 
 Use a literal index `n` and a sequence name from `a`, `b`, `c`, `u`, `v`, `S` or `T` with the default automatic domain. `S_n=n(n+1)/2` agrees with `S_{n}=(n^2+n)/2`. The parser treats adjacency between the index and a parenthesized factor as multiplication in a sequence rule. A nonzero constant difference between two polynomial rules for the same sequence proves disagreement at every index. Other polynomial differences require review.

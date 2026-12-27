@@ -40,8 +40,12 @@ def test_reciprocals_use_the_existing_domain_and_bit_limits():
     for base in ("x", "(x^2+1)", "(pi+1)"):
         assert verify("1", base + "^-1").status == "unsupported_expression"
     assert verify("1", "2^(-1/2)").equivalent is False
-    for expr in ("2^(-1/5)", "2^{1+2}", "2^(-x)"):
+    for expr in ("2^(-1/5)", "2^{1+2}", "(-2)^(-x)"):
         assert verify("1", expr).status == "unsupported_expression"
+    # The positive-base expression agrees with one only at x=0.
+    assert verify("(1/2)^x", "2^(-x)").status == "equivalent"
+    assert verify("1", "2^(-x)").status == "inconclusive"
+    assert Verifier(variables="x").verify("1", "2^(-x)").status == "not_equivalent"
     for expr in ("2^(-2", "2^{-2)", "2^--2", "2^-3^2"):
         assert verify("1", expr).equivalent is None
     assert verify("0", "1^-4294967296").status == "resource_limit_exceeded"

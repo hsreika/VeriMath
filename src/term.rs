@@ -4,7 +4,7 @@ use crate::algebra::{Poly, Q};
 use crate::complex::Complex;
 use crate::constant::Constant;
 use crate::logarithm::Logarithm;
-use crate::multivariate::{WaveKind, Waves};
+use crate::multivariate::{BaseExp, WaveKind, Waves};
 use crate::rational_function::RationalFunction;
 use crate::{Budget, Fault, Value};
 
@@ -27,6 +27,7 @@ pub(crate) enum Term {
     // It must never be coerced to the value of F.
     KnownDerivative(Box<RationalFunction>),
     Waves(Box<Waves>),
+    BaseExp(Box<BaseExp>),
     Magnitude(Poly),
     RationalMagnitude(Box<RationalFunction>),
     Constant(Constant),
@@ -52,7 +53,7 @@ impl Term {
             Self::KnownDerivative(_) => Err(Fault::unsupported(
                 "a variable natural logarithm requires differentiation",
             )),
-            Self::Waves(_) => Err(Fault::unsupported(
+            Self::Waves(_) | Self::BaseExp(_) => Err(Fault::unsupported(
                 "an elementary function is not a polynomial operand",
             )),
             Self::Magnitude(_) | Self::RationalMagnitude(_) => Err(Fault::unsupported(
@@ -101,6 +102,13 @@ impl Term {
         }
     }
 
+    fn into_base_exp(self, b: &mut Budget) -> Result<BaseExp, Fault> {
+        match self {
+            Self::BaseExp(w) => Ok(*w),
+            other => other.argument(b).map(BaseExp::polynomial),
+        }
+    }
+
     pub(crate) fn apply_wave(self, kind: WaveKind, b: &mut Budget) -> Result<Self, Fault> {
         let p = self.argument(b)?;
         Ok(Self::Waves(Box::new(Waves::apply(kind, p, b)?)))
@@ -143,6 +151,7 @@ impl Term {
             Self::Log(p) => Ok(Value::Log(p)),
             Self::Angle(a) => Ok(Value::Angle(a)),
             Self::Waves(w) => Ok(Value::Waves(w)),
+            Self::BaseExp(w) => Ok(Value::BaseExp(w)),
             Self::Constant(r) => Ok(Value::Constant(r)),
             other => other.polynomial().map(Value::Scalar),
         }
@@ -263,6 +272,9 @@ impl Term {
             (a @ Self::Waves(_), z) | (a, z @ Self::Waves(_)) => Ok(Self::Waves(Box::new(
                 a.into_waves(b)?.calculate(op, z.into_waves(b)?, b)?,
             ))),
+            (a @ Self::BaseExp(_), z) | (a, z @ Self::BaseExp(_)) => Ok(Self::BaseExp(Box::new(
+                a.into_base_exp(b)?.calculate(op, z.into_base_exp(b)?, b)?,
+            ))),
             (a @ Self::Fraction(_), z) | (a, z @ Self::Fraction(_)) => Ok(Self::Fraction(
                 Box::new(a.into_fraction()?.calculate(op, z.into_fraction()?, b)?),
             )),
@@ -301,6 +313,10 @@ impl Term {
                 b.charge(w.size() as u64)?;
                 Ok(Self::Waves(Box::new(w.neg())))
             }
+            Self::BaseExp(w) => {
+                b.charge(w.size() as u64)?;
+                Ok(Self::BaseExp(Box::new(w.neg())))
+            }
             Self::Fraction(f) => Ok(Self::Fraction(Box::new(f.neg()))),
             Self::Constant(r) => Ok(Self::Constant(r.neg())),
             Self::Function(f) => Ok(Self::Function(Box::new(f.neg()))),
@@ -328,6 +344,7 @@ impl Term {
             Self::Complex(z) => Ok(Self::from_complex(z.pow(n, b)?)),
             Self::Multivariate(p) => Ok(Self::Multivariate(p.pow(n, b)?)),
             Self::Waves(w) => Ok(Self::Waves(Box::new(w.pow(n, b)?))),
+            Self::BaseExp(w) => Ok(Self::BaseExp(Box::new(w.pow(n, b)?))),
             Self::Fraction(f) => Ok(Self::Fraction(Box::new(f.pow(n, b)?))),
             Self::Constant(r) => Ok(Self::from_constant(r.pow(n, b)?)),
             Self::Function(f) => Ok(Self::Function(Box::new(f.pow(n, b)?))),

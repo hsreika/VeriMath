@@ -1,4 +1,5 @@
 pub(crate) mod affine;
+mod base_exp;
 pub(crate) mod binary;
 mod calculus;
 mod collection;
@@ -644,6 +645,7 @@ struct Parser<'a, 'b, 'c> {
     tokens: Vec<Token<'a>>,
     cursor: usize,
     variable_in_scope: bool,
+    positive_base_exponents: bool,
     real_fraction: Option<bool>,
     rational_log_derivative: bool,
     budget: &'b mut Budget<'c>,
@@ -662,6 +664,7 @@ impl<'a, 'b, 'c> Parser<'a, 'b, 'c> {
             tokens,
             cursor: 0,
             variable_in_scope: true,
+            positive_base_exponents: false,
             real_fraction: None,
             rational_log_derivative: false,
             budget,
@@ -1110,6 +1113,10 @@ impl<'a, 'b, 'c> Parser<'a, 'b, 'c> {
         if let Term::Waves(w) = term {
             self.end()?;
             return Ok(Value::Waves(w));
+        }
+        if let Term::BaseExp(w) = term {
+            self.end()?;
+            return Ok(Value::BaseExp(w));
         }
         if let Term::Fraction(f) = term {
             self.end()?;
@@ -2079,6 +2086,17 @@ impl<'a, 'b, 'c> Parser<'a, 'b, 'c> {
         if closing.is_some() && depth >= self.budget.limits.depth {
             return Err(Fault::limit("syntax depth exceeded").at(self.offset()));
         }
+        if let Some(scanned) = self.positive_base_exponent_ahead(&base, closing.is_some()) {
+            self.budget
+                .charge(scanned as u64)
+                .map_err(|e| e.at(power_offset))?;
+            return self.positive_base_power(
+                base,
+                closing.map(|(end, _)| end),
+                depth,
+                power_offset,
+            );
+        }
         // A worked choice can show a substitution before reducing an
         // exponent, e.g. 2^{(5+3)/4}. Evaluate that group with the same
         // limits and feed the result to the usual power checks below.
@@ -2702,6 +2720,17 @@ pub(crate) fn parse(
     }
     let mut parser = Parser::new(input, domain, tokens, budget);
     parser.variable_in_scope = syntax != AnswerType::Set;
+    // Only the ordinary standalone real-expression path can establish this
+    // function domain. Local inferred rings and definition/choice parsers
+    // keep their existing arithmetic grammars.
+    parser.positive_base_exponents = !coordinates
+        && syntax == AnswerType::Auto
+        && suffix.found.is_none()
+        && mode != Extraction::Gsm8k
+        && matches!(
+            domain,
+            Domain::Math(_, AnswerType::Auto) | Domain::Multivariate(_)
+        );
     if mode == Extraction::Completion
         && s.contains(',')
         && parser
@@ -2841,7 +2870,7 @@ pub(crate) fn parse(
     } else {
         parser.answer(answer_type)?
     };
-    if mode != Extraction::Strict && matches!(value, Value::Waves(_)) {
+    if mode != Extraction::Strict && matches!(value, Value::Waves(_) | Value::BaseExp(_)) {
         crate::extraction::check_elementary(input, visible, s, domain)?;
     }
     if mode != Extraction::Strict
@@ -2867,7 +2896,7 @@ pub(crate) fn parse(
         )
         && matches!(
             value,
-            Value::Scalar(_) | Value::Predicate(..) | Value::Waves(_)
+            Value::Scalar(_) | Value::Predicate(..) | Value::Waves(_) | Value::BaseExp(_)
         )
         && parser
             .tokens

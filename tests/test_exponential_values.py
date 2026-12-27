@@ -98,3 +98,193 @@ def test_indexed_power_scope_and_limits():
     for prior in ["n=4.", "If n is odd.", "Part II.", "Answer: 2^n.", "I retract this."]:
         assert key.verify(prior + "\n" + line).equivalent is None
     assert key.verify(line + " if n is odd.").equivalent is None
+
+
+def test_positive_rational_base_identities_and_binding():
+    v = Verifier()
+    for key, actual in [
+        ("2^(x+1)", "2*2^x"),
+        ("2^(x^2+1)", "2*2^(x^2)"),
+        ("4^x", "2^(2*x)"),
+        ("(2^x)^3", "8^x"),
+        ("2^x+2^x", "2*2^x"),
+        ("(2/3)^x*(3/5)^x", "(2/5)^x"),
+        ("2^(x+1)*3^(x-2)", "(2/9)*6^x"),
+        ("2^x/2^x", "1"),
+        ("(2^x+3^x)/2^x", "1+(3/2)^x"),
+        ("3/2^x", "3*2^(-x)"),
+        ("(2^x)^(-1)", "(1/2)^x"),
+        ("2^-x", "(1/2)^x"),
+        ("2^x*2^{-x}", "1"),
+        ("2^x*(x+1)", "x*2^x+2^x"),
+        ("(2^x+3^x)^2", "4^x+2*6^x+9^x"),
+        ("4^(x+1/2)", "2*4^x"),
+        ("(4/9)^(x+1/2)", "(2/3)*(4/9)^x"),
+        ("2^(x-1)", "2^x/2"),
+        ("2^{x/2}", "4^{x/4}"),
+        ("2^(x-x)", "1"),
+        ("1^x", "1"),
+        ("-2^x", "-(2^x)"),
+        ("2^x-2^x", "0"),
+        ("(2^x)^0", "1"),
+        ("(2^x-2^x)^0", "1"),
+        ("(x*2^x)^0", "1"),
+        ("(2^x+3^x)^0", "1"),
+    ]:
+        assert v.verify(key, actual).equivalent is True, (key, actual)
+        assert v.verify(actual, key).equivalent is True
+        assert v.prepare(key).compare(v.prepare(actual)).equivalent is True
+    for key, actual in [
+        ("2^x", "3^x"),
+        ("2^x+1", "2^(x+1)"),
+        ("2/3^x", "(2/3)^x"),
+    ]:
+        assert v.verify(key, actual).equivalent is None
+    # This new fragment does not change numeric powers or the legacy indexed
+    # inference for a default-x verifier.
+    assert v.verify("2^{1/2}", "sqrt(2)").equivalent is True
+    assert v.verify("2^(1+2)", "8").equivalent is None
+    assert v.verify("2^n", "4^n").equivalent is None
+    assert Verifier(variable="n").verify("4^n", "2^(2*n)").equivalent is True
+    assert Verifier(variable="t").verify("4^t", "2^(2*t)").equivalent is True
+    theta = Verifier(variable="θ")
+    assert theta.verify("4^θ", r"2^{2*\theta}").equivalent is True
+
+
+@settings(max_examples=30, derandomize=True, deadline=None)
+@given(st.sampled_from([(2, 3), (3, 5), (5, 7), (7, 2)]),
+       st.integers(1, 3), st.integers(1, 3),
+       st.sampled_from([-3, -2, -1, 1, 2, 3]), st.integers(-3, 3), st.integers(-3, 3))
+def test_generated_exact_prime_exponent_normalization(primes, m, n, a, b, shift):
+    p, q = primes
+    base = Fraction(p**m, q**n)
+    variable_part = f"({a})*x^2+({b})*y"
+    phase = f"({variable_part})+({shift})"
+    key = f"({base})^({phase})"
+    decomposed = f"{p}^({m}*({phase}))/{q}^({n}*({phase}))"
+    scaled = f"({base**shift})*({base})^({variable_part})"
+    # At the origin the coefficients are exact rational powers. A companion
+    # adding one is genuinely unequal on the declared ring.
+    origin = base**shift
+    assert origin == Fraction(p)**(m*shift) / Fraction(q)**(n*shift)
+    assert origin != origin + 1
+    v = Verifier(variables="x,y")
+    assert v.verify(key, decomposed).equivalent is True
+    assert v.verify(key, scaled).equivalent is True
+    assert v.prepare(scaled).compare(v.prepare(decomposed)).equivalent is True
+    assert v.verify(key, decomposed+"+1").equivalent is False
+
+
+def test_declared_positive_base_polynomial_amplitudes_and_mismatches():
+    v = Verifier(variables="x,y")
+    for key, answer in [
+        ("(2/3)^(x+y)", "2^(x+y)/3^(x+y)"),
+        ("2^(x+y)", "2^x*2^y"),
+        ("(2/3)^(x*y+1)*(3/5)^(x*y+1)", "(2/5)^(x*y+1)"),
+        ("x*2^y+y*2^y", "(x+y)*2^y"),
+        ("2^x*y-2^x*y", "0"),
+        ("(2^x+3^y)/2^x", "1+3^y/2^x"),
+        ("(2^x+2^x)^2", "4*4^x"),
+        ("2^(x+1/3*x)", "2^(4*x/3)"),
+        ("2^((x^2+1)/(x^2+1)+y)", "2*2^y"),
+        ("((x^2+1)/(x^2+1)*2)^y", "2^y"),
+        ("(x-x+4)^y", "2^(2*y)"),
+        ("(x-x+4)^(y-y)", "1"),
+    ]:
+        assert v.verify(key, answer).equivalent is True, (key, answer)
+    for key, answer in [
+        ("2^x", "2^y"),
+        ("2^x", "3^x"),
+        ("2^(x+y)", "2^x+2^y"),
+        ("2^(x^2)+2^x", "2^(x^2+1)"),
+        ("x*2^y", "2^y+x"),
+        ("2^x+1", "2^(x+1)"),
+        ("2/(3^x)", "(2/3)^x"),
+    ]:
+        assert v.verify(key, answer).equivalent is False, (key, answer)
+        assert v.prepare(answer).compare(v.prepare(key)).equivalent is False
+
+
+def test_positive_base_unsupported_domains_and_exponent_scope():
+    v = Verifier()
+    for bad in [
+        "(-2)^x", "0^x", "x^x", "e^x", "2^(x+1/2)",
+        "2^(x+sqrt(2))", "2^(sin(x))", "2^(x/(x-1))",
+        "2^x/0", "(2^x)/(2^x-1)", "(2^x)/(x*2^x)",
+        "0*(2^x)/(x*2^x)", "2^x^2", "2^(x)^2", "2^x=2",
+        "2^\nx", "2\n^x", "2^(x+y)", "2^(1+x+y)", "exp(x)+2^x",
+        "diff(2^x,x)", "integrate(2^x,x,0,1)",
+    ]:
+        assert v.verify("2^x", bad).equivalent is None, bad
+    assert v.verify("2^x", "exp(2*x)").equivalent is None
+    assert v.verify("f(x)=2^x", "f(t)=2^t").equivalent is None
+    assert Verifier(extraction="gsm8k").verify("1", "#### 2^x/2^x").equivalent is None
+    declared = Verifier(variables="x,y")
+    assert declared.prepare("2^x").compare(Verifier(variables="x,z").prepare("2^x")).equivalent is None
+    for bad in [
+        "2^((x^2-1)/(x-1))",
+        "0*2^(x/x)",
+        "1^(x/x)",
+        "2^(x/x+y)",
+        "(2^x)*((y^2-1)/(y-1))",
+        "2^x/(2^x+2)",
+        "(2^x)^y",
+        "((x^2-1)/(x-1))^y",
+        "(2*x/x)^y",
+        "(x/x+1)^(y-y)",
+        "((x^2+1)/(x^2+1)*y)^x",
+        "((x^2+1)/(x^2+1)-2)^x",
+        "((x-x)/(x^2+1))^y",
+        "2^-x^2",
+        "2^x2",
+    ]:
+        assert declared.verify("2^x", bad).equivalent is None, bad
+
+
+def test_power_zero_requires_an_everywhere_defined_operand():
+    for v in (Verifier(), Verifier(variables="x")):
+        for body in ("(2^x-1)/(2^x-1)", "(x/x)*2^x", "(-2)^x", "0^x",
+                     "2^(x/x)", "2^x/0", "1/(2^x-2^x)"):
+            text = f"({body})^0"
+            assert v.verify("1", text).equivalent is None, text
+            assert v.verify(text, "1").equivalent is None, text
+
+
+def test_positive_base_completion_and_limits():
+    v = Verifier(completion=True)
+    key = "2^(x+1)"
+    last = r"Final answer: \boxed{2*2^x}"
+    assert v.verify(key, last).equivalent is True
+    assert v.prepare(key).verify(last).equivalent is True
+    assert v.verify(key, r"Using the exponential identity. Thus \boxed{2*2^x}").equivalent is True
+    for lead in (
+        "Let x=1.", "If x>0.", "For x!=0.", r"Answer: \boxed{2^x}.",
+        "The other answer is 5.", "Part II.",
+    ):
+        assert v.verify(key, lead+"\n"+last).equivalent is None, lead
+    assert v.verify(key, last + " except at x=3").equivalent is None
+    text = "<think>π</think>\n" + r"Final answer: \boxed{2^{x+1/2}}"
+    result = v.verify(key, text)
+    assert result.equivalent is None and result.side == "actual"
+    assert result.offset == text.encode().index(b"^")
+
+    cases = [
+        ({"bits": 8}, "2^(x+20)"),
+        ({"bits": 8}, "4^(128*x)"),
+        ({"degree": 2}, "2^(x^3+1)"),
+        ({"degree": 1}, "(x*2^x)^2"),
+        ({"tokens": 3}, "2^{x}"),
+        ({"depth": 0}, "2^(x)"),
+        ({"work": 200}, "1000000007^x"),
+        ({}, "4294967296^x"),
+        ({}, "+".join(f"2^({i}*x)" for i in range(1, 130))),
+        ({}, "*".join(f"{p}^x" for p in (
+            2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59,
+            61, 67, 71, 73, 79, 83, 89, 97, 101, 103, 107, 109, 113, 127, 131, 137,
+        ))),
+    ]
+    for options, actual in cases:
+        limited = Verifier(**options)
+        result = limited.verify("1", actual)
+        assert result.status == "resource_limit_exceeded" and result.side == "actual", (options, actual)
+        assert limited.verify("1", "1").equivalent is True

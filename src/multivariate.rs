@@ -1,3 +1,5 @@
+mod base_exp;
+pub(crate) use base_exp::BaseExp;
 mod exact;
 mod fraction;
 pub(crate) use fraction::Fraction;
