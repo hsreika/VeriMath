@@ -2,6 +2,7 @@
 
 ## In development
 
+- Check named Cartesian curves and stated centers, points and circle measurements against the submitted equation. [Examples and limits](docs/semantics.md#named-real-curves)
 - Simplify principal real square roots of quadratic surds when the rational norm is a square. [Examples and limits](docs/semantics.md#principal-roots-of-quadratic-surds)
 - Check more higher-degree real equations and inequalities within the same factor search limit. [Method and limits](docs/semantics.md#higher-degree-real-predicates)
 - Verify sums and products of positive rational bases with polynomial exponents. [Examples and limits](docs/semantics.md#positive-rational-bases)

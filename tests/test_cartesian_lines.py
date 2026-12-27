@@ -337,3 +337,173 @@ def test_cartesian_syntax_scope_limits_and_diagnostics():
     response = "<think>π</think>\n" + r"Final answer: \boxed{y=x+z}"
     wrong = Verifier(completion=True).verify(key, response)
     assert (wrong.side, wrong.offset) == ("actual", response.encode().index(b"z"))
+
+
+def test_cartesian_completion_checks_the_named_real_locus():
+    for grade in (Verifier(completion=True), Verifier(variables="y,x", completion=True)):
+        for expected, equation in [
+            ("line", "2*x+y=4"),
+            ("circle", "(x-1)^2+(y+2)^2=9"),
+            ("ellipse", "5*x^2+6*x*y+5*y^2=4"),
+            ("hyperbola", "x*y=1"),
+            ("parabola", "(x+y)^2=x-y"),
+        ]:
+            for label in ("line", "circle", "ellipse", "hyperbola", "parabola"):
+                response = rf"The equation of the {label} is \boxed{{{equation}}}"
+                ok = expected == label or (expected, label) == ("circle", "ellipse")
+                assert grade.verify(equation, response).equivalent is (True if ok else None)
+        for claimed, equation in [
+            ("circle", "x^2+y^2=0"),
+            ("circle", "(x-1)^2+(y+3)^2=-1"),
+            ("ellipse", "x^2+2*y^2=-1"),
+            ("hyperbola", "x^2-y^2=0"),
+            ("parabola", "(x+y)^2=1"),
+            ("line", "(x+y-1)^2=0"),
+            ("circle", "x^2*y^2=1"),
+        ]:
+            prepared = grade.prepare(equation)
+            assert prepared.verify(rf"\boxed{{{equation}}}").equivalent is True
+            label = f"The EQUATION of the {claimed} Is"
+            assert prepared.verify(label + rf": \boxed{{{equation}}}").equivalent is None
+
+
+def test_circle_properties_must_match_the_submitted_equation():
+    for grade in (Verifier(completion=True), Verifier(variables="x,y", completion=True)):
+        key = "x^2+y^2-2*x+4*y=0"
+        expected = grade.prepare(key)
+        box = r"The equation of the circle is \boxed{(x-1)^2+(y+2)^2=5}."
+        for good in [
+            "The center is (1,-2).",
+            r"The radius is \(\sqrt{5}\).",
+            r"The centre is \((1,-2)\) and the radius is \(\sqrt{5}\).",
+            "The radius squared is 5.",
+            "The diameter is 2*sqrt(5).",
+            "The circle passes through (0,0).",
+        ]:
+            assert expected.verify(good + "\n" + box).equivalent is True
+        for bad in [
+            "The center is (1,2).",
+            "The radius is 5.",
+            "The radius is -sqrt(5).",
+            "The radius squared is sqrt(5).",
+            "The diameter is sqrt(5).",
+            "The circle passes through (0,1).",
+            "The radius is 4.\nThe radius is sqrt(5).",
+            "The center is (1,-2) and the radius is 4.",
+            "There is no such circle.",
+        ]:
+            assert expected.verify(bad + "\n" + box).equivalent is None, bad
+        # A conflicting claim is checked against the submission even
+        # when it happens to describe the reference.
+        other = "(x-1)^2+(y+2)^2=4"
+        assert grade.verify(other, "The radius is 2.\n" + box).equivalent is None
+
+
+def test_cartesian_claims_across_captions_and_calculations():
+    grade = Verifier(completion=True)
+    key = "(x-3)^2+y^2=9"
+    box = rf"The equation of the circle is \boxed{{{key}}}."
+    display = "We obtain:\n" + rf"\[{key}\]" + "\n"
+    for text in [
+        r"The radius \(r=3\) is squared to get \(r^2=9\).",
+        r"The radius \(r\) is 3, so \(r^2=3^2=9\).",
+        r"The center is the intersection of the line \(x+y=3\) with the x-axis.",
+        r"The center \((h,k)\) lies on the line \(2x-y=6\).",
+        r"The center is (3,0). \(r^2=h^2+k^2=3^2+0^2=9\).",
+        "The circle has center (3,0) and radius 3.",
+    ]:
+        assert grade.verify(key, text + "\n" + display + box).equivalent is True, text
+    for text in [
+        r"The radius \(r=4\) is squared to get \(r^2=9\).",
+        r"The radius \(r\) is 3, so \(r^2=3^2=8\).",
+        r"The center is the intersection of the line \(x+y=4\) with the x-axis.",
+        r"The center is the intersection of the line \(y=0\) with the x-axis.",
+        r"The center \((h,k)\) lies on the line \(x+y=6\).",
+        r"**The radius is** 4.",
+        r"R=4.",
+        "The circle has center (3,0) and radius 4.",
+        "The circle has center (3,1) and radius 3.",
+    ]:
+        assert grade.verify(key, text + "\n" + display + box).equivalent is None, text
+    bad = display.replace("We obtain", "The standard form of the parabola is")
+    assert grade.verify(key, bad + box).equivalent is None
+    other = "(x-3)^2+y^2=4"
+    via_origin = r"\(r^2=h^2+k^2=4\)." + "\n" + box.replace(key, other)
+    assert grade.verify(other, via_origin).equivalent is None
+
+
+def test_cartesian_claim_budget_and_source_offsets():
+    key = "x^2+y^2=1"
+    box = rf"The equation of the circle is \boxed{{{key}}}."
+    center = "The center is (0,0).\n"
+    for bounds in ({"depth": 0}, {"tokens": 13}):
+        v = Verifier(completion=True, **bounds)
+        assert v.verify(key, box).equivalent is True
+        assert v.verify(key, center + box).status == "resource_limit_exceeded"
+    assert Verifier(tokens=14, completion=True).verify(key, center + box).equivalent is True
+    assert Verifier(bits=2, completion=True).verify(key, box).status == "resource_limit_exceeded"
+    grade = Verifier(completion=True).prepare(key)
+    assert grade.verify(center * 8 + box).equivalent is True
+    assert grade.verify(center * 9 + box).equivalent is None
+    text = "<think>π</think>\nThe radius is 2.\n" + box
+    issue = grade.verify(text)
+    assert issue.status == "inconclusive"
+    assert (issue.side, issue.offset) == ("actual", text.encode().index(b"2"))
+    assert grade.verify("<think>The radius is 2.</think>\n" + box).equivalent is True
+
+
+def test_explicit_and_implicit_parabolas_have_the_same_geometry():
+    for v in (Verifier(completion=True), Verifier(variables="x,y", completion=True)):
+        for key in ("y=(x-2)^2+3", "(x-2)^2=y-3"):
+            box = rf"The equation of the parabola is \boxed{{{key}}}."
+            for claim, expected in [
+                ("The vertex is (2,3).", True),
+                ("The parabola passes through (3,4).", True),
+                ("The vertex is (3,4).", None),
+                ("The center is (2,3).", None),
+                ("The parabola passes through (3,2).", None),
+                ("There is no such parabola.", None),
+            ]:
+                assert v.verify(key, claim + "\n" + box).equivalent is expected, (claim, key)
+        line = r"The line passes through (0,3)." + "\n" + r"The equation of the line is \boxed{x+y=1}"
+        assert v.verify("x+y=1", line).equivalent is None
+
+
+@settings(max_examples=26, derandomize=True, deadline=None)
+@given(st.integers(-8, 8), st.integers(-8, 8), st.integers(1, 5), st.integers(1, 5))
+def test_conics_by_rotating_and_translating_standard_forms(h, k, a, b):
+    # These coordinates are perpendicular and have equal scale. The
+    # reference type and vertex follow from construction.
+    u = f"({a}*(x-({h}))+{b}*(y-({k})))"
+    v = f"({a}*(y-({k}))-{b}*(x-({h})))"
+    grade = Verifier(completion=True)
+    for lhs, rhs, name in [
+        (f"{u}^2+3*{v}^2", "7", "ellipse"),
+        (f"{u}^2-3*{v}^2", "7", "hyperbola"),
+        (f"{u}^2", v, "parabola"),
+    ]:
+        prepared = grade.prepare(f"{lhs}={rhs}")
+        box = rf"The equation of the {name} is \boxed{{-2*({lhs})=-2*{rhs}}}."
+        role = "vertex" if name == "parabola" else "center"
+        assert prepared.verify(f"The {role} is ({h},{k}).\n" + box).equivalent is True
+        assert prepared.verify(f"The {role} is ({h},{k+1}).\n" + box).equivalent is None
+        assert prepared.verify(box.replace(name, "circle")).equivalent is None
+
+
+def test_circumcircle_vertices_and_separate_given_circle():
+    v = Verifier(completion=True)
+    key = "x^2+y^2=1"
+    caption = "The equation of the circumscribed circle is:\n"
+    repeat = caption + rf"\[{key}\]" + "\n" + rf"\[\boxed{{{key}}}\]"
+    adjacent = caption + rf"\[{key}\]" + rf"\boxed{{{key}}}"
+    assert v.verify(key, adjacent).equivalent is None
+    assert v.verify(key, "Vertex: (0,1).\n" + repeat).equivalent is True
+    assert v.verify(key, "Vertex: (0,2).\n" + repeat).equivalent is None
+    assert v.verify(key, "The circumcenter is (1,2).\n" + repeat).equivalent is None
+    evidence = "We find the center of the given circle first.\n"
+    evidence += "The center of the circle is (2,0) and the radius is 3.\n"
+    ellipse = "3*x^2+4*y^2=48"
+    final = rf"The equation of the ellipse is \boxed{{{ellipse}}}."
+    assert v.verify(ellipse, evidence + final).equivalent is True
+    conflict = evidence + "The center of the ellipse is (2,0).\n"
+    assert v.verify(ellipse, conflict + final).equivalent is None

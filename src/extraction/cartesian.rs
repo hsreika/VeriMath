@@ -5,6 +5,7 @@ use super::{
 use crate::{Domain, Fault};
 
 pub(super) mod claims;
+pub(super) mod conic;
 mod construction;
 
 pub(crate) struct WorkedEquations<'a> {

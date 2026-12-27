@@ -414,13 +414,31 @@ In completion mode VeriMath checks recognized earlier line claims against the su
 
 Use a heading such as “The equation of the line is” before the final box. The line history check accepts up to 16 earlier claims in 8,192 bytes of visible history, with up to 256 bytes per mathematical expression. The final equation, previous displays and property checks share the configured token and work budgets. In arithmetic following an explicit point substitution, `3(1)` can mean multiplication by an integer coefficient. Calculations with slash division or powers require explicit multiplication. Decimal repetitions stay outside this rule.
 
-In completion mode an immediately preceding display can confirm the same equation. For example, `\[2x+2y=2\]` followed on the next line by `The equation of the line is \boxed{x+y=1}.` gives one result. Both expressions must parse under the same grammar, share the token and work budgets and have identical normalized residuals. A contradictory display, multiple boxes or a restricted branch needs review. This checks the equation alone. The geometric description and the reasoning leading up to it are outside the comparison.
+In completion mode an immediately preceding display can confirm the same equation. For example, `\[2x+2y=2\]` followed on the next line by `The equation of the line is \boxed{x+y=1}.` gives one result. Both expressions must parse under the same grammar, share the token and work budgets and have identical normalized residuals. A contradictory display, multiple boxes or a restricted branch needs review. Recognized geometric labels and measurements must also agree with the submission.
 
 The 0.4 development branch extends automatic comparison to affine planes whose residuals retain all three coordinates `x`, `y` and `z`. For example, `x+y-z=4` agrees with both `2x+2y-2z=8` and `z=x+y-4`. A changed plane stays in review unless the real variables are declared with `variables="x,y,z"`. The automatic rule excludes nonlinear surfaces and coordinates that disappear through cancellation. A separate labelled equation can follow arithmetic for coefficients or a radius. An earlier conflicting equation or a restriction can prevent a decision.
 
 In automatic completion mode on the 0.4 development branch, a worked line or axis-aligned conic can end in a separately labelled box. For example, `Expanding gives \(2x^2+8y^2=8\).` followed by `The equation of the ellipse is \boxed{x^2/4+y^2=1}.` confirms `x^2+4y^2=4`.
 
-This rule requires a calculation step and one to eight earlier coordinate equations inside `\(…\)` or `\[…\]`. VeriMath checks every concrete equation against the final box up to nonzero rational scale. They share one token and work budget. A recognized symbolic template such as `(x-h)^2+(y-k)^2=r^2` introduced as the standard form can explain the parameters, but cannot confirm the answer on its own. A different earlier equation, even one intended as a given, can require review. So can a restricted branch, an alternative or a competing answer. The check establishes agreement of the equations. It does not validate the derivation or establish that a curve exists.
+This rule requires a calculation step and one to eight earlier coordinate equations inside `\(…\)` or `\[…\]`. VeriMath checks every concrete equation against the final box up to nonzero rational scale. They share one token and work budget. A recognized symbolic template such as `(x-h)^2+(y-k)^2=r^2` introduced as the standard form can explain the parameters, but cannot confirm the answer on its own. A different earlier equation, even one intended as a given, can require review. So can a restricted branch, an alternative or a competing answer. Equation agreement alone proves neither the derivation nor the existence of a real curve.
+
+### Named real curves
+
+In completion mode a label like “The equation of the circle is” makes a claim about the submitted equation. VeriMath checks this claim before it compares the equation with the reference. For example, a point, an empty locus or a pair of lines cannot confirm a nondegenerate conic. A circle also satisfies the ellipse label.
+
+```python
+from verimath import Verifier
+
+circle = Verifier(completion=True).prepare("x^2+y^2-2*x+4*y=0")
+answer = r"The equation of the circle is \boxed{(x-1)^2+(y+2)^2=5}."
+assert circle.verify("The radius is sqrt(5).\n" + answer).equivalent is True
+assert circle.verify("The radius is 5.\n" + answer).equivalent is None
+assert circle.verify(answer.replace("circle", "line")).equivalent is None
+```
+
+A named line or plane requires a nonconstant affine equation. For a named quadratic curve, the verifier uses the determinant and signs of its rational coefficients, including the mixed term `x*y`. This distinguishes real circles, ellipses, parabolas and hyperbolas even after rotation or translation. Bare equations still use the polynomial comparison rules above.
+
+VeriMath can also check explicit statements of a rational center, a parabola vertex, a point on the curve, or a positive circle radius or diameter. The parabola check applies to both `y=P(x)` and implicit quadratic equations. A point on a parabola qualifies as its vertex only when the normal there is parallel to the axis. It keeps a contradictory or unparseable recognized claim in review. Up to eight claims of at most 256 bytes each share the equation's token and work limits. This check covers direct statements in the visible answer. It cannot certify every step of a geometric proof.
 
 ### A given line and a constructed line
 

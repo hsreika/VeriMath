@@ -1,5 +1,7 @@
 mod base_exp;
 pub(crate) use base_exp::BaseExp;
+mod conic;
+pub(crate) use conic::{Conic, Locus};
 mod exact;
 mod fraction;
 pub(crate) use fraction::Fraction;

@@ -9,6 +9,7 @@ pub(crate) use polynomial::check_polynomial_expression;
 mod approximation;
 mod cartesian;
 pub(crate) use cartesian::claims::{LineFact, LineHistory, prior_line_claims};
+pub(crate) use cartesian::conic::{ConicFact, conic_claims, locus_heading};
 pub(crate) use cartesian::{check_cartesian_line, check_equation, check_graph, worked_equations};
 mod calculation;
 mod choice_subject;

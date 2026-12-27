@@ -27,7 +27,7 @@ fn body(text: &str) -> &str {
     math_span(end_of_sentence(text))
 }
 
-fn math_span(text: &str) -> &str {
+pub(super) fn math_span(text: &str) -> &str {
     [(r"\(", r"\)"), (r"\[", r"\]"), ("$$", "$$"), ("$", "$")]
         .into_iter()
         .find_map(|(op, cl)| text.strip_prefix(op)?.strip_suffix(cl))
@@ -284,7 +284,7 @@ pub(crate) enum LineHistory<'a> {
 
 // Keep signs intact. A bullet can introduce prose but can never strip a
 // minus from a numeric property or the first term of a coordinate equation.
-fn statement(text: &str) -> &str {
+pub(super) fn statement(text: &str) -> &str {
     let text = text.trim().trim_start_matches('#').trim_start();
     let text = ["- ", "* ", "+ ", "• "]
         .into_iter()

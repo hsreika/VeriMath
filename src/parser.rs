@@ -3,6 +3,7 @@ mod base_exp;
 pub(crate) mod binary;
 mod calculus;
 mod collection;
+mod conic;
 pub(crate) mod definition;
 mod factorization;
 mod line_claims;
@@ -1230,7 +1231,18 @@ impl<'a, 'b, 'c> Parser<'a, 'b, 'c> {
             }
             Err(fault) => return Err(fault),
         }
-        if planar && equation.affine {
+        let mut check_line = planar;
+        if mode == Extraction::Completion
+            && let Domain::Multivariate(fields) = domain
+            && fields.contains_word("x")
+            && fields.contains_word("y")
+        {
+            check_line = fields.len() == 2;
+            if check_line || fields.len() == 3 && fields.contains_word("z") {
+                conic::check(input, s, equation, used, self.budget)?;
+            }
+        }
+        if check_line && equation.affine {
             line_claims::check(input, history, value, used, self.budget)?;
         }
         Ok(())
@@ -2554,6 +2566,7 @@ pub(crate) fn parse(
                     }
                 }
                 Value::Definition(definition::Output::PolynomialGraph, polynomial) => {
+                    let mut graph_tokens = used;
                     if let Some(earlier) =
                         crate::extraction::check_graph(input, s, domain, polynomial.0.len() - 1)?
                     {
@@ -2577,6 +2590,12 @@ pub(crate) fn parse(
                         if previous != value {
                             return Err(conflict());
                         }
+                        graph_tokens += count;
+                    }
+                    if mode == Extraction::Completion
+                        && let Ok(quadratic) = polynomial.0.as_slice().try_into()
+                    {
+                        conic::graph(input, s, quadratic, graph_tokens, budget)?;
                     }
                 }
                 _ => unreachable!("expected a function or graph signature"),
