@@ -49,8 +49,38 @@ def test_parameter_ranges_preserve_each_endpoint(n, d, left, right):
         expected = True if reference == submitted else None
         assert v.verify(r"a\in" + bounds).equivalent is expected
         assert v.verify(r"The range of \(a\) is \boxed{" + bounds + "}.").equivalent is expected
+        heading = r"The range of real values for \(a\) is \boxed{" + bounds + "}."
+        assert v.verify(heading).equivalent is expected
+        assert v.verify(r"\[" + reverse + "\\]\n" + heading).equivalent is expected
         assert v.verify(r"The range of \(b\) is \boxed{" + bounds + "}.").equivalent is None
         assert v.verify(bounds).equivalent is None
+
+
+@pytest.mark.parametrize("subject", [
+    "the range of", "the range of values for", "the range of real values for",
+    "the range of real values of", "the range of the real number",
+])
+def test_parameter_heading_refers_to_the_same_solved_set(subject):
+    grade = Verifier(completion=True)
+    title = subject + r" \(a\) is "
+    end = title + r"\boxed{(3,\infty)}."
+    solved = "\\[3<a\\]\n"
+    assert grade.verify("a>3", end).equivalent is True
+    assert grade.verify("a>3", solved + end).equivalent is True
+    assert grade.verify("a>3", r"At \(x = a\), rearrange." + "\n" + solved + end).equivalent is True
+    assert grade.verify("b>3", end).equivalent is None
+    assert grade.verify("a>=3", end).equivalent is None
+    for prior in [
+        "4<a.", "4>a", "4=a.", r"\(4 = a\).", r"\(2x=a\).", r"\(e=a\).",
+        "Option C.", "I guessed.", "The value is 4.", "The domain is empty.",
+        "The intervals are empty.", "A subrange is excluded.", "A range was rejected.",
+        "I don't know.", "Use B.", "This is invalid.", "I am unsure.",
+    ]:
+        text = prior + "\n" + solved + end
+        assert grade.verify("a>3", text).equivalent is None, text
+        assert grade.verify("(3,inf)", text).equivalent is None, text
+    for prior in ["This is invalid.", "I guessed.", "Option C.", "The value is 4."]:
+        assert grade.verify("(3,inf)", prior + "\n" + end).equivalent is None
 
 
 def test_solved_range_requires_a_complete_consistent_bound():

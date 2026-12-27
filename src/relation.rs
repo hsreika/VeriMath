@@ -164,6 +164,27 @@ impl Solution {
         )
     }
 
+    /// Compare both the open cells and the endpoints. A value at just
+    /// one boundary can disprove containment even when both cells agree.
+    pub(crate) fn is_subset(&self, other: &Self, budget: &mut Budget) -> Result<bool, Fault> {
+        let (mut a, mut b) = (self.boundaries.as_slice(), other.boundaries.as_slice());
+        let (mut a_left, mut b_left) = (self.left_included, other.left_included);
+        while let Some(next) = match (a.first(), b.first()) {
+            (Some(p), Some(q)) => Some((&p.point).min(&q.point)),
+            (Some(p), None) | (None, Some(p)) => Some(&p.point),
+            (None, None) => None,
+        } {
+            budget.charge(1)?;
+            let (a_at, a_right) = membership_at(&mut a, Some(next), a_left);
+            let (b_at, b_right) = membership_at(&mut b, Some(next), b_left);
+            if a_left && !b_left || a_at && !b_at {
+                return Ok(false);
+            }
+            (a_left, b_left) = (a_right, b_right);
+        }
+        Ok(!a_left || b_left)
+    }
+
     /// Find one rational where the two canonical membership functions disagree.
     pub(crate) fn distinguish(
         &self,
@@ -569,5 +590,41 @@ impl Conjunction {
 
     pub fn finish(self, b: &mut Budget) -> Result<Solution, Fault> {
         Solution::from_counts(self.left_failures, self.changes, |n| n == 0, b)
+    }
+}
+
+#[test]
+fn containment_checks_cells_and_endpoint_membership() {
+    // Two cut points separate the line into five independent regions:
+    // three open cells and the two points themselves. Omit redundant cuts
+    // so that the two operands need not share the same boundaries.
+    fn set(mask: u8) -> Solution {
+        let mut boundaries = Vec::new();
+        for i in [0, 1] {
+            let bits = (mask >> (2 * i)) & 7;
+            if bits != 0 && bits != 7 {
+                boundaries.push(Boundary {
+                    point: Point::Rational(Q::from_integer(i.into())),
+                    included: bits & 2 != 0,
+                    right_included: bits & 4 != 0,
+                });
+            }
+        }
+        Solution {
+            left_included: mask & 1 != 0,
+            boundaries,
+        }
+    }
+
+    let limits = crate::Limits::default();
+    let mut budget = Budget::new(&limits, None);
+    for a in 0..32 {
+        for b in 0..32 {
+            assert_eq!(
+                set(a).is_subset(&set(b), &mut budget).unwrap(),
+                a & !b == 0,
+                "{a:b} in {b:b}"
+            );
+        }
     }
 }

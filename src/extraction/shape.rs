@@ -1,6 +1,4 @@
-use super::{
-    after_lead, ambiguous, declaration, pos, record_prefix, sentence_starts, without_connector,
-};
+use super::{ambiguous, declaration, pos, record_prefix, sentence_starts, without_connector};
 use crate::{AnswerType, Domain, Fault};
 
 /// Colons alone do not distinguish ratios from times or scores. Only an
@@ -189,26 +187,7 @@ pub(crate) fn parameter_heading<'a>(
     }
     let lead = record_prefix(input, answer).ok()?.trim();
     let (prior, line) = lead.rsplit_once('\n').unwrap_or(("", lead));
-    let line = without_connector(line.trim())
-        .trim_end_matches(':')
-        .trim_end()
-        .strip_suffix(" is")?;
-    let subject = after_lead(
-        line,
-        &[
-            "the range of values for the real number",
-            "the range of the real number",
-            "the range of values for",
-            "the range of",
-        ],
-    )?;
-    let name = subject
-        .strip_prefix(r"\(")
-        .and_then(|s| s.strip_suffix(r"\)"))
-        .or_else(|| subject.strip_prefix('$').and_then(|s| s.strip_suffix('$')))?
-        .trim()
-        .parse::<char>()
-        .ok()?;
+    let name = super::open_range::range_parameter(line)?;
     if !crate::assignments::parameter(name) {
         return None;
     }
@@ -240,29 +219,12 @@ pub(crate) fn parameter_heading<'a>(
         || before.trim_end().ends_with(['<', '>', '='])
         || history.lines().any(|line| {
             let l = line.trim().to_ascii_lowercase();
-            (l.contains("range") || l.contains("solution set") || l.contains("interval"))
-                && !l.starts_with("to find ")
-                && !l.starts_with("to determine ")
+            super::open_range::competing_claim(&l)
+                || ((super::open_range::mentions_range(&l) || l.contains("solution set"))
+                    && !l.starts_with("to find ")
+                    && !l.starts_with("to determine "))
         })
-        || history.match_indices(name).any(|(i, _)| {
-            if history[..i].ends_with(char::is_alphanumeric)
-                || history[..i].trim_end().ends_with(['+', '-', '−', '*', '×'])
-            {
-                return false;
-            }
-            let rest = history[i + 1..].trim_start();
-            let tail = rest.strip_prefix(r"\)").unwrap_or(rest).trim_start();
-            let head = history[..i].trim_end();
-            tail.starts_with(['<', '>', '=', '≤', '≥', '∈'])
-                || (rest.starts_with(r"\]") || rest.starts_with(r"\)") || rest.is_empty())
-                    && (head.ends_with(['<', '>', '≤', '≥'])
-                        || [r"\le", r"\ge", r"\leq", r"\geq", r"\leqslant", r"\geqslant"]
-                            .iter()
-                            .any(|op| head.ends_with(op)))
-                || [r"\le", r"\ge", r"\in", "is ", "must be "]
-                    .iter()
-                    .any(|s| tail.starts_with(s))
-        })
+        || super::open_range::possible_bound(history, name)
     {
         return None;
     }

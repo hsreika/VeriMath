@@ -32,9 +32,11 @@ pub(crate) use shape::{
 mod binding;
 mod box_instruction;
 mod named_tuple;
+mod open_range;
 mod tuple_set;
 pub(crate) use binding::{check_single, point_claims, point_label, scalar_label};
 pub(crate) use named_tuple::{check_named_tuple, tuple_heading_names};
+pub(crate) use open_range::{open_range_history, prior_bounds};
 
 use crate::units::Suffix;
 use crate::{AnswerType, Domain, Extraction, Fault, Status};
@@ -1060,53 +1062,28 @@ pub(crate) fn check_definition(
 }
 
 /// An intermediate interval (e.g. one case of a union) is not a complete answer.
-pub(crate) fn check_open_range(input: &str, answer: &str, domain: &Domain) -> Result<(), Fault> {
+pub(crate) fn standalone_open_range(
+    input: &str,
+    answer: &str,
+    domain: &Domain,
+) -> Result<bool, Fault> {
     let prefix = record_prefix(input, answer)?.trim();
     if prefix.is_empty() {
-        return Ok(());
+        return Ok(true);
     }
     let (prior, line) = prefix.rsplit_once('\n').unwrap_or(("", prefix));
     let at = pos(input, answer);
     check_answer_history(prior, domain, at)?;
-    let label = without_connector(line.trim())
-        .trim_end_matches(':')
-        .trim_end();
-    let named = after_lead(
-        label,
-        &[
-            "the range of values for the real number",
-            "the range of the real number",
-            "the range of values for",
-            "the range of",
-        ],
-    )
-    .and_then(|s| {
-        s.strip_suffix(" is")?
-            .strip_prefix(r"\(")?
-            .strip_suffix(r"\)")
-    })
-    .is_some_and(|s| matches!(s.trim().as_bytes(), [b'a'..=b'z']));
-    let heading = named
-        || declaration(line, domain) == Some("")
-        || [
-            "the solution set is",
-            "the solution set of the inequality is",
-            "the solution to the inequality is",
-            "the range is",
-            "the interval is",
-            "the domain is",
-            "the domain of the function is",
-        ]
-        .iter()
-        .any(|s| label.eq_ignore_ascii_case(s));
+    let heading = declaration(line, domain) == Some("") || open_range::typed_heading(line);
     let history = prior.to_ascii_lowercase();
-    if heading
+    Ok(heading
         && may_introduce_record(prior, domain, true)
         && !domain_intro::uses_conditional_language(prior, |_| false)
         && (history.is_ascii() || !history.contains(['∞', '∪']))
         // Allow a restatement of the task, but no previous interval claim.
         && !history.lines().any(|line| {
-            (line.contains("range") || line.contains("interval") || line.contains("solution"))
+            open_range::competing_claim(line)
+                || (open_range::mentions_range(line) || line.contains("solution"))
                 && !(["to determine ", "to find ", "we need to find "].iter()
                     .any(|intro| line.trim_start().starts_with(intro))
                     && !line.contains(" is ") && !line.contains(" are "))
@@ -1131,11 +1108,7 @@ pub(crate) fn check_open_range(input: &str, answer: &str, domain: &Domain) -> Re
                         | "discard"
                         | "answer"
                 )
-        })
-    {
-        return Ok(());
-    }
-    Err(ambiguous("expected a standalone unbounded answer").at(at))
+        }))
 }
 
 pub(crate) fn check_matrix_scalar(

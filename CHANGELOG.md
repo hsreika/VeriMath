@@ -2,6 +2,7 @@
 
 ## In development
 
+- Check repeated open ranges against the submitted interval, including endpoint membership. [Examples and limits](docs/semantics.md#agreement-across-open-range-claims)
 - Compare unions of integer-indexed families with rational and π terms in both the start and the step. [Examples and limits](docs/semantics.md#mixed-rational-and-π-periods)
 - Recognize point names and coordinate lists before an explicit multiple-choice selection. [Example and limits](docs/semantics.md#point-names-before-an-explicit-choice)
 - Check principal square roots in real equations, inequalities and chains with all domain restrictions. [Examples](docs/semantics.md#principal-square-roots-in-real-predicates)

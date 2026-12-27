@@ -12,6 +12,7 @@ mod literal;
 mod logarithm;
 pub(crate) mod matrix;
 mod named_tuple;
+mod open_range;
 mod parameter_range;
 pub(crate) mod periodic;
 mod point;
@@ -2994,8 +2995,19 @@ pub(crate) fn parse(
     {
         crate::extraction::check_shape(input, s, domain)?;
     }
-    if matches!(value, Value::OpenRange(_)) && mode != Extraction::Strict {
-        crate::extraction::check_open_range(input, s, domain)?;
+    if let Value::OpenRange(range) = &value
+        && mode != Extraction::Strict
+    {
+        let used = parser.tokens.len() - 1;
+        if crate::extraction::standalone_open_range(input, s, domain)? {
+            open_range::check_prior_bounds(input, s, domain, range, used, parser.budget)?;
+        } else if !open_range::confirm_history(input, s, domain, range, used, parser.budget)? {
+            return Err(Fault::new(
+                Status::Inconclusive,
+                "expected a standalone unbounded answer",
+            )
+            .at(crate::extraction::pos(input, s)));
+        }
     }
     if matches!(mode, Extraction::Completion | Extraction::FinalLine)
         && matches!(

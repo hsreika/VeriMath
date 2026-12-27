@@ -11,7 +11,7 @@ fn direction(kind: Kind<'_>) -> Option<bool> {
 
 // Only the immediately adjacent comparisons can bind the parameter.
 // For a two-sided range both comparisons must point the same way.
-fn isolated(tokens: &[super::Token<'_>], name: char) -> bool {
+pub(super) fn isolated(tokens: &[super::Token<'_>], name: char) -> bool {
     let Some(index) = tokens.iter().position(|t| t.kind == Kind::Variable(name)) else {
         return false;
     };
@@ -128,7 +128,8 @@ impl Parser<'_, '_, '_> {
         }
         if self.tokens.iter().any(|t| t.kind == Kind::Infinity)
             && !self.tokens.iter().any(|t| t.kind == Kind::Semicolon)
-            && crate::extraction::check_open_range(self.input, text, self.domain).is_ok()
+            && crate::extraction::standalone_open_range(self.input, text, self.domain)
+                .is_ok_and(|yes| yes)
         {
             return Ok(Value::OpenRange(range));
         }

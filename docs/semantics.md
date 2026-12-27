@@ -539,6 +539,29 @@ Endpoints may be rational constant expressions or open infinities on the appropr
 
 For each finite endpoint, the verifier records how many intervals cover the point and how many cover the open segment immediately to its right, relative to the segment on its left. Membership means that at least one interval covers the location. The same boundary representation used for inequalities makes overlaps, duplicates, isolated points and open holes comparable exactly.
 
+### Agreement across open range claims
+
+On `development/v0.4`, a heading can name the parameter whose values make up the range. If the response gives the range more than once, the verifier can check up to eight earlier claims. Each must state the same role and subject. Each bound, membership statement or interval must describe exactly the boxed set.
+
+```python
+from verimath import Verifier
+
+grade = Verifier(completion=True)
+key = "(2,inf)"
+heading = r"The range of real values for \(k\) is "
+claim = heading + r"\(k>2\)."
+last = heading + r"\boxed{(2,\infty)}"
+assert grade.verify("k>2", last).equivalent is True
+assert grade.verify("m>2", last).equivalent is None
+assert grade.verify(key, claim + "\n" + last).equivalent is True
+assert grade.verify(key, claim.replace("k>2", "k>=2") + "\n" + last).equivalent is None
+assert grade.verify(key, last.replace("(2,", "(3,")).equivalent is None
+```
+
+Repeated claims must account for the whole visible response before the box. A change of subject, a conditional answer or a conflicting endpoint prompts review. A single named range can also answer a solved inequality on the same parameter. An earlier numerical assignment to that parameter prompts review. A coordinate substitution such as `x = k` alone does not assign a number to `k`.
+
+Before accepting a labelled open interval, VeriMath checks up to eight short solved bounds on separate lines. A standalone `x > 0` conflicts with `(2,inf)`. A premise such as `Since \(x>0\), we can divide.` is consistent because every member of `(2,inf)` satisfies it. A premise cannot establish the answer by itself. The checks share the token and work limits with the final answer. They do not validate an arbitrary derivation.
+
 ## Declaring the answer type
 
 By default, `(0,1)` can mean an open interval or an ordered pair. Set `answer_type` from the question or trusted dataset metadata. It governs both reference and candidate, including prepared references. The supported settings are `auto` (the default), `count`, `interval`, `mixed_number`, `ratio`, `tuple` and `set`. VeriMath v0.2.0 also accepts `complex`, `linear_factorization`, `matrix`, `periodic`, `rational_function` and `tuple_set`. A choice alphabet selects a separate domain.
