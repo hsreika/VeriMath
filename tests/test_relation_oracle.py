@@ -9,6 +9,53 @@ from verimath import Verifier, verify
 import sympy as sp
 
 
+@settings(derandomize=True, deadline=None, max_examples=75)
+@given(st.sampled_from([3, 4, 5]), st.sampled_from([2, 3, 5, 7]),
+       st.integers(-3, 3), st.integers(1, 5), st.integers(1, 3), st.booleans())
+def test_real_equations_without_explicit_endpoints(degree, prime, shift, delta, mult, exclude):
+    # Eisenstein's criterion gives irreducible factors of degree > 2.
+    # The extra square plus delta has no real roots. A new integer root
+    # must change the set, even when it has even multiplicity.
+    x = sp.Symbol("x")
+    p = x**degree - prime
+    q = -p**mult * ((x-shift)**2 + delta)
+    op = "!=" if exclude else "="
+    key = f"x^{degree}{op}{prime}"
+    same = f"{sp.expand(q)}{op}0".replace("**", "^")
+    extra = f"{sp.expand(q*(x-shift)**2)}{op}0".replace("**", "^")
+    grade = Verifier(answer_type="interval")
+    for text, truth in [(same, True), (extra, False)]:
+        assert grade.verify(key, text).equivalent is truth
+        assert grade.verify(text, key).equivalent is truth
+
+
+def test_implicit_equations_are_standalone_and_keep_their_domains():
+    key = "x^3=2"
+    for text in [
+        "x^3=2=2", "2=2=x^3", r"x^3\neqx", "x^3=2 ∨ x=1", "x^3>=2", "x^3=2 cm",
+        "(x^3-2)/x=0", "0*(1/x)+x^3=2", "diff(x^4/4,x)=2", "x^3\n=2",
+        "x=1", "[1,2]", "x^3-2", "sqrt(4)*x^3=4", "abs(x^3-2)=0",
+    ]:
+        assert verify(key, text).equivalent is None
+    box = r"Final answer: \boxed{(x^3-2)^2=0}."
+    v = Verifier(completion=True)
+    assert v.verify(key, box).equivalent is True
+    assert v.verify("x^3=3", box).equivalent is False
+    for lead in ["Assume x>0.", r"\[x^3=3\]", r"Final answer: \boxed{x^3=3}.", "Do not submit"]:
+        assert v.verify(key, lead + "\n" + box).equivalent is None
+    limited = Verifier(work=465)
+    exhausted = limited.verify(key, "(x^3-2)*(x^2+1)=0")
+    assert (exhausted.status, exhausted.side) == ("resource_limit_exceeded", "comparison")
+    assert limited.verify(key, key).equivalent is True
+
+    v = Verifier(variable="θ")
+    eq = "(θ^3-2)^2≠0"
+    for a, b, side in [("θ=1", eq, "actual"), (eq, "θ=1", "expected")]:
+        r = v.verify(a, b)
+        assert (r.status, r.side) == ("unsupported_expression", side)
+        assert r.offset == eq.encode().index("≠".encode())
+
+
 @settings(derandomize=True, deadline=None, max_examples=120)
 @given(st.lists(st.integers(-5, 5), min_size=6, max_size=6))
 def test_declared_affine_equations_against_independent_solution_sets(coefficients):

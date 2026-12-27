@@ -788,6 +788,15 @@ impl<'a, 'b, 'c> Parser<'a, 'b, 'c> {
     }
 
     fn answer(&mut self, answer_type: AnswerType) -> Result<Value, Fault> {
+        // A nested answer must have explicit endpoints for its caller.
+        self.parse_answer(answer_type, None)
+    }
+
+    fn parse_answer(
+        &mut self,
+        answer_type: AnswerType,
+        implicit_variable: Option<char>,
+    ) -> Result<Value, Fault> {
         if matches!(self.domain, Domain::RationalFunction(_)) {
             let start = self.offset();
             let body = self.sum(0)?;
@@ -893,8 +902,54 @@ impl<'a, 'b, 'c> Parser<'a, 'b, 'c> {
             }
             return lhs.scalar();
         }
-        let solution = self.conjunction(lhs, 0)?;
+        self.predicate(lhs, implicit_variable)
+    }
+
+    fn predicate(
+        &mut self,
+        lhs: Term,
+        mut implicit_variable: Option<char>,
+    ) -> Result<Value, Fault> {
+        let at = self.offset();
+        let mut solution = Conjunction::default();
+        let mut implicit = None;
+        self.each_comparison(lhs, 0, |p, lhs, op, rhs| {
+            // Only the first link can stand alone, and only at the end of
+            // the operand. Preserve the ordinary chart and its full cost.
+            if let Some(name) = implicit_variable.take()
+                && p.peek() == Kind::End
+                && matches!(op, Op::Eq | Op::Ne)
+                && let Term::Polynomial(right) = rhs
+                && let Term::Polynomial(left) = lhs
+            {
+                let diff = left.add(right, true, p.budget)?;
+                match solution.intersect_polynomial(&diff, op, p.budget) {
+                    Err(e)
+                        if e.status == Status::UnsupportedExpression
+                            && diff.0.len() > 3
+                            && p.plain_equation(name)? =>
+                    {
+                        implicit = Some(Box::new(crate::relation::ImplicitEquation::new(
+                            name, diff, op, at,
+                        )));
+                        Ok(())
+                    }
+                    result => result,
+                }
+            } else {
+                let rational = matches!(&lhs, Term::Function(_) | Term::RationalMagnitude(_))
+                    || matches!(rhs, Term::Function(_) | Term::RationalMagnitude(_));
+                if rational && p.allows_real_fraction()? {
+                    solution.intersect_rational(lhs, op, rhs, p.budget)
+                } else {
+                    solution.intersect(lhs, op, rhs, p.budget)
+                }
+            }
+        })?;
         self.end()?;
+        if let Some(equation) = implicit {
+            return Ok(Value::ImplicitEquation(equation));
+        }
         let name = match self.domain {
             Domain::Math(name, _) => Some(*name),
             _ => None,
@@ -902,18 +957,31 @@ impl<'a, 'b, 'c> Parser<'a, 'b, 'c> {
         Ok(Value::Predicate(solution.finish(self.budget)?, name))
     }
 
-    fn conjunction(&mut self, lhs: Term, depth: usize) -> Result<Conjunction, Fault> {
-        let mut solution = Conjunction::default();
-        self.each_comparison(lhs, depth, |p, lhs, op, rhs| {
-            let rational = matches!(&lhs, Term::Function(_) | Term::RationalMagnitude(_))
-                || matches!(rhs, Term::Function(_) | Term::RationalMagnitude(_));
-            if rational && p.allows_real_fraction()? {
-                solution.intersect_rational(lhs, op, rhs, p.budget)
-            } else {
-                solution.intersect(lhs, op, rhs, p.budget)
-            }
-        })?;
-        Ok(solution)
+    // Both sides have already parsed as rational-coefficient polynomials.
+    // A call, root or partial expression that simplified to one is outside
+    // this additional proof, even if its surface value is polynomial.
+    fn plain_equation(&mut self, name: char) -> Result<bool, Fault> {
+        use Kind::*;
+        self.budget.charge(self.tokens.len() as u64)?;
+        Ok(self.tokens.iter().all(|t| match t.kind {
+            Variable(v) => v == name,
+            Number(_)
+            | Plus
+            | Minus
+            | Mul
+            | Div
+            | Pow
+            | LParen
+            | RParen
+            | LeftSize
+            | RightSize
+            | LBrace
+            | RBrace
+            | Frac
+            | Relation(Op::Eq | Op::Ne)
+            | End => true,
+            _ => false,
+        }))
     }
 
     // Parse each operand once per traversal and retain only the shared
@@ -3457,7 +3525,27 @@ pub(crate) fn parse(
         }
         Value::Predicate(parser.formula()?, variable)
     } else {
-        parser.answer(answer_type)?
+        let implicit_variable = match domain {
+            Domain::Math(name, AnswerType::Auto | AnswerType::Interval)
+                if mode != Extraction::Gsm8k && suffix.found.is_none() =>
+            {
+                Some(*name)
+            }
+            _ => None,
+        };
+        let v = parser.parse_answer(answer_type, implicit_variable)?;
+        if matches!(v, Value::ImplicitEquation(_))
+            && (crosses_line(s)
+                || (mode != Extraction::Strict
+                    && !crate::extraction::standalone_answer(visible, s, domain)))
+        {
+            return Err(Fault::new(
+                Status::Inconclusive,
+                "expected a standalone real polynomial equation",
+            )
+            .at(offset));
+        }
+        v
     };
     if let Some(reason) = call_context
         && !matches!(value, Value::InferredFunction(_))
@@ -3540,6 +3628,7 @@ pub(crate) fn parse(
             value,
             Value::Scalar(_)
                 | Value::Predicate(..)
+                | Value::ImplicitEquation(_)
                 | Value::Waves(_)
                 | Value::BaseExp(_)
                 | Value::InferredFunction(_)

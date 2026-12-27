@@ -3,6 +3,7 @@ mod magnitude;
 mod point;
 mod roots;
 pub(crate) use point::Point;
+pub(crate) use roots::ImplicitEquation;
 
 use num_traits::Zero;
 
@@ -482,12 +483,21 @@ impl Conjunction {
             }
             (Polynomial(p), Polynomial(q)) => {
                 let diff = p.add(q, true, b)?;
-                self.record([&diff], |[d]| op.holds(d), b)
+                self.intersect_polynomial(&diff, op, b)
             }
             (Magnitude(p), Magnitude(q)) => self.two_magnitudes(p, op, q, b),
             (Magnitude(p), Polynomial(q)) => self.magnitude_vs_signed(&p, op, q, b),
             (Polynomial(q), Magnitude(p)) => self.magnitude_vs_signed(p, op.reversed(), &q, b),
         }
+    }
+
+    pub(crate) fn intersect_polynomial(
+        &mut self,
+        diff: &Poly,
+        op: Op,
+        b: &mut Budget,
+    ) -> Result<(), Fault> {
+        self.record([diff], |[d]| op.holds(d), b)
     }
 
     /// This entry is for real-variable fractions only. The parser must

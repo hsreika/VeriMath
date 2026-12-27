@@ -50,3 +50,13 @@
 {"id":"logic-final","extraction":"completion","expected":"0<x<2","actual":"Final answer: \\boxed{x>0\\land x<2}","expected_decision":"equivalent","reason":"The complete formula appears inside the box."}
 {"id":"logic-if","extraction":"completion","expected":"0<x<2","actual":"For x>1,\nFinal answer: \\boxed{x>0\\land x<2}","expected_decision":"review","reason":"A separate condition can change the solution set."}
 {"id":"logic-typed","variable":"t","answer_type":"interval","expected":"t in [-2,-1) ∪ (1,2]","actual":"1<|t| \\land |t|\\le 2","expected_decision":"equivalent","reason":"The two inner endpoints are excluded and both outer endpoints are included."}
+{"id":"implicit-power","expected":"x^3=2","actual":"(x^3-2)^2*(x^2+1)=0","expected_decision":"equivalent","reason":"Repeated roots and strictly positive factors preserve the real zeros."}
+{"id":"implicit-quartic","answer_type":"interval","expected":"x^4=2","actual":"(x^4-2)*((x^2-3)^2+1)=0","expected_decision":"equivalent","reason":"The extra factor is at least one on the real line."}
+{"id":"implicit-exclude","variable":"θ","expected":"θ^3≠2","actual":"(θ^3-2)^2!=0","expected_decision":"equivalent","reason":"Taking the complement preserves equal sets."}
+{"id":"implicit-different","expected":"x^3=2","actual":"x^3=3","expected_decision":"not_equivalent","reason":"One real root on each side does not imply equal solutions."}
+{"id":"implicit-extra","expected":"x^3=2","actual":"(x^3-2)*(x^2-3)^2=0","expected_decision":"not_equivalent","reason":"Two additional real zeros remain even with even multiplicity."}
+{"id":"implicit-opposite","expected":"x^3=2","actual":"x^3!=2","expected_decision":"not_equivalent","reason":"The two sets are complements in the real numbers."}
+{"id":"implicit-chain","expected":"x^3=2","actual":"2=2=x^3","expected_decision":"review","reason":"The implicit comparison does not consume individual links of a chain."}
+{"id":"implicit-domain","expected":"x^3=2","actual":"0*(1/x)+x^3=2","expected_decision":"review","reason":"The rational term retains its exclusion at zero."}
+{"id":"implicit-box","extraction":"completion","expected":"x^3=2","actual":"Final answer: \\boxed{(x^3-2)^2=0}.","expected_decision":"equivalent","reason":"The only submission is an unconditional equation."}
+{"id":"implicit-restricted","extraction":"completion","expected":"x^3=2","actual":"For x>0.\nFinal answer: \\boxed{(x^3-2)^2=0}.","expected_decision":"review","reason":"The real domain is qualified before the box."}

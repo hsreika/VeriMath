@@ -48,7 +48,7 @@ A relation chain is the conjunction of adjacent comparisons. VeriMath supports l
 
 On `development/v0.4`, the verifier can decide a univariate polynomial comparison when it certifies all real roots and their multiplicities. For example, `(x-1)^2*(x+2)>0` agrees with `(-2,1) ∪ (1,inf)`, and `x^4-5*x^2+6<=0` agrees with `[-sqrt(3),-sqrt(2)] ∪ [sqrt(2),sqrt(3)]`. A nonzero polynomial without real roots has the sign of its leading coefficient everywhere.
 
-The solver removes powers of x and repeated factors using exact polynomial arithmetic, certifies the absence of real roots by signs of even-power terms or by Sturm's theorem, and can lift rational roots of a polynomial in x². A bounded search tests rational-root candidates and integer quadratic factors. Each candidate factor must divide the residual exactly. The solver must account for all real roots of the remaining factors as well. Failed or truncated searches do not establish root absence. Every recorded root must be rational or a supported quadratic irrational. General algebraic endpoints, such as a real root of `x^3-2`, require review. The configured degree, coefficient, work and time limits apply to all proof operations. For each residual the candidate search checks ±1, up to 512 additional rational candidates and up to 512 quadratic candidates. The divisor search makes at most 512 trials per integer.
+The solver removes powers of x and repeated factors using exact polynomial arithmetic, certifies the absence of real roots by signs of even-power terms or by Sturm's theorem, and can lift rational roots of a polynomial in x². A bounded search tests rational-root candidates and integer quadratic factors. Each candidate factor must divide the residual exactly. The solver must account for all real roots of the remaining factors as well. Failed or truncated searches do not establish root absence. Every recorded root must be rational or a supported quadratic irrational. An endpoint such as the real cube root of 2 cannot be displayed by this solver. [Some equation pairs](#real-equations-without-explicit-endpoints) can still be compared directly. The configured degree, coefficient, work and time limits apply to all proof operations. For each residual the candidate search checks ±1, up to 512 additional rational candidates and up to 512 quadratic candidates. The divisor search makes at most 512 trials per integer.
 
 For a candidate integer factor `q(x) = a*x^2 + b*x + c`, the solver checks divisibility at `0`, `1` and `-1` and uses the leading coefficient of the primitive integer polynomial to restrict `a`. When the complete list of possible leading coefficients is smaller, `q(-1) = 2*(a+c)-q(1)` narrows the search within the same budget. For example, `(3*x^2-x-8)*(x^4+2*x^2+5)<=0` has exactly the solutions of `3*x^2-x-8<=0`. The fourth-degree factor is strictly positive everywhere.
 
@@ -57,6 +57,24 @@ For a fourth-degree residual with small integer coefficients, the solver also te
 **Rational real predicates on the 0.4 development branch.** Under the `auto` or `interval` rubric, a relation between supported rational expressions in the declared variable has a solution set over the real numbers. The grammar permits variable denominators, TeX fractions and negative integer powers. The verifier forms the reduced difference N/D and retains an exclusion polynomial G for the zeros of every original divisor, including holes erased by cancellation. A point belongs to a link's solution only when D and G are nonzero there and the sign of N times the sign of D satisfies the comparison. All six comparison operators use this rule, including `!=`. Conjunction intersects the admitted points of its adjacent links.
 
 For example, `1/x=x` agrees with `[-1,-1] ∪ [1,1]`, `x/x=1` agrees with `x!=0`, and `(x^2-1)/(x-1)>=0` agrees with `[-1,1) ∪ (1,inf)`. Multiplication by zero, reciprocation and raising a rational expression to the zeroth power preserve its exclusions. A denominator that is identically zero requires review. Every real root of the reduced numerator, denominator and exclusion polynomial must be accounted for with the supported exact endpoint forms. For example, a comparison with `1/(x^3-2)` still requires review. Use the separate `rational_function` rubric to compare standalone rational functions by values and domains.
+
+### Real equations without explicit endpoints
+
+On `development/v0.4`, two real polynomial equations can have the same solutions even when VeriMath cannot write those solutions as interval endpoints. For example, multiplying `x^3-2` by `x^2+1` introduces no real roots. Squaring the first factor changes its multiplicity but keeps the same real solution. Use this comparison for solution sets. Questions that require the lowest possible degree or a prescribed multiplicity need a separate rubric.
+
+```python
+from verimath import Verifier
+
+grade = Verifier(answer_type="interval")
+assert grade.verify("x^3=2", "(x^3-2)^2*(x^2+1)=0").equivalent is True
+assert grade.verify("x^3=2", "(x^3-2)*(x^2-3)^2=0").equivalent is False
+assert grade.verify("x^3!=2", "(x^3-2)^2!=0").equivalent is True
+assert grade.verify("x^3=2", "(x^3-2)/x=0").equivalent is None
+```
+
+When both ordinary endpoint proofs are incomplete, the verifier takes the square-free part of each nonzero difference between the two sides, removes their greatest common divisor, and uses Sturm's theorem to check the remaining factors for real roots. Any such root belongs to exactly one original zero set. For two `!=` comparisons, the same test compares their excluded points. An equation has finitely many real solutions and cannot equal the complement of another finite set.
+
+This proof requires two standalone, single-line `=` or `!=` comparisons in the same real variable under `auto` or `interval`. Both must use polynomial arithmetic with rational coefficients. A completion can include a neutral final-answer heading. Variable denominators, function calls, chains, inequalities and mixed comparisons with explicit endpoints still require their own endpoint proofs. You can prepare a standalone equation even when its endpoints are unavailable. Comparing it with an interval still reports the unsupported endpoint and its source position. The proof shares the ordinary work and coefficient limits and reports no numerical witness.
 
 ### Logical combinations of real comparisons
 

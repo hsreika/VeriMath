@@ -74,6 +74,78 @@ fn high_degree_real_roots_keep_signs_and_multiplicities() {
 }
 
 #[test]
+fn real_equations_without_explicit_endpoints() {
+    let v = interval_verifier();
+    let key = "x^3=2";
+    for (actual, equivalent) in [
+        ("(x^3-2)^2*(x^2+1)=0", true),
+        ("(x^3-2)*((x-1)^2+1)=0", true),
+        ("3*x + 6 = 3*x^3 + 3*x", true),
+        ("(x^3-2)*(x^2-3)^2=0", false),
+        ("x^3=3", false),
+        ("x^3!=2", false),
+    ] {
+        let a = v.prepare(key).unwrap();
+        let b = v.prepare(actual).unwrap();
+        assert_eq!(a.compare(&b).equivalent(), Some(equivalent), "{actual}");
+        assert_eq!(b.compare(&a).equivalent(), Some(equivalent), "{actual}");
+        let (result, witness) = a.inspect(actual);
+        assert_eq!(result.equivalent(), Some(equivalent), "{actual}");
+        assert!(witness.is_none());
+    }
+    let keys = [v.prepare("x^3=3").unwrap(), v.prepare(key).unwrap()];
+    let (index, verdict) = v.verify_prepared_any(&keys, "(x^3-2)^2=0").unwrap();
+    assert_eq!((index, verdict.equivalent()), (1, Some(true)));
+    let rows = [(key, "x^3=3"), (key, "x=1"), (key, "x^3-2=0")];
+    let answers = v.verify_batch(&rows).unwrap();
+    assert_eq!(answers[0].equivalent(), Some(false));
+    assert_eq!(answers[1].status, Status::UnsupportedExpression);
+    assert_eq!(answers[2].equivalent(), Some(true));
+}
+
+#[test]
+fn implicit_equations_check_both_prepared_operands_under_current_limits() {
+    let v = Verifier::default();
+    let key = "x^3=2";
+    for (limits, other) in [
+        (
+            Limits {
+                degree: 3,
+                ..Limits::default()
+            },
+            "x^4!=2",
+        ),
+        (
+            Limits {
+                bits: 16,
+                ..Limits::default()
+            },
+            "x^3!=65537",
+        ),
+    ] {
+        let limited = Verifier::new(Config {
+            limits,
+            ..Config::default()
+        })
+        .unwrap();
+        let reference = limited.prepare(key).unwrap();
+        // Opposite relations cannot bypass the receiving verifier's limits.
+        let failure = reference.compare(&v.prepare(other).unwrap());
+        assert_eq!(failure.status, Status::ResourceLimitExceeded);
+        assert_eq!(failure.side, Some("comparison"));
+        let direct = reference.verify(other);
+        assert_eq!(direct.status, Status::ResourceLimitExceeded);
+        assert_eq!(direct.side, Some("actual"));
+        assert_eq!(reference.verify(key).equivalent(), Some(true));
+    }
+    let cancelled = std::sync::atomic::AtomicBool::new(true);
+    assert_eq!(
+        v.verify_cancellable(key, key, &cancelled).status,
+        Status::Cancelled
+    );
+}
+
+#[test]
 fn rational_predicates_exclude_every_undefined_input() {
     let v = interval_verifier();
     for (expected, actual, equivalent) in [
