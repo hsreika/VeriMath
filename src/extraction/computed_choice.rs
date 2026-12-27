@@ -4,7 +4,7 @@
 use super::{
     binding,
     calculation::{
-        competing_value, computed_result, derived_equation, field, same_subject, terminal_math,
+        competing_assignment, computed_result, derived_equation, field, same_subject, terminal_math,
     },
     choice_subject, disclaims_answer, option_review,
 };
@@ -14,6 +14,7 @@ pub(super) struct Calculation<'a> {
     pub(super) work: &'a str,
     pub(super) subject: &'a str,
     pub(super) steps: &'a str,
+    pub(super) measurement: Option<choice_subject::Measurement>,
 }
 
 pub(super) fn calculation<'a>(
@@ -35,9 +36,10 @@ pub(super) fn calculation<'a>(
         return None;
     }
     let (work, equation) = terminal_math(prior)?;
-    let subject = choice_subject::calculated(line, work)
+    let (subject, measurement) = choice_subject::calculated(line, work)
         .or_else(|| choice_subject::magnitude(line, equation))
         .or_else(|| choice_subject::indexed(line, equation, work))
+        .map(|subject| (subject, None))
         .or_else(|| choice_subject::described(line, equation, work))?;
     let (lhs, rhs) = derived_equation(equation, subject)?;
     if !same_subject(lhs, subject)
@@ -64,6 +66,7 @@ pub(super) fn calculation<'a>(
         work,
         subject,
         steps: rhs,
+        measurement,
     })
 }
 
@@ -340,6 +343,7 @@ fn simultaneous(before: &str, after: &str, subject: &str) -> Option<bool> {
 // A method or the name of a mathematical object can contain a word that
 // otherwise marks a different answer or subproblem. Match both sides of the
 // phrase. In particular, "part II" and "the following answer" stay ambiguous.
+#[inline]
 fn calculation_phrase(lower: &str, word: &str, subject: &str) -> bool {
     if !matches!(
         word,
@@ -500,6 +504,8 @@ fn clear_work(work: &str, labels: u32, subject: &str, result: &str) -> bool {
     ![
         "the value is",
         "the final value is",
+        "the earlier value ",
+        "the previous value ",
         "the final result is",
         "the correct",
         "is correct",
@@ -592,5 +598,5 @@ fn clear_work(work: &str, labels: u32, subject: &str, result: &str) -> bool {
                         | "possible"
                 )
         })
-        && !competing_value(work, &lower, subject, Some(result))
+        && !competing_assignment(work, &lower, subject, Some(result))
 }

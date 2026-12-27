@@ -89,10 +89,66 @@ pub(super) fn consistent_magnitude(lhs: &str, rhs: &str, work: &str) -> bool {
     true
 }
 
+// A computed quantity helps distinguish a label from a variable only
+// if the stated number is possible for the named object.
+#[derive(Clone, Copy)]
+pub(super) enum Measurement {
+    Nonnegative,
+    EllipseEccentricity,
+    HyperbolaEccentricity,
+}
+
+// Distinguish a name, a formula such as e=c/a and a second value.
+// A label for the object can intervene before the predicate. A colon
+// may put the earlier value on its own line.
+fn stated_value(text: &str, lower: &str, symbol: &str) -> bool {
+    let lead = lower.trim_start_matches([' ', '\t', '*']);
+    let formula = super::after_lead(lead, &["is given by"]);
+    if lead.starts_with(['=', '≈']) {
+        return true;
+    }
+    let value = if let Some(value) = formula {
+        super::after_lead(value, &["the formula"]).unwrap_or(value)
+    } else if let Some(rest) = super::calculation::value_verb(lead)
+        && rest.starts_with(char::is_whitespace)
+    {
+        return true;
+    } else {
+        let label = super::calculation::value_verb(lead).unwrap_or(lead);
+        label.strip_prefix(':').unwrap_or(lead).trim_start()
+    };
+    let value = &text[super::pos(lower, value)..];
+    if let Some((math, _)) = math_start(value) {
+        if let Some((head, _)) = math.split_once('=') {
+            // A prior assignment to this symbol is checked independently.
+            return head.trim() != symbol;
+        }
+        // A coefficient in a symbolic definition is not a second
+        // answer. Keep only formulas with an explicit variable or a
+        // named factor, such as (1/3) * base area * height.
+        return formula.is_none()
+            || !math
+                .split(|c: char| !c.is_ascii_alphabetic())
+                .any(|word| word.len() == 1 || matches!(word, "dy" | "dx" | "height" | "area"));
+    }
+    let first = value.trim_start_matches(['(', '[', '-', '+', '−', ' ', '*']);
+    first.starts_with(|c: char| c.is_ascii_digit()) || first.starts_with(['\\', '$'])
+}
+
+fn math_start(text: &str) -> Option<(&str, &str)> {
+    [(r"\(", r"\)"), (r"\[", r"\]"), ("$$", "$$"), ("$", "$")]
+        .into_iter()
+        .find_map(|(open, close)| text.strip_prefix(open)?.split_once(close))
+}
+
 // A prose description needs two independent links in the work. The writer
 // must explicitly name the quantity's symbol and identify the same object.
 // Neither a conventional variable name nor the boxed letter supplies a link.
-pub(super) fn described<'a>(line: &str, equation: &'a str, work: &str) -> Option<&'a str> {
+pub(super) fn described<'a>(
+    line: &str,
+    equation: &'a str,
+    work: &str,
+) -> Option<(&'a str, Option<Measurement>)> {
     let line = without_connector(line.trim()).strip_suffix(" is")?;
     let (name, object) = super::after_lead(line, &["the"])?.split_once(" of the ")?;
     if !matches!(
@@ -130,11 +186,13 @@ pub(super) fn described<'a>(line: &str, equation: &'a str, work: &str) -> Option
         if lower[..pos].ends_with(char::is_alphabetic) {
             continue;
         }
-        let Some(tail) = work[pos + name.len()..].strip_prefix(' ') else {
+        let tail = &work[pos + name.len()..];
+        if tail.starts_with(char::is_alphabetic) {
             continue;
-        };
-        let rest = if let Some(math) = tail.strip_prefix(r"\(") {
-            let (variable, rest) = math.split_once(r"\)")?;
+        }
+        let tail = tail.trim_start_matches([' ', '\t']);
+        let rest = if tail.starts_with(r"\(") || tail.starts_with('$') {
+            let (variable, rest) = math_start(tail)?;
             if variable.trim() != symbol {
                 return None;
             }
@@ -152,18 +210,41 @@ pub(super) fn described<'a>(line: &str, equation: &'a str, work: &str) -> Option
                 return None;
             }
             identified = true;
-            end.trim_start()
+            let end = end.trim_start_matches([' ', '\t']);
+            // A single capital or a coordinate equation can identify
+            // the object before its measure is stated. Keep checking
+            // the following predicate, regardless of that annotation.
+            if let Some((label, rest)) = math_start(end)
+                && (matches!(label.trim().as_bytes(), [b'A'..=b'Z'])
+                    || name == "eccentricity"
+                        && label.split_once('=').is_some_and(|(lhs, rhs)| {
+                            !rhs.trim().is_empty()
+                                && !rhs.contains('=')
+                                && lhs.contains("x^2")
+                                && lhs.contains("y^2")
+                        }))
+            {
+                rest
+            } else if let [b'A'..=b'Z', b' ', ..] = end.as_bytes() {
+                &end[1..]
+            } else {
+                end
+            }
         } else {
             rest
         };
-        if end.starts_with(['=', '≈'])
-            || end.starts_with("equals ")
-            || (end.starts_with("is ") && !end.starts_with("is given by"))
-        {
+        let lower_end = &lower[super::pos(work, end)..];
+        if stated_value(end, lower_end, symbol) {
             return None;
         }
     }
-    (defined && identified).then_some(symbol)
+    let measurement = match (name, object) {
+        ("eccentricity", "ellipse") => Some(Measurement::EllipseEccentricity),
+        ("eccentricity", "hyperbola") => Some(Measurement::HyperbolaEccentricity),
+        ("slope" | "common ratio" | "common difference", _) => None,
+        _ => Some(Measurement::Nonnegative),
+    };
+    (defined && identified).then_some((symbol, measurement))
 }
 
 // The index is evidence supplied by the writer, independently of the label.

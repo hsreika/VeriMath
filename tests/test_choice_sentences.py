@@ -132,6 +132,91 @@ def test_computed_choice_must_respect_earlier_literal_restrictions(value, admits
     assert v.verify("C", "The calculation failed." + end).equivalent is None
 
 
+@pytest.mark.parametrize("bound,admits", [
+    ("0 < x < 1", True), ("1 > x > 0", True), ("2 < x < 3", False),
+    (r"0\quad<\quad x\leq\frac{1}{2}", True), ("(x > 1)", False),
+    (r"\sqrt{2}-1 \leq x < 1", True), (r"0 < x < \sqrt{2}-1", False),
+    (r"x \ne \sqrt{2}-1", False), ("2=x<3", False), ("x=2<3", False),
+    ("x^2+2x<=1", True), ("x^2+2x<1", False), ("0<|x|<1", True),
+    ("1+x<0", False), ("y<0", True), ("x/x>0", False), ("x<1/0", False),
+])
+def test_indirect_choice_checks_both_ends_of_earlier_restrictions(bound, admits):
+    v = Verifier(choices="ABC", completion=True)
+    reply = (rf"Given \({bound}\)." + "\n" + r"\[x=\sqrt{8}/2-1=\sqrt{2}-1\]"
+             + "\n" + r"The value of \(x\) is \(\boxed{B}\).")
+    assert v.verify("B", reply).equivalent is (True if admits else None)
+    assert v.prepare("A").verify(reply).equivalent is (False if admits else None)
+
+
+def test_choice_checks_remote_links_and_never_parses_a_truncated_operand():
+    v = Verifier(completion=True, choices="ABC")
+    end = "\n" + r"\[x=1\]" + "\n" + r"The value of \(x\) is \(\boxed{C}\)."
+    for good in ["0<x<2<3", "x>0>-1", r"x-2<x<2x+1", r"x<2<\sqrt{7}"]:
+        assert v.verify("C", rf"\({good}\)." + end).equivalent is True
+    spaces = " " * 513
+    for bad in ["x>0>2", "2>3>x", "x=1<0", "x>0=0>1", "x<x", "x<x-1",
+                r"x<2<\sqrt{2}", "x < 2" + spaces + "-4", "-4+" + spaces + "3 > x",
+                "1+2=" + spaces + "x<2"]:
+        assert v.verify("C", rf"\({bad}\)." + end).equivalent is None
+
+
+def test_reduced_bounds_need_agreement_in_both_directions():
+    v = Verifier(completion=True, choices="ABC")
+    end = "\n" + r"\[f(5)=15+1=16\]" + "\n" + r"The value of \(f(5)\) is \(\boxed{C}\)."
+    for bound in [r"f(5)\le 2 \cdot 8 = 16", "16=2*8 >= f(5)", "16 <= f(5) <= 16"]:
+        assert v.verify("C", rf"\({bound}\)." + end).equivalent is True
+        assert v.verify("A", rf"\({bound}\)." + end).equivalent is False
+    for bad in [r"f(5)\le 2 \cdot 9 = 16", "18=2*8 >= f(5)", "f(5) < 1/0 = 18"]:
+        assert v.verify("C", rf"\({bad}\)." + end).equivalent is None
+    # A colon introducing a second display does not compare n to f(5).
+    prior = r"For \(n=5\): \(f(5)=f(4)+3=13+3=16\)."
+    assert v.verify("C", prior + end).equivalent is True
+
+
+def test_choice_requires_complete_exact_steps_under_one_budget():
+    end = "\n" + r"The value of \(x\) is \(\boxed{C}\)."
+    v = Verifier(choices="ABC", completion=True)
+    for step in ["1/2", "2^3+1", r"\sqrt{2}-1", r"\frac{3+\sqrt{5}}{2}"]:
+        assert v.verify("C", rf"\[x={step}\]" + end).equivalent is True
+    for step in ["1/0", "2+2=3+2", "2--3", r"- -\sqrt{3}", r"2+\sqrt{1000000000}",
+                 r"\sqrt{2}=1+1", r"1/2+3/4=0.5", r"\sqrt{2}+x", "0^-1", "2.1(6)"]:
+        assert v.verify("C", rf"\[x={step}\]" + end).equivalent is None
+    for start in ["We have x>2.", r"\(x\) is greater than 2.", r"\(3=x\).",
+                  r"\(x>2\pi\).", r"\(x=2+\sqrt{3}\)."]:
+        assert v.verify("C", start + "\n" + r"\[x=1/2\]" + end).equivalent is None
+    reply = "Given \\(x^2+2x<=1\\).\n" + r"\[x=\sqrt{8}/2-1=\sqrt{2}-1\]" + end
+    for limits in [dict(tokens=14), dict(work=8), dict(bits=2), dict(degree=1)]:
+        limited = Verifier(choices="ABC", completion=True, **limits)
+        assert limited.verify("C", reply).status == "resource_limit_exceeded"
+
+
+@pytest.mark.parametrize("name,obj,valid,impossible", [
+    ("eccentricity", "ellipse", r"\sqrt{2}-1", ["1", "-1/2", r"\sqrt{2}"]),
+    ("eccentricity", "hyperbola", r"\sqrt{5}", ["-2", "0", "1", "1/2"]),
+    ("volume", "cone", r"2\sqrt{2}\pi/3", ["-1", r"1-\sqrt{2}"]),
+    ("radius", "circle", "1/2", [r"-\frac{1}{2}"]),
+    ("slope", "line", "-1/2", ["1/0"]),
+    ("common difference", "sequence", "-3", [r"\sqrt{-2}"]),
+])
+def test_named_evidence_depends_on_the_measurement(name, obj, valid, impossible):
+    v = Verifier(completion=True, choices="ABC")
+    lead = rf"We calculate the {name} \(s\) of the {obj}."
+    end = rf"Thus, the {name} of the {obj} is \(\boxed{{C}}\)."
+
+    def response(step):
+        return "\n".join([lead, rf"\[s={step}\]", end])
+
+    good = response(valid)
+    assert v.verify("C", good).equivalent is True
+    assert v.verify("A", good).equivalent is False
+    for bad in impossible:
+        assert v.verify("C", response(bad)).equivalent is None
+    for other in [f"The {name}=3.", f"The {name} was 3.", f"The {name}:\n3.",
+                  rf"{name} \(t\) is 3.", rf"The {name} of the {obj} \(H\) is 3.",
+                  rf"The {name} of the {obj} is given by \(2+1=3\)."]:
+        assert v.verify("C", other + "\n" + good).equivalent is None
+
+
 @pytest.mark.parametrize("subject,calculation", [
     ("x", r"\[x = 2+3 = 5\]"),
     ("a_3", r"Thus, \(a_3 = 2 \times 4 = 8\)."),

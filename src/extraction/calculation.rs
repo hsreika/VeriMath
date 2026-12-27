@@ -1,6 +1,8 @@
 //! Bounded syntax and literal comparisons for evidence in a derivation.
 //! The verifier reads the submitted conclusion separately.
+mod bounds;
 use super::choices;
+use bounds::{check_bounds, neighboring_field};
 
 // An implication can finish a calculation in the same display. Consume
 // every link. An arrow starting a new branch or replacing another solved
@@ -244,6 +246,26 @@ pub(super) fn earlier_value(work: &str, lower: &str, subject: &str) -> bool {
     competing_value(work, lower, subject, None)
 }
 
+pub(super) fn value_verb(verb: &str) -> Option<&str> {
+    [
+        "is equal to",
+        "is assigned",
+        "was found to be",
+        "is",
+        "equals",
+        "evaluates to",
+        "yields",
+        "was",
+        "must be",
+        "takes the value",
+        "has numerical value",
+        "has value",
+        "has the value",
+    ]
+    .iter()
+    .find_map(|s| verb.strip_prefix(s))
+}
+
 // A prose assertion can use a plain name or a math-delimited name. Only
 // match a numeric predicate, so "x is real" remains a description.
 pub(super) fn numeric_predicate(rest: &str, delimited: bool) -> bool {
@@ -257,7 +279,23 @@ pub(super) fn numeric_predicate(rest: &str, delimited: bool) -> bool {
         return false;
     }
     let verb = rest.trim_start();
-    let tail = if delimited && let Some(value) = verb.strip_prefix('=') {
+    // Prose inequalities are evidence of a restriction, but do not
+    // have the unambiguous operand boundaries of a displayed formula.
+    let bound = verb.strip_prefix("is ").unwrap_or(verb);
+    let tail = if rest.len() != verb.len()
+        && let Some(value) = [
+            "greater than or equal to ",
+            "less than or equal to ",
+            "less than ",
+            "greater than ",
+            "at least ",
+            "at most ",
+        ]
+        .iter()
+        .find_map(|s| bound.strip_prefix(s))
+    {
+        value
+    } else if delimited && let Some(value) = verb.strip_prefix('=') {
         value
     } else if let Some(value) = verb.strip_prefix(':') {
         if value
@@ -272,23 +310,7 @@ pub(super) fn numeric_predicate(rest: &str, delimited: bool) -> bool {
             verb.as_bytes().first(),
             Some(b'i' | b'e' | b'w' | b'm' | b't' | b'h' | b'y')
         )
-        && let Some(value) = [
-            "is equal to",
-            "is assigned",
-            "was found to be",
-            "is",
-            "equals",
-            "evaluates to",
-            "yields",
-            "was",
-            "must be",
-            "takes the value",
-            "has numerical value",
-            "has value",
-            "has the value",
-        ]
-        .iter()
-        .find_map(|s| verb.strip_prefix(s))
+        && let Some(value) = value_verb(verb)
         && value.starts_with(char::is_whitespace)
     {
         value
@@ -328,29 +350,40 @@ fn field_start(mut text: &str) -> &str {
     }
 }
 
-fn left_field(lhs: &str) -> &str {
+fn left_field(lhs: &str) -> Result<&str, crate::Fault> {
+    preceding_field(lhs, false)
+}
+
+// Never treat a clipped prefix or suffix as a complete restriction.
+// Seek a real boundary within the existing 512-byte window.
+fn preceding_field(lhs: &str, keep_equalities: bool) -> Result<&str, crate::Fault> {
+    let clipped = lhs.len() > 512;
     let lhs = &lhs[lhs.ceil_char_boundary(lhs.len().saturating_sub(512))..];
     let lhs =
         super::before_tex_spacing(lhs.trim_end_matches([' ', '\t', '&'])).trim_end_matches(':');
     // Stop at the nearest boundary in one pass. There can be many
     // short equations inside the same window.
     for (i, c) in lhs.char_indices().rev() {
-        if matches!(c, '\n' | '$' | '=' | '⇒')
+        if matches!(c, '\n' | '$' | '⇒')
+            || (!keep_equalities && c == '=')
             || (matches!(c, ',' | ';') && !lhs[..i].ends_with('\\'))
             || (matches!(c, '[' | '(') && lhs[..i].ends_with('\\'))
         {
-            return field_start(lhs[i + c.len_utf8()..].trim());
+            return Ok(field_start(lhs[i + c.len_utf8()..].trim()));
         }
         if c == '\\' {
             if lhs[..i].ends_with('\\') {
-                return field_start(lhs[i + 1..].trim());
+                return Ok(field_start(lhs[i + 1..].trim()));
             }
             if let Some(rest) = after_separator(&lhs[i..]) {
-                return field_start(rest.trim());
+                return Ok(field_start(rest.trim()));
             }
         }
     }
-    field_start(lhs.trim())
+    if clipped {
+        return Err(super::ambiguous("incomplete operand in choice history"));
+    }
+    Ok(field_start(lhs.trim()))
 }
 
 // Layout and implication commands can separate assignments in a single
@@ -370,7 +403,8 @@ fn after_separator(s: &str) -> Option<&str> {
     (!end.starts_with(|c: char| c.is_ascii_alphabetic())).then_some(end)
 }
 
-fn right_field(rhs: &str) -> &str {
+fn right_field(rhs: &str) -> Result<&str, crate::Fault> {
+    let clipped = rhs.len() > 512;
     let rhs = &rhs[..rhs.floor_char_boundary(rhs.len().min(512))];
     let rhs = field_start(rhs);
     let end = rhs.char_indices().find_map(|(i, c)| match c {
@@ -385,8 +419,11 @@ fn right_field(rhs: &str) -> &str {
         }
         _ => None,
     });
+    if clipped && end.is_none() {
+        return Err(super::ambiguous("incomplete operand in choice history"));
+    }
     let right = super::before_tex_spacing(rhs[..end.unwrap_or(rhs.len())].trim()).trim_end();
-    right.strip_suffix('.').unwrap_or(right)
+    Ok(right.strip_suffix('.').unwrap_or(right))
 }
 
 // Look at the whole nearby field for a disguised or reversed assignment.
@@ -406,13 +443,17 @@ fn competing_layout(lhs: &str, rhs: &str, subject: &str, result: &str) -> bool {
     if !grouped && !reverse {
         return false;
     }
-    let left = left_field(lhs);
+    let Ok(left) = left_field(lhs) else {
+        return true;
+    };
     let grouped = grouped && possible_binding(left, subject) && !same_subject(left, subject);
     let numeric = |s: &str| closed_constant(s) || binary_step(s).is_some();
     if !grouped && (!reverse || !numeric(left)) {
         return false;
     }
-    let right = right_field(rhs);
+    let Ok(right) = right_field(rhs) else {
+        return true;
+    };
     if grouped {
         return right
             .split('=')
@@ -423,91 +464,34 @@ fn competing_layout(lhs: &str, rhs: &str, subject: &str, result: &str) -> bool {
         && !same_literal(left, result)
 }
 
-fn history_relation(text: &str) -> Option<(crate::relation::Op, &str)> {
-    use crate::relation::Op;
-    let op = if let Some(command) = text.strip_prefix('\\') {
-        let n = command
-            .find(|c: char| !c.is_ascii_alphabetic())
-            .unwrap_or(command.len());
-        &text[..1 + n]
-    } else if text.as_bytes().get(1) == Some(&b'=') {
-        &text[..2]
-    } else {
-        &text[..text.chars().next()?.len_utf8()]
-    };
-    let relation = match op {
-        // A definition or an apparent value in the work can veto the
-        // result. Neither is evidence for accepting a label.
-        ":" | "＝" | "≡" | r"\equiv" => Op::Eq,
-        "<" | r"\lt" => Op::Lt,
-        ">" | r"\gt" => Op::Gt,
-        "<=" | "≤" | "⩽" | r"\le" | r"\leq" | r"\leqslant" => Op::Le,
-        ">=" | "≥" | "⩾" | r"\ge" | r"\geq" | r"\geqslant" => Op::Ge,
-        "!=" | "≠" | r"\ne" | r"\neq" => Op::Ne,
-        _ => return None,
-    };
-    Some((relation, &text[op.len()..]))
-}
-
-// A literal restriction on the same quantity must admit the value given
-// in the closing calculation. Never approximate an undecidable ordering.
-fn conflicting_bound(work: &str, subject: &str, value: &str) -> bool {
-    // Each restriction is independent. Search ASCII markers in bulk and
-    // decode Unicode operators only when there is non-ASCII text.
-    let bytes = work.as_bytes();
-    let signs = memchr::memchr3_iter(b'<', b'>', b'!', bytes);
-    let commands = memchr::memchr2_iter(b'\\', b':', bytes).filter(|&at| {
-        if bytes[at] == b':' {
-            at == 0 || bytes[at - 1] != b'\\'
-        } else {
-            matches!(bytes.get(at + 1), Some(b'l' | b'g' | b'n' | b'e'))
-        }
-    });
-    let wide = if work.is_ascii() { "" } else { work };
-    let symbols = wide
-        .match_indices(['≠', '≤', '≥', '⩽', '⩾', '＝', '≡'])
-        .map(|(at, _)| at);
-    let bounds = signs
-        .chain(commands)
-        .chain(symbols)
-        .filter_map(|at| history_relation(&work[at..]).map(|(op, tail)| (at, op, tail)));
-    for (i, (at, op, tail)) in bounds.enumerate() {
-        if i >= 128 {
-            return true;
-        }
-        // A colon introducing a display often ends a line. Count the
-        // marker above, but an empty operand cannot specify a bound.
-        if tail.starts_with('\n') {
-            continue;
-        }
-        let rhs = right_field(tail);
-        if rhs.is_empty() {
-            continue;
-        }
-        let lhs = left_field(&work[..at]);
-        let order = if possible_binding(lhs, subject) && closed_constant(rhs) {
-            literal_order(value, rhs, false)
-        } else if possible_binding(rhs, subject) && closed_constant(lhs) {
-            literal_order(lhs, value, false)
-        } else {
-            continue;
-        };
-        if !order.is_some_and(|ord| op.holds(ord as i8)) {
-            return true;
-        }
-    }
-    false
-}
-
 pub(super) fn competing_value(
     work: &str,
     lower: &str,
     subject: &str,
     result: Option<&str>,
 ) -> bool {
-    if result.is_some_and(|value| conflicting_bound(work, subject, value)) {
+    if let Some(value) = result
+        && check_bounds(work, subject, |op, lhs, rhs| {
+            let order = lhs.order(rhs, value);
+            if order.is_some_and(|ord| op.holds(ord as i8)) {
+                Ok(())
+            } else {
+                Err(super::ambiguous("unverified numeric bound"))
+            }
+        })
+        .is_err()
+    {
         return true;
     }
+    competing_assignment(work, lower, subject, result)
+}
+
+pub(super) fn competing_assignment(
+    work: &str,
+    lower: &str,
+    subject: &str,
+    result: Option<&str>,
+) -> bool {
     if !subject.is_empty()
         && memchr::memmem::find_iter(work.as_bytes(), subject.as_bytes()).any(|at| {
             let left = &work[..at];
@@ -1041,7 +1025,38 @@ pub(super) fn computed_result(subject: &str, rhs: &str) -> bool {
             && same_subject(arg, cosine)
             && numeric_result(rest);
     }
-    numeric_result(rhs)
+    let value = rhs.rsplit('=').next().unwrap_or("").trim();
+    if closed_constant(value) {
+        return numeric_result(rhs);
+    }
+    // A final sum of radicals or arithmetic expression is evidence
+    // only when every field can be checked as closed arithmetic.
+    rhs.split('=').map(str::trim).all(closed_step)
+}
+
+// The small-coefficient rule for a lone radical must also hold inside
+// a longer calculation. Reject adjacent signs, even across whitespace.
+fn closed_step(step: &str) -> bool {
+    let mut digits = 0;
+    let mut sign = false;
+    let mut numeric = false;
+    for c in step.bytes().filter(|c| !c.is_ascii_whitespace()) {
+        if c.is_ascii_digit() {
+            numeric = true;
+            digits += 1;
+            if digits > 9 {
+                return false;
+            }
+        } else {
+            digits = 0;
+        }
+        let signed = matches!(c, b'+' | b'-');
+        if sign && signed {
+            return false;
+        }
+        sign = signed;
+    }
+    numeric && arithmetic_words(step) && field(step)
 }
 
 fn numeric_result(rhs: &str) -> bool {
@@ -1089,8 +1104,11 @@ pub(super) fn check_arithmetic(
     let mut steps = evidence.steps.rsplit('=').map(str::trim);
     let value = steps.next().unwrap_or("");
     let mut used = 1; // The bare submitted letter consumes one token.
-    let mut parse = |s: &str| {
-        crate::parser::choice_constant(input, s, domain, &mut used, budget).map_err(|e| {
+    let parse_exact = |s: &str,
+                       point: Option<(char, &crate::constant::Constant)>,
+                       used: &mut usize,
+                       budget: &mut crate::Budget| {
+        crate::parser::choice_constant(input, s, domain, point, used, budget).map_err(|e| {
             match e.status {
                 Status::ResourceLimitExceeded | Status::Timeout | Status::Cancelled => e,
                 _ => super::ambiguous("unable to confirm numeric choice calculation")
@@ -1098,9 +1116,11 @@ pub(super) fn check_arithmetic(
             }
         })
     };
-    let mut result = None;
+    let mut parse = |s: &str| parse_exact(s, None, &mut used, budget);
+    let composite = !closed_constant(value);
+    let mut result = if composite { Some(parse(value)?) } else { None };
     let mut check = |step: &str| -> Result<(), crate::Fault> {
-        if closed_constant(step) || binary_step(step).is_some() {
+        if !composite && (closed_constant(step) || binary_step(step).is_some()) {
             if !same_literal(step, value) {
                 return Err(super::ambiguous("conflicting numeric choice calculation")
                     .at(super::pos(input, step)));
@@ -1127,9 +1147,12 @@ pub(super) fn check_arithmetic(
     // just complete arithmetic operands, never a prefix of a longer sum.
     let work = evidence.work;
     for at in memchr::memchr_iter(b'=', work.as_bytes()) {
-        let left = left_field(&work[..at]);
+        if work[..at].ends_with(['<', '>', '!']) {
+            continue;
+        }
+        let left = neighboring_field(left_field(&work[..at])?, true);
         if possible_binding(left, evidence.subject) {
-            let right = right_field(&work[at + 1..]);
+            let right = neighboring_field(right_field(&work[at + 1..])?, false);
             for step in right
                 .split('=')
                 .map(str::trim)
@@ -1144,12 +1167,96 @@ pub(super) fn check_arithmetic(
             {
                 continue;
             }
-            let right = right_field(tail);
+            let right = neighboring_field(right_field(tail)?, false);
             if possible_binding(right.split('=').next().unwrap_or(right), evidence.subject)
                 && (field(left) || bracketed_step(left))
             {
                 check(left)?;
             }
+        }
+    }
+    check_bounds(work, evidence.subject, |op, lhs, rhs| {
+        use bounds::Operand;
+        let at = super::pos(
+            input,
+            if matches!(rhs, Operand::Subject) {
+                lhs.source(value)
+            } else {
+                rhs.source(value)
+            },
+        );
+        let order = if let Some(order) = lhs.order(rhs, value) {
+            order
+        } else {
+            if result.is_none() {
+                result = Some(parse_exact(value, None, &mut used, budget)?);
+            }
+            let x = result.as_ref().unwrap();
+            let mut evaluate = |side: Operand<'_>| match side {
+                Operand::Subject => Ok(x.clone()),
+                Operand::Polynomial(s) => parse_exact(
+                    s,
+                    Some((evidence.subject.as_bytes()[0] as char, x)),
+                    &mut used,
+                    budget,
+                ),
+                Operand::Number(s) => {
+                    // A bound can be reduced in place, for example
+                    // f(9) <= 4 * 2 = 8. Verify each equality.
+                    let mut links = s.split('=').map(str::trim);
+                    let first = parse_exact(links.next().unwrap_or(s), None, &mut used, budget)?;
+                    for link in links {
+                        if parse_exact(link, None, &mut used, budget)? != first {
+                            return Err(super::ambiguous("conflicting values in choice bound")
+                                .at(super::pos(input, link)));
+                        }
+                    }
+                    Ok(first)
+                }
+            };
+            evaluate(lhs)?
+                .add(evaluate(rhs)?, true, budget)
+                .and_then(|d| d.sign(budget))
+                .map_err(|e| e.at(at))?
+        };
+        if !op.holds(order as i8) {
+            return Err(super::ambiguous("choice calculation violates an earlier bound").at(at));
+        }
+        Ok(())
+    })?;
+    if let Some(measurement) = evidence.measurement {
+        use super::choice_subject::Measurement;
+        use crate::{algebra::Q, constant::Constant};
+        use num_traits::One;
+
+        // Parse the submitted value exactly once under the shared limits.
+        // For an ellipse 0 <= e < 1. For a hyperbola e > 1.
+        let v = match result {
+            Some(v) => v,
+            None => parse_exact(value, None, &mut used, budget)?,
+        };
+        let at = super::pos(input, value);
+        let nonnegative = !v.sign(budget).map_err(|e| e.at(at))?.is_lt();
+        let valid = nonnegative
+            && match measurement {
+                Measurement::Nonnegative => true,
+                Measurement::EllipseEccentricity | Measurement::HyperbolaEccentricity => {
+                    let side = v
+                        .add(Constant::rational(Q::one()), true, budget)
+                        .and_then(|delta| delta.sign(budget))
+                        .map_err(|e| e.at(at))?;
+                    if matches!(measurement, Measurement::EllipseEccentricity) {
+                        side.is_lt()
+                    } else {
+                        side.is_gt()
+                    }
+                }
+            };
+        if !valid {
+            return Err(super::ambiguous(
+                "computed choice is outside the range of the stated measurement",
+            )
+            .at(at));
         }
     }
     Ok(())

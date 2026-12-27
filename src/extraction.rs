@@ -536,6 +536,7 @@ fn word_scan_keeps_contractions_and_multilingual_boundaries() {
     }
 }
 
+#[inline]
 fn disclaims_answer(word: &str) -> bool {
     matches!(
         word,

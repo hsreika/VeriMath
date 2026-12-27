@@ -217,6 +217,26 @@ Final-line mode reserves a single ASCII case-insensitive `Final answer:` marker 
 
 Final-line mode also checks whether a fenced code block is still open at the marker. A fence opens with at least three backticks or tildes after up to three spaces. A closer uses the same character at least as many times, followed only by whitespace. An unfinished fence makes the submission inconclusive and the diagnostic reports the original byte offset of the opener.
 
+### Checking a calculation before a choice
+
+On the 0.4 development branch, the last line of a calculation can end in an exact expression such as `\sqrt{2}-1` or `3(1-3^{-8})`. In this form each equality must link expressions with the same exact value. The verifier uses that result to distinguish a choice letter from a variable. It still grades the submitted letter against the key.
+
+```python
+from verimath import Verifier
+
+grader = Verifier(completion=True, choices="ABCD")
+reply = r"""Given \(0 < x < 1\).
+\[x=\sqrt{8}/2-1=\sqrt{2}-1\]
+The value of \(x\) is \(\boxed{B}\)."""
+assert grader.verify("B", reply).equivalent is True
+assert grader.verify("C", reply).equivalent is False
+assert grader.verify("B", reply.replace("0 < x", "1/2 < x")).equivalent is None
+```
+
+Both ends of a stated numeric bound must admit the submitted result. The verifier checks numeric links in the same chain and sends incomplete operands at the 512-byte scan limit to review. For a single letter, a bound can also apply to a rational-coefficient polynomial or its absolute value. For example, the expression above satisfies `x^2+2x <= 1` exactly. A strict inequality in its place requires review. When a bound contains a calculation such as `x < 2 * 3 = 6`, each equality must hold. The closing compound result allows at most nine consecutive digits in a number. All parsed steps and restrictions share the verification limits.
+
+When the conclusion names a measurement, its range matters. A radius or volume cannot be negative. An ellipse requires `0 ≤ e < 1` and a hyperbola requires `e > 1`. Signed quantities such as a slope can be negative. These checks cover recognized statements about the same quantity. They do not establish the full derivation, infer option contents or solve arbitrary constraints from prose.
+
 ### Approximate declarations
 
 A positive `abs_tol` enables the prefix `approximately` in a declared completion or final-line answer. For example, `Final answer: approximately 7.01` supplies the numerical expression `7.01`. Strict references still require a complete mathematical expression. Zero tolerance uses the exact declaration rules.

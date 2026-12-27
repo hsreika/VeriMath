@@ -2,6 +2,7 @@
 
 ## In development
 
+- Check exact compound results, measurement ranges and earlier bounds before accepting an indirect choice. [Examples and limits](docs/semantics.md#checking-a-calculation-before-a-choice)
 - Verify compact slope and intercept labels, signed equations and separate source slopes in line constructions. [Examples and limits](docs/semantics.md#earlier-claims-about-a-line)
 - Check repeated open ranges against the submitted interval, including endpoint membership. [Examples and limits](docs/semantics.md#agreement-across-open-range-claims)
 - Compare unions of integer-indexed families with rational and π terms in both the start and the step. [Examples and limits](docs/semantics.md#mixed-rational-and-π-periods)

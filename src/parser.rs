@@ -2343,20 +2343,47 @@ pub(crate) fn choice_constant(
     input: &str,
     s: &str,
     domain: &Domain,
+    point: Option<(char, &Constant)>,
     used: &mut usize,
     budget: &mut Budget,
 ) -> Result<Constant, Fault> {
     debug_assert!(matches!(domain, Domain::Choices(_)));
     let at = crate::extraction::pos(input, s);
-    let tokens = lex(s, at, None, AnswerType::Auto, domain, budget)?;
+    let tokens = lex(
+        s,
+        at,
+        point.map(|(v, _)| v),
+        AnswerType::Auto,
+        domain,
+        budget,
+    )?;
     *used += tokens.len() - 1;
     if *used > budget.limits.tokens {
         return Err(Fault::limit("choice calculation exceeds syntax limits").at(at));
     }
-    let mut parser = Parser::new(input, domain, tokens, budget).without_variable();
-    let value = parser.choice_reduction()?.into_constant()?;
+    let mut parser = Parser::new(input, domain, tokens, budget);
+    let Some((_, x)) = point else {
+        let mut parser = parser.without_variable();
+        let value = parser.choice_reduction()?.into_constant()?;
+        parser.end()?;
+        return Ok(value);
+    };
+    // Accept a polynomial or its absolute value. Neither can introduce
+    // or hide an excluded point when evaluated at the proposed number.
+    let (poly, absolute) = match parser.sum(0)? {
+        Term::Magnitude(p) => (p, true),
+        t => (t.polynomial()?, false),
+    };
     parser.end()?;
-    Ok(value)
+    // Horner evaluation over the exact constants, including roots.
+    let mut acc = Constant::default();
+    for c in poly.0.iter().rev() {
+        acc = Constant::rational(c.clone()).add_product(&acc, x, false, budget)?;
+    }
+    if absolute && acc.sign(budget)?.is_lt() {
+        acc = acc.neg();
+    }
+    Ok(acc)
 }
 
 pub(crate) enum Operand<'a> {

@@ -128,6 +128,7 @@ fn check_history(prior: &str, domain: &Domain, at: usize, kind: History) -> Resu
     Ok(())
 }
 
+#[inline]
 pub(super) fn uncertain_result(word: &str) -> bool {
     matches!(
         word,
@@ -148,6 +149,7 @@ pub(super) fn uncertain_result(word: &str) -> bool {
 
 // A short instruction can apply to all the work that follows it. This
 // check is shared by the prose rules that use the visible derivation.
+#[inline]
 pub(super) fn disowns_calculation(lower: &str, word: &str) -> bool {
     match word {
         "unconvinced" | "unreliable" | "incomplete" | "revoke" | "revoked" | "misleading"

@@ -246,6 +246,7 @@ fn row_verdict(sentence: &str) -> Option<bool> {
     verdict_word(field)
 }
 
+#[inline]
 pub(super) fn qualified(word: &str) -> bool {
     matches!(
         word,
