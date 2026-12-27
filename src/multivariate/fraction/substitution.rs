@@ -3,7 +3,7 @@
 //! expression that was just inserted.
 use super::Fraction;
 use crate::multivariate::{
-    Arithmetic, Budget, CONSTANT, Fault, Polynomial, Powers, Status, TERM_LIMIT,
+    Arithmetic, Budget, CONSTANT, Fault, Polynomial, Powers, Q, Status, TERM_LIMIT,
 };
 use crate::term::Term;
 use num_traits::One;
@@ -99,6 +99,34 @@ fn mapped(
 }
 
 impl Fraction {
+    /// Verify a calculation in (u,x,y) when the response independently
+    /// specifies u². Rewrite every even u-power as a power of a third
+    /// variable in (x,y,u²), including the guard. The map is injective
+    /// on these monomials. Odd powers would require a choice of sign.
+    pub(crate) fn bind_square(mut self, value: Q, b: &mut Budget) -> Result<Polynomial, Fault> {
+        if !value.is_positive() {
+            return Err(Fault::unsupported(
+                "expected a positive squared axis length",
+            ));
+        }
+        b.charge(self.size() as u64)?;
+        for p in [&mut self.top, &mut self.bottom, &mut self.guard] {
+            let original = std::mem::take(&mut p.0);
+            for (mut powers, c) in original {
+                if powers[0] % 2 != 0 || powers[3..].iter().any(|&e| e != 0) {
+                    return Err(Fault::unsupported(
+                        "the calculation does not depend on the squared parameter alone",
+                    ));
+                }
+                powers[0] /= 2;
+                powers[..3].rotate_left(1);
+                p.0.insert(powers, c);
+            }
+        }
+        let argument = Self::polynomial(Polynomial::constant(value));
+        self.substitute(vec![(2, argument)], b)?.into_multivariate()
+    }
+
     pub(crate) fn substitute(
         self,
         args: Vec<(usize, Self)>,

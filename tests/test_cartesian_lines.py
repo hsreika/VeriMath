@@ -507,3 +507,82 @@ def test_circumcircle_vertices_and_separate_given_circle():
     assert v.verify(ellipse, evidence + final).equivalent is True
     conflict = evidence + "The center of the ellipse is (2,0).\n"
     assert v.verify(ellipse, conflict + final).equivalent is None
+
+
+def test_repeated_conic_display_cannot_override_a_declared_result():
+    key = "x^2+y^2=1"
+    v = Verifier(completion=True).prepare(key)
+    tail = "\nWe obtain:\n" + rf"\[{key}\]" + "\n" + rf"The equation of the circle is \boxed{{{key}}}."
+    for declaration in [
+        "The final equation is ", "The circle is ", "The result is ", "We conclude that ",
+        "The final equation is:\n", "The circle has equation ", "We found ",
+    ]:
+        assert v.verify(declaration + r"\(2*x^2+2*y^2=2\)." + tail).equivalent is True
+        for earlier in [r"\(x^2+y^2=4\)", "x^2+y^2=4", r"\[x^2+y^2=4\]"]:
+            assert v.verify(declaration + earlier + "." + tail).equivalent is None
+    conflict = "<think>π</think>\nThe final equation is " + r"\(x^2+y^2=9\)." + tail
+    result = v.verify(conflict)
+    assert result.status == "inconclusive"
+    assert (result.side, result.offset) == ("actual", conflict.encode().index(b"x^2"))
+    # The mandatory display and earlier declaration both consume tokens.
+    two = "The circle is " + rf"\({key}\)." + tail
+    assert Verifier(completion=True, tokens=26).verify(key, two).status == "resource_limit_exceeded"
+    assert Verifier(completion=True, tokens=27).verify(key, two).equivalent is True
+
+
+def test_all_equations_in_a_cartesian_derivation_must_agree():
+    key = "x^2+y^2=1"
+    answer = rf"The equation of the circle is \boxed{{{key}}}."
+    grade = Verifier(completion=True).prepare(key)
+    for arrow in (r"\implies", r"\Rightarrow", r"\Longrightarrow"):
+        good = f"x^2+y^2-1=0 {arrow} 2*x^2+2*y^2=2 {arrow} {key}"
+        for intro, left, right in [("We obtain:\n", r"\[", r"\]"), ("Expanding gives ", r"\(", r"\).")]:
+            text = intro + left + good + right + "\n" + answer
+            assert grade.verify(text).equivalent is True
+            assert grade.verify(text.replace("=2 ", "=4 ")).equivalent is None
+    for bad in [
+        r"x^2+y^2=1\implies",
+        r"\implies x^2+y^2=1",
+        r"x^2+y^2=1\impliesx^2+y^2=1",
+        r"x^2+y^2=1 \implies x=1",
+        r"x^2+y^2=1 \implies x^2+y^2=1, x>0",
+        r" \implies ".join([key] * 9),
+    ]:
+        assert grade.verify("We obtain:\n" + rf"\[{bad}\]" + "\n" + answer).equivalent is None
+
+
+def test_parameterized_conic_calculations_require_an_independent_square():
+    key = "x^2/18-y^2/8=1"
+    grade = Verifier(completion=True).prepare(key)
+    tail = "\nWe obtain:\n" + rf"\[{key}\]" + "\n" + rf"The equation of the hyperbola is \boxed{{{key}}}."
+    symbolic = r"\frac{x^2}{a^2}-\frac{9y^2}{4a^2}=1"
+
+    def response(claim=symbolic, binding=r"\(a^2=18\)."):
+        return rf"We get \({claim}\)." + "\n" + binding + tail
+
+    assert grade.verify(response()).equivalent is True
+    assert grade.verify(response(binding=r"\[a^{2}=18\]")).equivalent is True
+    assert grade.verify(response(symbolic.replace("a^2", "b^2"), r"\(b^2=18\).")).equivalent is True
+    for binding in ("", r"\(a^2=0\).", r"\(a^2=8\).", r"\(a^2=18\). \(a^2=8\).", r"\(a=3\). \(a^2=18\)."):
+        assert grade.verify(response(binding=binding)).equivalent is None
+    for wrong in [
+        symbolic.replace("9y", "8y"),
+        symbolic.replace("x^2", "x^3/x"),
+        symbolic.replace("a^2", "a"),
+        symbolic.replace("x^2", "x^2+0/x"),
+        symbolic.replace("x^2", "x^2+0/(a^2-18)"),
+    ]:
+        assert grade.verify(response(wrong)).equivalent is None
+    # The key cannot supply a missing parameter or make a free variable disappear.
+    assert grade.verify(rf"The equation of the hyperbola is \boxed{{{symbolic}}}.").equivalent is None
+
+
+def test_perpendicular_bisector_bullets_must_contain_the_circumcenter():
+    key = "(x-2)^2+y^2=26"
+    v = Verifier(completion=True).prepare(key)
+    work = "1. **Perpendicular bisector of AB:**\n- Midpoint of AB: (0,2)\n"
+    work += r"- Equation: \(y=-x+2\)" + "\n"
+    repeat = "The equation of the circumscribed circle is:\n" + rf"\[{key}\]" + "\n" + rf"\[\boxed{{{key}}}\]"
+    assert v.verify(work + repeat).equivalent is True
+    assert v.verify(work.replace("x+2", "x+3") + repeat).equivalent is None
+    assert v.verify(work.replace("Equation:", "The final equation is") + repeat).equivalent is None

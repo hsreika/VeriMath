@@ -7,6 +7,7 @@ use crate::{Domain, Fault};
 pub(super) mod claims;
 pub(super) mod conic;
 mod construction;
+pub(super) mod rewrites;
 
 pub(crate) struct WorkedEquations<'a> {
     pub given: Option<construction::GivenLine<'a>>,
@@ -417,20 +418,6 @@ fn qualified_work(lower: &str, construction: bool) -> bool {
         || lower
             .lines()
             .any(|s| super::binding::part_heading(s) || !calculation_step(s, construction))
-        || !construction
-            && ![
-                "substitut",
-                "simplif",
-                "expanding",
-                "rearrang",
-                "multiplying",
-                "eliminating",
-                "calculating",
-                "factoring",
-                "collecting",
-            ]
-            .iter()
-            .any(|action| lower.contains(action))
         || lower
             .split(|c: char| !c.is_alphabetic())
             .filter(|w| !w.is_empty())
@@ -619,9 +606,6 @@ fn derivation<'a>(prior: &'a str, subject: &str) -> Option<Vec<&'a str>> {
             }
             return None;
         }
-        if span.matches('=').count() != 1 {
-            return None;
-        }
         let operators = ['+', '-', '*', '/', '^', '=', '×', '÷', '·', '−'];
         if displays.len() == 8
             || text.trim().is_empty()
@@ -630,12 +614,39 @@ fn derivation<'a>(prior: &'a str, subject: &str) -> Option<Vec<&'a str>> {
         {
             return None;
         }
-        displays.push(span.trim());
+        if span.matches('=').count() == 1 {
+            displays.push(span.trim());
+        } else {
+            rewrites::append_steps(&mut displays, span)?;
+        }
     }
-    if displays.is_empty()
-        || qualified_work(&prior.to_ascii_lowercase(), false)
-        || !plain_work(rest)
-    {
+    if displays.is_empty() {
+        return None;
+    }
+    let lower = prior.to_ascii_lowercase();
+    let calculation = [
+        "substitut",
+        "simplif",
+        "expanding",
+        "rearrang",
+        "multiplying",
+        "eliminating",
+        "calculating",
+        "factoring",
+        "collecting",
+    ]
+    .iter()
+    .any(|action| lower.contains(action));
+    // A separate, explicit result heading can also corroborate a
+    // previous display. Every equation has to compare successfully.
+    let repeated = displays.len() >= 2
+        && lower.lines().any(|s| {
+            matches!(
+                s.trim(),
+                "we obtain:" | "we get:" | "this gives:" | "this yields:"
+            )
+        });
+    if !(calculation || repeated) || qualified_work(&lower, false) || !plain_work(rest) {
         return None;
     }
     // Examine prose only after the cheap structural checks. Every delimiter

@@ -1179,7 +1179,41 @@ impl<'a, 'b, 'c> Parser<'a, 'b, 'c> {
         let mut history = LineHistory::Worked(s);
         match crate::extraction::check_equation(input, s, domain) {
             Ok(Some(display)) => {
-                self.check_repeated_equation(display, value, &mut used)?;
+                if mode == Extraction::Completion && planar && display.matches('=').nth(1).is_some()
+                {
+                    let mut steps = Vec::new();
+                    crate::extraction::append_steps(&mut steps, display).ok_or_else(|| {
+                        Fault::new(
+                            Status::Inconclusive,
+                            "expected complete earlier coordinate equations",
+                        )
+                        .at(crate::extraction::pos(input, display))
+                    })?;
+                    self.check_rewrites(s, self.tokens.len() - 1, value, &steps, &mut used)?;
+                } else {
+                    self.check_repeated_equation(display, value, &mut used)?;
+                }
+                if mode == Extraction::Completion && !equation.affine {
+                    use crate::extraction::PriorEquation;
+                    for earlier in crate::extraction::prior_results(input, display, self.budget)? {
+                        match earlier {
+                            PriorEquation::Rewrite(source) => {
+                                self.check_repeated_equation(source, value, &mut used)?
+                            }
+                            PriorEquation::Parameterized(source, binding) => conic::parameterized(
+                                input,
+                                source,
+                                binding,
+                                &mut used,
+                                equation,
+                                self.budget,
+                            )?,
+                            PriorEquation::Bisector(source) => {
+                                conic::bisector(self, equation, source, &mut used)?
+                            }
+                        }
+                    }
+                }
                 history = LineHistory::BeforeDisplay(display);
             }
             Ok(None) => {}

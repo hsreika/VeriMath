@@ -178,19 +178,7 @@ fn property(
             let super::Value::MultivariateEquation(line, _) = p.coordinate_equation(claim)? else {
                 return Ok(false);
             };
-            if !line.nonconstant_affine() || kind == Locus::Parabola {
-                return Ok(false);
-            }
-            let row = line.residual.into_linear_row(2)?;
-            let (x, y) = conic.center(p.budget)?;
-            if (role == ConicFact::CenterOnX && (row[0].is_zero() || !y.is_zero()))
-                || (role == ConicFact::CenterOnY && (row[1].is_zero() || !x.is_zero()))
-            {
-                return Ok(false);
-            }
-            let ax = product(&row[0], &x, p.budget)?;
-            let by = product(&row[1], &y, p.budget)?;
-            Ok(crate::algebra::checked(ax + by, p.budget)? == row[2])
+            Ok(kind != Locus::Parabola && center_on_line(conic, line, role, p.budget)?)
         }
         ConicFact::Center | ConicFact::Point | ConicFact::Vertex => {
             p.require(Kind::LParen, "expected a coordinate pair")?;
@@ -238,4 +226,130 @@ fn property(
             Ok(true)
         }
     }
+}
+
+/// Only the response can supply the parameter, never the reference.
+/// The axis comes first in (a,x,y) and (b,x,y) because fields are sorted.
+pub(super) fn parameterized(
+    input: &str,
+    body: &str,
+    binding: crate::extraction::AxisBinding<'_>,
+    used: &mut usize,
+    expected: &Equation,
+    budget: &mut Budget,
+) -> Result<(), Fault> {
+    let at = pos(input, body);
+    let attempted = (|| {
+        let domain = Domain::Multivariate(
+            crate::multivariate::declarations(if binding.name == 'a' {
+                "a,x,y"
+            } else {
+                "b,x,y"
+            })
+            .expect("static Cartesian fields")
+            .into(),
+        );
+        // A standard-form calculation has a rational expression on
+        // the left and the literal 1 on the right. Parse the expression
+        // under its own grammar, then substitute before making an equation.
+        let Some((lhs, "1")) = body.split_once('=').map(|(l, r)| (l.trim(), r.trim())) else {
+            return Ok(false);
+        };
+        let tokens = lex(
+            lhs,
+            pos(input, lhs),
+            None,
+            AnswerType::Auto,
+            &domain,
+            budget,
+        )?;
+        // All visible parameter declarations and the final =1 count.
+        *used += tokens.len() - 1 + 2 + binding.tokens;
+        if binding.grouped && budget.limits.depth == 0 {
+            return Err(Fault::limit("syntax depth exceeded by axis exponent"));
+        }
+        if *used > budget.limits.tokens {
+            return Err(Fault::limit(
+                "syntax token limit exceeded by a parameterized equation",
+            ));
+        }
+        budget.charge((2 + binding.tokens) as u64)?;
+        let square = crate::algebra::decimal(binding.squared, budget)?;
+        let mut p = Parser::new(input, &domain, tokens, budget);
+        let lhs = p.sum(0)?.into_fraction()?;
+        let rhs = crate::multivariate::Polynomial::constant(Q::from_unsigned(1, 1));
+        p.end()?;
+        let lhs = lhs.bind_square(square, p.budget)?;
+        Ok(&lhs.equation(rhs, p.budget)? == expected)
+    })();
+    match attempted {
+        Ok(true) => Ok(()),
+        Err(e)
+            if matches!(
+                e.status,
+                Status::ResourceLimitExceeded
+                    | Status::Timeout
+                    | Status::Cancelled
+                    | Status::InternalExecutionFailure
+            ) =>
+        {
+            Err(e.at(at))
+        }
+        _ => Err(Fault::new(
+            Status::Inconclusive,
+            "the parameterized equation does not confirm the final equation",
+        )
+        .at(at)),
+    }
+}
+
+/// Only a non-degenerate circle can have its center determined by
+/// perpendicular bisectors. Check each claimed bisector independently.
+pub(super) fn bisector(
+    p: &mut Parser<'_, '_, '_>,
+    eq: &Equation,
+    source: &str,
+    used: &mut usize,
+) -> Result<(), Fault> {
+    let at = pos(p.input, source);
+    let review = || {
+        Fault::new(
+            Status::Inconclusive,
+            "the claimed bisector does not contain the circle center",
+        )
+        .at(at)
+    };
+    let super::Value::MultivariateEquation(line, _) = p.earlier_equation(source, used)? else {
+        return Err(review());
+    };
+    let Some(curve) = eq.conic(p.budget).map_err(|e| e.at(at))? else {
+        return Err(review());
+    };
+    if curve.shape(p.budget).map_err(|e| e.at(at))? != Some(Locus::Circle)
+        || !center_on_line(&curve, line, ConicFact::CenterOnLine, p.budget).map_err(|e| e.at(at))?
+    {
+        return Err(review());
+    }
+    Ok(())
+}
+
+fn center_on_line(
+    curve: &Conic,
+    line: Equation,
+    role: ConicFact,
+    budget: &mut Budget,
+) -> Result<bool, Fault> {
+    if !line.nonconstant_affine() {
+        return Ok(false);
+    }
+    let row = line.residual.into_linear_row(2)?;
+    let (x, y) = curve.center(budget)?;
+    if (role == ConicFact::CenterOnX && (row[0].is_zero() || !y.is_zero()))
+        || (role == ConicFact::CenterOnY && (row[1].is_zero() || !x.is_zero()))
+    {
+        return Ok(false);
+    }
+    let ax = product(&row[0], &x, budget)?;
+    let by = product(&row[1], &y, budget)?;
+    Ok(crate::algebra::checked(ax + by, budget)? == row[2])
 }

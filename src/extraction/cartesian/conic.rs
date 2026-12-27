@@ -66,6 +66,14 @@ pub(crate) fn locus_heading<'a>(
     let prefix = record_prefix(input, answer)?.trim_end();
     let line = prefix.rsplit_once('\n').map_or(prefix, |(_, line)| line);
     let heading = sentence_starts(line).next_back().map_or(line, |(_, s)| s);
+    if heading.trim().eq_ignore_ascii_case("the equation is")
+        || heading.trim().eq_ignore_ascii_case("final answer:")
+    {
+        let prior = prefix[..pos(prefix, heading)].trim_end();
+        if prior.is_empty() {
+            return Ok((prior, None));
+        }
+    }
     let named = subject(heading);
     let prior = if named.is_some() {
         prefix[..pos(prefix, heading)].trim_end()

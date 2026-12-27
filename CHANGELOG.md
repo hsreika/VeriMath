@@ -2,6 +2,7 @@
 
 ## In development
 
+- Check earlier results before accepting a repeated Cartesian display. Verify each step in a chain of explicit coordinate equations. [Examples and limits](docs/semantics.md#repeated-cartesian-results)
 - Check named Cartesian curves and stated centers, points and circle measurements against the submitted equation. [Examples and limits](docs/semantics.md#named-real-curves)
 - Simplify principal real square roots of quadratic surds when the rational norm is a square. [Examples and limits](docs/semantics.md#principal-roots-of-quadratic-surds)
 - Check more higher-degree real equations and inequalities within the same factor search limit. [Method and limits](docs/semantics.md#higher-degree-real-predicates)

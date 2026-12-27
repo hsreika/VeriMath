@@ -420,7 +420,25 @@ The 0.4 development branch extends automatic comparison to affine planes whose r
 
 In automatic completion mode on the 0.4 development branch, a worked line or axis-aligned conic can end in a separately labelled box. For example, `Expanding gives \(2x^2+8y^2=8\).` followed by `The equation of the ellipse is \boxed{x^2/4+y^2=1}.` confirms `x^2+4y^2=4`.
 
-This rule requires a calculation step and one to eight earlier coordinate equations inside `\(…\)` or `\[…\]`. VeriMath checks every concrete equation against the final box up to nonzero rational scale. They share one token and work budget. A recognized symbolic template such as `(x-h)^2+(y-k)^2=r^2` introduced as the standard form can explain the parameters, but cannot confirm the answer on its own. A different earlier equation, even one intended as a given, can require review. So can a restricted branch, an alternative or a competing answer. Equation agreement alone proves neither the derivation nor the existence of a real curve.
+This rule requires a calculation step or an explicit restatement such as “We obtain” on its own line, with one to eight earlier coordinate equations inside `\(…\)` or `\[…\]`. VeriMath checks every concrete equation against the final box up to nonzero rational scale. They share one token and work budget. A recognized symbolic template such as `(x-h)^2+(y-k)^2=r^2` introduced as the standard form can explain the parameters, but cannot confirm the answer on its own. A different earlier equation, even one intended as a given, can require review. So can a restricted branch, an alternative or a competing answer. Equation agreement alone proves neither the derivation nor the existence of a real curve.
+
+### Repeated Cartesian results
+
+In completion mode a repeated display must agree with the boxed equation and any earlier recognized results. In a planar calculation, `\implies`, `\Rightarrow` and `\Longrightarrow` can separate complete equations. VeriMath requires each equation to have the same normalized residual as the submission. A single one-way implication cannot establish equality of solution sets.
+
+```python
+from verimath import Verifier
+
+unit = Verifier(completion=True).prepare("x^2+y^2=1")
+answer = r"The equation of the circle is \boxed{x^2+y^2=1}."
+work = r"Expanding gives \(x^2+y^2-1=0 \implies 2*x^2+2*y^2=2\)."
+assert unit.verify(work + "\n" + answer).equivalent is True
+assert unit.verify(work.replace("=2", "=4") + "\n" + answer).equivalent is None
+```
+
+In work before a repeated conic display, a calculation such as `x^2/a^2 - 9*y^2/(4*a^2) = 1` can use a separate statement `\(a^2=18\)`. The checker uses only the submission's explicit positive integer square for `a` or `b`. It substitutes into the numerator, denominator and domain restrictions. Odd powers, incompatible declarations and any remaining coordinate exclusions require review. The final equation must still have rational polynomial sides. A perpendicular bisector in a circumcircle construction must contain the circle center.
+
+These checks cover explicit declarations and calculations. They do not evaluate unrestricted prose or prove a construction correct. Each sequence is limited to eight equations and each step of a chain to 256 bytes. All steps use the submission's token and work budgets.
 
 ### Named real curves
 
