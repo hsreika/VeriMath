@@ -5,6 +5,7 @@ mod calculus;
 mod collection;
 mod conic;
 pub(crate) mod definition;
+mod dimensional;
 mod factorization;
 mod grouped_constant;
 mod line_claims;
@@ -3190,6 +3191,21 @@ pub(crate) fn parse(
                 }
             }
             return Ok(value);
+        }
+        Err(fault)
+            if fault.status == Status::UnsupportedExpression
+                && let Domain::Numeric {
+                    unit: Some(target),
+                    mixed_numbers: false,
+                    ..
+                } = domain
+                && target.physical_base().is_some()
+                && mode != Extraction::Gsm8k
+                && let Some(body) = suffix.operand(s)
+                && (mode == Extraction::Strict
+                    || crate::extraction::standalone_answer(visible, body, domain)) =>
+        {
+            return dimensional::parse(input, body, *target, fault, budget);
         }
         Err(fault) => return Err(fault),
     };

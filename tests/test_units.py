@@ -439,6 +439,104 @@ def test_distance_definitions_preserve_the_rubric():
     assert gsm.verify("3", named + "3 meters.\n#### 3").equivalent is True
 
 
+@pytest.mark.parametrize(("unit", "value", "expression"), [
+    ("min", 90, "1 h + 30 min"),
+    ("km/h", 6, "1 km / 10 min"),
+    ("m²", Fraction(3, 5), "2 m * 30 cm"),
+    ("L", 24, "2 dm × 3 dm × 4 dm"),
+    ("m", 500, "(1 km / 10 min) * 5 min"),
+    ("s", Fraction(1, 2), "1 m / (2 m/s)"),
+    ("mL", 1500, r"1\,\mathrm{L} + 500 \text{cm}^{3}"),
+    ("cm", 10, "1 liter / 100 square centimeters"),
+    ("m/s", 15, "(1 km - 100 m) / (30 s + .5 min)"),
+    ("kg", 6, "(200 cm / 1 m) * 3000 g"),
+    ("g", -250, r"-(\frac{1}{2} kg − 250 g)"),
+    ("m", Fraction(3, 2), r"3/4 m/s \times 2 s"),
+    ("m", Fraction(6, 5), r"1\quad m + 20\mathrm{cm}"),
+    ("m", 4, "(2 m * 3 kg) / 1.5 kg"),
+    ("µm³", 10**27, "1 km * 1 km * 1 km"),
+])
+def test_exact_dimensioned_arithmetic(unit, value, expression):
+    grade = Verifier(unit=unit, require_unit=True, cache_size=0)
+    expected = grade.prepare(str(value))
+    assert expected.verify(expression).equivalent is True
+    assert expected.compare(grade.prepare(expression)).equivalent is True
+    assert grade.verify(expression, f"{value} {unit}").equivalent is True
+    assert grade.verify(str(value + Fraction(1, 1009)), expression).equivalent is False
+
+
+def test_exact_quantity_arithmetic_across_scales():
+    # Check cross-unit operations against independent rational conversions.
+    lengths = {"μm": Fraction(1, 10**6), "cm": Fraction(1, 100), "m": 1, "km": 1000}
+    duration = {"ms": Fraction(1, 1000), "s": 1, "min": 60, "h": 3600, "d": 86400}
+    for name, metres in lengths.items():
+        for time, seconds in duration.items():
+            reference = Fraction(7, 3) * metres / seconds
+            text = f"7 {name} / 3 {time}"
+            speed = Verifier(unit="m/s")
+            assert speed.verify(str(reference), text).equivalent is True
+            assert speed.verify(str(reference + 1), text).equivalent is False
+            recovered = f"({text}) * 3 {time}"
+            assert Verifier(unit="m").verify(str(7 * metres), recovered).equivalent is True
+
+
+def test_quantities_retain_unit_and_extraction_boundaries():
+    text = "1 m + 20 cm"
+    assert Verifier().verify(text, text).equivalent is None
+    assert Verifier(unit="m", answer_type="mixed_number").verify("1.2", text).equivalent is None
+    grade = Verifier(unit="m", completion=True, abs_tol="0.01", require_unit=True)
+    box = r"\boxed{1 m + 20 cm}"
+    for prefix in ["", "Final answer: ", "<think>π</think>\nFinal answer: "]:
+        assert grade.verify("1.19", prefix + box).equivalent is True
+        assert grade.verify("1.189999", prefix + box).equivalent is False
+    for bad in [
+        r"\boxed{1 m + 20} cm", r"\boxed{1 m} + 20 cm", r"\boxed{1 m + 20 cm} m",
+        r"\(1 m + 20\) cm", "Do not submit " + box, "If allowed, " + box,
+        "The length is 3 m.\nFinal answer: " + box, box + " or " + box, box + " if requested",
+    ]:
+        assert grade.verify("1.2", bad).equivalent is None, bad
+    final = Verifier(unit="m", extraction="final_line")
+    assert final.verify("1.2", "Final answer: " + box).equivalent is True
+
+
+def test_ambiguous_incompatible_and_undefined_quantities_need_review():
+    for unit, answer in [
+        ("m", "0 m + 0 kg"), ("m²", "1 m + 2 m²"), ("m", "1 m + 2"),
+        ("min", "1 m + 44 m"), ("m", "1 m + 2 kg - 2 kg"),
+        ("m", "1 m / (1 s - 1000 ms)"), ("m", "0 m * (1 m / 0 m)"),
+        ("m", "1 m / 2 s * 3 s"), ("s", "1 m / 2 m/s"), ("s", "1 m / 2 m / s"),
+        ("m", "1m+20cm"), ("m", "3 m-1 m"), ("m", "1 m ± 2 m"),
+        ("m", "1 m + 2 cm^4"), ("m", "1 m + 2 mm²²"), ("m", "1 m + 2 rad"),
+        ("m", "1 m + 20%"), ("m", r"1\quadmeters + 2 m"), ("m", r"1\quadm + 2 m"),
+        ("m", "1 m\n-2 m"), ("m", "1 m\u2028+2 m"), ("m", "1 \\text{m\n} + 2 m"),
+        ("m", "(1 m + 2 m) kg"), ("m", "1 m + 2 cm or 3 m"), ("m", "1 m + 2 cm = 1.02 m"),
+    ]:
+        assert Verifier(unit=unit).verify("3", answer).equivalent is None, answer
+    # A single unambiguous wrong unit still establishes a difference.
+    assert Verifier(unit="m").verify("3", "3 kg").equivalent is False
+
+
+def test_quantity_expressions_share_limits_and_source_offsets():
+    assert Verifier(unit="m", tokens=5, depth=0).verify("3", "1 m + 2 m").equivalent is True
+    assert Verifier(unit="m").verify("64", " + ".join(["1 m"] * 64)).equivalent is True
+    for limits, text in [
+        ({"tokens": 4}, "1 m + 2 m"), ({"depth": 1}, "((1 m + 2 m))"),
+        ({"bits": 4}, "8 km + 8 cm"), ({"work": 16}, "1 m + 20 cm"),
+        ({}, " + ".join(["1 m"] * 65)),
+        ({}, "(1 m³ * 1 m³ * 1 m³) / (1 m³ * 1 m³ * 1 m²)"),
+    ]:
+        result = Verifier(unit="m", **limits).verify("1", text)
+        assert (result.status, result.side) == ("resource_limit_exceeded", "actual"), text
+    for text, bad in [
+        ("1 μm + 2 unknown", "unknown"), ("1 μm + 2 kg", "+"), ("1 μm / (1 s - 1000 ms)", "/")
+    ]:
+        answer = "<think>π</think>\n" + rf"Final answer: \boxed{{{text}}}"
+        result = Verifier(unit="m", completion=True).verify("1", answer)
+        assert (result.equivalent, result.side, result.offset) == (
+            None, "actual", answer.encode().rindex(bad.encode())
+        )
+
+
 def test_repeated_sector_magnitudes_do_not_fill_two_dimensional_fields():
     # The arc length and area of a radius-2 sector spanning 2 radians are
     # both numerically 4. A single scalar key cannot grade these fields.

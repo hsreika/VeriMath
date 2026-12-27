@@ -165,6 +165,8 @@ True
 
 When the question allows any unit, keep the unit of the reference in the rubric and set `require_unit=True`. The submitted value then needs its own label. This also works with `completion=True` and `extraction="final_line"`. [Unit vocabulary and grammar](semantics.md#physical-quantities) · [Field evaluation and recording](https://github.com/hsreika/VeriMath/blob/43603f8f095f6f89624083c78cb4a98267036953/benchmarks/units.md)
 
+On `development/v0.4`, the declared unit also lets you [grade calculations with several labelled quantities](semantics.md#arithmetic-with-physical-quantities). For example, `Verifier(unit="min").verify("90", "1 h + 30 min").equivalent` returns `True`.
+
 ## Grading with an absolute tolerance
 
 Set `abs_tol` when the question specifies a maximum absolute error. Pass the bound as a decimal string, and supply the reference and submission in the same units. The default verifier uses exact equality.

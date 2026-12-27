@@ -35,5 +35,16 @@
 {"id":"negative-distance","expected":"-3 meters","actual":"The distance from A to B is \\boxed{(1-4) meters}.","expected_decision":"review","extraction":"completion"}
 {"id":"competing-distance","expected":"3 meters","actual":"The distance between A and B is 4 meters.\nFinal answer: \\boxed{3 meters}","expected_decision":"review","extraction":"final_line"}
 {"id":"different-declared-distance","expected":"3 meters","actual":"The distance between A and B is \\boxed{301 cm}.","expected_decision":"not_equivalent","extraction":"completion","unit":"m"}
+{"id":"quantity-time","unit":"min","expected":"90","actual":"1 h + 30 min","expected_decision":"equivalent"}
+{"id":"quantity-rate","unit":"km/h","expected":"6","actual":"1 km / 10 min","expected_decision":"equivalent"}
+{"id":"quantity-rate-near","unit":"km/h","expected":"6.01","actual":"1 km / 10 min","expected_decision":"not_equivalent"}
+{"id":"quantity-velocity-divisor","unit":"s","expected":"1/2","actual":"1 m / (2 m/s)","expected_decision":"equivalent"}
+{"id":"quantity-volume","unit":"L","expected":"24","actual":"2 dm × 3 dm × 4 dm","expected_decision":"equivalent"}
+{"id":"quantity-area","unit":"m²","expected":"0.6","actual":"2 m * 30 cm","expected_decision":"equivalent"}
+{"id":"quantity-typed-zero","unit":"m","expected":"0","actual":"0 m + 0 s","expected_decision":"review"}
+{"id":"quantity-mixed-slash","unit":"m","expected":"1","actual":"1 m / 2 s * 2 s","expected_decision":"review"}
+{"id":"quantity-zero-divisor","unit":"m/s","expected":"1","actual":"1 m / (1 s - 1000 ms)","expected_decision":"review"}
+{"id":"quantity-box","unit":"m","expected":"1.2","actual":"Final answer: \\boxed{1 m + 20 cm}","expected_decision":"equivalent","extraction":"completion","require_unit":true}
+{"id":"quantity-detached","unit":"m","expected":"1.2","actual":"Final answer: \\boxed{1 m + 20} cm","expected_decision":"review","extraction":"completion"}
 {"id":"declared-different","expected":"1 meter","actual":"2 meters","expected_decision":"not_equivalent","unit":"m"}
 {"id":"declared-abbreviation","expected":"1 meter","actual":"100 cm","expected_decision":"equivalent","unit":"m"}

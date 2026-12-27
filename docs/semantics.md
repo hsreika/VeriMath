@@ -1174,13 +1174,36 @@ Area labels accept a supported metric length with `²`, `^2` or `^{2}`, or a nam
 
 The verifier applies the cube of the linear scale for labels such as `cm³`, `cm^3`, `\mathrm{cm}^{3}` and `cubic centimetres`. A decimal coefficient can multiply π in a quantity such as `2π cm³` or `2 * pi cm³`. A separate trailing math span can contain a single unit, as in `\(\boxed{2\pi}\) \(\text{cm}^3\)`. [BIPM definition of the litre](https://www.bipm.org/en/committees/cg/cgpm/12-1964/resolution-6) · [Volume examples](python.md#grading-volumes)
 
-Put one label after the magnitude, inside the final box or directly after it. A label may be plain text or enclosed in `\text{...}` or `\mathrm{...}`. Write a space in a slash fraction such as `3/4 h`, or use `\frac{3}{4}\,\mathrm{h}`. Group arithmetic before appending a unit, as in `(1 - 1/4) h`. Multiple-unit quantities such as `1 h 30 min`, compound rates, other unit powers and unknown labels are outside this grammar. A unit rubric selects the quantity domain. In v0.2.0, the automatic rubric also accepts marked angles and pairs of explicitly labelled percentages. For example, `12.5%` and `12.50 percent` agree. A percentage paired with a bare number goes to review. [Extraction, scale and exactness](https://github.com/hsreika/VeriMath/blob/43603f8f095f6f89624083c78cb4a98267036953/benchmarks/marked-percentages.md)
+Put one label after the magnitude, inside the final box or directly after it. A label may be plain text or enclosed in `\text{...}` or `\mathrm{...}`. Write a space in a slash fraction such as `3/4 h`, or use `\frac{3}{4}\,\mathrm{h}`. Group arithmetic before appending a unit, as in `(1 - 1/4) h`. Adjacent quantities such as `1 h 30 min`, unsupported rates, other unit powers and unknown labels are outside this grammar. See [arithmetic with physical quantities](#arithmetic-with-physical-quantities) for expressions with explicit operators. A unit rubric selects the quantity domain. In v0.2.0, the automatic rubric also accepts marked angles and pairs of explicitly labelled percentages. For example, `12.5%` and `12.50 percent` agree. A percentage paired with a bare number goes to review. [Extraction, scale and exactness](https://github.com/hsreika/VeriMath/blob/43603f8f095f6f89624083c78cb4a98267036953/benchmarks/marked-percentages.md)
 
 In v0.2.0, automatic grading also recognizes explicitly written lengths, areas, volumes, durations, masses and speeds. Both operands must identify their units. Write `1 meter` and `100 centimeters`, or use upright TeX such as `100\,\mathrm{cm}`. The parser keeps free symbols such as `m` ambiguous in `6m`. Equal quantities after exact conversion receive credit. A different quantity or a missing unit goes to review. Supply `unit` and any required `abs_tol` to grade differences under a specified scale and precision. [Checks and source examples](https://github.com/hsreika/VeriMath/blob/43603f8f095f6f89624083c78cb4a98267036953/benchmarks/measured-quantities.md)
 
 The verifier also supports two scales for dimensionless answers. With `unit="ratio"`, an unlabelled number is a ratio. With `unit="percent"` or `unit="%"`, an unlabelled number counts hundredths. The labels `%`, `\%`, `％` and `percent` all denote one hundredth, and `ratio` denotes one. The same scale applies to a bare key, a bare submission and the absolute tolerance. The quantity grammar accepts a single suffix on a magnitude and uses exact rational conversion before comparison. A bare number's size carries no information about its scale. A percent increase, a relative-error tolerance and an absolute difference in percentage points are distinct rubrics. [Examples](python.md#grading-percentages-and-ratios)
 
 A well-formed submission of a different physical dimension receives `not_equivalent`, including for zero. A key of the wrong dimension produces an expected-side error. Omitting a required label produces an actual-side `inconclusive` result and a byte offset immediately after the magnitude. Prepared comparisons use the same declared unit, tolerance and label policy. [Python examples](python.md#grading-physical-quantities)
+
+### Arithmetic with physical quantities
+
+On `development/v0.4`, set a physical `unit` to check calculations in which every number has its own unit. VeriMath converts scales exactly and tracks powers of length, time and mass. Adding or subtracting requires matching dimensions, even for zero. Products and quotients can change the dimension.
+
+```python
+from verimath import Verifier
+
+speed = Verifier(unit="km/h", require_unit=True).prepare("6")
+assert speed.verify("1 km / 10 min").equivalent is True
+assert speed.verify("1 km / 12 min").equivalent is False
+assert speed.verify("1 km / (1 min - 60 s)").equivalent is None
+
+area = Verifier(unit="m²")
+assert area.verify("0.6", "2 m * 30 cm").equivalent is True
+assert area.verify("0", "0 m + 0 m²").equivalent is None
+```
+
+- Write an integer, terminating decimal or fraction followed by a space and a unit, as in `1/2 h + 30 min`. Upright TeX labels such as `2\,\mathrm{m}` also work. Use a separate operator between quantities. Adjacency such as `1 h 30 min` remains ambiguous.
+- Use `+`, a spaced `-`, `*`, `×` or `/`. Multiplication and division bind more tightly than addition and subtraction. Group a negative operand, a rate divisor or a chain mixing products and quotients. Write `1 m / (2 m/s)` or `(1 km / 10 min) * 5 min`.
+- In a completion, keep the expression on one line, either alone or under a neutral final answer heading. Put all labels inside the box when using one. An external label cannot fill in a missing unit.
+- Every intermediate must be defined. VeriMath applies the absolute tolerance once, in the declared unit, after checking the full expression. A calculation with incompatible dimensions, a zero divisor or a result outside the requested dimension requires review. A single labelled quantity of the wrong dimension still establishes a difference.
+- The limit is 64 labelled quantities. Each intermediate dimension exponent must lie between −8 and 8. The usual syntax, work and coefficient limits apply throughout. Automatic grading, angles, percentages and mixed-number rubrics keep their separate rules.
 
 ### Distances between named points
 

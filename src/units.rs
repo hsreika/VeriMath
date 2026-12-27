@@ -144,6 +144,15 @@ impl Unit {
         Some(Self::Scaled(dimension, scale))
     }
 
+    // A quantity expression must consume a complete unit field. The same
+    // suffix grammar handles plain words, upright TeX and unit powers.
+    pub(crate) fn physical_label(text: &str) -> Option<Self> {
+        let ("", unit, _) = split_label(text)? else {
+            return None;
+        };
+        unit.physical_base().map(|_| unit)
+    }
+
     pub(crate) fn convert(
         self,
         value: Magnitude,
@@ -270,6 +279,8 @@ pub(crate) struct Suffix<'a> {
     input: &'a str,
     labels: Labels,
     pub(crate) found: Option<(Unit, usize)>,
+    // The original operand and the length remaining after peeling it.
+    operand: Option<(&'a str, usize)>,
 }
 
 impl<'a> Suffix<'a> {
@@ -283,7 +294,18 @@ impl<'a> Suffix<'a> {
             input,
             labels,
             found: None,
+            operand: None,
         }
+    }
+
+    // Restore an entire arithmetic operand only if it is the same source
+    // slice. A label outside a box cannot complete an atom inside the box.
+    pub(crate) fn operand(&self, body: &'a str) -> Option<&'a str> {
+        if self.found.is_none() {
+            return Some(body);
+        }
+        let (text, len) = self.operand?;
+        std::ptr::eq(&text[..len], body).then_some(text)
     }
 
     pub(crate) fn attached_degree_mark_len(&self, end: usize) -> Option<usize> {
@@ -335,17 +357,25 @@ impl<'a> Suffix<'a> {
             return Err(Fault::parse("a quantity must have one unit").at(offset));
         }
         self.found = Some((unit, offset));
-        if let Some(prefix) = before.trim_end_matches(' ').strip_suffix('\\')
-            && before.ends_with(' ')
-        {
-            return Ok(prefix.trim_end());
+        let core = trim_space(before);
+        if self.labels == Labels::All {
+            self.operand = Some((s, core.len()));
         }
-        let before = before.trim_end();
-        for space in [r"\,", r"\;", r"\:", r"\quad", "~"] {
-            if let Some(prefix) = before.strip_suffix(space) {
-                return Ok(prefix.trim_end());
-            }
-        }
-        Ok(before)
+        Ok(core)
     }
+}
+
+fn trim_space(before: &str) -> &str {
+    if let Some(prefix) = before.trim_end_matches(' ').strip_suffix('\\')
+        && before.ends_with(' ')
+    {
+        return prefix.trim_end();
+    }
+    let before = before.trim_end();
+    for space in [r"\,", r"\;", r"\:", r"\quad", "~"] {
+        if let Some(prefix) = before.strip_suffix(space) {
+            return prefix.trim_end();
+        }
+    }
+    before
 }
