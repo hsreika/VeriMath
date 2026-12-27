@@ -6,6 +6,19 @@ from verimath import Verifier
 from verimath.trl import make_reward
 
 
+@pytest.mark.parametrize("size", [255, 256, 257])
+def test_choice_history_keeps_the_entire_mixed_case_declaration(size):
+    v = Verifier(choices="ABCD", completion=True)
+    point = r"Point \(A\) is fixed."
+    claim = "\n" + r"The perimeter is 16. The correct answer is \(\boxed{C}\)."
+    start = "We evaluated π. "
+    work = start + "x" * (size - len((start + "\n" + point).encode())) + "\n" + point
+    assert v.verify("C", work + claim).equivalent is True
+    assert v.verify("A", work + claim).equivalent is False
+    for text in ["NOT MY result.\n", "A possible ANSWER.\n", "PArt II:\n"]:
+        assert v.verify("C", text + work + claim).equivalent is None
+
+
 @pytest.mark.parametrize("name,subject", [
     ("value of the algebraic expression", "x+1"),
     ("value of the real number", "x"),

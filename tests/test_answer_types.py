@@ -26,6 +26,16 @@ def test_multipart_integers_retain_order_length_and_repetitions(terms):
     assert prepared.verify(", ".join([*boxes[:-1], r"\boxed{100}"])).equivalent is None
 
 
+def test_structured_history_rejects_a_claim_in_any_row():
+    v = Verifier(completion=True)
+    earlier = "We evaluated π.\r\n" * 24
+    end = r"The numbers are \(\boxed{2}, \boxed{3}\)."
+    assert v.verify("2, 3", earlier + end).equivalent is True
+    assert v.verify("3, 2", earlier + end).equivalent is None
+    for row in ["Thus, I GOT 4.", "## eARLIER: 7, 8.", "  12) New question.", "The VALUES are 3, 2."]:
+        assert v.verify("2, 3", earlier + row + "\r\n" + earlier + end).equivalent is None
+
+
 def test_integer_lists_require_one_complete_unambiguous_submission():
     v = Verifier(completion=True)
     pair = r"The answers are \(\boxed{1}\) and \(\boxed{2}\)."

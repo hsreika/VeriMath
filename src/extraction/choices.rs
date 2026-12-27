@@ -557,7 +557,8 @@ fn explicit_history(prior: &str, claim: &str, labels: u32, comparison: bool) -> 
             if text.len() > 16_384 || !letters::mathematical_letters(text, labels) {
                 return false;
             }
-            let lower = text.to_ascii_lowercase();
+            let mut buf = [0; 256];
+            let lower = super::lowercase(text, &mut buf);
             if lower.contains("only if")
                 || lower.contains("under the assumption")
                 || lower.contains("not certain")
@@ -627,10 +628,13 @@ fn explicit_history(prior: &str, claim: &str, labels: u32, comparison: bool) -> 
                         ]
                         .contains(&w)
                 })
+                || !plain_format(text)
+                || !unambiguous_words(&lower)
             {
                 return false;
             }
         }
+        return true;
     }
     unambiguous_prose(prior) && unambiguous_prose(claim)
 }
@@ -899,12 +903,17 @@ pub(super) fn unambiguous_history(text: &str, labels: u32) -> bool {
 }
 
 fn unambiguous_prose(text: &str) -> bool {
-    if text.lines().any(super::binding::part_heading) || super::has_code_mark(text) {
-        return false;
-    }
-    let lower = text.to_ascii_lowercase();
-    !super::any_word(&lower, false, |w| {
-        if super::binding::mathematical_part(&lower, w) {
+    let mut buf = [0; 256];
+    plain_format(text) && unambiguous_words(&super::lowercase(text, &mut buf))
+}
+
+fn plain_format(text: &str) -> bool {
+    !text.lines().any(super::binding::part_heading) && !super::has_code_mark(text)
+}
+
+fn unambiguous_words(lower: &str) -> bool {
+    !super::any_word(lower, false, |w| {
+        if super::binding::mathematical_part(lower, w) {
             return false;
         }
         // An earlier calculation can assume a hypothesis or approximate

@@ -49,6 +49,16 @@ pub(super) fn mathematical_part(lower: &str, word: &str) -> bool {
 fn check_history(prior: &str, domain: &Domain, at: usize, kind: History) -> Result<(), Fault> {
     let mut buf = [0; 128];
     let lower = super::lowercase(prior, &mut buf);
+    check_lower_history(prior, &lower, domain, at, kind)
+}
+
+fn check_lower_history(
+    prior: &str,
+    lower: &str,
+    domain: &Domain,
+    at: usize,
+    kind: History,
+) -> Result<(), Fault> {
     let mut after_for = false;
     let mut conditional = false;
     // A key for one parameter cannot grade a whole multipart answer.
@@ -57,7 +67,7 @@ fn check_history(prior: &str, domain: &Domain, at: usize, kind: History) -> Resu
     if prior.lines().any(part_heading)
         || super::has_code_mark(prior)
         || (!prior.is_ascii() && prior.contains(['≈', '≠']))
-        || super::any_word(&lower, false, |word| {
+        || super::any_word(lower, false, |word| {
             // Collect scalar conditions during the same walk. A competing
             // answer still takes diagnostic precedence over a condition.
             if kind == History::Scalar && !conditional {
@@ -66,7 +76,7 @@ fn check_history(prior: &str, domain: &Domain, at: usize, kind: History) -> Resu
                 after_for = word == "for";
             }
             if kind == History::ClosedValue {
-                if mathematical_part(&lower, word) {
+                if mathematical_part(lower, word) {
                     return false;
                 }
                 if super::option_review::qualified(word)
@@ -193,10 +203,18 @@ pub(super) fn disowns_calculation(lower: &str, word: &str) -> bool {
 // A definition in earlier work ("where n = ...") need not qualify a
 // closed literal. Check the introduction and reject competing results.
 pub(super) fn check_result_history(prior: &str, domain: &Domain, at: usize) -> Result<(), Fault> {
+    let mut buf = [0; 256];
+    let lower = super::lowercase(prior, &mut buf);
+    check_closed_history(prior, &lower, domain, at)
+}
+
+// ASCII case folding preserves lines, punctuation and UTF-8 byte offsets.
+// Keep the original text for boundaries and the final introduction.
+fn check_closed_history(prior: &str, lower: &str, domain: &Domain, at: usize) -> Result<(), Fault> {
     let introduction = prior.trim_end().lines().next_back().unwrap_or("");
     if super::domain_intro::uses_conditional_language(introduction, |_| false)
-        || prior.lines().any(|line| {
-            let lower = without_connector(line.trim()).to_ascii_lowercase();
+        || lower.lines().any(|line| {
+            let lower = without_connector(line.trim());
             let field = lower.trim_end_matches('.').trim_end();
             let literal = super::approximation::inline_math(field).unwrap_or(field);
             let bare = (literal.contains(':') || literal.contains('i'))
@@ -224,8 +242,9 @@ pub(super) fn check_result_history(prior: &str, domain: &Domain, at: usize) -> R
     {
         return Err(ambiguous("conditional or competing result").at(at));
     }
-    check_history(prior, domain, at, History::ClosedValue)
+    check_lower_history(prior, lower, domain, at, History::ClosedValue)
 }
+
 /// A list or symbolic rule must be one unconditional final submission.
 pub(super) fn check_structured_history(
     prior: &str,
@@ -234,36 +253,40 @@ pub(super) fn check_structured_history(
 ) -> Result<(), Fault> {
     if super::domain_intro::uses_conditional_language(prior, |_| false)
         || super::domain_intro::has_domain_relation(prior)
-        || prior.lines().any(|row| {
-            let line =
-                row.trim_start_matches(|c: char| c.is_whitespace() || matches!(c, '*' | '#' | '-'));
-            let tail = line.trim_start_matches(|c: char| c.is_ascii_digit());
-            if tail.len() != line.len()
-                && tail
-                    .strip_prefix(['.', ')'])
-                    .is_some_and(|s| s.starts_with(char::is_whitespace))
-            {
-                return true;
-            }
-            let lower = line.to_ascii_lowercase();
-            lower.starts_with("earlier:")
-                || lower.starts_with("final:")
-                || [
-                    "solution is",
-                    "proposed solution",
-                    "values are",
-                    "numbers are",
-                    "solutions are",
-                    "result is",
-                    "instead",
-                ]
-                .iter()
-                .any(|s| lower.contains(s))
-        })
     {
         return Err(ambiguous("competing or qualified structured answer").at(at));
     }
-    check_result_history(prior, domain, at)
+    let mut buf = [0; 256];
+    let lower = super::lowercase(prior, &mut buf);
+    if lower.lines().any(|row| {
+        let line =
+            row.trim_start_matches(|c: char| c.is_whitespace() || matches!(c, '*' | '#' | '-'));
+        let tail = line.trim_start_matches(|c: char| c.is_ascii_digit());
+        if tail.len() != line.len()
+            && tail
+                .strip_prefix(['.', ')'])
+                .is_some_and(|s| s.starts_with(char::is_whitespace))
+        {
+            return true;
+        }
+
+        line.starts_with("earlier:")
+            || line.starts_with("final:")
+            || [
+                "solution is",
+                "proposed solution",
+                "values are",
+                "numbers are",
+                "solutions are",
+                "result is",
+                "instead",
+            ]
+            .iter()
+            .any(|s| line.contains(s))
+    }) {
+        return Err(ambiguous("competing or qualified structured answer").at(at));
+    }
+    check_closed_history(prior, &lower, domain, at)
 }
 
 pub(super) fn part_heading(line: &str) -> bool {
