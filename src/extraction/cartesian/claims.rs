@@ -184,6 +184,9 @@ fn given_heading(text: &str) -> bool {
 
 fn line_heading(text: &str) -> Option<&str> {
     line_record(text).or_else(|| {
+        if !text.starts_with(['T', 't', 'O', 'o']) {
+            return None;
+        }
         after_lead(
             text,
             &[
@@ -474,29 +477,33 @@ pub(super) fn charge_history(prior: &str, at: usize, budget: &mut Budget) -> Res
     budget.charge(prior.len() as u64).map_err(|e| e.at(at))
 }
 
+fn label_word(word: &str) -> bool {
+    matches!(
+        word,
+        "line"
+            | "slope"
+            | "intercept"
+            | "equation"
+            | "graph"
+            | "tangent"
+            | "normal"
+            | "passes"
+            | "goes"
+            | "runs"
+            | "contains"
+            | "crosses"
+            | "intersects"
+            | "or"
+    )
+}
+
 // A recognized sentence must contain a label word or an equals sign.
 // Detect them during the existing restriction pass. Contractions and
 // alternatives still go through the sentence-level qualification check.
 pub(super) fn needs_history(prior: &str) -> (bool, bool) {
     let mut needs = prior.contains(['=', '\'', '’']);
     let restricted = super::restricted_with(prior, |text, word| {
-        needs |= matches!(
-            word,
-            "line"
-                | "slope"
-                | "intercept"
-                | "equation"
-                | "graph"
-                | "tangent"
-                | "normal"
-                | "passes"
-                | "goes"
-                | "runs"
-                | "contains"
-                | "crosses"
-                | "intersects"
-                | "or"
-        );
+        needs = needs || label_word(word);
         !needs && disowned(text, word)
     });
     (restricted, needs)
@@ -514,13 +521,17 @@ fn disowned(text: &str, word: &str) -> bool {
 // Earlier retractions and tentative submissions still matter when a
 // calculation separates them from the final heading. "Or" in a derivation
 // only signals a competing line if the sentence itself names that subject.
-fn qualified(text: &str) -> bool {
+fn inspect_statement(input: &str, text: &str) -> Result<bool, Fault> {
     use crate::extraction::{any_word, lowercase};
     let mut buf = [0; 160];
     let lower = lowercase(text, &mut buf);
     let mut alternative = false;
     let mut line = false;
+    // Every possible declaration has a label, an equation, or a colon
+    // (including a given heading). Keep apostrophes for contractions.
+    let mut candidate = text.contains(['=', ':', '\'', '’']);
     let qualified = any_word(&lower, true, |word| {
+        candidate = candidate || label_word(word);
         line |= matches!(
             word,
             "line" | "slope" | "intercept" | "answer" | "equation" | "graph"
@@ -531,13 +542,13 @@ fn qualified(text: &str) -> bool {
         }
         disowned(&lower, word)
     });
-    qualified || alternative && (line || coordinate_claim(text))
+    if qualified || alternative && (line || coordinate_claim(text)) {
+        return Err(ambiguous("earlier line work is qualified or withdrawn").at(pos(input, text)));
+    }
+    Ok(candidate)
 }
 
 fn claim_text<'a>(input: &str, text: &'a str, pending: bool) -> Result<&'a str, Fault> {
-    if qualified(text) {
-        return Err(ambiguous("earlier line work is qualified or withdrawn").at(pos(input, text)));
-    }
     let text = if pending {
         text.trim()
     } else {
@@ -600,15 +611,18 @@ impl<'a> LineRecords<'a> {
         history: LineHistory<'_>,
         text: &'a str,
     ) -> Result<(), Fault> {
-        let text = claim_text(input, text, self.pending.is_some())?;
         let statements = matches!(history, LineHistory::Statements(_));
+        let previous_given = std::mem::take(&mut self.given);
+        let about_given = std::mem::take(&mut self.previous_source);
+        if !inspect_statement(input, text)? && self.pending.is_none() && !statements {
+            return Ok(());
+        }
+        let text = claim_text(input, text, self.pending.is_some())?;
         let construction = matches!(history, LineHistory::Construction(_));
         let equations = matches!(
             history,
             LineHistory::Explicit(_) | LineHistory::BeforeDisplay(_)
         );
-        let previous_given = std::mem::take(&mut self.given);
-        let about_given = std::mem::take(&mut self.previous_source);
         if about_given && after_lead(text, &["the slope of this line is"]).is_some() {
             return Ok(());
         }

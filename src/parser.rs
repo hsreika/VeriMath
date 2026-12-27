@@ -1153,6 +1153,82 @@ impl<'a, 'b, 'c> Parser<'a, 'b, 'c> {
         self.multivariate()
     }
 
+    // Keep completion-only work out of the common scalar parsing path.
+    #[cold]
+    fn check_equation_history(
+        &mut self,
+        s: &'a str,
+        value: &Value,
+        mode: Extraction,
+        planar: bool,
+    ) -> Result<(), Fault> {
+        use crate::extraction::LineHistory;
+        let Value::MultivariateEquation(equation, _) = value else {
+            return Ok(());
+        };
+        let (input, domain) = (self.input, self.domain);
+        let mut used = self.tokens.len() - 1;
+        let mut history = LineHistory::Worked(s);
+        match crate::extraction::check_equation(input, s, domain) {
+            Ok(Some(display)) => {
+                self.check_repeated_equation(display, value, &mut used)?;
+                history = LineHistory::BeforeDisplay(display);
+            }
+            Ok(None) => {}
+            Err(fault) if planar && mode == Extraction::Completion => {
+                if let Some(work) =
+                    crate::extraction::worked_equations(input, s, equation, self.budget)?
+                {
+                    if let Some(given) = work.given {
+                        history = LineHistory::Construction(s);
+                        let at = crate::extraction::pos(input, given.source);
+                        let boxed_tokens = used;
+                        let reference = self.earlier_equation(given.source, &mut used)?;
+                        let consistent = match &reference {
+                            Value::MultivariateEquation(line, _) => equation
+                                .verifies_line_through(
+                                    line,
+                                    given.point,
+                                    given.perpendicular,
+                                    self.budget,
+                                )
+                                .map_err(|e| e.at(at))?,
+                            _ => false,
+                        };
+                        if !consistent {
+                            return Err(Fault::new(
+                                Status::Inconclusive,
+                                "boxed line does not confirm the stated point and direction",
+                            )
+                            .at(at));
+                        }
+                        self.check_rewrites(
+                            given.source,
+                            used - boxed_tokens,
+                            &reference,
+                            &given.rewrites,
+                            &mut used,
+                        )?;
+                        self.check_rewrites(s, boxed_tokens, value, &work.displays, &mut used)?;
+                    } else {
+                        for display in work.displays {
+                            self.check_repeated_equation(display, value, &mut used)?;
+                        }
+                    }
+                } else if equation.affine && fault.status == Status::Inconclusive {
+                    history = LineHistory::Statements(s);
+                } else {
+                    return Err(fault);
+                }
+            }
+            Err(fault) => return Err(fault),
+        }
+        if planar && equation.affine {
+            line_claims::check(input, history, value, used, self.budget)?;
+        }
+        Ok(())
+    }
+
     fn earlier_equation(&mut self, earlier: &str, used: &mut usize) -> Result<Value, Fault> {
         let at = crate::extraction::pos(self.input, earlier);
         let tokens = lex(
@@ -2743,74 +2819,8 @@ pub(crate) fn parse(
                 Fault::unsupported("expected an equation involving both x and y").at(offset),
             );
         }
-        if let Value::MultivariateEquation(equation, _) = &value
-            && mode != Extraction::Strict
-        {
-            let mut used = parser.tokens.len() - 1;
-            let mut history = crate::extraction::LineHistory::Worked(s);
-            match crate::extraction::check_equation(input, s, domain) {
-                Ok(Some(display)) => {
-                    parser.check_repeated_equation(display, &value, &mut used)?;
-                    history = crate::extraction::LineHistory::BeforeDisplay(display);
-                }
-                Ok(None) => {}
-                Err(fault) if coordinates && !spatial && mode == Extraction::Completion => {
-                    if let Some(work) =
-                        crate::extraction::worked_equations(input, s, equation, parser.budget)?
-                    {
-                        if let Some(given) = work.given {
-                            history = crate::extraction::LineHistory::Construction(s);
-                            let at = crate::extraction::pos(input, given.source);
-                            let boxed_tokens = used;
-                            let reference = parser.earlier_equation(given.source, &mut used)?;
-                            let consistent = match &reference {
-                                Value::MultivariateEquation(line, _) => equation
-                                    .verifies_line_through(
-                                        line,
-                                        given.point,
-                                        given.perpendicular,
-                                        parser.budget,
-                                    )
-                                    .map_err(|e| e.at(at))?,
-                                _ => false,
-                            };
-                            if !consistent {
-                                return Err(Fault::new(
-                                    Status::Inconclusive,
-                                    "boxed line does not confirm the stated point and direction",
-                                )
-                                .at(at));
-                            }
-                            parser.check_rewrites(
-                                given.source,
-                                used - boxed_tokens,
-                                &reference,
-                                &given.rewrites,
-                                &mut used,
-                            )?;
-                            parser.check_rewrites(
-                                s,
-                                boxed_tokens,
-                                &value,
-                                &work.displays,
-                                &mut used,
-                            )?;
-                        } else {
-                            for display in work.displays {
-                                parser.check_repeated_equation(display, &value, &mut used)?;
-                            }
-                        }
-                    } else if equation.affine && fault.status == Status::Inconclusive {
-                        history = crate::extraction::LineHistory::Statements(s);
-                    } else {
-                        return Err(fault);
-                    }
-                }
-                Err(fault) => return Err(fault),
-            }
-            if coordinates && !spatial && equation.affine {
-                line_claims::check(input, history, &value, used, parser.budget)?;
-            }
+        if mode != Extraction::Strict {
+            parser.check_equation_history(s, &value, mode, coordinates && !spatial)?;
         }
         if spatial && let Value::MultivariateEquation(_, third) = &mut value {
             *third = s.find('z').map(|i| offset + i);

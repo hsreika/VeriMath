@@ -16,6 +16,9 @@ fn line_record(line: &str) -> Option<&str> {
     let line = without_connector(line.trim())
         .trim_end_matches(':')
         .trim_end();
+    if !line.starts_with(['T', 't']) {
+        return None;
+    }
     after_lead(
         line,
         &[
