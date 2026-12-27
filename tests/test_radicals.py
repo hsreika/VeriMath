@@ -161,3 +161,71 @@ def test_cubic_reciprocals_and_real_domain():
     assert (res.status, res.side, res.offset) == (
         "resource_limit_exceeded", "actual", text.encode().index(b"\\sqrt"))
     assert v.verify("-2", "cbrt(-8)").equivalent is True
+
+
+def test_quadratic_surd_roots_are_principal():
+    for root, expected, negative in [
+        ("sqrt(5+2*sqrt(6))", "sqrt(3)+sqrt(2)", "-sqrt(3)-sqrt(2)"),
+        ("sqrt(5-2*sqrt(6))", "sqrt(3)-sqrt(2)", "sqrt(2)-sqrt(3)"),
+        (r"\sqrt{7-4\sqrt{3}}", "2-sqrt(3)", "sqrt(3)-2"),
+        ("(3+2*sqrt(2))^(1/2)", "1+sqrt(2)", "-1-sqrt(2)"),
+        ("sqrt(5/4-sqrt(6)/2)", "(sqrt(3)-sqrt(2))/2", "(sqrt(2)-sqrt(3))/2"),
+        ("sqrt((sqrt(2)-3)^2)", "3-sqrt(2)", "sqrt(2)-3"),
+    ]:
+        assert verify(expected, root).equivalent is True
+        assert verify(root, negative).equivalent is False
+        assert Verifier().prepare(root).compare(Verifier().prepare(expected)).equivalent is True
+
+    for bad in ("-5+2*sqrt(6)", "-5-2*sqrt(6)", "1-sqrt(2)", "-1-sqrt(2)"):
+        for expr in [f"sqrt({bad})", f"0*sqrt({bad})", f"sqrt({bad})^0"]:
+            result = verify("0", expr)
+            assert result.status == "inconclusive" and result.side == "actual"
+
+    for unsupported in ("1+sqrt(2)", "-1+sqrt(2)", "3+sqrt(2)", "1+pi",
+                        "sqrt(2)+sqrt(3)", "1+cbrt(2)", "1+sqrt(sqrt(2))"):
+        assert verify("0", f"sqrt({unsupported})").status == "unsupported_expression"
+
+    text = "計算\nFinal answer: " + r"\boxed{\sqrt{17+2\sqrt{16*1}}}"
+    v = Verifier(completion=True, bits=8)
+    assert v.verify("5", text).equivalent is True
+    limited = text.replace("16*1", "18")
+    verdict = v.verify("5", limited)
+    assert (verdict.status, verdict.side, verdict.offset) == (
+        "resource_limit_exceeded", "actual", limited.encode().index(b"\\sqrt"))
+    assert v.verify("2", r"\boxed{\sqrt{4}}").equivalent is True
+
+
+@settings(max_examples=60, derandomize=True, deadline=None)
+@given(st.integers(1, 24), st.integers(1, 24), st.integers(1, 12), st.booleans())
+def test_square_of_two_real_roots_returns_absolute_value(a, b, d, subtract):
+    # Construct a square independently. For a difference, compare a and b
+    # directly to select the nonnegative branch of the unsquared value.
+    a, b = max(a, b), min(a, b)
+    sign = "-" if subtract else "+"
+    magnitude = f"(sqrt({a}){sign}sqrt({b}))/{d}"
+    radicand = f"({a+b}{sign}2*sqrt({a*b}))/{d*d}"
+    actual = f"sqrt({radicand})"
+    v = Verifier()
+    assert v.verify(magnitude, actual).equivalent is True
+    assert v.verify(magnitude + "+1/101", actual).equivalent is False
+    assert v.verify("-" + magnitude, actual).equivalent is (subtract and a == b)
+
+
+def test_radical_factorization_preserves_sign_and_component_limits():
+    # Check the reduced input on each side of the 32-bit factorization bound.
+    for root, power in [("sqrt", 2), ("cbrt", 3)]:
+        limit = 2**32 - 1
+        for n, d in [(limit, 1), (1, limit), (2*limit, 2), (2, 2*limit)]:
+            for sign in ((1, -1) if power == 3 else (1,)):
+                value = sp.Rational(sign*n, d)
+                expression = f"{root}({sign*n}/{d})^{power}"
+                assert verify(str(value), expression).equivalent is True
+                assert verify(str(value + 1), expression).equivalent is False
+        for large in (2**32, 2**63, 2**127 + 1):
+            for expr in (f"{large}", f"1/{large}"):
+                result = verify("0", f"{root}({expr})")
+                assert result.status == "resource_limit_exceeded"
+                assert result.side == "actual"
+    for large in (2**32, 2**63, 2**127 + 1):
+        assert verify("0", f"cbrt(-{large})").status == "resource_limit_exceeded"
+        assert verify("0", f"sqrt(-{large})").status == "inconclusive"

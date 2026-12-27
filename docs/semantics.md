@@ -609,6 +609,14 @@ VeriMath v0.2.0 also accepts a braced TeX fraction followed on the same line by 
 
 Each reduced radicand numerator and denominator fits an unsigned 32-bit integer. Trial division charges the work budget. A normalized sum contains at most 32 basis terms, each with a square-free key fitting an unsigned 64-bit integer. Exceeding any of these bounds produces a resource-limit result.
 
+### Principal roots of quadratic surds
+
+On `development/v0.4`, a square root can contain a rational number and one rational multiple of a square root. For example, `sqrt(5+2*sqrt(6))` equals `sqrt(3)+sqrt(2)`. With subtraction, `sqrt(5-2*sqrt(6))` equals `sqrt(3)-sqrt(2)`. Reversing the terms in that difference gives the wrong sign.
+
+For `sqrt(a+c*sqrt(d))`, the verifier tests whether `a²-c²d` is a nonnegative rational square. When the radicand is nonnegative and this test succeeds, the two new radicands are half the sum and half the difference of `a` and that rational square root. The larger root comes first. The sign of `c` chooses addition or subtraction, keeping the result nonnegative. The same bit, factoring and work limits apply to intermediate values.
+
+A negative real radicand remains undefined. `sqrt(1+sqrt(2))` is real but the test cannot reduce it, so it stays in review. Multiple distinct irrational terms and variable radicands also require review.
+
 ## Exact fourth roots
 
 Use `\sqrt[4]{12}` for the nonnegative real fourth root. It equals `sqrt(2*sqrt(3))`. An explicit index 2 uses the square-root rule. Square roots can now also take one rational multiple of a square root as their argument. This supports `sqrt(sqrt(2))`. A negative real radicand returns `inconclusive`, including when the surrounding expression multiplies it by zero. The engine abstains on unimplemented root indices, general nested sums, variable radicands and endpoints with a remaining fourth-root term.

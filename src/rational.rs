@@ -128,6 +128,41 @@ impl Q {
         }
     }
 
+    pub(crate) fn component_bit_sum(&self) -> u64 {
+        match &self.0 {
+            Repr::Small(n, d) => {
+                u64::from(128 - n.unsigned_abs().leading_zeros() - d.leading_zeros())
+            }
+            Repr::Big(q) => q.numer().bits() + q.denom().bits(),
+        }
+    }
+
+    /// The numerator and denominator of a reduced nonnegative square
+    /// are both squares. Their roots are already coprime.
+    pub(crate) fn exact_square_root(&self) -> Option<Self> {
+        match &self.0 {
+            Repr::Small(n, d) => {
+                let a = n.checked_isqrt()?;
+                if a * a != *n {
+                    return None;
+                }
+                let c = d.get().isqrt();
+                (c * c == d.get()).then(|| Self::reduced(a, c))
+            }
+            Repr::Big(q) => {
+                if q.is_negative() {
+                    return None;
+                }
+                let a = q.numer().sqrt();
+                if &a * &a != *q.numer() {
+                    return None;
+                }
+                let c = q.denom().sqrt();
+                (&c * &c == *q.denom()).then(|| Self::normalized(BigRational::new_raw(a, c)))
+            }
+        }
+    }
+
     pub(crate) fn is_integer(&self) -> bool {
         match &self.0 {
             Repr::Small(_, d) => d.get() == 1,
@@ -440,6 +475,34 @@ mod tests {
         assert_eq!(value, other);
         assert_eq!(value.cmp(&other), Ordering::Equal);
         assert_eq!(hash(&value), hash(&other));
+    }
+
+    #[test]
+    fn rational_square_roots_across_representation_boundaries() {
+        let large = (BigInt::one() << 165usize) + 59u32;
+        for (n, d) in [
+            (BigInt::zero(), 1.into()),
+            (3_037_000_499u64.into(), 4_294_967_295u64.into()),
+            (3_037_000_500u64.into(), 1.into()),
+            (3.into(), 4_294_967_296u64.into()),
+            (large.clone(), 7.into()),
+            (7.into(), large),
+        ] {
+            let expected = BigRational::new(n, d);
+            let square = &expected * &expected;
+            let q = Q::new(square.numer().clone(), square.denom().clone());
+            assert_eq!(
+                q.component_bit_sum(),
+                square.numer().bits() + square.denom().bits()
+            );
+            check(q.exact_square_root().unwrap(), expected);
+            if !q.is_zero() {
+                assert_eq!((-&q).exact_square_root(), None);
+                assert_eq!((&q * Q::from_unsigned(2, 1)).exact_square_root(), None);
+                assert_eq!((&q / Q::from_unsigned(3, 1)).exact_square_root(), None);
+            }
+        }
+        assert_eq!(Q::from_integer(i64::MIN.into()).exact_square_root(), None);
     }
 
     #[test]

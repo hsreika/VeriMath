@@ -155,6 +155,17 @@ impl Constant {
     }
 
     pub fn nested_root(mut self, b: &mut Budget) -> Result<Self, Fault> {
+        if self.0.len() == 2
+            && let Some(offset) = self.0.remove(&Basis::ONE)
+        {
+            let (basis, coeff) = self.0.pop_first().expect("one remaining irrational term");
+            if basis.power == 0 && basis.fourth == 1 && basis.cube.is_one() {
+                return Self::quadratic_root(offset, coeff, basis.radicand, b);
+            }
+            return Err(Fault::unsupported(
+                "expected a rational constant plus a single square root",
+            ));
+        }
         let Some((basis, coefficient)) = self.0.pop_first() else {
             return Ok(Self::default());
         };
@@ -165,6 +176,42 @@ impl Constant {
         }
         // sqrt(c * sqrt(d)) = sqrt(c) * fourth_root(d), for real c >= 0.
         Self::root_with_fourth(coefficient, basis.radicand, b)
+    }
+
+    /// Compute the principal root of a + c sqrt(d). If the rational norm
+    /// is a square, split a into u >= v with 4uv = c²d. Then
+    /// sqrt(u) + sign(c) sqrt(v) has the desired square and is nonnegative.
+    fn quadratic_root(a: Q, c: Q, d: u64, b: &mut Budget) -> Result<Self, Fault> {
+        let negative = || {
+            Fault::new(
+                Status::Inconclusive,
+                "negative square root in the real domain",
+            )
+        };
+        if a.is_negative() && c.is_negative() {
+            return Err(negative());
+        }
+        let aa = checked(&a * &a, b)?;
+        let cc = checked(&c * &c, b)?;
+        let square = checked(cc * Q::from_unsigned(d, 1), b)?;
+        let norm = checked(aa - square, b)?;
+        if (a.is_negative() && norm.is_positive()) || (c.is_negative() && norm.is_negative()) {
+            return Err(negative());
+        }
+        // The inner square root is irrational and c is nonzero, so the
+        // rational norm cannot vanish. A negative norm may still describe
+        // a positive real radicand outside the supported basis.
+        let Some(diff) = crate::algebra::exact_square_root(&norm, b)? else {
+            return Err(Fault::unsupported(
+                "nested square root requires a rational square norm",
+            ));
+        };
+        let two = Q::from_unsigned(2, 1);
+        let sum = checked(&a + &diff, b)?;
+        let difference = checked(a - diff, b)?;
+        let u = checked(sum / &two, b)?;
+        let v = checked(difference / two, b)?;
+        Self::root(u, b)?.add(Self::root(v, b)?, c.is_negative(), b)
     }
 
     fn root_with_fourth(q: Q, fourth: u64, b: &mut Budget) -> Result<Self, Fault> {

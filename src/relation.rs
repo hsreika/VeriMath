@@ -280,23 +280,14 @@ fn quadratic_roots(
         let root = checked(-linear / twice_a, b)?;
         return Ok(Some([Point::Rational(root.clone()), Point::Rational(root)]));
     }
-    // The discriminant is reduced. Its square root is rational exactly
-    // when its numerator and denominator are both perfect squares.
-    let fraction = discriminant.ratio();
-    b.charge(fraction.numer().bits() + fraction.denom().bits())?;
-    let numerator = fraction.numer().sqrt();
-    let denominator = fraction.denom().sqrt();
-    if &numerator * &numerator != *fraction.numer()
-        || &denominator * &denominator != *fraction.denom()
-    {
+    let Some(radical) = crate::algebra::exact_square_root(&discriminant, b)? else {
         let center = checked(-linear / &twice_a, b)?;
         let square = checked(discriminant / (&twice_a * &twice_a), b)?;
         return Ok(Some([
             Point::irrational(center.clone(), square.clone(), false),
             Point::irrational(center, square, true),
         ]));
-    }
-    let radical = Q::new(numerator, denominator);
+    };
     let minus = checked(-linear - &radical, b)?;
     let plus = checked(-linear + radical, b)?;
     Ok(Some([

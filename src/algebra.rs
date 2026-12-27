@@ -124,6 +124,15 @@ pub(crate) fn checked(value: Q, budget: &mut Budget) -> Result<Q, Fault> {
     Ok(value)
 }
 
+/// Charge for both integer roots before trying the exact reduction.
+pub(crate) fn exact_square_root(value: &Q, b: &mut Budget) -> Result<Option<Q>, Fault> {
+    if value.is_negative() {
+        return Ok(None);
+    }
+    b.charge(value.component_bit_sum())?;
+    Ok(value.exact_square_root())
+}
+
 pub(crate) fn decimal(s: &str, budget: &mut Budget) -> Result<Q, Fault> {
     let (integer, fractional) = s.split_once('.').unwrap_or((s, ""));
     let fractional = fractional.trim_end_matches('0');
