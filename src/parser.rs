@@ -1282,6 +1282,36 @@ impl<'a, 'b, 'c> Parser<'a, 'b, 'c> {
         Ok(())
     }
 
+    /// In a repeated display, P(x,y) = c = d confirms the equation
+    /// only if every value on the right is the same exact rational.
+    /// Do not split a submitted answer or solve a system by this rule.
+    fn repeated_level(&mut self, equalities: usize) -> Result<Value, Fault> {
+        let start = self.offset();
+        let lhs = self.sum(0)?.into_multivariate().map_err(|e| e.at(start))?;
+        let read_level = |p: &mut Self| {
+            p.require(Kind::Relation(Op::Eq), "expected a Cartesian equality")?;
+            let at = p.offset();
+            p.sum(0)?.constant().map_err(|e| e.at(at))
+        };
+        let level = read_level(self)?;
+        for _ in 1..equalities {
+            let at = self.offset();
+            if read_level(self)? != level {
+                return Err(Fault::new(
+                    Status::Inconclusive,
+                    "conflicting right-hand sides of a Cartesian equation",
+                )
+                .at(at));
+            }
+        }
+        self.end()?;
+        let rhs = crate::multivariate::Polynomial::constant(level);
+        Ok(Value::MultivariateEquation(
+            lhs.equation(rhs, self.budget).map_err(|e| e.at(start))?,
+            None,
+        ))
+    }
+
     fn earlier_equation(&mut self, earlier: &str, used: &mut usize) -> Result<Value, Fault> {
         let at = crate::extraction::pos(self.input, earlier);
         let tokens = lex(
@@ -1300,7 +1330,18 @@ impl<'a, 'b, 'c> Parser<'a, 'b, 'c> {
         }
         let mut prior = Parser::new(self.input, self.domain, tokens, self.budget);
         let other = if matches!(self.domain, Domain::Multivariate(fields) if fields.len()==2) {
-            prior.coordinate_equation(earlier)?
+            let equalities = earlier.matches('=').count();
+            match equalities {
+                0 | 1 => prior.coordinate_equation(earlier)?,
+                2..=8 => prior.repeated_level(equalities)?,
+                _ => {
+                    return Err(Fault::new(
+                        Status::Inconclusive,
+                        "too many values in a repeated Cartesian equation",
+                    )
+                    .at(at));
+                }
+            }
         } else {
             prior.multivariate()?
         };

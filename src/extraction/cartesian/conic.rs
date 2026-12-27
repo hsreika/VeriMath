@@ -329,6 +329,28 @@ fn properties<'a>(
     }
 }
 
+// These are necessary words, not evidence of a claim. A bare r or R
+// can introduce a radius assignment. Only property() can bind a value.
+// Keep the dispute checks separate from this fast path.
+fn possible_measurement(lower: &str) -> bool {
+    crate::extraction::any_word(lower, false, |word| {
+        matches!(
+            word,
+            "r" | "point"
+                | "through"
+                | "centered"
+                | "centred"
+                | "center"
+                | "centre"
+                | "circumcenter"
+                | "circumcentre"
+                | "vertex"
+                | "radius"
+                | "diameter"
+        )
+    })
+}
+
 pub(crate) fn conic_claims<'a>(
     input: &str,
     prefix: &'a str,
@@ -340,15 +362,49 @@ pub(crate) fn conic_claims<'a>(
         return Err(ambiguous("earlier conic history exceeds the supported bound").at(at));
     }
     budget.charge(prefix.len() as u64).map_err(|e| e.at(at))?;
+    if prefix.is_empty() {
+        return Ok(Vec::new());
+    }
+    // ASCII case folding preserves byte offsets. Check negative statements
+    // over the whole prefix once, then locate the exact sentence only if
+    // one occurs. Avoid a separate lowercase copy for each sentence.
+    let mut buf = [0; 512];
+    let history = lowercase(prefix, &mut buf);
     let circumcircle = locus == Some(Locus::Circle)
-        && prefix.lines().any(|line| {
-            let mut buf = [0; 192];
-            let line = lowercase(line, &mut buf);
-            line.contains("circumscribed circle") || line.contains("circumcircle")
-        });
+        && (history.contains("circumscribed circle") || history.contains("circumcircle"));
+    const DISPUTES: [&str; 14] = [
+        "no such circle",
+        "no such ellipse",
+        "no such hyperbola",
+        "no such parabola",
+        "does not exist",
+        "has no real points",
+        "has no solutions",
+        "is imaginary",
+        "not a circle",
+        "not an ellipse",
+        "not a hyperbola",
+        "not a parabola",
+        "the solution is a line",
+        "the answer is a line",
+    ];
+    let disputed = |s: &str| DISPUTES.iter().any(|cue| s.contains(cue));
+    let check_disputes = disputed(&history);
+    let check_input = history.contains("given circle");
     let mut seen_given_circle = false;
     let mut claims = Vec::new();
     for line in prefix.lines() {
+        if line.is_empty() {
+            continue;
+        }
+        let start = pos(prefix, line);
+        let row = &history[start..start + line.len()];
+        if !(check_disputes
+            || (check_input && row.contains("given circle"))
+            || possible_measurement(row))
+        {
+            continue;
+        }
         let mut rest = line;
         for (_, tail) in sentence_starts(line).chain(std::iter::once((line, &line[line.len()..]))) {
             let sentence = rest[..pos(rest, tail)].trim();
@@ -356,27 +412,9 @@ pub(crate) fn conic_claims<'a>(
             if sentence.is_empty() {
                 continue;
             }
-            let mut buf = [0; 192];
-            let lower = lowercase(sentence, &mut buf);
-            if [
-                "no such circle",
-                "no such ellipse",
-                "no such hyperbola",
-                "no such parabola",
-                "does not exist",
-                "has no real points",
-                "has no solutions",
-                "is imaginary",
-                "not a circle",
-                "not an ellipse",
-                "not a hyperbola",
-                "not a parabola",
-                "the solution is a line",
-                "the answer is a line",
-            ]
-            .iter()
-            .any(|cue| lower.contains(cue))
-            {
+            let start = pos(prefix, sentence);
+            let lower = &history[start..start + sentence.len()];
+            if check_disputes && disputed(lower) {
                 return Err(ambiguous(
                     "the submission disputes the existence or type of the curve",
                 )
@@ -411,6 +449,11 @@ pub(crate) fn conic_claims<'a>(
                     (before.is_empty() || before.ends_with("the "))
                         && (after.is_empty() || after.starts_with([' ', '.', ':', ',']))
                 });
+            if (check_disputes || check_input || line.len() != sentence.len())
+                && !possible_measurement(lower)
+            {
+                continue;
+            }
             let source = if lower.starts_with("given a circle with ") {
                 &sentence["given a circle with ".len()..]
             } else if let Some((start, _)) = lower.split_once("circle with ")

@@ -586,3 +586,42 @@ def test_perpendicular_bisector_bullets_must_contain_the_circumcenter():
     assert v.verify(work + repeat).equivalent is True
     assert v.verify(work.replace("x+2", "x+3") + repeat).equivalent is None
     assert v.verify(work.replace("Equation:", "The final equation is") + repeat).equivalent is None
+
+
+def test_result_verbs_inside_a_clause_cannot_hide_a_conflict():
+    key = "x^2+y^2=1"
+    grade = Verifier(completion=True).prepare(key)
+    tail = "\nWe obtain:\n" + rf"\[{key}\]" + "\n" + rf"The equation of the circle is \boxed{{{key}}}."
+    for lead in [
+        "Applying the formula we obtain", "From this we get", "First I found",
+        "After simplifying we have", "Rearranging gives", "This leads to",
+        "We then obtain", "Finally we see that", "After expansion the equation becomes",
+    ]:
+        assert grade.verify(lead + r" \(2*x^2+2*y^2=2\)." + tail).equivalent is True
+        assert grade.verify(lead + r" \(x^2+y^2=4\)." + tail).equivalent is None
+    for lead in ["Equation of circle C:", "The new equation is", "The circle C is", "Now our circle has the equation"]:
+        assert grade.verify(lead + r" \(x^2+y^2=4\)." + tail).equivalent is None
+    assert grade.verify(r"We get \(x^2+y^2=4\), we get \(x^2+y^2=1\)." + tail).equivalent is None
+    # A stated input equation can describe another object in the construction.
+    assert grade.verify(r"The given ellipse is \(x^2+4*y^2=4\)." + tail).equivalent is True
+
+
+def test_a_repeated_cartesian_equation_can_simplify_one_exact_scalar_level():
+    key = "x^2+y^2=20"
+    prep = Verifier(completion=True).prepare(key)
+    final = rf"The equation of the circle is \boxed{{{key}}}."
+
+    def response(rhs):
+        return "We obtain:\n" + rf"\[x^2+y^2={rhs}\]" + "\n" + final
+
+    good = r"(2\sqrt{5})^2=4*5=20"
+    assert prep.verify(response(good)).equivalent is True
+    assert prep.verify(response(good + r" \implies 2*x^2+2*y^2=40")).equivalent is True
+    for bad in [
+        "21=20", "20=19=20", "20=21", "20==20", "20=20=20, x>0", "20=20=20 or 21",
+        "20=x/x*20", "20=20+0/y", "20=0/0", "20=x^2+y^2", "20=20.0000000001", "20=",
+        "20" + "=20" * 8,
+    ]:
+        assert prep.verify(response(bad)).equivalent is None, bad
+    assert Verifier().verify(key, f"{key}=20").equivalent is None
+    assert prep.verify(rf"\boxed{{{key}=20}}").equivalent is None

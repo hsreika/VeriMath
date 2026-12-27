@@ -109,7 +109,7 @@ pub(crate) fn append_steps<'a>(out: &mut Vec<&'a str>, mut math: &'a str) -> Opt
         let step = split.map_or(math, |(head, _)| head).trim();
         if out.len() >= 8
             || step.len() > 256
-            || step.matches('=').count() != 1
+            || !(1..=8).contains(&step.matches('=').count())
             || !step.contains('x')
             || !step.contains('y')
         {
@@ -197,27 +197,57 @@ fn equation_intro(text: &str) -> Option<(Statement, &str)> {
             return Some((Statement::Result, rest));
         }
     }
-    let clause = text.rsplit_once(", ").map_or(text, |(_, s)| s);
-    if let Some(value) = after_lead(
-        clause,
-        &[
-            "we get",
-            "we have",
-            "we obtain",
-            "we derive",
-            "we find that",
-            "we find",
-            "we found",
-            "we compute",
-            "we arrive at",
-            "this gives",
-            "this yields",
-            "this becomes",
-            "this means",
-            "i got",
-        ],
-    ) {
-        return Some((Statement::Calculation, value));
+    // Search from the start of a statement. An introductory phrase
+    // need not end with a comma. Do not skip over an earlier equation
+    // just because a second clause starts with another result verb.
+    for word in text.split_whitespace() {
+        let at = pos(text, word);
+        let tail = &text[at..];
+        // split_whitespace never yields an empty word.
+        let first = word.as_bytes()[0].to_ascii_lowercase();
+        let value = if matches!(first, b'w' | b'i')
+            && let Some(rest) = after_lead(tail, &["we", "i"])
+        {
+            let rest = after_lead(rest, &["then", "also", "finally", "now"]).unwrap_or(rest);
+            after_lead(
+                rest,
+                &[
+                    "get",
+                    "got",
+                    "have",
+                    "obtain",
+                    "derive",
+                    "find that",
+                    "find",
+                    "found",
+                    "compute",
+                    "calculate",
+                    "see that",
+                    "arrive at",
+                ],
+            )
+        } else if matches!(first, b'g' | b'y' | b'l' | b'b' | b't') {
+            after_lead(
+                tail,
+                &[
+                    "gives",
+                    "yields",
+                    "leads to",
+                    "becomes",
+                    "this implies",
+                    "this means",
+                ],
+            )
+        } else {
+            None
+        };
+        if let Some(value) = value {
+            let earlier = &text[..at];
+            if other_equation(earlier.trim_end_matches([',', ' '])) {
+                return Some((Statement::Result, text));
+            }
+            return Some((Statement::Calculation, value));
+        }
     }
     None
 }
@@ -258,9 +288,40 @@ fn other_equation(text: &str) -> bool {
         return true;
     }
     let subject = after_lead(&lead, &["the", "our", "this", "its"]).unwrap_or(&lead);
-    after_lead(subject, &["equation of", "equation for"]).is_some()
+    if after_lead(subject, &["equation of", "equation for"]).is_some()
         && lead.contains(" is ")
         && !lead.contains("given ")
+    {
+        return true;
+    }
+    // A name or modifier can intervene in "circle C is" and
+    // "equation of C:". Look at the subject of the clause. In
+    // "the center of circle C is ..." the center has its own role.
+    let subject = after_lead(subject, &["now", "then"]).unwrap_or(subject);
+    let subject = after_lead(subject, &["the", "our", "this", "its"]).unwrap_or(subject);
+    let mut title = subject.split_whitespace();
+    let heading = title.by_ref().take(2).find(|word| {
+        matches!(
+            word.trim_end_matches(':'),
+            "general"
+                | "standard"
+                | "given"
+                | "equation"
+                | "circle"
+                | "ellipse"
+                | "parabola"
+                | "hyperbola"
+                | "curve"
+                | "locus"
+        )
+    });
+    match heading {
+        None | Some("general" | "standard" | "given") => false,
+        Some(word) => {
+            word.ends_with(':')
+                || title.any(|w| w.ends_with(':') || matches!(w, "is" | "as" | "has" | "satisfies"))
+        }
+    }
 }
 
 fn prior_result<'a>(
@@ -270,9 +331,13 @@ fn prior_result<'a>(
     kind: Statement,
     out: &mut Vec<PriorEquation<'a>>,
 ) -> Result<(), Fault> {
+    let (source, simplified) = source
+        .split_once(", which simplifies to ")
+        .map_or((source, None), |(a, b)| (a, Some(b)));
     let body = math_span(source.trim_end_matches(['.', ';', '。', '；']).trim_end());
-    if !body.contains('=')
-        || kind == Statement::Calculation && !(body.contains('x') && body.contains('y'))
+    if simplified.is_none()
+        && (!body.contains('=')
+            || kind == Statement::Calculation && !(body.contains('x') && body.contains('y')))
     {
         return Ok(());
     }
@@ -280,6 +345,10 @@ fn prior_result<'a>(
         || ambiguous("expected complete earlier coordinate equations").at(pos(input, body));
     let mut steps = Vec::new();
     append_steps(&mut steps, body).ok_or_else(review)?;
+    if let Some(next) = simplified {
+        let next = math_span(next.trim_end_matches('.').trim_end());
+        append_steps(&mut steps, next).ok_or_else(review)?;
+    }
     if out.len() + steps.len() > 8 {
         return Err(review());
     }
@@ -311,6 +380,9 @@ fn prior_result<'a>(
 // "Equation:" bullet. Only that bullet can use the auxiliary role.
 // Any other statement, including an answer label, ends this context.
 fn bisector_equation<'a>(line: &'a str, active: &mut bool) -> Option<&'a str> {
+    if !*active && (!line.contains(['p', 'P']) || !line.contains(['b', 'B'])) {
+        return None;
+    }
     let heading = line
         .trim_start_matches(|c: char| c.is_ascii_digit())
         .trim_start_matches(['.', ')'])
@@ -337,6 +409,15 @@ fn bisector_equation<'a>(line: &'a str, active: &mut bool) -> Option<&'a str> {
     None
 }
 
+// Only an empty result lead in the immediately preceding sentence can
+// classify a following display. Defer its scan until we see an equation.
+fn pending_role(sentence: &str) -> Option<Statement> {
+    let (kind, "") = equation_intro(sentence)? else {
+        return None;
+    };
+    Some(kind)
+}
+
 pub(crate) fn prior_results<'a>(
     input: &'a str,
     display: &str,
@@ -357,7 +438,7 @@ pub(crate) fn prior_results<'a>(
     let mut lines = prefix.lines().map(str::trim);
     while let Some(line) = lines.next() {
         if let Some(e) = bisector_equation(line, &mut bisector)
-            && pending.is_none()
+            && pending.and_then(pending_role).is_none()
         {
             let source = math_span(e.trim_end_matches('.').trim());
             if source.is_empty() || source.len() > 256 || equations.len() >= 8 {
@@ -371,8 +452,8 @@ pub(crate) fn prior_results<'a>(
         if line.is_empty() {
             continue;
         }
-        if let Some(kind) = pending
-            && matches!(line, r"\[" | "$$")
+        if matches!(line, r"\[" | "$$")
+            && let Some(kind) = pending.and_then(pending_role)
         {
             pending = None;
             let close = if line == r"\[" { r"\]" } else { "$$" };
@@ -394,14 +475,18 @@ pub(crate) fn prior_results<'a>(
             if text.is_empty() {
                 continue;
             }
+            if !text.contains('=') {
+                pending = Some(text);
+                continue;
+            }
             if let Some((kind, value)) = equation_intro(text) {
                 pending = None;
                 if value.is_empty() {
-                    pending = Some(kind)
+                    pending = Some(text)
                 } else {
                     prior_result(input, prefix, value, kind, &mut equations)?
                 }
-            } else if let Some(kind) = pending.take() {
+            } else if let Some(kind) = pending.take().and_then(pending_role) {
                 prior_result(input, prefix, text, kind, &mut equations)?;
             } else if other_equation(text)
                 || (text != raw

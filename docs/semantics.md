@@ -426,6 +426,8 @@ This rule requires a calculation step or an explicit restatement such as “We o
 
 In completion mode a repeated display must agree with the boxed equation and any earlier recognized results. In a planar calculation, `\implies`, `\Rightarrow` and `\Longrightarrow` can separate complete equations. VeriMath requires each equation to have the same normalized residual as the submission. A single one-way implication cannot establish equality of solution sets.
 
+An earlier calculation may also simplify a number on the right of the equation. In `x^2+y^2=(2*sqrt(5))^2=20`, both values must reduce to the same exact rational. This rule allows up to eight values and applies only to the work before the answer. Keep one equation in the final box. A conflicting result introduced by a phrase such as “From this we get” still requires review, even when a later display repeats the box.
+
 ```python
 from verimath import Verifier
 
@@ -434,6 +436,12 @@ answer = r"The equation of the circle is \boxed{x^2+y^2=1}."
 work = r"Expanding gives \(x^2+y^2-1=0 \implies 2*x^2+2*y^2=2\)."
 assert unit.verify(work + "\n" + answer).equivalent is True
 assert unit.verify(work.replace("=2", "=4") + "\n" + answer).equivalent is None
+
+calculation = "We obtain:\n" + r"\[x^2+y^2=(2\sqrt{5})^2=20\]"
+circle = Verifier(completion=True).prepare("x^2+y^2=20")
+box = r"The equation of the circle is \boxed{x^2+y^2=20}."
+assert circle.verify(calculation + "\n" + box).equivalent is True
+assert circle.verify(calculation.replace("=20", "=21") + "\n" + box).equivalent is None
 ```
 
 In work before a repeated conic display, a calculation such as `x^2/a^2 - 9*y^2/(4*a^2) = 1` can use a separate statement `\(a^2=18\)`. The checker uses only the submission's explicit positive integer square for `a` or `b`. It substitutes into the numerator, denominator and domain restrictions. Odd powers, incompatible declarations and any remaining coordinate exclusions require review. The final equation must still have rational polynomial sides. A perpendicular bisector in a circumcircle construction must contain the circle center.
