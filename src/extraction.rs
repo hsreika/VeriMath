@@ -1438,23 +1438,46 @@ fn ends_in_factorial(line: &str) -> bool {
         })
 }
 
+// Most responses have no '<' before the closing tag. For dense
+// inequalities, look for the common tag suffix instead of checking
+// every comparison. Remember a nested opening until the close is known.
+fn reasoning_end<'a>(text: &'a str, nested: &mut Option<usize>) -> Option<&'a str> {
+    let mut starts = memchr::memchr_iter(b'<', text.as_bytes());
+    for _ in 0..6 {
+        let i = starts.next()?;
+        let tag = &text[i..];
+        if let Some(answer) = tag.strip_prefix("</think>") {
+            return Some(answer);
+        }
+        if tag.starts_with("<think>") {
+            nested.get_or_insert(i);
+        }
+    }
+    let start = starts.next()?;
+    const SUFFIX: &[u8] = b"think>";
+    static TAG: std::sync::LazyLock<memchr::memmem::Finder<'static>> =
+        std::sync::LazyLock::new(|| memchr::memmem::Finder::new(SUFFIX));
+    for at in TAG.find_iter(&text.as_bytes()[start..]) {
+        let i = start + at;
+        let prefix = &text[..i];
+        if prefix.ends_with("</") {
+            return Some(&text[i + SUFFIX.len()..]);
+        }
+        if prefix.ends_with('<') {
+            nested.get_or_insert(i - 1);
+        }
+    }
+    None
+}
+
 fn without_reasoning(input: &str) -> Result<&str, Fault> {
     let mut s = input.trim_end();
     if let Some(thinking) = s.trim_start().strip_prefix("<think>") {
-        // Scan only tag starts. Keep the missing-close diagnostic ahead of
-        // nested blocks, even if a nested opener occurs first.
+        // A missing close takes precedence over a nested block.
         let mut nested = None;
-        let final_text = memchr::memchr_iter(b'<', thinking.as_bytes())
-            .find_map(|i| {
-                let tag = &thinking[i..];
-                if nested.is_none() && tag.starts_with("<think>") {
-                    nested = Some(i);
-                }
-                tag.strip_prefix("</think>")
-            })
-            .ok_or_else(|| {
-                ambiguous("reasoning block has no final answer").at(pos(input, s.trim_start()))
-            })?;
+        let final_text = reasoning_end(thinking, &mut nested).ok_or_else(|| {
+            ambiguous("reasoning block has no final answer").at(pos(input, s.trim_start()))
+        })?;
         if let Some(i) = nested {
             return Err(ambiguous("nested reasoning block").at(pos(input, thinking) + i));
         }
@@ -1475,6 +1498,38 @@ fn without_reasoning(input: &str) -> Result<&str, Fault> {
         return Err(ambiguous("unexpected reasoning marker in final text").at(pos(input, s) + i));
     }
     Ok(s)
+}
+
+#[test]
+fn dense_inequalities_preserve_reasoning_tag_priority_and_byte_offsets() {
+    for count in (0..=12).chain([64, 2048]) {
+        let prefix = format!("  <think>π{} ≠ think>.", "α < β ".repeat(count));
+        let answer = format!("{prefix}</think> 4  ");
+        assert_eq!(without_reasoning(&answer).unwrap(), " 4");
+        for (tail, detail, offset) in [
+            ("<think>", "reasoning block has no final answer", 2),
+            ("<think></think> 4", "nested reasoning block", prefix.len()),
+            (
+                "<think>π<think></think>",
+                "nested reasoning block",
+                prefix.len(),
+            ),
+            (
+                "</think> 4 <think>",
+                "unexpected reasoning marker in final text",
+                prefix.len() + "</think> 4 ".len(),
+            ),
+            (
+                "</think> 4 </think>",
+                "unexpected reasoning marker in final text",
+                prefix.len() + "</think> 4 ".len(),
+            ),
+        ] {
+            let fault = without_reasoning(&format!("{prefix}{tail}")).unwrap_err();
+            assert_eq!(fault.status, Status::Inconclusive);
+            assert_eq!((fault.detail, fault.offset), (detail, Some(offset)));
+        }
+    }
 }
 
 fn boxed_subject(line: &str) -> bool {
