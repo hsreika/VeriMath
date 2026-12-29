@@ -197,6 +197,69 @@ impl Parser<'_, '_, '_> {
     }
 }
 
+fn premise_tokens<'a>(
+    input: &str,
+    text: &'a str,
+    variable: char,
+    used: &mut usize,
+    budget: &mut Budget,
+) -> Result<Vec<Token<'a>>, Fault> {
+    let at = crate::extraction::pos(input, text);
+    let domain = Domain::Math(variable, AnswerType::Interval);
+    budget.charge(1 + text.len() as u64).map_err(|e| e.at(at))?;
+    let tokens = lex(
+        text,
+        at,
+        Some(variable),
+        AnswerType::Interval,
+        &domain,
+        budget,
+    )?;
+    *used += tokens.len() - 1;
+    if *used > budget.limits.tokens {
+        return Err(Fault::limit("syntax token limit exceeded by the stated domain").at(at));
+    }
+    Ok(tokens)
+}
+
+fn prior_interval(
+    input: &str,
+    text: &str,
+    variable: char,
+    guard: bool,
+    used: &mut usize,
+    budget: &mut Budget,
+) -> Result<Solution, Fault> {
+    let domain = Domain::Math(variable, AnswerType::Interval);
+    let at = crate::extraction::pos(input, text);
+    let bad = || {
+        Fault::new(
+            Status::Inconclusive,
+            "expected an explicit interval or case condition",
+        )
+        .at(at)
+    };
+    let tokens = premise_tokens(input, text, variable, used, budget)?;
+    let predicate = tokens.iter().any(|t| matches!(t.kind, Kind::Relation(_)));
+    if guard {
+        if !predicate || !tokens.iter().any(|t| t.kind == Kind::Variable(variable)) {
+            return Err(bad());
+        }
+    } else {
+        let first = tokens[usize::from(tokens[0].kind == Kind::LeftSize)].kind;
+        let interval = matches!(first, Kind::LParen | Kind::LBracket | Kind::EmptySet)
+            || tokens[0].kind == Kind::Variable(variable) && tokens[1].kind == Kind::In;
+        if predicate || !interval {
+            return Err(bad());
+        }
+    }
+    let mut parser = Parser::new(input, &domain, tokens, budget);
+    let Value::Predicate(value, _) = parser.answer(AnswerType::Interval)? else {
+        return Err(bad());
+    };
+    Ok(value)
+}
+
 /// Reparse the optional conditions on the same subject, token allowance
 /// and operation budget. Neither the reference nor its domain is consulted.
 pub(super) fn check_premises(
@@ -213,21 +276,10 @@ pub(super) fn check_premises(
         .into_iter()
         .map(|s| (s, false))
         .chain(premises.excluded.into_iter().map(|s| (s, true)));
+    let mut points = Vec::new();
     for (text, excluded) in conditions {
         let at = crate::extraction::pos(input, text);
-        budget.charge(1 + text.len() as u64).map_err(|e| e.at(at))?;
-        let tokens = lex(
-            text,
-            at,
-            Some(variable),
-            AnswerType::Interval,
-            &domain,
-            budget,
-        )?;
-        used += tokens.len() - 1;
-        if used > budget.limits.tokens {
-            return Err(Fault::limit("syntax token limit exceeded by the stated domain").at(at));
-        }
+        let tokens = premise_tokens(input, text, variable, &mut used, budget)?;
         let incompatible = || {
             Fault::new(
                 Status::Inconclusive,
@@ -255,6 +307,9 @@ pub(super) fn check_premises(
                 .map_err(|e| e.at(start))?
             {
                 return Err(incompatible());
+            }
+            if !premises.displays.is_empty() {
+                points.push(point);
             }
         } else {
             if finite(&parser.tokens) {
@@ -290,6 +345,39 @@ pub(super) fn check_premises(
             {
                 return Err(incompatible());
             }
+        }
+    }
+    for (text, role) in premises.displays {
+        use crate::extraction::IntervalRole;
+        let at = crate::extraction::pos(input, text);
+        let shown = prior_interval(input, text, variable, false, &mut used, budget)?;
+        let compatible = match role {
+            IntervalRole::Domain(removed) => {
+                // The stated domain must itself omit every point that
+                // the same clause explicitly removed.
+                let mut ok = solution.is_subset(&shown, budget).map_err(|e| e.at(at))?;
+                for point in &points[removed] {
+                    if shown.contains(point, budget).map_err(|e| e.at(at))? {
+                        ok = false;
+                        break;
+                    }
+                }
+                ok
+            }
+            IntervalRole::Whole => solution == &shown,
+            IntervalRole::Case(condition) => {
+                let guard = prior_interval(input, condition, variable, true, &mut used, budget)?;
+                shown
+                    .is_intersection(solution, &guard, budget)
+                    .map_err(|e| e.at(at))?
+            }
+        };
+        if !compatible {
+            return Err(Fault::new(
+                Status::Inconclusive,
+                "the earlier interval conflicts with the submitted solution",
+            )
+            .at(at));
         }
     }
     Ok(())

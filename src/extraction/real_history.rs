@@ -1,5 +1,6 @@
 //! Avoid narrowing a submitted solution or accepting an excluded point.
 //! Ordinary arithmetic and unrelated subjects do not bind a later answer.
+mod exclusion_list;
 mod exclusions;
 use super::{
     ambiguous, declaration, domain_intro::variable_predicate, open_range, without_connector,
@@ -156,9 +157,9 @@ fn follows_assumption(before: &str) -> bool {
 // the subject in an assumption, exclusion, negative or set membership.
 // Test the spelling only. Closing markup may terminate an earlier
 // statement before the next line or the end of the visible prefix.
-fn unmarked_span(prefix: &str, name: char) -> Option<std::ops::Range<usize>> {
+fn unmarked_span(prefix: &str, name: char) -> Option<(std::ops::Range<usize>, bool)> {
     if !name.is_ascii_alphabetic() {
-        return Some(0..prefix.len());
+        return Some((0..prefix.len(), true));
     }
     let mut lo = prefix.len();
     let mut hi = 0;
@@ -167,59 +168,69 @@ fn unmarked_span(prefix: &str, name: char) -> Option<std::ops::Range<usize>> {
         hi = hi.max(i + 1);
     };
     let bytes = prefix.as_bytes();
-    let mut assignment = false;
-    for at in memchr::memchr_iter(name as u8, bytes) {
+    // Fused search for both the subject and "exc..." headings.
+    // Other variable names still allow either spelling of this cue.
+    let mut list = false;
+    let mut inspect = |at: usize| {
         if at > 0 && bytes[at - 1].is_ascii_alphanumeric() {
-            continue;
+            if exclusion_list::cue(bytes, at) {
+                include(at);
+                list = true;
+            }
+            return;
         }
-        let tail = after_subject(&prefix[at + 1..]);
-        let Some(&first) = tail.as_bytes().first() else {
-            continue;
+        if bytes[at] != name as u8 {
+            return;
+        }
+        let tail = prefix[at + 1..].trim_start();
+        // Only a TeX command or a closing math delimiter can change
+        // which token immediately follows the subject.
+        let tail = if matches!(tail.as_bytes().first(), Some(b'\\' | b'$')) {
+            after_subject(tail)
+        } else {
+            tail
         };
-        // A negative or a set predicate has to begin immediately after
-        // the subject and its permitted layout. A second closing
-        // delimiter can precede the predicate in an assumption.
+        let Some(&first) = tail.as_bytes().first() else {
+            return;
+        };
         match first.to_ascii_lowercase() {
             b'!' | 128.. => {
                 include(at);
-                continue;
+                return;
             }
-            b'=' => assignment = true,
-            b'i' | b'c' | b'm' | b'\\' => {
+            b'\\' => {
                 if tail.starts_with(r"\ne")
                     || tail.starts_with(r"\notin")
-                    || NEGATIONS.iter().any(|claim| {
-                        tail.get(..claim.len())
-                            .is_some_and(|h| h.eq_ignore_ascii_case(claim))
-                    })
-                    || member_of(tail).is_some_and(restricted_set)
+                    || tail.starts_with(r"\in") && member_of(tail).is_some_and(restricted_set)
                 {
                     include(at);
-                    continue;
+                    return;
+                }
+            }
+            b'i' | b'c' | b'm' => {
+                if NEGATIONS.iter().any(|claim| {
+                    tail.get(..claim.len())
+                        .is_some_and(|h| h.eq_ignore_ascii_case(claim))
+                }) || member_of(tail).is_some_and(restricted_set)
+                {
+                    include(at);
+                    return;
                 }
             }
             b'$' => {}
-            _ if !super::domain_intro::predicate_start(first) => continue,
+            _ if !super::domain_intro::predicate_start(first) => return,
             _ => {}
         }
         if follows_assumption(&prefix[..at]) {
             include(at);
         }
+    };
+    if name.eq_ignore_ascii_case(&'x') {
+        memchr::memchr2_iter(b'x', b'X', bytes).for_each(&mut inspect);
+    } else {
+        memchr::memchr3_iter(name as u8, b'x', b'X', bytes).for_each(&mut inspect);
     }
-    // Each exclusion phrase contains "exc". A later assignment can
-    // belong to the same exclusion list as an earlier variable.
-    if assignment {
-        for i in memchr::memchr2_iter(b'x', b'X', bytes) {
-            if i > 0
-                && bytes
-                    .get(i - 1..i + 2)
-                    .is_some_and(|s| s.eq_ignore_ascii_case(b"exc"))
-            {
-                include(i);
-            }
-        }
-    }
-    (hi > lo).then_some(lo..hi)
+    (hi > lo).then_some((lo..hi, list))
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -302,7 +313,7 @@ fn restriction(record: &str, name: char, scope: Scope, terminal: bool, markers: 
     if real_exclusion(body) {
         return true;
     }
-    if scope != Scope::Subject && exclusion.is_some_and(|s| exclusions::later_subject(s, name)) {
+    if scope != Scope::Subject && exclusion.is_some() && exclusion_list::targets(record, name) {
         return true;
     }
     let Some(tail) = statement_tail(body, name) else {
@@ -523,13 +534,13 @@ fn scan<'a>(
     // In an ordinary interval history every veto needs a subject
     // or exclusion marker on the record itself. Still walk records
     // in reverse to keep the original terminal/nonterminal distinction.
-    let candidates = if !markers && scope == Scope::Interval {
+    let (candidates, lists) = if !markers && scope == Scope::Interval {
         let Some(span) = unmarked_span(prefix, name) else {
             return false;
         };
         span
     } else {
-        0..prefix.len()
+        (0..prefix.len(), scope != Scope::Subject)
     };
     let (before, heading) = split_heading(prefix);
     let domain = Domain::Math(name, crate::AnswerType::Interval);
@@ -551,6 +562,9 @@ fn scan<'a>(
         if start >= candidates.end {
             terminal = false;
             continue;
+        }
+        if lists && exclusion_list::split_list(prior, line, name) {
+            return true;
         }
         let marked = markers && has_markers(line);
         let headed_pair = !terminal && marked && {
@@ -601,9 +615,17 @@ fn bare_label(line: &str, prefix: &str) -> Option<char> {
         .ok()
 }
 
+pub(crate) enum IntervalRole<'a> {
+    Domain(std::ops::Range<usize>),
+    Whole,
+    Case(&'a str),
+}
+
+#[derive(Default)]
 pub(crate) struct IntervalPremises<'a> {
     pub(crate) domain: Option<&'a str>,
     pub(crate) excluded: Vec<&'a str>,
+    pub(crate) displays: Vec<(&'a str, IntervalRole<'a>)>,
 }
 
 // A literal interval contains no variable token, but it still answers
@@ -632,7 +654,7 @@ pub(crate) fn interval_premise<'a>(
     if !markers && open {
         return Ok(None);
     }
-    let mut premise = None;
+    let mut premise = IntervalPremises::default();
     // Only a solution can refine a domain. Another stated domain or
     // solution is a competing answer, even if the sets are nested.
     let prior = if excluded.is_some() {
@@ -647,27 +669,26 @@ pub(crate) fn interval_premise<'a>(
     } else {
         Scope::Interval
     };
-    let mut points = Vec::new();
-    points.extend(excluded);
+    premise.excluded.extend(excluded);
     if scan(prior.trim_end(), name, scope, markers, |claim| {
         if scope == Scope::Interval
             && name == variable
-            && remember_exclusions(claim, name, &mut points)
+            && remember_exclusions(prior, claim, name, &mut premise)
         {
             return false;
         }
-        if premise.is_none() {
+        if premise.domain.is_none() {
             if scope == Scope::Refinement
                 && let Some(body) = open_range::stated_domain(claim)
             {
-                premise = Some(body);
+                premise.domain = Some(body);
                 return false;
             }
             // A disequality or finite list may be an answer. The parser
             // requires its entire solution set to match the final interval.
             if scope == Scope::Interval && name == variable && raw_claim(claim, name) {
                 let end = claim.strip_suffix('.').unwrap_or(claim).trim_end();
-                premise = Some(
+                premise.domain = Some(
                     delimited(end)
                         .and_then(|(value, rest)| rest.is_empty().then_some(value.trim()))
                         .unwrap_or(end),
@@ -679,12 +700,7 @@ pub(crate) fn interval_premise<'a>(
     }) {
         return Err(ambiguous("cannot discard a preceding real-set claim").at(at));
     }
-    Ok(
-        (premise.is_some() || !points.is_empty()).then_some(IntervalPremises {
-            domain: premise,
-            excluded: points,
-        }),
-    )
+    Ok((premise.domain.is_some() || !premise.excluded.is_empty()).then_some(premise))
 }
 
 // A sentence can state a pair and then explicitly count the roots.

@@ -21,7 +21,9 @@ mod computed_choice;
 mod domain_intro;
 pub(crate) use domain_intro::check_domain_history;
 mod real_history;
-pub(crate) use real_history::{IntervalPremises, check_scalar_subject, interval_premise};
+pub(crate) use real_history::{
+    IntervalPremises, IntervalRole, check_scalar_subject, interval_premise,
+};
 mod listed_set;
 mod marked_quantity;
 mod operand;

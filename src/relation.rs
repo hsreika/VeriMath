@@ -166,25 +166,47 @@ impl Solution {
         )
     }
 
-    /// Compare both the open cells and the endpoints. A value at just
-    /// one boundary can disprove containment even when both cells agree.
-    pub(crate) fn is_subset(&self, other: &Self, budget: &mut Budget) -> Result<bool, Fault> {
-        let (mut a, mut b) = (self.boundaries.as_slice(), other.boundaries.as_slice());
-        let (mut a_left, mut b_left) = (self.left_included, other.left_included);
-        while let Some(next) = match (a.first(), b.first()) {
-            (Some(p), Some(q)) => Some((&p.point).min(&q.point)),
-            (Some(p), None) | (None, Some(p)) => Some(&p.point),
-            (None, None) => None,
-        } {
-            budget.charge(1)?;
-            let (a_at, a_right) = membership_at(&mut a, Some(next), a_left);
-            let (b_at, b_right) = membership_at(&mut b, Some(next), b_left);
-            if a_left && !b_left || a_at && !b_at {
+    /// Every operand has constant membership between consecutive cuts.
+    /// Test every open cell and the points themselves, without allocating
+    /// a copy of any solution or choosing approximate sample points.
+    fn check_cells<const N: usize>(
+        sets: [&Self; N],
+        budget: &mut Budget,
+        accepts: impl Fn([bool; N]) -> bool,
+    ) -> Result<bool, Fault> {
+        let mut edges = sets.map(|set| set.boundaries.as_slice());
+        let mut left = sets.map(|set| set.left_included);
+        while let Some(next) = edges
+            .into_iter()
+            .filter_map(|e| e.first().map(|b| &b.point))
+            .min()
+        {
+            budget.charge((N - 1) as u64)?;
+            if !accepts(left) {
                 return Ok(false);
             }
-            (a_left, b_left) = (a_right, b_right);
+            let mut at = [false; N];
+            for i in 0..N {
+                (at[i], left[i]) = membership_at(&mut edges[i], Some(next), left[i]);
+            }
+            if !accepts(at) {
+                return Ok(false);
+            }
         }
-        Ok(!a_left || b_left)
+        Ok(accepts(left))
+    }
+
+    pub(crate) fn is_subset(&self, other: &Self, budget: &mut Budget) -> Result<bool, Fault> {
+        Self::check_cells([self, other], budget, |[a, b]| !a || b)
+    }
+
+    pub(crate) fn is_intersection(
+        &self,
+        a: &Self,
+        b: &Self,
+        budget: &mut Budget,
+    ) -> Result<bool, Fault> {
+        Self::check_cells([self, a, b], budget, |[part, a, b]| part == (a && b))
     }
 
     /// Find one rational where the two canonical membership functions disagree.
@@ -691,6 +713,16 @@ fn containment_checks_cells_and_endpoint_membership() {
                 a & !b == 0,
                 "{a:b} in {b:b}"
             );
+            let mut check = Budget::new(&limits, None);
+            for c in 0..32 {
+                assert_eq!(
+                    set(c)
+                        .is_intersection(&set(a), &set(b), &mut check)
+                        .unwrap(),
+                    c == a & b,
+                    "{c:b} = {a:b} & {b:b}"
+                );
+            }
         }
     }
 }

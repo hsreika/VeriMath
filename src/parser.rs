@@ -3674,27 +3674,6 @@ pub(crate) fn parse<'input>(
         }
     }
     if matches!(mode, Extraction::Completion | Extraction::FinalLine)
-        && let Domain::Math(name, AnswerType::Auto | AnswerType::Interval) = domain
-        && matches!(value, Value::Predicate(_, None) | Value::OpenRange(_))
-        && let Some(premise) = crate::extraction::interval_premise(
-            visible,
-            s,
-            *name,
-            matches!(value, Value::OpenRange(_)),
-            offset,
-        )?
-        && let Value::Predicate(solution, _) = &value
-    {
-        real_set::check_premises(
-            input,
-            premise,
-            *name,
-            solution,
-            parser.tokens.len() - 1,
-            parser.budget,
-        )?;
-    }
-    if matches!(mode, Extraction::Completion | Extraction::FinalLine)
         && let Domain::Math(name, AnswerType::Auto) = domain
         && (matches!(&value, Value::Scalar(p) if p.0.len() <= 1)
             || matches!(&value, Value::Constant(_)))
@@ -3754,6 +3733,31 @@ pub(crate) fn parse<'input>(
             .any(|t| matches!(t.kind, Kind::Variable(_)))
     {
         crate::extraction::check_domain_history(visible, s, domain, offset)?;
+    }
+    if matches!(mode, Extraction::Completion | Extraction::FinalLine)
+        && let Domain::Math(name, AnswerType::Auto | AnswerType::Interval) = domain
+        && let Some(name) = (match &value {
+            Value::Predicate(_, Some(bound)) => Some(bound),
+            Value::Predicate(_, None) | Value::OpenRange(_) => Some(name),
+            _ => None,
+        })
+        && let Some(premise) = crate::extraction::interval_premise(
+            visible,
+            s,
+            *name,
+            matches!(value, Value::OpenRange(_)),
+            offset,
+        )?
+        && let Value::Predicate(solution, _) = &value
+    {
+        real_set::check_premises(
+            input,
+            premise,
+            *name,
+            solution,
+            parser.tokens.len() - 1,
+            parser.budget,
+        )?;
     }
     if let Operand::Candidate(_, context) = operand {
         if mode != Extraction::Strict

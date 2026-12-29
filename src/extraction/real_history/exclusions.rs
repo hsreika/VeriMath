@@ -1,7 +1,7 @@
 //! Parse complete displayed exclusions. No part of a list may be
 //! silently dropped, and no extracted condition supplies an answer.
 use super::super::{DELIMITERS, after_lead, ambiguous, open_range, without_connector};
-use super::{SOLVED_LEADS, statement_tail};
+use super::{IntervalPremises, IntervalRole, SOLVED_LEADS, statement_tail};
 use crate::Fault;
 
 // The same variable may be a later field in a mixed list. Recognize
@@ -138,9 +138,56 @@ fn further_restriction(s: &str) -> bool {
         .any(|cmd| s.contains(cmd))
 }
 
+// An earlier case result may be a proper subset of the answer only
+// when a local "For <condition>, ..." introduces that calculation and
+// the response subsequently combines cases. The parser will check
+// the exact intersection, not just the order of the interval endpoints.
+fn branch<'a>(prior: &'a str, display: &str) -> Option<&'a str> {
+    let at = super::super::pos(prior, display);
+    let mut before = super::records(&prior[..at]).take(2);
+    let bullet = |s: &'a str| s.strip_prefix("- ").unwrap_or(s).trim_start();
+    let line = bullet(before.next()?);
+    let line = if after_lead(line, &["solving"]).is_some() {
+        bullet(before.next()?)
+    } else {
+        line
+    };
+    let (condition, tail) = delimited(after_lead(line, &["for"])?)?;
+    if !tail.trim_start().starts_with(',') {
+        return None;
+    }
+    let mut following = super::records(&prior[at + display.len()..]);
+    following
+        .any(|s| {
+            after_lead(
+                bullet(s)
+                    .split_once(',')
+                    .map_or(bullet(s), |(head, _)| head),
+                &[
+                    "combining cases",
+                    "combining the cases",
+                    "combining both cases",
+                    "combining the solutions",
+                    "combining the intervals",
+                    "the solution set is the union of",
+                    "the union of the cases",
+                ],
+            )
+            .is_some()
+        })
+        .then_some(condition.trim())
+}
+
 // Separate a subsequent result from the exclusions. An unfinished
 // list or an unrecognized continuation cannot discharge a restriction.
-fn exclusion_end(tail: &str, name: char, point: &str) -> bool {
+fn exclusion_end<'a>(
+    prior: &'a str,
+    tail: &'a str,
+    name: char,
+    point: &str,
+    first: usize,
+    out: &mut IntervalPremises<'a>,
+) -> bool {
     let tail = tail
         .strip_suffix(['.', ';', '。', '；'])
         .unwrap_or(tail)
@@ -180,29 +227,45 @@ fn exclusion_end(tail: &str, name: char, point: &str) -> bool {
             return false;
         }
     }
-    let (role, display) = super::super::calculation::terminal_math(rest).unwrap_or((rest, ""));
-    if further_restriction(display) {
-        return false;
-    }
-    let role = role.trim().trim_end_matches(':').trim_end();
-    if open_range::typed_heading(role)
+    // An earlier result after "we get" can itself be a competing answer.
+    // Keep the complete displayed expression for exact validation.
+    let shown = super::super::calculation::terminal_math(rest);
+    let role = shown
+        .map_or(rest, |(heading, _)| heading)
+        .trim_end_matches(':')
+        .trim_end();
+    let result = after_lead(role, &["we get", "we obtain", "we find"]);
+    let supported = open_range::typed_heading(role)
         || SOLVED_LEADS.iter().any(|s| role.eq_ignore_ascii_case(s))
         || role.eq_ignore_ascii_case("the solution intervals are")
-    {
+        || result.is_some_and(|s| {
+            if s.is_empty() {
+                return shown.is_some();
+            }
+            after_lead(s, &["the final", "the"]).is_some_and(|n| {
+                ["solution", "domain", "interval", "solution set"]
+                    .iter()
+                    .any(|s| n.eq_ignore_ascii_case(s))
+            })
+        });
+    if let Some((_, display)) = shown {
+        if !supported || display.is_empty() || further_restriction(display) {
+            return false;
+        }
+        let kind = if open_range::stated_domain(rest).is_some() {
+            IntervalRole::Domain(first..out.excluded.len())
+        } else if result == Some("")
+            && let Some(guard) = branch(prior, display)
+        {
+            IntervalRole::Case(guard)
+        } else {
+            IntervalRole::Whole
+        };
+        out.displays.push((display, kind));
         return true;
     }
-    if let Some(result) = after_lead(role, &["we get", "we obtain", "we find"]) {
-        if result.is_empty() {
-            return !display.is_empty();
-        }
-        return after_lead(result, &["the final", "the"]).is_some_and(|n| {
-            ["solution", "domain", "interval", "solution set"]
-                .iter()
-                .any(|s| n.eq_ignore_ascii_case(s))
-        });
-    }
-    display.is_empty()
-        && after_lead(
+    supported
+        || after_lead(
             role,
             &["the valid intervals", "the intervals", "the solutions"],
         )
@@ -247,26 +310,56 @@ pub(super) fn excluded_value(heading: &str, at: usize) -> Result<Option<&str>, F
         .then_some(field))
 }
 
+// A plain field must have an explicit name and one signed literal or
+// fraction. The regular real-set parser will check the whole source
+// slice with the submission's remaining token and coefficient limits.
+fn plain_field(field: &str, name: char) -> Option<(&str, &str)> {
+    let rhs = statement_tail(field, name)?.strip_prefix('=')?.trim_start();
+    let token = rhs
+        .split(|c: char| c.is_whitespace() || matches!(c, ',' | ';' | '。' | '；'))
+        .next()?;
+    let token = token.strip_suffix('.').unwrap_or(token);
+    let literal = super::super::calculation::literal;
+    let ok = token
+        .split_once('/')
+        .map_or_else(|| literal(token), |(n, d)| literal(n) && literal(d));
+    ok.then(|| field.split_at(super::super::pos(field, token) + token.len()))
+}
+
 // An earlier calculation can explicitly exclude several points. This
 // supplies only a veto: each displayed point must be outside the final
 // answer. It cannot contribute extra solutions or repair an interval.
-pub(super) fn remember_exclusions<'a>(claim: &'a str, name: char, out: &mut Vec<&'a str>) -> bool {
+pub(super) fn remember_exclusions<'a>(
+    prior: &'a str,
+    claim: &'a str,
+    name: char,
+    out: &mut IntervalPremises<'a>,
+) -> bool {
     let Some(mut body) = exclusion_body(without_connector(claim.trim())) else {
         return false;
     };
+    let first = out.excluded.len();
+    let mut plain = false;
     loop {
-        let Some((value, rest)) = delimited(body) else {
+        let (value, rest) = if let Some(field) = delimited(body) {
+            field
+        } else if let Some(field) = plain_field(body, name) {
+            plain = true;
+            field
+        } else {
             return false;
         };
-        if out.len() >= open_range::MAX_PRIOR || value.trim().is_empty() {
+        if out.excluded.len() >= open_range::MAX_PRIOR || value.trim().is_empty() {
             return false;
         }
-        out.push(value.trim());
+        out.excluded.push(value.trim());
         if let Some(next) = next_exclusion(rest) {
             body = next;
+        } else if plain {
+            return matches!(rest.trim(), "" | "." | "。");
         } else {
             let point = value.split_once('=').map_or("", |(_, v)| v.trim());
-            return exclusion_end(rest.trim(), name, point);
+            return exclusion_end(prior, rest.trim(), name, point, first, out);
         }
     }
 }

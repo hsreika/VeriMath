@@ -530,6 +530,82 @@ def test_exclusion_lists_are_checked_through_the_last_field(extraction):
             assert v.verify("x=±2", rf"Given \[{formula}\]" + end).equivalent is None
 
 
+@pytest.mark.parametrize("extraction", ["completion", "final_line"])
+def test_solved_intervals_and_predicates_retain_their_exclusions(extraction):
+    for rubric in ("auto", "interval"):
+        grade = Verifier(extraction=extraction, answer_type=rubric)
+        for statement in (r"x\in[1,3]", "x=2", "x^2=4", "1<x<3", "x>=1"):
+            final = rf"\boxed{{{statement}}}" if extraction == "completion" else statement
+            end = "\nFinal answer: " + final
+            for claim in ("Exclude y=4.", "Exclude y=4 because x=2.", "Exclude y=f(3,x=2).",
+                          "Exclude y=4.\nx=2.", "Exclude x=0 and x=1/2."):
+                assert grade.verify(statement, claim + end).equivalent is True
+                assert grade.verify("x=1", claim + end).equivalent is False
+            for claim in (
+                "Exclude x=2.", r"Exclude \(x=2\).", "Exclude x=0, x=2.", "Exclude x=2,000.",
+                r"Exclude \(x=0\) and x=2.", "Exclude x=4; x=2.", "Exclude x=4\nand 2.",
+                r"Except for \(y=4, x=2\).", "Excluding y=4 and x=2.", "Exclude y=4 andx=2.",
+                r"Exclude \[y=4\quad\text{and}\quad x=2\].", "Exclude y=4 and **x**=2.",
+            ):
+                for key in (statement, "x=1"):
+                    result = grade.verify(key, claim + end)
+                    assert result.equivalent is None and result.side == "actual", (claim, statement)
+
+
+def test_exclusions_spanning_displays_and_list_items():
+    grade = Verifier(completion=True, answer_type="interval")
+    end = "\n" + r"Final answer: \boxed{[1,3]}"
+    for sep in ("\n", "\r", "\r\n", "\v", "\f", "\x85", "\u2028", "\u2029"):
+        for parts in (("**Exclude**: y=4,", "x=2."), ("Exclude y=4", "and x=2."),
+                      (r"Exclude y=4 \text{and}", r"\(x=2\)."), ("Exclude y=4 and **x**", "=2."),
+                      (r"Exclude \[", "y=4", "x=2", r"\]"), ("Exclude:", "y=4,", "z=3 and", "x=2.")):
+            text = sep.join(parts) + end
+            assert grade.verify("[1,3]", text).equivalent is None, text
+    greek = Verifier(completion=True, answer_type="interval", variable="α")
+    assert greek.verify("[1,3]", r"Exclude \alpha=0 and α=2." + end).equivalent is None
+    assert greek.verify("[1,3]", r"Exclude \alpha=0 and α=4." + end).equivalent is True
+    assert grade.verify("[1,3]", r"Exclude x=\frac{1}{2} and x=3.5." + end).equivalent is True
+    assert grade.verify("[1,3]", "Exclude x=1/0 and x=4." + end).equivalent is None
+    assert grade.verify("[1,3]", "Exclude " + ", ".join(["x=0"] * 8) + end).equivalent is True
+    assert grade.verify("[1,3]", "Exclude " + ", ".join(["x=0"] * 9) + end).equivalent is None
+    tight = Verifier(completion=True, answer_type="interval", tokens=8)
+    assert tight.verify("[1,3]", "Exclude x=0." + end).equivalent is True
+    assert tight.verify("[1,3]", "Exclude x=0 and x=4." + end).status == "resource_limit_exceeded"
+
+
+def test_exclusions_cannot_hide_a_different_displayed_result():
+    grade = Verifier(completion=True, answer_type="interval")
+    end = "\n" + r"Final answer: \boxed{[1,3]}"
+    for clause in (
+        r"Exclude \(x=0\), we get \([1,3]\).",
+        r"Exclude \(x=0\), the domain is \(x \in (0,5)\).",
+    ):
+        assert grade.verify("[1,3]", clause + end).equivalent is True
+        assert grade.verify("[1,4]", clause + end).equivalent is False
+    for clause in (
+        r"Exclude x=0, we get \([1,2]\).",
+        r"Exclude \(x=0\), we get \([1,2]\).",
+        r"Exclude \(x=0\), the domain is \(x\in(1,4]\).",
+        r"Exclude \(x=0\), the domain is \(x\in[0,5]\).",
+        r"Exclude \(x=0\), we get \([1,3]\) and \([1,2]\).",
+    ):
+        assert grade.verify("[1,3]", clause + end).equivalent is None, clause
+
+    part = r"For \(x<2\), simplify. Excluding \(x=0\), we get \(\left[1,2\right)\)."
+    assert grade.verify("[1,3]", part + end).equivalent is None
+    response = part + "\nCombining the cases," + end
+    assert grade.verify("[1,3]", response).equivalent is True
+    for wrong in (response.replace("<", "<="), response.replace("1,2", "1,3"),
+                  response.replace("x<2", "y<2"), response.replace("cases", "terms")):
+        assert grade.verify("[1,3]", wrong).equivalent is None
+    radicals = (r"For \(x^2<2\), simplify. Excluding \(x=5\), we get \((-\sqrt{2},\sqrt{2})\)."
+                "\nCombining the intervals,\n" + r"Final answer: \boxed{[-2,2]}")
+    assert grade.verify("[-2,2]", radicals).equivalent is True
+    assert grade.verify("[-2,2]", radicals.replace("<2", "<=2")).equivalent is None
+    small = Verifier(completion=True, answer_type="interval", tokens=14)
+    assert small.verify("[1,3]", response).status == "resource_limit_exceeded"
+
+
 def test_raw_disequality_must_match_the_complete_submitted_set():
     v = Verifier(completion=True)
     prior = r"\[x\ne -4\]" + "\nIn interval notation:\n"
