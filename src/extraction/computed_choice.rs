@@ -14,6 +14,7 @@ pub(super) struct Calculation<'a> {
     pub(super) work: &'a str,
     pub(super) subject: &'a str,
     pub(super) steps: &'a str,
+    pub(super) reduction: super::calculation::Reduction,
     pub(super) measurement: Option<choice_subject::Measurement>,
 }
 
@@ -46,9 +47,11 @@ pub(super) fn calculation<'a>(
         || !field(subject)
         || (lhs.trim() != subject && !field(lhs.trim()))
         || !subject.contains(|c: char| c.is_ascii_alphabetic())
-        || !computed_result(subject, rhs)
-        || (subject.contains('|') && !choice_subject::consistent_magnitude(subject, rhs, work))
     {
+        return None;
+    }
+    let reduction = computed_result(subject, rhs)?;
+    if subject.contains('|') && !choice_subject::consistent_magnitude(subject, rhs, work) {
         return None;
     }
     // The label must not have a competing use as a variable, a point, a
@@ -66,6 +69,7 @@ pub(super) fn calculation<'a>(
         work,
         subject,
         steps: rhs,
+        reduction,
         measurement,
     })
 }

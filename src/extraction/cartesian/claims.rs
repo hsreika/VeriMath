@@ -780,29 +780,37 @@ fn disowned(text: &str, word: &str) -> bool {
         || word == "unclear"
 }
 
+// An equation or a colon can introduce a claim without a heading.
+// A labelled line or property must also carry a label word. Keep
+// apostrophes on the full path because word boundaries can differ.
+struct Inspection {
+    heading: bool,
+    candidate: bool,
+    reports: bool,
+}
+
 // Earlier retractions and tentative submissions still matter when a
 // calculation separates them from the final heading. "Or" in a derivation
 // only signals a competing line if the sentence itself names that subject.
-fn inspect_statement(input: &str, text: &str, lower: &str) -> Result<(bool, bool), Fault> {
+fn inspect_statement(input: &str, text: &str, lower: &str) -> Result<Inspection, Fault> {
     use crate::extraction::any_word;
     let mut alternative = false;
     let mut line = false;
     let mut reports = false;
     // Every possible declaration has a label, an equation, or a colon
     // (including a given heading). Keep apostrophes for contractions.
-    let mut candidate =
-        memchr::memchr3(b'=', b':', b'\'', text.as_bytes()).is_some() || text.contains('’');
+    let mut heading = text.contains('\'') || text.contains('’');
     let qualified = any_word(lower, true, |word| {
         // Keep the first-person subject "I" before skipping coordinates.
         reports = reports || super::rewrites::report_word(word);
         if word.len() <= 2 {
             if word == "or" {
-                candidate = true;
+                heading = true;
                 alternative = true;
             }
             return word == "if";
         }
-        candidate = candidate || label_word(word);
+        heading = heading || label_word(word);
         line |= matches!(
             word,
             "line" | "slope" | "gradient" | "intercept" | "answer" | "equation" | "graph"
@@ -812,7 +820,11 @@ fn inspect_statement(input: &str, text: &str, lower: &str) -> Result<(bool, bool
     if qualified || alternative && (line || coordinate_claim(text)) {
         return Err(ambiguous("earlier line work is qualified or withdrawn").at(pos(input, text)));
     }
-    Ok((candidate, reports))
+    Ok(Inspection {
+        heading,
+        reports,
+        candidate: heading || memchr::memchr2(b'=', b':', text.as_bytes()).is_some(),
+    })
 }
 
 fn claim_text<'a>(input: &str, text: &'a str, pending: bool) -> Result<&'a str, Fault> {
@@ -894,7 +906,11 @@ impl<'a> LineRecords<'a> {
         // normalized statement remains a slice of these original bytes.
         let mut buf = [0; 160];
         let folded = crate::extraction::lowercase(text, &mut buf);
-        let (candidate, reports) = inspect_statement(input, text, &folded)?;
+        let Inspection {
+            candidate,
+            reports,
+            heading,
+        } = inspect_statement(input, text, &folded)?;
         if !candidate && self.pending.is_none() && !statements {
             return Ok(());
         }
@@ -907,7 +923,7 @@ impl<'a> LineRecords<'a> {
             history,
             LineHistory::Explicit(_) | LineHistory::BeforeDisplay(_)
         );
-        let prior_slope = if about_given {
+        let prior_slope = if heading && about_given {
             claim_lead(text, &["the slope of this line is"])
         } else {
             None
@@ -918,7 +934,7 @@ impl<'a> LineRecords<'a> {
         if previous_given && coordinate_claim(text) && !text.contains(" is ") {
             self.previous_source = true;
         }
-        if !self.named_slope && text.contains('m') {
+        if heading && !self.named_slope && text.contains('m') {
             self.named_slope = lower.match_indices("slope ").any(|(i, s)| {
                 (i == 0 || !lower[..i].ends_with(char::is_alphabetic))
                     && slope_symbol(text[i + s.len()..].trim_start()).is_some()
@@ -926,12 +942,16 @@ impl<'a> LineRecords<'a> {
         }
         let (kind, claim) = if let Some(kind) = self.pending.take() {
             (kind, text)
-        } else if !construction && let Some(value) = slope_assignment(body(text)) {
+        } else if !construction
+            && text.contains('m')
+            && let Some(value) = slope_assignment(body(text))
+        {
             if !self.named_slope || statements || value.is_empty() {
                 return Err(ambiguous("expected an explicitly named slope").at(pos(input, text)));
             }
             (LineFact::Slope, text)
-        } else if let LineHistory::Construction { perpendicular, .. } = history
+        } else if heading
+            && let LineHistory::Construction { perpendicular, .. } = history
             && let Some(value) = prior_slope.or_else(|| source_slope(text, lower))
         {
             (
@@ -942,7 +962,7 @@ impl<'a> LineRecords<'a> {
                 },
                 value,
             )
-        } else if let Some(property) = property(text) {
+        } else if heading && let Some(property) = property(text) {
             property
         } else if let LineHistory::Statements(answer) = history {
             // No unexplained mathematics, other conclusions, given
@@ -967,7 +987,7 @@ impl<'a> LineRecords<'a> {
         } else if !equations {
             self.given = given_heading(lower);
             return Ok(());
-        } else if let Some(value) = line_heading(text) {
+        } else if heading && let Some(value) = line_heading(text) {
             (LineFact::Equation, value)
         } else if reports && let Some(claim) = reported_claim(text) {
             claim

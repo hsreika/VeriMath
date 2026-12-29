@@ -122,11 +122,12 @@ impl Equation {
             if index < 2 {
                 powers[index] = 1;
             }
-            let q = num_rational::Ratio::new(
-                term.numer() * pivot.denom(),
-                term.denom() * pivot.numer(),
-            );
-            row.insert(powers, Q::new((*q.numer()).into(), (*q.denom()).into()));
+            // Normalize the signed cross-products once in the small
+            // rational representation. Both denominators are nonzero.
+            let n = term.numer() * pivot.denom();
+            let d = term.denom() * pivot.numer();
+            let q = Q::from_unsigned(n.unsigned_abs(), d.unsigned_abs());
+            row.insert(powers, if (n < 0) != (d < 0) { -q } else { q });
         }
         Self {
             residual: Polynomial(row),
@@ -291,7 +292,13 @@ impl Polynomial {
             let pivot = pivot.clone();
             for (powers, q) in &mut residual.0 {
                 affine &= powers.iter().copied().map(u16::from).sum::<u16>() <= 1;
-                *q = quotient(q, &pivot, b)?;
+                *q = if pivot.is_one() {
+                    checked(q.clone(), b)?
+                } else if !pivot.is_zero() && *q == pivot {
+                    checked(Q::one(), b)?
+                } else {
+                    quotient(q, &pivot, b)?
+                };
             }
         }
         Ok(Equation { residual, affine })
@@ -399,6 +406,42 @@ impl Polynomial {
             }
         }
         Ok(out)
+    }
+
+    // A numeric right operand does not need its own sparse map. A
+    // nonzero scale preserves the monomials and visits every term in
+    // the same order as a one-term product, including the insertion cost.
+    pub(super) fn with_scalar(
+        mut self,
+        op: Arithmetic,
+        q: Q,
+        b: &mut Budget,
+    ) -> Result<Self, Fault> {
+        use Arithmetic::*;
+        match op {
+            Add | Subtract if !q.is_zero() => {
+                self.accumulate(CONSTANT, if matches!(op, Subtract) { -q } else { q }, b)?
+            }
+            Add | Subtract => {}
+            Multiply if q.is_zero() => return Ok(Self::constant(q)),
+            Multiply if self.len() > TERM_LIMIT => return self.mul(&Self::constant(q), b),
+            Multiply => {
+                for (powers, value) in &mut self.0 {
+                    product_powers(powers, &CONSTANT, b)?;
+                    *value = product(value, &q, b)?;
+                    b.charge(1)?;
+                }
+            }
+            Divide => {
+                if q.is_zero() {
+                    return Err(Fault::new(Status::Inconclusive, "division by zero"));
+                }
+                for value in self.0.values_mut() {
+                    *value = quotient(value, &q, b)?;
+                }
+            }
+        }
+        Ok(self)
     }
 
     pub fn calculate(mut self, op: Arithmetic, rhs: Self, b: &mut Budget) -> Result<Self, Fault> {
@@ -518,6 +561,36 @@ fn sparse_powers_retain_the_work_of_the_first_selected_product() {
         assert_eq!(run(cost).unwrap(), expected);
         assert_eq!(run(cost - 1).unwrap_err().detail, "work budget exceeded");
         expected = expected.mul(&base, b).unwrap();
+    }
+}
+
+#[test]
+fn sparse_scaling_charges_each_product_and_insertion() {
+    use crate::Limits;
+    let mut xy = CONSTANT;
+    xy[0] = 1;
+    xy[1] = 1;
+    let p = Polynomial(BTreeMap::from([(CONSTANT, -Q::one()), (xy, Q::one())]));
+    for q in [Q::zero(), Q::from_unsigned(17, 3)] {
+        for (degree, bits, work) in [(1, 5, 4), (2, 4, 4), (2, 5, 3), (2, 5, 5)] {
+            let limits = Limits {
+                degree,
+                bits,
+                work,
+                ..Limits::default()
+            };
+            let mut normal = Budget::new(&limits, None);
+            let mut scaled = Budget::new(&limits, None);
+            let error = |f: Fault| (f.status, f.detail);
+            assert_eq!(
+                p.mul(&Polynomial::constant(q.clone()), &mut normal)
+                    .map_err(error),
+                p.clone()
+                    .with_scalar(Arithmetic::Multiply, q.clone(), &mut scaled)
+                    .map_err(error)
+            );
+            assert_eq!(normal.remaining_work(), scaled.remaining_work());
+        }
     }
 }
 

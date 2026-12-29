@@ -254,7 +254,7 @@ impl Term {
         match (self, rhs) {
             (Self::Polynomial(p), Self::Polynomial(q)) => Ok(Self::Polynomial(match op {
                 Add | Subtract => p.add(&q, matches!(op, Subtract), b)?,
-                Multiply => p.mul(&q, b)?,
+                Multiply => p.mul_owned(q, b)?,
                 Divide => p.div(q, b)?,
             })),
             (Self::InferredRoot(mut root), factor) if matches!(op, Multiply | Divide) => {
@@ -301,6 +301,12 @@ impl Term {
             (a @ Self::Fraction(_), z) | (a, z @ Self::Fraction(_)) => Ok(Self::Fraction(
                 Box::new(a.into_fraction()?.calculate(op, z.into_fraction()?, b)?),
             )),
+            (Self::Multivariate(p), factor @ Self::Polynomial(_)) => Ok(Self::Multivariate(
+                p.with_scalar(op, factor.constant()?, b)?,
+            )),
+            (factor @ Self::Polynomial(_), Self::Multivariate(p)) if matches!(op, Multiply) => Ok(
+                Self::Multivariate(p.with_scalar(op, factor.constant()?, b)?),
+            ),
             (a @ Self::Multivariate(_), z) | (a, z @ Self::Multivariate(_)) => {
                 let (left, right) = (a.into_multivariate()?, z.into_multivariate()?);
                 if matches!(op, Divide) && right.nonconstant() {

@@ -99,6 +99,19 @@ def test_symbolic_completion_rejects_conflicts_and_hidden_restrictions():
     assert comp.verify("a/b", "Answer: 3.\nFinal answer: a/b").equivalent is None
 
 
+def test_exact_scalar_operations_on_distinct_monomials():
+    grade = Verifier(variables="x,y")
+    for key, answer in (
+        ("0", "0*(x+y)"), ("x/2+y/2", "(x+y)/2"),
+        ("1", "((x+y)-(x+y))+1"), ("x*y", "(x*y-3)+3"),
+        ("-2*x*y-2", "(x*y+1)*(-2)"), ("-2*x*y-2", "-2*(x*y+1)"),
+        ("2*x+3*y+1=0", "-4*x-6*y-2=0"),
+    ):
+        assert grade.verify(key, answer).equivalent is True
+    assert grade.verify("x/2-y/2", "(x+y)/2").equivalent is False
+    assert grade.verify("0", "0/(x-x)").equivalent is None
+
+
 def test_fraction_against_independently_inferred_polynomial():
     v = Verifier()
     full = v.prepare("(t^2+1)*(t+1)/(t^2+1)")

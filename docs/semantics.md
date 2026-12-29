@@ -482,6 +482,12 @@ Each reference preparation and each candidate evaluation has an independent work
 
 These examples require a build from `development/v0.4`. The published v0.3.0 packages and playground use the earlier grammar.
 
+### Scaling polynomials
+
+A rational scalar can multiply a polynomial on either side. With `variables="x,y"`, `-2*(x*y+1)` and `(x*y+1)*(-2)` both equal `-2*x*y-2`. Division requires a nonzero divisor, even when the numerator vanishes. For example, `0/(x-x)` still requires review.
+
+The engine can update existing coefficients in place. Work accounting still includes the product and accumulation for each coefficient pair, including internal zero slots in a dense polynomial. The same degree, term and coefficient limits apply.
+
 ### Rational functions in one variable
 
 Use `answer_type="rational_function"` to compare a formula and all of its excluded inputs. For example, `1/((x-1)*(x-2))-2/((x-1)*(x-3))` agrees with `-1/((x-2)*(x-3)), x!=1`. Omitting the restriction changes the domain at 1.

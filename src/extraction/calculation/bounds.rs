@@ -6,6 +6,12 @@ use crate::relation::Op;
 
 fn history_relation(text: &str) -> Option<(Op, &str)> {
     let op = if let Some(command) = text.strip_prefix('\\') {
+        if !matches!(
+            command.as_bytes().get(..2),
+            Some(b"le" | b"lt" | b"ge" | b"gt" | b"ne" | b"eq")
+        ) {
+            return None;
+        }
         let n = command
             .find(|c: char| !c.is_ascii_alphabetic())
             .unwrap_or(command.len());
@@ -37,12 +43,14 @@ pub(super) fn neighboring_field(text: &str, left: bool) -> &str {
     // For a left field only the suffix after the last relation survives.
     // For a right field stop before the first relation.
     let mut balance = 0isize;
-    for (i, c) in text.char_indices() {
+    // Only ASCII or the leading byte of a supported Unicode relation
+    // can begin a boundary. history_relation checks the full symbol.
+    for (i, c) in text.bytes().enumerate() {
         match c {
-            '(' => balance += 1,
-            ')' => balance -= 1,
-            ':' if text[..i].ends_with('\\') => continue,
-            '<' | '>' | '!' | ':' | '\\' | '≤' | '≥' | '≠' | '⩽' | '⩾' | '＝' | '≡' => {
+            b'(' => balance += 1,
+            b')' => balance -= 1,
+            b':' if i > 0 && text.as_bytes()[i - 1] == b'\\' => continue,
+            b'<' | b'>' | b'!' | b':' | b'\\' | 0xe2 | 0xef => {
                 if let Some((_, after)) = history_relation(&text[i..]) {
                     if !left {
                         field = before_tex_spacing(text[..i].trim_end()).trim_end();
@@ -180,10 +188,7 @@ pub(super) fn check_bounds(
             matches!(bytes.get(at + 1), Some(b'l' | b'g' | b'n' | b'e'))
         }
     });
-    let wide = if work.is_ascii() { "" } else { work };
-    let symbols = wide
-        .match_indices(['≠', '≤', '≥', '⩽', '⩾', '＝', '≡'])
-        .map(|(at, _)| at);
+    let symbols = memchr::memchr2_iter(0xe2, 0xef, bytes);
     let bounds = signs
         .chain(commands)
         .chain(symbols)

@@ -214,12 +214,7 @@ pub(super) fn variable_predicate(tail: &str, scoped: bool) -> bool {
     let Some(&first) = tail.as_bytes().first() else {
         return false;
     };
-    if first.is_ascii()
-        && !matches!(
-            first.to_ascii_lowercase(),
-            b'i' | b'm' | b'c' | b'b' | b't' | b'=' | b'<' | b'>' | b'\\'
-        )
-    {
+    if !predicate_start(first) {
         return false;
     }
     let boundary = tail.floor_char_boundary(128.min(tail.len()));
@@ -483,6 +478,14 @@ pub(super) fn uses_conditional_language(
                 && word.bytes().any(|c| c.is_ascii_uppercase())
                 && conditional_marker(&super::lowercase(word, &mut [0; 10])))
     })
+}
+
+pub(super) fn predicate_start(first: u8) -> bool {
+    !first.is_ascii()
+        || matches!(
+            first.to_ascii_lowercase(),
+            b'i' | b'm' | b'c' | b'b' | b't' | b'=' | b'<' | b'>' | b'\\'
+        )
 }
 
 pub(super) fn conditional_marker(word: &str) -> bool {

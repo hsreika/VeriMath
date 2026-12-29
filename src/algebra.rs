@@ -277,6 +277,34 @@ impl Poly {
         Ok(Self::normalize(out))
     }
 
+    // A nonzero scalar has one coefficient, so distinct products
+    // land in distinct slots. Preserve the generic zero and degree
+    // checks and the product and accumulation charges at each index.
+    pub fn mul_owned(self, rhs: Self, b: &mut Budget) -> Result<Self, Fault> {
+        fn scaled(mut coefficients: Vec<Q>, k: Q, b: &mut Budget) -> Result<Poly, Fault> {
+            if k.is_zero() || coefficients.is_empty() {
+                return Ok(Poly::constant(Q::zero()));
+            }
+            if coefficients.len() > b.limits.degree + 1 {
+                return Err(Fault::limit("degree limit exceeded"));
+            }
+            for value in &mut coefficients {
+                if value.is_zero() {
+                    b.charge(2)?;
+                } else {
+                    *value = product(value, &k, b)?;
+                    b.charge(1)?;
+                }
+            }
+            Ok(Poly::normalize(coefficients))
+        }
+        match (self.0, rhs.0) {
+            (Coefficients::Constant(k), Coefficients::Dense(v))
+            | (Coefficients::Dense(v), Coefficients::Constant(k)) => scaled(v, k, b),
+            (a, c) => Self(a).mul(&Self(c), b),
+        }
+    }
+
     pub fn mul(&self, rhs: &Self, b: &mut Budget) -> Result<Self, Fault> {
         if self.0.is_empty() || rhs.0.is_empty() {
             return Ok(Self::constant(Q::zero()));
@@ -365,6 +393,33 @@ impl Poly {
             }
         }
         Ok(out)
+    }
+}
+
+#[test]
+fn scaling_dense_coefficients_preserves_zero_slots_and_limits() {
+    use crate::Limits;
+    let p = Poly::normalize(vec![Q::one(), Q::zero(), -Q::one()]);
+    for q in [Q::zero(), Q::from_unsigned(17, 3)] {
+        let k = Poly::constant(q);
+        for (a, c) in [(&p, &k), (&k, &p)] {
+            for (degree, bits, work) in [(1, 1, 0), (2, 4, 6), (2, 5, 3), (2, 5, 5), (2, 5, 7)] {
+                let limits = Limits {
+                    degree,
+                    bits,
+                    work,
+                    ..Limits::default()
+                };
+                let mut normal = Budget::new(&limits, None);
+                let mut owned = Budget::new(&limits, None);
+                let error = |f: Fault| (f.status, f.detail);
+                assert_eq!(
+                    a.mul(c, &mut normal).map_err(error),
+                    a.clone().mul_owned(c.clone(), &mut owned).map_err(error)
+                );
+                assert_eq!(normal.remaining_work(), owned.remaining_work());
+            }
+        }
     }
 }
 

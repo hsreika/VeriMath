@@ -27,7 +27,7 @@ pub(super) fn derived_equation<'a>(text: &'a str, subject: &str) -> Option<(&'a 
                         if subject.contains('_') && same_subject(a, subject) {
                             // Repeated indexed formulas retain the same
                             // checks as single-line reductions.
-                            reduction_step(b.trim(), value)
+                            reduction_step(b.trim(), value).is_some()
                         } else {
                             linear_step(a.trim(), b.trim(), subject, value) == Some(true)
                         }
@@ -335,9 +335,13 @@ pub(super) fn numeric_predicate(rest: &str, delimited: bool) -> bool {
 
 fn field_start(mut text: &str) -> &str {
     loop {
-        text = text.trim_start_matches([' ', '\t', '&']);
-        let Some(cmd) = text.strip_prefix('\\') else {
-            return text;
+        let cmd = match text.as_bytes().first() {
+            Some(b' ' | b'\t' | b'&') => {
+                text = &text[1..];
+                continue;
+            }
+            Some(b'\\') => &text[1..],
+            _ => return text,
         };
         let Some(rest) = cmd.strip_prefix([',', ':', ';', '!']).or_else(|| {
             ["quad", "qquad", "displaystyle"]
@@ -364,22 +368,26 @@ fn preceding_field(lhs: &str, keep_equalities: bool) -> Result<&str, crate::Faul
         super::before_tex_spacing(lhs.trim_end_matches([' ', '\t', '&'])).trim_end_matches(':');
     // Stop at the nearest boundary in one pass. There can be many
     // short equations inside the same window.
-    for (i, c) in lhs.char_indices().rev() {
-        if matches!(c, '\n' | '$' | '⇒')
-            || (!keep_equalities && c == '=')
-            || (matches!(c, ',' | ';') && !lhs[..i].ends_with('\\'))
-            || (matches!(c, '[' | '(') && lhs[..i].ends_with('\\'))
-        {
-            return Ok(field_start(lhs[i + c.len_utf8()..].trim()));
-        }
-        if c == '\\' {
-            if lhs[..i].ends_with('\\') {
-                return Ok(field_start(lhs[i + 1..].trim()));
+    let bytes = lhs.as_bytes();
+    for (i, c) in lhs.bytes().enumerate().rev() {
+        match c {
+            b'\n' | b'$' => {}
+            b'=' if !keep_equalities => {}
+            b',' | b';' if i == 0 || bytes[i - 1] != b'\\' => {}
+            b'[' | b'(' | b'\\' if i > 0 && bytes[i - 1] == b'\\' => {}
+            b'\\' => {
+                if let Some(rest) = after_separator(&lhs[i..]) {
+                    return Ok(field_start(rest.trim()));
+                }
+                continue;
             }
-            if let Some(rest) = after_separator(&lhs[i..]) {
-                return Ok(field_start(rest.trim()));
+            // Only the leading byte of ⇒ can start a wide separator.
+            0xe2 if lhs[i..].starts_with('⇒') => {
+                return Ok(field_start(lhs[i + '⇒'.len_utf8()..].trim()));
             }
+            _ => continue,
         }
+        return Ok(field_start(lhs[i + 1..].trim()));
     }
     if clipped {
         return Err(super::ambiguous("incomplete operand in choice history"));
@@ -408,16 +416,18 @@ fn right_field(rhs: &str) -> Result<&str, crate::Fault> {
     let clipped = rhs.len() > 512;
     let rhs = &rhs[..rhs.floor_char_boundary(rhs.len().min(512))];
     let rhs = field_start(rhs);
-    let end = rhs.char_indices().find_map(|(i, c)| match c {
-        '\n' | '$' | '⇒' | '&' => Some(i),
-        ',' | ';' if !rhs[..i].ends_with('\\') => Some(i),
-        '\\' if rhs[i + 1..].starts_with([']', ')', '\\'])
-            || rhs[i..].starts_with(r"\tag{")
-            || rhs[i..].starts_with(r"\end{")
-            || after_separator(&rhs[i..]).is_some() =>
+    let end = rhs.bytes().enumerate().find_map(|(i, c)| match c {
+        b'\n' | b'$' | b'&' => Some(i),
+        b',' | b';' if i == 0 || rhs.as_bytes()[i - 1] != b'\\' => Some(i),
+        b'\\'
+            if rhs[i + 1..].starts_with([']', ')', '\\'])
+                || rhs[i..].starts_with(r"\tag{")
+                || rhs[i..].starts_with(r"\end{")
+                || after_separator(&rhs[i..]).is_some() =>
         {
             Some(i)
         }
+        0xe2 if rhs[i..].starts_with('⇒') => Some(i),
         _ => None,
     });
     if clipped && end.is_none() {
@@ -1006,40 +1016,60 @@ pub(super) fn closed_constant(value: &str) -> bool {
 
 // A named tangent can first be written as a quotient. Require the
 // same argument on all three functions and a later numerical result.
-pub(super) fn computed_result(subject: &str, rhs: &str) -> bool {
+// Confirmed includes just terminal equalities proven by the bounded
+// literal checker. Earlier history and measurements always need the
+// original checks. No budgeted parsing can be elided.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Reduction {
+    Confirmed,
+    Inspect,
+}
+
+pub(super) fn computed_result(subject: &str, rhs: &str) -> Option<Reduction> {
     if rhs.contains('[') {
         let mut steps = rhs.rsplit('=').map(str::trim);
         let value = steps.next().unwrap_or("");
-        return closed_constant(value)
+        return (closed_constant(value)
             && steps.all(|step| {
                 arithmetic_words(step)
-                    && (reduction_step(step, value)
+                    && (reduction_step(step, value).is_some()
                         || bracketed_step(step)
                             && step.split_once('[').is_some_and(|(_, body)| {
                                 body.trim_start()
                                     .trim_start_matches(['+', '-'])
                                     .contains(['+', '-'])
                             }))
-            });
+            }))
+        .then_some(Reduction::Inspect);
     }
     if let Some(arg) = subject.strip_prefix(r"\tan").map(str::trim)
         && let Some((ratio, rest)) = rhs.split_once('=')
         && let Some((n, d)) = fraction(ratio.trim())
         && let (Some(sine), Some(cosine)) = (n.strip_prefix(r"\sin"), d.strip_prefix(r"\cos"))
     {
-        return !arg.is_empty()
+        return (!arg.is_empty()
             && field(ratio.trim())
             && same_subject(arg, sine)
             && same_subject(arg, cosine)
-            && numeric_result(rest);
+            && numeric_result(rest))
+        .then_some(Reduction::Inspect);
     }
-    let value = rhs.rsplit('=').next().unwrap_or("").trim();
-    if closed_constant(value) {
-        return numeric_result(rhs);
+    let mut parts = rhs.rsplit('=').map(str::trim);
+    let value = parts.next().unwrap_or("");
+    if !closed_constant(value) {
+        return rhs
+            .split('=')
+            .map(str::trim)
+            .all(closed_step)
+            .then_some(Reduction::Inspect);
     }
-    // A final sum of radicals or arithmetic expression is evidence
-    // only when every field can be checked as closed arithmetic.
-    rhs.split('=').map(str::trim).all(closed_step)
+    let mut kind = Reduction::Confirmed;
+    for step in parts {
+        if reduction_step(step, value)? == Reduction::Inspect {
+            kind = Reduction::Inspect;
+        }
+    }
+    Some(kind)
 }
 
 // The small-coefficient rule for a lone radical must also hold inside
@@ -1070,14 +1100,14 @@ pub(super) fn closed_step(step: &str) -> bool {
 fn numeric_result(rhs: &str) -> bool {
     let mut parts = rhs.rsplit('=');
     let value = parts.next().unwrap_or("").trim();
-    closed_constant(value) && parts.all(|step| reduction_step(step.trim(), value))
+    closed_constant(value) && parts.all(|step| reduction_step(step.trim(), value).is_some())
 }
 
-fn reduction_step(step: &str, value: &str) -> bool {
+fn reduction_step(step: &str, value: &str) -> Option<Reduction> {
     if closed_constant(step) || binary_step(step).is_some() {
-        same_literal(step, value)
+        same_literal(step, value).then_some(Reduction::Confirmed)
     } else {
-        field(step) && step.contains(|c: char| c.is_ascii_digit())
+        (field(step) && step.contains(|c: char| c.is_ascii_digit())).then_some(Reduction::Inspect)
     }
 }
 
@@ -1192,7 +1222,8 @@ pub(super) fn check_arithmetic(
         })
     };
     let mut parse = |s: &str| parse_exact(s, None, &mut used, budget);
-    let composite = !closed_constant(value);
+    let complete = evidence.reduction == Reduction::Confirmed;
+    let composite = !complete && !closed_constant(value);
     let mut result = if composite { Some(parse(value)?) } else { None };
     let mut check = |step: &str| -> Result<(), crate::Fault> {
         if !composite && (closed_constant(step) || binary_step(step).is_some()) {
@@ -1214,8 +1245,10 @@ pub(super) fn check_arithmetic(
         }
         Ok(())
     };
-    for step in steps {
-        check(step)?;
+    if !complete {
+        for step in steps {
+            check(step)?;
+        }
     }
     // The history pass has bounded the work and counted all '=' signs.
     // A previous assignment can be written in either direction. Compare

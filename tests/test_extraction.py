@@ -461,6 +461,18 @@ def test_interval_restrictions_survive_layout_and_record_boundaries():
             assert grade.verify("[1,3]", response).equivalent is None, response
 
 
+def test_interval_history_keeps_the_last_substantive_record():
+    grade = Verifier(completion=True, answer_type="interval")
+    end = "\n" + r"Final answer: \boxed{[1,3]}"
+    for sep in ("\n", "\r", "\v", "\f", "\x85", "\u2028", "\u2029"):
+        work = "Earlier x != 7 arose in a calculation." + sep
+        for claim in ("x in ℤ.", "xin{2}.", r"Given \(x\)$$ > 2.", r"Excluding \(z=4\) and \(x=2\)."):
+            for closer in ("", "$$", r"\]"):
+                text = work + claim + sep + closer + end
+                assert grade.verify("[1,3]", text).equivalent is None, text
+    assert grade.verify("[1,3]", "Intermediate x=2.\nNext step." + end).equivalent is True
+
+
 def test_interval_respects_all_stated_exclusions():
     v = Verifier(completion=True, answer_type="interval")
     domain = "Thus, the domain is " + r"\(x \in \mathbb{R} \setminus \{0, 3\}\)." + "\n"

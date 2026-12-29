@@ -156,10 +156,16 @@ fn follows_assumption(before: &str) -> bool {
 // the subject in an assumption, exclusion, negative or set membership.
 // Test the spelling only. Closing markup may terminate an earlier
 // statement before the next line or the end of the visible prefix.
-fn possible_unmarked(prefix: &str, name: char) -> bool {
+fn unmarked_span(prefix: &str, name: char) -> Option<std::ops::Range<usize>> {
     if !name.is_ascii_alphabetic() {
-        return true;
+        return Some(0..prefix.len());
     }
+    let mut lo = prefix.len();
+    let mut hi = 0;
+    let mut include = |i: usize| {
+        lo = lo.min(i);
+        hi = hi.max(i + 1);
+    };
     let bytes = prefix.as_bytes();
     let mut assignment = false;
     for at in memchr::memchr_iter(name as u8, bytes) {
@@ -167,32 +173,53 @@ fn possible_unmarked(prefix: &str, name: char) -> bool {
             continue;
         }
         let tail = after_subject(&prefix[at + 1..]);
-        if tail.is_empty() {
+        let Some(&first) = tail.as_bytes().first() else {
             continue;
+        };
+        // A negative or a set predicate has to begin immediately after
+        // the subject and its permitted layout. A second closing
+        // delimiter can precede the predicate in an assumption.
+        match first.to_ascii_lowercase() {
+            b'!' | 128.. => {
+                include(at);
+                continue;
+            }
+            b'=' => assignment = true,
+            b'i' | b'c' | b'm' | b'\\' => {
+                if tail.starts_with(r"\ne")
+                    || tail.starts_with(r"\notin")
+                    || NEGATIONS.iter().any(|claim| {
+                        tail.get(..claim.len())
+                            .is_some_and(|h| h.eq_ignore_ascii_case(claim))
+                    })
+                    || member_of(tail).is_some_and(restricted_set)
+                {
+                    include(at);
+                    continue;
+                }
+            }
+            b'$' => {}
+            _ if !super::domain_intro::predicate_start(first) => continue,
+            _ => {}
         }
-        if tail.starts_with(['!', '≠', '∉'])
-            || tail.starts_with(r"\ne")
-            || tail.starts_with(r"\notin")
-            || NEGATIONS.iter().any(|claim| {
-                tail.get(..claim.len())
-                    .is_some_and(|h| h.eq_ignore_ascii_case(claim))
-            })
-            || member_of(tail).is_some_and(restricted_set)
-            || follows_assumption(&prefix[..at])
-        {
-            return true;
+        if follows_assumption(&prefix[..at]) {
+            include(at);
         }
-        assignment |= tail.starts_with('=');
     }
     // Each exclusion phrase contains "exc". A later assignment can
     // belong to the same exclusion list as an earlier variable.
-    assignment
-        && memchr::memchr2_iter(b'x', b'X', bytes).any(|i| {
-            i > 0
+    if assignment {
+        for i in memchr::memchr2_iter(b'x', b'X', bytes) {
+            if i > 0
                 && bytes
                     .get(i - 1..i + 2)
                     .is_some_and(|s| s.eq_ignore_ascii_case(b"exc"))
-        })
+            {
+                include(i);
+            }
+        }
+    }
+    (hi > lo).then_some(lo..hi)
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -493,6 +520,17 @@ fn scan<'a>(
     if markers && split_claim(prefix) {
         return true;
     }
+    // In an ordinary interval history every veto needs a subject
+    // or exclusion marker on the record itself. Still walk records
+    // in reverse to keep the original terminal/nonterminal distinction.
+    let candidates = if !markers && scope == Scope::Interval {
+        let Some(span) = unmarked_span(prefix, name) else {
+            return false;
+        };
+        span
+    } else {
+        0..prefix.len()
+    };
     let (before, heading) = split_heading(prefix);
     let domain = Domain::Math(name, crate::AnswerType::Interval);
     let prior = if open_range::typed_heading(heading)
@@ -506,6 +544,14 @@ fn scan<'a>(
     let mut history = records(prior).peekable();
     let mut terminal = true;
     while let Some(line) = history.next() {
+        let start = super::pos(prefix, line);
+        if start + line.len() <= candidates.start {
+            break;
+        }
+        if start >= candidates.end {
+            terminal = false;
+            continue;
+        }
         let marked = markers && has_markers(line);
         let headed_pair = !terminal && marked && {
             let heading = history.peek().copied();
@@ -583,7 +629,7 @@ pub(crate) fn interval_premise<'a>(
     let name = open_range::range_parameter(heading)
         .or_else(|| bare_label(heading, "the range of"))
         .unwrap_or(variable);
-    if !markers && excluded.is_none() && (open || !possible_unmarked(prefix, name)) {
+    if !markers && open {
         return Ok(None);
     }
     let mut premise = None;
