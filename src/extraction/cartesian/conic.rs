@@ -1,7 +1,7 @@
 //! Attested geometric properties in a Cartesian equation submission.
 //! All extracted claims remain slices of the visible source.
 use super::claims::{math_span, statement};
-use super::{CartesianSource, after_lead, without_connector};
+use super::{AnswerSource, after_lead, without_connector};
 use crate::extraction::{ambiguous, lowercase, pos, sentence_starts};
 use crate::multivariate::Locus;
 use crate::{Budget, Fault};
@@ -60,7 +60,7 @@ fn subject(heading: &str) -> Option<Locus> {
 }
 
 pub(crate) fn locus_heading<'a>(
-    source: CartesianSource<'a>,
+    source: AnswerSource<'a>,
     answer: &str,
 ) -> Result<(&'a str, Option<Locus>), Fault> {
     let input = source.input;

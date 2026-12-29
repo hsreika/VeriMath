@@ -53,13 +53,14 @@ pub(super) fn header(text: &str) -> Option<Binding<'_>> {
 }
 
 pub(super) fn parse(
-    input: &str,
+    source: crate::extraction::AnswerSource<'_>,
     answer: &str,
     header: Binding<'_>,
     domain: &Domain,
     mode: Extraction,
     budget: &mut Budget,
 ) -> Result<Value, Fault> {
+    let input = source.input;
     let Binding {
         names,
         rhs,
@@ -69,7 +70,7 @@ pub(super) fn parse(
     let pos = |s: &str| s.as_ptr() as usize - input.as_ptr() as usize;
     if mode == Extraction::Completion
         && !prose_heading
-        && crate::extraction::tuple_heading_names(input, answer).is_some()
+        && crate::extraction::tuple_heading_names(source, answer).is_some()
     {
         return Err(Fault::new(
             Status::Inconclusive,
@@ -137,7 +138,7 @@ pub(super) fn parse(
         return Err(Fault::new(Status::Inconclusive, "field and value counts differ").at(pos(rhs)));
     }
     if mode != Extraction::Strict
-        && crate::extraction::check_named_tuple(input, answer, domain)?
+        && crate::extraction::check_named_tuple(source, answer, domain)?
         && !values.iter().all(|c| {
             c.clone()
                 .into_rational()

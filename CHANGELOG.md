@@ -2,6 +2,7 @@
 
 ## In development
 
+- Check equations at the submitted value before grading a calculated choice. Keep conflicting measurements and ambiguous object labels in review. [Examples and limits](docs/semantics.md#consistency-of-choice-deductions)
 - Evaluate exact sixth and twelfth roots of rationals and higher indices that reduce to supported factors. [Examples and limits](docs/semantics.md#higher-real-roots)
 - Scale dense and sparse polynomials in place while preserving exact coefficient checks and work limits. [Examples and limits](docs/semantics.md#scaling-polynomials)
 - Reuse parsed completion context and check a scalar’s optional parameter name only when a comparison needs it. Prepared alternatives share a single check of the submitted name. [Examples and limits](docs/semantics.md#single-solved-parameters)

@@ -1524,14 +1524,20 @@ impl Verifier {
     /// Parse and retain a strict reference for repeated grading.
     /// An invalid reference returns its diagnostic as an error.
     pub fn prepare(&self, expected: &str) -> Result<Prepared, Verdict> {
-        self.prepare_inner(expected, None)
+        let reference = self.resolve_reference(expected, None)?;
+        Ok(Prepared {
+            verifier: self.clone(),
+            reference,
+        })
     }
 
-    fn prepare_inner(
+    // A one-shot comparison borrows this verifier. Only a public
+    // Prepared handle needs independent ownership of the engine.
+    fn resolve_reference(
         &self,
         expected: &str,
         cancel: Option<&AtomicBool>,
-    ) -> Result<Prepared, Verdict> {
+    ) -> Result<Arc<Value>, Verdict> {
         let config = &self.0.config;
         let mut b = Budget::new(&config.limits, cancel);
         if expected.len() > config.limits.input_bytes {
@@ -1580,10 +1586,7 @@ impl Verifier {
             }
         };
         b.charge(0).map_err(|e| e.on("expected"))?;
-        Ok(Prepared {
-            verifier: self.clone(),
-            reference: reference.map_err(|e| (*e).clone())?,
-        })
+        reference.map_err(|e| (*e).clone())
     }
 
     pub fn verify(&self, expected: &str, actual: &str) -> Verdict {
@@ -1595,8 +1598,8 @@ impl Verifier {
     }
 
     fn verify_inner(&self, expected: &str, actual: &str, cancel: Option<&AtomicBool>) -> Verdict {
-        match self.prepare_inner(expected, cancel) {
-            Ok(p) => p.verify_inner(actual, cancel, None),
+        match self.resolve_reference(expected, cancel) {
+            Ok(p) => self.verify_value(&p, actual, cancel, None),
             Err(e) => e,
         }
     }
@@ -1676,8 +1679,13 @@ impl Verifier {
         let comparison_budget = budget.comparison_budgets();
         let mut fallback: Option<(usize, Verdict)> = None;
         for (index, reference) in references.iter().enumerate() {
-            let result = reference
-                .compare_candidate(&value, context, &mut comparison_budget())
+            let result = self
+                .compare_candidate(
+                    &reference.reference,
+                    &value,
+                    context,
+                    &mut comparison_budget(),
+                )
                 .unwrap_or_else(|e| e.on("actual"));
             match result.status {
                 Status::NotEquivalent => {
@@ -1806,34 +1814,40 @@ impl Prepared {
         result.unwrap_or_else(|e| e.on("comparison"))
     }
     pub fn verify(&self, actual: &str) -> Verdict {
-        self.verify_inner(actual, None, None)
+        self.verifier
+            .verify_value(&self.reference, actual, None, None)
     }
     /// Inspect a candidate with this prepared reference and extraction policy.
     pub fn inspect(&self, actual: &str) -> (Verdict, Option<MembershipWitness>) {
         let mut witness = None;
-        let verdict = self.verify_inner(actual, None, Some(&mut witness));
+        let verdict = self
+            .verifier
+            .verify_value(&self.reference, actual, None, Some(&mut witness));
         (verdict, witness)
     }
-    fn verify_inner(
+}
+
+impl Verifier {
+    fn verify_value(
         &self,
+        expected: &Value,
         actual: &str,
         cancel: Option<&AtomicBool>,
         witness: Option<&mut Option<MembershipWitness>>,
     ) -> Verdict {
         let mut b = Budget::new(self.limits(), cancel);
-        let domain = &self.verifier.0.domain;
+        let domain = &self.0.domain;
         let result = self
-            .verifier
             .parse_candidate(actual, &mut b)
             .and_then(|(value, context)| {
-                let verdict = self.compare_candidate(&value, context, &mut b)?;
+                let verdict = self.compare_candidate(expected, &value, context, &mut b)?;
                 if verdict.status == Status::NotEquivalent
                     && let Some(slot) = witness
                     && let (
                         Value::Predicate(reference, _),
                         Value::Predicate(candidate, _),
                         Domain::Math(variable, _),
-                    ) = (self.reference.as_ref(), &value, domain)
+                    ) = (expected, &value, domain)
                     && let Ok(point) = reference.distinguish(candidate, *variable, &mut b)
                     && b.charge(0).is_ok()
                 {
@@ -1846,13 +1860,14 @@ impl Prepared {
 
     fn compare_candidate(
         &self,
+        reference: &Value,
         value: &Value,
         mut context: parser::CandidateContext<'_>,
         budget: &mut Budget<'_>,
     ) -> Result<Verdict, Fault> {
         let label = context.label;
         if !context.standalone_polynomial
-            && matches!(self.reference.as_ref(), Value::InferredFunction(_))
+            && matches!(reference, Value::InferredFunction(_))
             && matches!(value, Value::Scalar(q) if q.0.len() > 1)
         {
             budget.charge(0)?;
@@ -1862,7 +1877,7 @@ impl Prepared {
             ));
         }
         if let (Value::OrderedIntegers(expected), Value::OrderedIntegers(actual)) =
-            (self.reference.as_ref(), value)
+            (reference, value)
             && expected == actual
         {
             budget.charge(actual.len() as u64)?;
@@ -1871,9 +1886,7 @@ impl Prepared {
                 "every boxed integer agrees in order",
             ));
         }
-        if let (Value::WrittenParts(expected), Value::WrittenParts(actual)) =
-            (self.reference.as_ref(), value)
-        {
+        if let (Value::WrittenParts(expected), Value::WrittenParts(actual)) = (reference, value) {
             budget.charge(0)?;
             return Ok(if expected == actual {
                 Verdict::new(
@@ -1887,7 +1900,7 @@ impl Prepared {
                 )
             });
         }
-        if let Value::ParameterRange(name, expected) = self.reference.as_ref()
+        if let Value::ParameterRange(name, expected) = reference
             && Some(*name) == label
             && let Value::Predicate(actual, _) | Value::OpenRange(actual) = value
             && expected == actual
@@ -1901,9 +1914,9 @@ impl Prepared {
         // A submitted name can establish an assignment only after
         // confirming its independent history. A numeric comparison
         // makes no assertion about that optional name.
-        if let Value::NamedTuple(fields) = self.reference.as_ref()
+        if let Value::NamedTuple(fields) = reference
             && let [(name, expected)] = fields.as_slice()
-            && let Some(label) = context.confirm_label(&self.verifier.0.domain, budget)?
+            && let Some(label) = context.confirm_label(&self.0.domain, budget)?
             && *name == label
         {
             budget.charge(1)?;
@@ -1923,7 +1936,7 @@ impl Prepared {
                 ));
             }
         }
-        let verdict = compare(&self.reference, value, &self.verifier.0.domain, budget);
+        let verdict = compare(reference, value, &self.0.domain, budget);
         budget.charge(0)?;
         Ok(verdict)
     }
@@ -1950,6 +1963,38 @@ mod tests {
                 .status,
             Status::Cancelled
         );
+    }
+
+    #[test]
+    fn direct_and_retained_answers_share_diagnostics_after_eviction() {
+        for cache_size in [0, 1, MAX_CACHE_SIZE] {
+            let engine = Verifier::new(Config {
+                cache_size,
+                extraction: Extraction::Completion,
+                ..Config::default()
+            })
+            .unwrap();
+            let key = "1/2";
+            let saved = engine.prepare(key).unwrap();
+            let inputs = [
+                r"\boxed{0.5}",
+                r"\boxed{1}",
+                "π\nFinal answer: 1/0",
+                r"\boxed{",
+            ];
+            let decisions = inputs.map(|text| engine.verify(key, text));
+            assert_eq!(decisions[0].equivalent(), Some(true));
+            assert_eq!(decisions[1].equivalent(), Some(false));
+            assert_eq!(decisions[2].side, Some("actual"));
+            for n in 0..=MAX_CACHE_SIZE {
+                engine.verify(&n.to_string(), "Final answer: 0");
+            }
+            drop(engine);
+            for (text, decision) in inputs.into_iter().zip(decisions) {
+                assert_eq!(saved.verify(text), decision);
+                assert_eq!(saved.inspect(text).0, decision);
+            }
+        }
     }
 
     #[test]

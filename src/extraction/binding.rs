@@ -362,13 +362,14 @@ pub(super) fn scalar_label<'a>(
 }
 
 pub(crate) fn check_single(
-    input: &str,
+    source: super::AnswerSource<'_>,
     answer: &str,
     name: char,
     rhs: &str,
     domain: &Domain,
 ) -> Result<(), Fault> {
-    let lead = record_prefix(input, answer)?.trim();
+    let input = source.input;
+    let lead = source.prefix(answer).trim();
     let (prior, line) = lead.rsplit_once('\n').unwrap_or(("", lead));
     let at = pos(input, answer);
     if !line.is_empty() && declaration(line, domain) != Some("") {

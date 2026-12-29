@@ -1,6 +1,7 @@
 //! Bounded syntax and literal comparisons for evidence in a derivation.
 //! The verifier reads the submitted conclusion separately.
 mod bounds;
+mod deduction;
 use super::choices;
 use bounds::{check_bounds, neighboring_field};
 
@@ -60,6 +61,20 @@ fn linear_side(mut text: &str, symbol: &str) -> Option<(i128, i128)> {
             return None;
         }
         text = tail.trim_start();
+        if !digits.is_empty()
+            && let Some(rest) = text
+                .strip_prefix('*')
+                .or_else(|| text.strip_prefix(r"\cdot"))
+                .or_else(|| text.strip_prefix(r"\times"))
+        {
+            if !text.starts_with('*') && rest.starts_with(|c: char| c.is_ascii_alphabetic()) {
+                return None;
+            }
+            text = rest.trim_start();
+            if !text.starts_with(symbol) {
+                return None;
+            }
+        }
         if let Some(rest) = text.strip_prefix(symbol) {
             slope += sign
                 * if digits.is_empty() {
@@ -81,11 +96,16 @@ fn linear_side(mut text: &str, symbol: &str) -> Option<(i128, i128)> {
 // Unsupported algebra supplies no proof. A recognized row must have a
 // nonzero net coefficient and satisfy the exact value from the submission.
 fn linear_step(lhs: &str, rhs: &str, symbol: &str, value: &str) -> Option<bool> {
+    // A product or an indexed quantity must occur as the complete,
+    // already named subject. Never infer a new grouping of its terms.
     if !literal(value)
-        || !(matches!(symbol.as_bytes(), [b'a'..=b'z'])
+        || !(deduction::calculation_symbol(symbol).is_some()
             || matches!(
-                symbol,
-                r"\alpha" | r"\beta" | r"\gamma" | r"\delta" | r"\lambda" | r"\theta"
+                symbol.as_bytes(),
+                [b'a'..=b'z', b'a'..=b'z']
+                    | [b'a'..=b'z', b'a'..=b'z', b'a'..=b'z']
+                    | [b'a'..=b'z', b'_', b'0'..=b'9']
+                    | [b'a'..=b'z', b'_', b'{', b'0'..=b'9', b'}']
             ))
     {
         return None;
@@ -102,7 +122,7 @@ fn linear_step(lhs: &str, rhs: &str, symbol: &str, value: &str) -> Option<bool> 
 // Consume a bounded sequence of complete equations. When a previous
 // calculation repeats the result, its prefix must stop at the last arrow.
 fn derivation_tail<'a>(text: &'a str, subject: &str, value: &str) -> Option<&'a str> {
-    for arrow in [r"\implies", r"\Rightarrow", "⇒"] {
+    for arrow in deduction::ARROWS {
         if !text.contains(arrow) {
             continue;
         }
@@ -1254,11 +1274,34 @@ pub(super) fn check_arithmetic(
     // A previous assignment can be written in either direction. Compare
     // just complete arithmetic operands, never a prefix of a longer sum.
     let work = evidence.work;
+    let mut boundary = 0;
     for at in memchr::memchr_iter(b'=', work.as_bytes()) {
+        let clause = &work[boundary..at];
+        boundary = at + 1;
         if work[..at].ends_with(['<', '>', '!']) {
             continue;
         }
-        let left = neighboring_field(left_field(&work[..at])?, true);
+        // The previous '=' always bounds this left operand. A short
+        // interval cannot hit the clipping limit. Removing grouping
+        // or TeX spacing cannot insert a missing single-letter name.
+        if clause.len() < DISPLAY_BYTES
+            && let [letter] = evidence.subject.as_bytes()
+            && letter.is_ascii_alphabetic()
+            && memchr::memchr(*letter, clause.as_bytes()).is_none()
+            && different_initial(work[boundary..].trim_start(), evidence.subject)
+        {
+            continue;
+        }
+        let raw = left_field(&work[..at])?;
+        if let [letter] = evidence.subject.as_bytes()
+            && letter.is_ascii_alphabetic()
+            && memchr::memchr(*letter, raw.as_bytes()).is_none()
+            && (different_initial(work[boundary..].trim_start(), evidence.subject)
+                || !raw.as_bytes().iter().any(u8::is_ascii_digit))
+        {
+            continue;
+        }
+        let left = neighboring_field(raw, true);
         if possible_binding(left, evidence.subject) {
             let right = neighboring_field(right_field(&work[at + 1..])?, false);
             for step in right
@@ -1283,6 +1326,22 @@ pub(super) fn check_arithmetic(
             }
         }
     }
+    deduction::check(input, &evidence, value, |equation, name| {
+        let x = match &result {
+            Some(x) => x,
+            None => result.insert(parse_exact(value, None, &mut used, budget)?),
+        };
+        crate::parser::check_deduction(input, equation, domain, name, x, &mut used, budget).map_err(
+            |e| {
+                if crate::parser::must_propagate(&e) {
+                    e
+                } else {
+                    super::ambiguous("unable to confirm deduction in choice calculation")
+                        .at(super::pos(input, equation))
+                }
+            },
+        )
+    })?;
     check_bounds(work, evidence.subject, |op, lhs, rhs| {
         use bounds::Operand;
         let at = super::pos(

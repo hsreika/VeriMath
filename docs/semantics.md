@@ -379,6 +379,27 @@ Both ends of a stated numeric bound must admit the submitted result. The verifie
 
 When the conclusion names a measurement, its range matters. A radius or volume cannot be negative. An ellipse requires `0 ≤ e < 1` and a hyperbola requires `e > 1`. Signed quantities such as a slope can be negative. These checks cover recognized statements about the same quantity. They do not establish the full derivation, infer option contents or solve arbitrary constraints from prose.
 
+### Consistency of choice deductions
+
+On `development/v0.4`, a choice can follow a calculation connected by `\implies`, `\Rightarrow` or `⇒`. The verifier checks supported equations at the value in the response. For example, substituting 3 into `x^2=9` confirms the calculation is consistent. Substituting 3 into `x^2=4` rules it out, even if a later display repeats `x=3`.
+
+```python
+from verimath import Verifier
+
+grader = Verifier(completion=True, choices="ABC")
+reply = r"""\[x^2=9 \implies x=3\]
+The value of \(x\) is \boxed{B}."""
+assert grader.verify("B", reply).equivalent is True
+assert grader.verify("C", reply).equivalent is False
+assert grader.verify("B", reply.replace("x^2=9", "x^2=4")).equivalent is None
+```
+
+The check uses exact arithmetic on the original operands, before cancellation. A denominator that vanishes at the submitted value, a square root of a negative number or an invalid logarithm leaves the choice in review. The limit is 16 steps in a 512-byte display. Steps that need the expression parser share the submission’s token and work budgets. A bounded integer calculation can also check an affine equation for a repeated subject such as `xy`.
+
+For named measurements the work must link the symbol to the object. An explicit definition such as `The eccentricity \(e\) is given by \(e=c/a\)` can refer back to a single identified conic. Competing object labels or an unrelated symbol require review.
+
+These checks grade the **selected letter**. They cannot establish that an equation has a unique solution or that every step of the reasoning is valid. Symbolic working in other variables can precede an independently checked step. It cannot supply the final numeric evidence by itself.
+
 ### Approximate declarations
 
 A positive `abs_tol` enables the prefix `approximately` in a declared completion or final-line answer. For example, `Final answer: approximately 7.01` supplies the numerical expression `7.01`. Strict references still require a complete mathematical expression. Zero tolerance uses the exact declaration rules.

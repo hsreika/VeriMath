@@ -41,12 +41,17 @@ pub(super) fn boxed_list<'a>(
     Some(items)
 }
 
-pub(crate) fn check_integer_list(input: &str, answer: &str, domain: &Domain) -> Result<(), Fault> {
+pub(crate) fn check_integer_list(
+    source: super::AnswerSource<'_>,
+    answer: &str,
+    domain: &Domain,
+) -> Result<(), Fault> {
+    let input = source.input;
     let at = pos(input, answer);
     if !input[..at].trim_end().ends_with(r"\boxed{") {
         return Err(ambiguous("expected a boxed integer list").at(at));
     }
-    check_list_intro(record_prefix(input, answer)?, true, domain, at)
+    check_list_intro(source.prefix(answer), true, domain, at)
 }
 
 fn check_list_intro(heading: &str, display: bool, domain: &Domain, at: usize) -> Result<(), Fault> {

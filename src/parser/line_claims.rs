@@ -8,7 +8,7 @@ use crate::extraction::{LineFact, LineHistory, pos, prior_line_claims};
 use num_traits::{One, Zero};
 
 pub(super) fn check(
-    source: crate::extraction::CartesianSource<'_>,
+    source: crate::extraction::AnswerSource<'_>,
     history: LineHistory<'_>,
     value: &Value,
     mut used: usize,

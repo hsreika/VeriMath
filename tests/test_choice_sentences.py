@@ -1468,3 +1468,108 @@ def test_work_in_a_row_may_support_an_unqualified_judgment():
         text = record + "\n" + r"Thus, the incorrect calculation is \(\boxed{A}\)."
         assert v.verify("A", text).equivalent is True
         assert v.verify("B", text).equivalent is False
+
+
+def _derived_choice(equation, symbol="x", value="3", repeat=False):
+    rows = [rf"\[{equation} \implies {symbol}={value}\]"]
+    if repeat:
+        rows.append(rf"\[{symbol}={value}\]")
+    rows.append(rf"The value of \({symbol}\) is \boxed{{B}}.")
+    return "\n".join(rows)
+
+
+@pytest.mark.parametrize("subject,value,consistent,conflicting", [
+    ("x", "3", "x^2=9", "x^2=4"),
+    ("a", "-2", r"\frac{a+4}{a-2}=-1/2", r"\frac{a+4}{a-2}=1/2"),
+    ("y", r"\sqrt{3}", "y^2+2=5", "y^2+2=6"),
+    ("T", "3", "T^2=9", "T^2=4"),
+    ("n", "3", r"2^n=8", r"2^n=4"),
+    (r"\alpha", "2", r"\sqrt{\alpha+2}=2", r"\sqrt{\alpha+2}=4"),
+    ("t", "4", r"\ln t=2\ln 2", r"\ln t=3\ln 2"),
+    ("z", "-2", r"z\cos(\pi)=2", r"z\cos(\pi)=3"),
+    ("xy", "11", "12xy=132", "12xy=131"),
+    ("a_3", "7", "3a_3=21", "3a_3=20"),
+])
+def test_choice_deductions_use_the_submitted_value(subject, value, consistent, conflicting):
+    v = Verifier(completion=True, choices="ABC")
+    for repeat in (False, True):
+        good = _derived_choice(consistent, subject, value, repeat)
+        bad = _derived_choice(conflicting, subject, value, repeat)
+        for key in "ABC":
+            assert v.verify(key, good).equivalent is (key == "B")
+            assert v.verify(key, bad).equivalent is None
+            assert v.prepare(key).verify(good.replace("{B}", "{C}")).equivalent is (key == "C")
+
+
+def test_choices_do_not_erase_singularities_or_conflicting_prior_deductions():
+    v = Verifier(completion=True, choices="ABC")
+    for eq in [r"\frac{x-3}{x-3}=1", "1/(x-3)=0", "0*(x-3)^(-1)=0",
+               r"\sqrt{x-4}=0", "(x-3)^0=1", r"\ln(x-3)=0",
+               "x(2)=6", "x(y)=2", "a=2", "3=3", "0*x=0", "x^2+y^2=1",
+               r"x^2=9 \implies 2x^2=17", r"x^2=8 \implies 2x=6"]:
+        for repeat in (False, True):
+            text = _derived_choice(eq, repeat=repeat)
+            assert v.verify("B", text).equivalent is None, text
+            assert v.verify("A", text).equivalent is None, text
+    for prior in ["x=3", "(x)=3", r"\left(x\right)=3", "3=x", "3=(x)", "2x=6", "1+2=x"]:
+        first = rf"\[x^2=4 \Rightarrow {prior}\]"
+        text = first + "\n" + r"\[x=3\]" + "\n" + r"The value of \(x\) is \boxed{B}."
+        assert v.verify("B", text).equivalent is None, prior
+
+
+def test_choice_deductions_share_syntax_and_arithmetic_limits():
+    text = _derived_choice(r"\frac{(x^2+7)}{x+1}=4")
+    assert Verifier(choices="ABC", completion=True).verify("B", text).equivalent is True
+    for limits in [dict(tokens=8), dict(bits=3), dict(work=2), dict(depth=1)]:
+        v = Verifier(choices="ABC", completion=True, **limits)
+        assert v.verify("B", text).status == "resource_limit_exceeded", limits
+
+
+def test_unlabelled_measurements_require_a_single_object_and_role():
+    v = Verifier(choices="ABC", completion=True)
+    finish = "\n" + r"\[r=5\]" + "\n" + r"The radius of the circle is \boxed{B}."
+    good = r"We calculate the radius \(r\) of the circle \(P\)."
+    assert v.verify("B", good + finish).equivalent is True
+    for bad in [good + r" Consider the circle \(Q\).",
+                good + r" Consider the circle \(P_1\).",
+                good + " Consider another circle.",
+                good + " Consider the two CIRCLES.",
+                good + " Consider circle2.",
+                good + r" The diameter \(r\) is known.",
+                r"We use radius \(r\). Now calculate the radius of the circle.",
+                r"The diameter \(r\) is given. The radius of the circle is:",
+                r"We compute the radius \(r\) of the circle \(P\) and \(Q\)."]:
+        assert v.verify("B", bad + finish).equivalent is None, bad
+    mixed = "\n".join([r"The cube's volume is given by \(v=2\).",
+                       "We calculate the volume of the sphere.", r"\[v=2\]",
+                       r"The volume of the sphere is \boxed{B}."])
+    assert v.verify("B", mixed).equivalent is None
+
+
+def test_eccentricity_formula_names_the_symbol_without_choosing_the_letter():
+    v = Verifier(choices="ABC", completion=True)
+    lead = r"Consider the hyperbola \(\frac{x^2}{a^2}-\frac{y^2}{b^2}=1\)."
+    formula = r"The eccentricity \(e\) is given by \(e=\frac{c}{a}\)."
+    finish = [r"\[e=\frac{6}{4}=\frac{3}{2}\]", r"The eccentricity of the hyperbola is \boxed{B}."]
+    text = "\n".join([lead, formula, *finish])
+    assert [v.verify(k, text).equivalent for k in "ABC"] == [False, True, False]
+    assert v.prepare("C").verify(text.replace("{B}", "{C}")).equivalent is True
+    for conflict in [r"Consider the ellipse.", r"Consider the hyperbola \(P_1\).",
+                     r"Consider the hyperbola (left).", r"Consider the hyperbola \(Q\).",
+                     r"Consider the hyperbolas \(P\) and \(Q\).",
+                     r"We examine equations for hyperbolas \(P\) and \(Q\).",
+                     "Consider a second hyperbola.", r"Consider the hyperbola \(x^2+y^2=1\).",
+                     r"The diameter \(e\) is given.", r"I also choose A.", r"An example only."]:
+        assert v.verify("B", conflict + "\n" + text).equivalent is None, conflict
+    for bad in [formula.replace(r"\(e\)", r"\(s\)"), formula.replace("e=", "s="),
+                formula.replace(r"\frac{c}{a}", "c/0"),
+                formula.replace("The eccentricity", "The parabola's eccentricity")]:
+        assert v.verify("B", "\n".join([lead, bad, *finish])).equivalent is None, bad
+    for pair in [("hyperbola (left)", "hyperbola (right)"),
+                 ("hyperbola h1", "hyperbola h2"),
+                 ("hyperbola p", "hyperbola q")]:
+        opening = f"Consider the {pair[0]}. Consider the {pair[1]}."
+        assert v.verify("B", "\n".join([opening, formula, *finish])).equivalent is None
+    for intro in ["We consider a hyperbola. We draw a hyperbola.",
+                  r"Consider the hyperbola \(x^2+y^2=1\)."]:
+        assert v.verify("B", "\n".join([intro, formula, *finish])).equivalent is None

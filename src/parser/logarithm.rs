@@ -87,6 +87,10 @@ impl Parser<'_, '_, '_> {
 
     fn bare_log_argument(&mut self, depth: usize) -> Result<Q, Fault> {
         let q = match self.peek() {
+            Kind::Variable(_) if self.substitution.is_some() => self
+                .substituted_atom()?
+                .into_rational()
+                .map_err(|_| Fault::unsupported("expected a rational logarithm argument"))?,
             Kind::Number(s) => {
                 self.cursor += 1;
                 decimal(s, self.budget)?

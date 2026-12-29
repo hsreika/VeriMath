@@ -201,7 +201,7 @@ fn scan(s: &str, auxiliary: bool) -> Option<u32> {
 }
 
 pub(super) fn parse(
-    input: &str,
+    source: crate::extraction::AnswerSource<'_>,
     s: &str,
     names: u32,
     mode: Extraction,
@@ -219,6 +219,7 @@ pub(super) fn parse(
     let domain = Domain::Multivariate(std::sync::Arc::new(
         multivariate::declarations(&list).map_err(Fault::unsupported)?,
     ));
+    let input = source.input;
     let (term, used) = expression(input, s, &domain, letters[0], false, budget)?;
     let result = match (letters.as_slice(), term) {
         ([name], Term::Multivariate(p)) if p.nonconstant() => {
@@ -230,9 +231,9 @@ pub(super) fn parse(
         if let Value::NamedPolynomial(name, poly) = &result
             && poly.0.len() > 2
         {
-            factorization::check_completion(input, s, outer, *name, poly, used, budget)?;
+            factorization::check_completion(source, s, outer, *name, poly, used, budget)?;
         } else if let Some(display) =
-            crate::extraction::check_symbolic(input, s, outer, &letters, &domain, budget)?
+            crate::extraction::check_symbolic(source, s, outer, &letters, &domain, budget)?
         {
             let mut total = used;
             for (index, step) in display.split('=').map(str::trim).enumerate() {

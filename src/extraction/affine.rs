@@ -1,6 +1,6 @@
 use super::{
     after_lead, ambiguous, check_answer_history, declaration, disclaims_answer, domain_intro,
-    may_introduce_record, pos, record_prefix, sentence_starts, without_connector,
+    may_introduce_record, pos, sentence_starts, without_connector,
 };
 use crate::{Domain, Fault};
 
@@ -18,13 +18,14 @@ pub(super) fn affine_record(line: &str) -> Option<&str> {
 }
 
 pub(crate) fn check_affine_expression<'a>(
-    input: &'a str,
+    source: super::AnswerSource<'a>,
     answer: &str,
     domain: &Domain,
     name: char,
     budget: &mut crate::Budget,
 ) -> Result<Option<&'a str>, Fault> {
-    let lead = record_prefix(input, answer)?.trim_end();
+    let input = source.input;
+    let lead = source.prefix(answer).trim_end();
     let (prior, line) = lead.rsplit_once('\n').unwrap_or(("", lead));
     let at = pos(input, answer);
     let marked = declaration(line, domain) == Some("") || affine_record(line) == Some("");

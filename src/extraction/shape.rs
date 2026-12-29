@@ -1,10 +1,15 @@
-use super::{ambiguous, declaration, pos, record_prefix, sentence_starts, without_connector};
+use super::{ambiguous, declaration, pos, sentence_starts, without_connector};
 use crate::{AnswerType, Domain, Fault};
 
 /// Colons alone do not distinguish ratios from times or scores. Only an
 /// unconditional ratio heading can confirm a literal list of integer parts.
-pub(crate) fn check_ratio_heading(input: &str, answer: &str, domain: &Domain) -> Result<(), Fault> {
-    let prefix = record_prefix(input, answer)?.trim_end();
+pub(crate) fn check_ratio_heading(
+    source: super::AnswerSource<'_>,
+    answer: &str,
+    domain: &Domain,
+) -> Result<(), Fault> {
+    let input = source.input;
+    let prefix = source.prefix(answer).trim_end();
     let (prior, line) = prefix.rsplit_once('\n').unwrap_or(("", prefix));
     let lower = without_connector(line.trim()).to_ascii_lowercase();
     let head = lower.trim_end_matches(':').trim_end();
@@ -55,12 +60,13 @@ pub(crate) fn check_ratio_heading(input: &str, answer: &str, domain: &Domain) ->
 /// Accept an isolated result or an explicit neutral heading, without
 /// discarding earlier units, assignments or a competing order.
 pub(crate) fn check_automatic_tuple(
-    input: &str,
+    source: super::AnswerSource<'_>,
     answer: &str,
     domain: &Domain,
     arity: usize,
 ) -> Result<(), Fault> {
-    let lead = record_prefix(input, answer)?.trim();
+    let input = source.input;
+    let lead = source.prefix(answer).trim();
     let intro = without_connector(lead);
     let label = intro.strip_suffix(':').unwrap_or(intro).trim_end();
     if lead.is_empty()
@@ -168,11 +174,12 @@ pub(crate) fn check_shape(
 }
 
 pub(crate) fn standalone_constraint(
-    input: &str,
+    source: super::AnswerSource<'_>,
     answer: &str,
     domain: &Domain,
 ) -> Result<(), Fault> {
-    if super::standalone_lead(record_prefix(input, answer)?, domain) {
+    let input = source.input;
+    if super::standalone_lead(source.prefix(answer), domain) {
         return Ok(());
     }
     Err(ambiguous("expected a standalone parameter constraint").at(pos(input, answer)))

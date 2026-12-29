@@ -1,6 +1,6 @@
 //! Recognize explicit properties and competing equations in the visible
 //! history of a Cartesian line. A claim is always a slice of the original.
-use super::{CartesianSource, after_lead, line_record, without_connector};
+use super::{AnswerSource, after_lead, line_record, without_connector};
 use crate::extraction::{ambiguous, pos, sentence_starts};
 use crate::{Budget, Fault};
 
@@ -1014,7 +1014,7 @@ impl<'a> LineRecords<'a> {
 }
 
 pub(crate) fn prior_line_claims<'a>(
-    source: CartesianSource<'a>,
+    source: AnswerSource<'a>,
     history: LineHistory<'a>,
     budget: &mut Budget,
 ) -> Result<Vec<(LineFact, &'a str)>, Fault> {

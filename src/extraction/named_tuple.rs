@@ -1,6 +1,6 @@
 use super::{
     after_lead, ambiguous, check_field_history, declaration, may_introduce_record, pos,
-    record_prefix, without_connector,
+    without_connector,
 };
 use crate::{Domain, Fault};
 
@@ -39,18 +39,20 @@ fn tuple_names_in_heading(line: &str) -> Option<&str> {
     (names.len() <= 256 && names.split(',').count() == arity).then_some(names)
 }
 
-pub(crate) fn tuple_heading_names<'a>(input: &'a str, answer: &str) -> Option<&'a str> {
-    tuple_names_in_heading(
-        record_prefix(input, answer)
-            .ok()?
-            .trim_end()
-            .lines()
-            .next_back()?,
-    )
+pub(crate) fn tuple_heading_names<'a>(
+    source: super::AnswerSource<'a>,
+    answer: &str,
+) -> Option<&'a str> {
+    tuple_names_in_heading(source.prefix(answer).trim_end().lines().next_back()?)
 }
 
-pub(crate) fn check_named_tuple(input: &str, answer: &str, domain: &Domain) -> Result<bool, Fault> {
-    let lead = record_prefix(input, answer)?.trim_end();
+pub(crate) fn check_named_tuple(
+    source: super::AnswerSource<'_>,
+    answer: &str,
+    domain: &Domain,
+) -> Result<bool, Fault> {
+    let input = source.input;
+    let lead = source.prefix(answer).trim_end();
     let (prior, line) = lead.rsplit_once('\n').unwrap_or(("", lead));
     let at = pos(input, answer);
     check_field_history(prior, domain, at)?;

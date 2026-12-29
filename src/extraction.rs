@@ -11,9 +11,7 @@ mod cartesian;
 pub(crate) use cartesian::claims::{LineFact, LineHistory, prior_line_claims};
 pub(crate) use cartesian::conic::{ConicFact, conic_claims, locus_heading};
 pub(crate) use cartesian::rewrites::{AxisBinding, PriorEquation, append_steps, prior_results};
-pub(crate) use cartesian::{
-    CartesianSource, check_cartesian_line, check_equation, check_graph, worked_equations,
-};
+pub(crate) use cartesian::{check_cartesian_line, check_equation, check_graph, worked_equations};
 mod calculation;
 mod choice_subject;
 mod choices;
@@ -913,6 +911,22 @@ pub(crate) fn pos(input: &str, slice: &str) -> usize {
     slice.as_ptr() as usize - input.as_ptr() as usize
 }
 
+/// Both slices belong to one validated response. Earlier claims live
+/// in the visible portion. Diagnostic offsets always use the full input.
+#[derive(Clone, Copy)]
+pub(crate) struct AnswerSource<'a> {
+    pub input: &'a str,
+    pub visible: &'a str,
+}
+
+impl<'a> AnswerSource<'a> {
+    fn prefix(self, answer: &str) -> &'a str {
+        debug_assert!(pos(self.input, self.visible) + self.visible.len() <= self.input.len());
+        debug_assert!(pos(self.visible, answer) + answer.len() <= self.visible.len());
+        visible_prefix(self.visible, answer)
+    }
+}
+
 fn record_prefix<'a>(input: &'a str, answer: &str) -> Result<&'a str, Fault> {
     let visible = without_reasoning(input)?;
     Ok(visible_prefix(visible, answer))
@@ -1108,14 +1122,15 @@ pub(crate) fn rational_display<'a>(
 /// A symbolic conclusion must be self-contained. Earlier substitutions,
 /// branches and competing answers cannot silently constrain its parameters.
 pub(crate) fn check_symbolic<'a>(
-    input: &'a str,
+    source: AnswerSource<'a>,
     answer: &str,
     domain: &Domain,
     letters: &[char],
     ring: &Domain,
     budget: &mut crate::Budget,
 ) -> Result<Option<&'a str>, Fault> {
-    let lead = record_prefix(input, answer)?.trim_end();
+    let input = source.input;
+    let lead = source.prefix(answer).trim_end();
     if lead.is_empty() {
         return Ok(None);
     }
@@ -1241,12 +1256,13 @@ pub(crate) fn check_elementary(
 /// A function rule can be one branch, an example or an intermediate definition.
 /// Only accept a whole visible answer with an unconditional result heading.
 pub(crate) fn check_definition(
-    input: &str,
+    source: AnswerSource<'_>,
     answer: &str,
     domain: &Domain,
     polynomial: bool,
 ) -> Result<(), Fault> {
-    let heading = without_connector(record_prefix(input, answer)?.trim()).trim();
+    let input = source.input;
+    let heading = without_connector(source.prefix(answer).trim()).trim();
     if heading.is_empty() || declaration(heading, domain) == Some("") {
         return Ok(());
     }
@@ -1311,13 +1327,14 @@ pub(crate) fn standalone_open_range(
 }
 
 pub(crate) fn check_linear_operation(
-    input: &str,
+    source: AnswerSource<'_>,
     answer: &str,
     domain: &Domain,
     heading: &str,
     message: &'static str,
 ) -> Result<(), Fault> {
-    let lead = without_connector(record_prefix(input, answer)?.trim()).trim();
+    let input = source.input;
+    let lead = without_connector(source.prefix(answer).trim()).trim();
     let label = lead.trim_end_matches(':').trim_end();
     if lead.is_empty()
         || (!lead.contains(['\n', '\r'])
@@ -1328,8 +1345,13 @@ pub(crate) fn check_linear_operation(
     Err(ambiguous(message).at(pos(input, answer)))
 }
 
-pub(crate) fn check_matrix(input: &str, answer: &str, domain: &Domain) -> Result<(), Fault> {
-    let prefix = record_prefix(input, answer)?.trim_end();
+pub(crate) fn check_matrix(
+    source: AnswerSource<'_>,
+    answer: &str,
+    domain: &Domain,
+) -> Result<(), Fault> {
+    let input = source.input;
+    let prefix = source.prefix(answer).trim_end();
     let (prior, line) = prefix.rsplit_once('\n').unwrap_or(("", prefix));
     let at = pos(input, answer);
     check_answer_history(prior, domain, at)?;
@@ -1362,12 +1384,13 @@ pub(crate) fn check_matrix(input: &str, answer: &str, domain: &Domain) -> Result
 }
 
 pub(crate) fn check_binary(
-    input: &str,
+    source: AnswerSource<'_>,
     answer: &str,
     domain: &Domain,
     truth: bool,
 ) -> Result<(), Fault> {
-    let prefix = record_prefix(input, answer)?;
+    let input = source.input;
+    let prefix = source.prefix(answer);
     let (prior, line) = prefix.rsplit_once('\n').unwrap_or(("", prefix));
     let at = pos(input, answer);
     check_answer_history(prior, domain, at)?;
@@ -1862,7 +1885,7 @@ fn boxed_completion<'a>(
         && answer.contains('=')
         && (before.ends_with(r"\]") || before.ends_with("$$"))
     {
-        check_equation(CartesianSource { input, visible: s }, answer, domain)?
+        check_equation(AnswerSource { input, visible: s }, answer, domain)?
             .ok_or_else(|| ambiguous("expected a preceding equation to confirm").at(box_offset))?;
     } else {
         domain_intro::check_intro(context, domain, box_offset)?;

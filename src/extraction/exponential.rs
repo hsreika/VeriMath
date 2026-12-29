@@ -1,6 +1,6 @@
 use super::{
     after_lead, ambiguous, check_answer_history, declaration, disclaims_answer, domain_intro,
-    may_introduce_record, pos, record_prefix, sentence_starts, without_connector,
+    may_introduce_record, pos, sentence_starts, without_connector,
 };
 use crate::{Domain, Fault};
 
@@ -111,27 +111,26 @@ fn sequence_label(line: &str) -> Option<(char, usize)> {
     crate::parser::definition::sequence_name(super::approximation::inline_math(target)?)
 }
 
-pub(crate) fn sequence_heading(input: &str, answer: &str) -> Option<(char, usize)> {
+pub(crate) fn sequence_heading(
+    source: super::AnswerSource<'_>,
+    answer: &str,
+) -> Option<(char, usize)> {
+    let input = source.input;
     let at = pos(input, answer);
     if !input[input.ceil_char_boundary(at.saturating_sub(160))..at].contains('_') {
         return None;
     }
-    sequence_label(
-        record_prefix(input, answer)
-            .ok()?
-            .trim_end()
-            .lines()
-            .next_back()?,
-    )
+    sequence_label(source.prefix(answer).trim_end().lines().next_back()?)
 }
 
 pub(crate) fn check_sequence(
-    input: &str,
+    source: super::AnswerSource<'_>,
     answer: &str,
     name: char,
     domain: &Domain,
 ) -> Result<(), Fault> {
-    let prefix = record_prefix(input, answer)?;
+    let input = source.input;
+    let prefix = source.prefix(answer);
     let lead = prefix.trim_end();
     if lead.is_empty() {
         return Ok(());
@@ -199,8 +198,13 @@ pub(crate) fn check_sequence(
     super::binding::check_structured_history(history, domain, at)
 }
 
-pub(crate) fn check_indexed_power(input: &str, answer: &str, domain: &Domain) -> Result<(), Fault> {
-    let lead = record_prefix(input, answer)?.trim_end();
+pub(crate) fn check_indexed_power(
+    source: super::AnswerSource<'_>,
+    answer: &str,
+    domain: &Domain,
+) -> Result<(), Fault> {
+    let input = source.input;
+    let lead = source.prefix(answer).trim_end();
     if lead.is_empty() {
         return Ok(());
     }
@@ -249,8 +253,13 @@ pub(crate) fn check_indexed_power(input: &str, answer: &str, domain: &Domain) ->
     super::binding::check_result_history(prior, domain, at)
 }
 
-pub(crate) fn check_exponential(input: &str, answer: &str, domain: &Domain) -> Result<(), Fault> {
-    let prefix = record_prefix(input, answer)?.trim_end();
+pub(crate) fn check_exponential(
+    source: super::AnswerSource<'_>,
+    answer: &str,
+    domain: &Domain,
+) -> Result<(), Fault> {
+    let input = source.input;
+    let prefix = source.prefix(answer).trim_end();
     if prefix.is_empty() {
         return Ok(());
     }

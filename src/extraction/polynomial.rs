@@ -1,7 +1,5 @@
 use super::affine::{affine_record, check_expression_history};
-use super::{
-    after_lead, ambiguous, declaration, pos, record_prefix, sentence_starts, without_connector,
-};
+use super::{after_lead, ambiguous, declaration, pos, sentence_starts, without_connector};
 use crate::parser::power::{Corroboration, check_display};
 use crate::{Budget, Domain, Fault};
 
@@ -716,13 +714,14 @@ fn polynomial_subject(line: &str) -> Option<(&str, bool)> {
 }
 
 pub(crate) fn check_polynomial_expression<'a>(
-    input: &'a str,
+    source: super::AnswerSource<'a>,
     answer: &str,
     domain: &Domain,
     name: char,
     budget: &mut Budget,
 ) -> Result<PolynomialHistory<'a>, Fault> {
-    let lead = record_prefix(input, answer)?.trim_end();
+    let input = source.input;
+    let lead = source.prefix(answer).trim_end();
     let (prior, line) = lead.rsplit_once('\n').unwrap_or(("", lead));
     let subject = polynomial_subject(line);
     let at = pos(input, answer);

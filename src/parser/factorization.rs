@@ -6,13 +6,14 @@ use num_integer::Integer;
 use num_traits::One;
 
 pub(super) fn parse(
-    input: &str,
+    source: crate::extraction::AnswerSource<'_>,
     answer: &str,
     name: char,
     domain: &Domain,
     mode: crate::Extraction,
     budget: &mut Budget,
 ) -> Result<Value, Fault> {
+    let input = source.input;
     let at = answer.as_ptr() as usize - input.as_ptr() as usize;
     let polynomial = coefficients_in(input, answer, name, domain, budget)?;
     if polynomial.0.len() < 3 || !polynomial.0.iter().all(|q| q.is_integer()) {
@@ -23,7 +24,7 @@ pub(super) fn parse(
     }
     let previous = if mode != crate::Extraction::Strict {
         let history =
-            crate::extraction::check_polynomial_expression(input, answer, domain, name, budget)?;
+            crate::extraction::check_polynomial_expression(source, answer, domain, name, budget)?;
         if let Some((subject, _)) = history.subject
             && coefficients_in(input, subject, name, domain, budget)? != polynomial
         {
@@ -66,7 +67,7 @@ pub(super) fn parse(
 }
 
 pub(super) fn check_completion(
-    input: &str,
+    source: crate::extraction::AnswerSource<'_>,
     answer: &str,
     domain: &Domain,
     name: char,
@@ -74,8 +75,9 @@ pub(super) fn check_completion(
     used: usize,
     budget: &mut Budget,
 ) -> Result<(), Fault> {
+    let input = source.input;
     let history =
-        crate::extraction::check_polynomial_expression(input, answer, domain, name, budget)?;
+        crate::extraction::check_polynomial_expression(source, answer, domain, name, budget)?;
     if let Some(display) = history.display {
         super::power::check_display(
             input,

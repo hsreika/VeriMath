@@ -7,7 +7,7 @@ use crate::relation::Point;
 use num_traits::Zero;
 
 pub(super) fn check(
-    source: crate::extraction::CartesianSource<'_>,
+    source: crate::extraction::AnswerSource<'_>,
     answer: &str,
     eq: &Equation,
     used: usize,
@@ -51,7 +51,7 @@ pub(super) fn check(
 /// An explicit y=ax²+bx+c and its implicit residual describe the same
 /// parabola. Apply the same checks and share the repeated display budget.
 pub(super) fn graph(
-    source: crate::extraction::CartesianSource<'_>,
+    source: crate::extraction::AnswerSource<'_>,
     answer: &str,
     poly: &[Q; 3],
     used: usize,

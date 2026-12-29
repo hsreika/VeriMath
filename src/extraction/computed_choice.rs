@@ -14,6 +14,7 @@ pub(super) struct Calculation<'a> {
     pub(super) work: &'a str,
     pub(super) subject: &'a str,
     pub(super) steps: &'a str,
+    pub(super) prefix: &'a str,
     pub(super) reduction: super::calculation::Reduction,
     pub(super) measurement: Option<choice_subject::Measurement>,
 }
@@ -69,6 +70,7 @@ pub(super) fn calculation<'a>(
         work,
         subject,
         steps: rhs,
+        prefix: &equation[..super::pos(equation, lhs)],
         reduction,
         measurement,
     })

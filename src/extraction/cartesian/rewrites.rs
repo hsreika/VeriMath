@@ -1,6 +1,6 @@
 //! Earlier Cartesian assertions in work that immediately repeats a display.
 use super::claims::{math_span, statement};
-use super::{CartesianSource, after_lead};
+use super::{AnswerSource, after_lead};
 use crate::extraction::{ambiguous, lowercase, pos, sentence_starts};
 use crate::{Budget, Fault};
 
@@ -527,7 +527,7 @@ fn pending_role(sentence: &str) -> Option<Statement> {
 }
 
 pub(crate) fn prior_results<'a>(
-    source: CartesianSource<'a>,
+    source: AnswerSource<'a>,
     display: &str,
     budget: &mut Budget,
 ) -> Result<Vec<PriorEquation<'a>>, Fault> {

@@ -29,7 +29,7 @@ mod vector;
 use crate::algebra::{Poly, Q, binomial, checked, decimal, factorial};
 use crate::choice;
 use crate::constant::Constant;
-use crate::extraction::{CartesianSource, extract};
+use crate::extraction::{AnswerSource, extract};
 use crate::relation::{Conjunction, Connective, IntervalUnion, Op, Point, Solution};
 use crate::term::{Arithmetic, Term};
 use crate::tolerance::Magnitude;
@@ -738,6 +738,7 @@ struct Parser<'a, 'b, 'c> {
     inferred_fraction: Option<usize>,
     in_derivative: bool,
     checking_calculation: bool,
+    substitution: Option<&'a Constant>,
     budget: &'b mut Budget<'c>,
 }
 
@@ -760,6 +761,7 @@ impl<'a, 'b, 'c> Parser<'a, 'b, 'c> {
             inferred_fraction: None,
             in_derivative: false,
             checking_calculation: false,
+            substitution: None,
             budget,
         }
     }
@@ -1442,7 +1444,7 @@ impl<'a, 'b, 'c> Parser<'a, 'b, 'c> {
         };
         let (input, domain) = (self.input, self.domain);
         let mut used = self.tokens.len() - 1;
-        let source = CartesianSource { input, visible };
+        let source = AnswerSource { input, visible };
         let mut history = LineHistory::Worked(s);
         match crate::extraction::check_equation(source, s, domain) {
             Ok(Some(display)) => {
@@ -2124,10 +2126,11 @@ impl<'a, 'b, 'c> Parser<'a, 'b, 'c> {
                 self.tokens[self.cursor - 1].kind == Kind::RBrace
             }
             Some(Kind::Variable(_))
-                if matches!(
-                    self.domain,
-                    Domain::RationalFunction(_) | Domain::LinearFactorization(_)
-                ) =>
+                if self.substitution.is_some()
+                    || matches!(
+                        self.domain,
+                        Domain::RationalFunction(_) | Domain::LinearFactorization(_)
+                    ) =>
             {
                 primary.next().is_none()
             }
@@ -2239,7 +2242,13 @@ impl<'a, 'b, 'c> Parser<'a, 'b, 'c> {
             } else if matches!(
                 self.peek(),
                 Kind::Indeterminate(_) | Kind::Imaginary | Kind::Euler
-            ) {
+            ) || self.substitution.is_some()
+                && matches!(self.peek(), Kind::Variable(_))
+                && matches!(
+                    self.tokens[self.cursor - 1].kind,
+                    Kind::RParen | Kind::RBrace
+                )
+            {
                 // Digits, an explicitly delimited fraction and adjacent named factors
                 // may precede a generator. A slash leaves the grouping ambiguous.
                 if saw_slash || !self.follows_on_same_line() {
@@ -2309,7 +2318,10 @@ impl<'a, 'b, 'c> Parser<'a, 'b, 'c> {
                         ));
                 // A braced fraction delimits its denominator. A following root
                 // on the same line is a factor, as in (3/4) * sqrt(2).
-                let fraction_root = first == Some(Kind::Frac)
+                let fraction_root = (first == Some(Kind::Frac)
+                    || self.substitution.is_some()
+                        && matches!(first, Some(Kind::Variable(_)))
+                        && primary.next().is_none())
                     && matches!(self.peek(), Kind::Root(_) | Kind::TexRoot)
                     && self.follows_on_same_line();
                 if saw_slash || !(literal_number || pi_product || fraction_root) {
@@ -2357,6 +2369,20 @@ impl<'a, 'b, 'c> Parser<'a, 'b, 'c> {
                 .map_err(|e| e.at(offset))?;
         }
         Ok(lhs)
+    }
+
+    // The same bounded substitution applies to an atom in the base
+    // and a single variable used as an unbraced exponent.
+    fn substituted_atom(&mut self) -> Result<Constant, Fault> {
+        let at = self.offset();
+        let Some(x) = self.substitution else {
+            return Err(Fault::unsupported("missing calculation value").at(at));
+        };
+        self.budget
+            .charge(x.0.len() as u64 + 1)
+            .map_err(|e| e.at(at))?;
+        self.cursor += 1;
+        Ok(x.clone())
     }
 
     fn charge_operand(&mut self, depth: usize) -> Result<(), Fault> {
@@ -2422,6 +2448,9 @@ impl<'a, 'b, 'c> Parser<'a, 'b, 'c> {
                     crate::multivariate::Polynomial::variable(index, self.budget)
                         .map_err(|e| e.at(offset))?,
                 )
+            }
+            Kind::Variable(_) if self.substitution.is_some() => {
+                Term::from_constant(self.substituted_atom()?)
             }
             Kind::Variable(_) => {
                 if !self.variable_in_scope {
@@ -2609,9 +2638,18 @@ impl<'a, 'b, 'c> Parser<'a, 'b, 'c> {
                         Domain::Multivariate(_) | Domain::RationalFunction(_)
                     ));
         let mut negative = !calculated && self.negative_sign();
-        let (mut n, mut d) = if calculated {
-            let q = self.sum(depth + 1)?.constant()?;
-            negative = q.is_negative();
+        let single = closing.is_none()
+            && self.substitution.is_some()
+            && matches!(self.peek(), Kind::Variable(_));
+        let (mut n, mut d) = if calculated || single {
+            let q = if single {
+                self.substituted_atom()?.into_rational().map_err(|_| {
+                    Fault::unsupported("nonrational calculation exponent").at(power_offset)
+                })?
+            } else {
+                self.sum(depth + 1)?.constant()?
+            };
+            negative ^= q.is_negative();
             let q = q.ratio();
             let limit = |_| Fault::limit("calculation exponent exceeds 32 bits").at(power_offset);
             (
@@ -2760,6 +2798,70 @@ impl<'a, 'b, 'c> Parser<'a, 'b, 'c> {
         self.require(Kind::RBrace, "expected closing argument brace")?;
         Ok(value)
     }
+}
+
+// Evaluate a deduction at the exact value already supplied in this
+// calculation. Keep the original tokens and grouping, including every
+// denominator, and evaluate at the atom before any cancellation.
+pub(crate) fn check_deduction(
+    input: &str,
+    equation: &str,
+    domain: &Domain,
+    name: char,
+    x: &Constant,
+    used: &mut usize,
+    budget: &mut Budget,
+) -> Result<(), Fault> {
+    let at = crate::extraction::pos(input, equation);
+    let syntax = Domain::Math(name, AnswerType::Auto);
+    let tokens = lex(equation, at, Some(name), AnswerType::Auto, &syntax, budget)?;
+    *used += tokens.len() - 1;
+    if *used > budget.limits.tokens {
+        return Err(Fault::limit("choice calculation exceeds syntax limits").at(at));
+    }
+    let mut involved = false;
+    for t in &tokens {
+        if let Kind::Variable(c) = t.kind {
+            if c != name {
+                return Err(Fault::unsupported("different symbol in calculation").at(at));
+            }
+            involved = true;
+        }
+    }
+    if !involved {
+        return Err(
+            Fault::unsupported("calculation does not involve the submitted quantity").at(at),
+        );
+    }
+    let mut parser = Parser::new(input, domain, tokens, budget);
+    parser.substitution = Some(x);
+    parser.checking_calculation = true;
+    #[derive(PartialEq)]
+    enum Number {
+        Exact(Constant),
+        Log(Box<crate::logarithm::Logarithm>),
+    }
+    let normalize = |term: Term| -> Result<_, Fault> {
+        match term {
+            Term::Log(value) => Ok(Number::Log(value)),
+            term => Ok(Number::Exact(term.into_constant()?)),
+        }
+    };
+    let left = normalize(parser.sum(0)?)?;
+    parser.require(
+        Kind::Relation(Op::Eq),
+        "expected an equality in a calculation",
+    )?;
+    loop {
+        if normalize(parser.sum(0)?)? != left {
+            return Err(Fault::unsupported("inconsistent choice calculation").at(at));
+        }
+        if !parser.take(Kind::Relation(Op::Eq)) {
+            break;
+        }
+    }
+    parser.end()?;
+    Ok(())
 }
 
 // Check a numeric link in a worked calculation. Operate directly
@@ -2935,7 +3037,11 @@ pub(crate) fn parse<'input>(
                 && (mode == Extraction::Completion || s == input.trim())
             {
                 if mode == Extraction::Completion {
-                    crate::extraction::check_integer_list(input, s, domain)?;
+                    crate::extraction::check_integer_list(
+                        AnswerSource { input, visible },
+                        s,
+                        domain,
+                    )?;
                 }
                 return collection::ordered_integers(input, s, false, budget);
             }
@@ -2943,6 +3049,7 @@ pub(crate) fn parse<'input>(
         let s = suffix.peel(s)?;
         (s, std::borrow::Cow::Borrowed(s), visible)
     };
+    let source = AnswerSource { input, visible };
     let (variable, answer_type) = match domain {
         Domain::Choices(labels) => return choice::parse(input, s, *labels, budget),
         Domain::Math(variable, answer_type) => (Some(*variable), *answer_type),
@@ -3013,7 +3120,7 @@ pub(crate) fn parse<'input>(
     {
         let name = s.as_bytes()[0] as char;
         if mode != Extraction::Strict {
-            crate::extraction::check_single(input, s, name, rhs.trim(), domain)?;
+            crate::extraction::check_single(source, s, name, rhs.trim(), domain)?;
         }
         Some(Domain::Assignments(std::sync::Arc::new(
             crate::assignments::Fields::parse(&s[..1]).map_err(Fault::unsupported)?,
@@ -3046,15 +3153,15 @@ pub(crate) fn parse<'input>(
             Domain::Math('x', AnswerType::Auto) | Domain::Assignments(_)
         ) {
             if let Some(header) = named_tuple::header(s) {
-                return named_tuple::parse(input, s, header, domain, mode, budget);
+                return named_tuple::parse(source, s, header, domain, mode, budget);
             }
             if mode == Extraction::Completion
                 && (s.starts_with('(') || s.starts_with(r"\left("))
                 && s.contains(',')
-                && let Some(names) = crate::extraction::tuple_heading_names(input, s)
+                && let Some(names) = crate::extraction::tuple_heading_names(source, s)
             {
                 return named_tuple::parse(
-                    input,
+                    source,
                     s,
                     named_tuple::Binding::in_heading(names, s),
                     domain,
@@ -3070,7 +3177,7 @@ pub(crate) fn parse<'input>(
                 Fault::unsupported("a polynomial factorization cannot carry a unit").at(at),
             );
         }
-        return factorization::parse(input, s, *name, domain, mode, budget);
+        return factorization::parse(source, s, *name, domain, mode, budget);
     }
     if matches!(domain, Domain::Math(_, AnswerType::Auto))
         && suffix.found.is_none()
@@ -3078,7 +3185,7 @@ pub(crate) fn parse<'input>(
     {
         if mode != Extraction::Strict {
             crate::extraction::check_linear_operation(
-                input,
+                source,
                 s,
                 domain,
                 op.heading(),
@@ -3097,7 +3204,7 @@ pub(crate) fn parse<'input>(
         }
         if mode != Extraction::Strict {
             crate::extraction::check_linear_operation(
-                input,
+                source,
                 s,
                 domain,
                 op.heading(),
@@ -3113,7 +3220,7 @@ pub(crate) fn parse<'input>(
             return Err(Fault::unsupported("units on matrices are unsupported").at(at));
         }
         if mode != Extraction::Strict {
-            crate::extraction::check_matrix(input, s, domain)?;
+            crate::extraction::check_matrix(source, s, domain)?;
         }
         return matrix::parse(input, s, offset, budget);
     }
@@ -3123,7 +3230,7 @@ pub(crate) fn parse<'input>(
     {
         if mode != Extraction::Strict {
             let truth = matches!(literal, Value::Binary(binary::Family::TrueFalse, _));
-            crate::extraction::check_binary(input, s, domain, truth)?;
+            crate::extraction::check_binary(source, s, domain, truth)?;
         }
         budget.charge(0)?;
         return Ok(literal);
@@ -3141,7 +3248,7 @@ pub(crate) fn parse<'input>(
                 if mode != Extraction::Completion || s.contains('=') {
                     return None;
                 }
-                crate::extraction::sequence_heading(input, s).map(|label| (label, s))
+                crate::extraction::sequence_heading(source, s).map(|label| (label, s))
             })
     {
         let at = body.as_ptr() as usize - input.as_ptr() as usize;
@@ -3149,7 +3256,7 @@ pub(crate) fn parse<'input>(
             return Err(Fault::limit("syntax depth exceeded by sequence index").at(at));
         }
         if mode != Extraction::Strict {
-            crate::extraction::check_sequence(input, s, name, domain)?;
+            crate::extraction::check_sequence(source, s, name, domain)?;
         }
         if let Some((_, exponent)) = body.split_once('^')
             && exponent
@@ -3171,11 +3278,10 @@ pub(crate) fn parse<'input>(
     {
         let (value, used) = signature.parse(input, budget)?;
         if mode != Extraction::Strict {
-            let source = CartesianSource { input, visible };
             match &value {
                 Value::Definition(definition::Output::Function(_), _)
                 | Value::RationalDefinition(..) => crate::extraction::check_definition(
-                    input,
+                    source,
                     s,
                     domain,
                     matches!(value, Value::Definition(..)),
@@ -3271,7 +3377,7 @@ pub(crate) fn parse<'input>(
                 && mode != Extraction::Gsm8k
                 && let Some(names) = symbolic::names(s) =>
         {
-            return symbolic::parse(input, s, names, mode, domain, budget);
+            return symbolic::parse(source, s, names, mode, domain, budget);
         }
         Err(fault)
             if fault.status == Status::UnsupportedExpression
@@ -3283,7 +3389,7 @@ pub(crate) fn parse<'input>(
                 && let Some(name) = parameter_range::subject(s, at) =>
         {
             if mode != Extraction::Strict {
-                crate::extraction::standalone_constraint(input, s, domain)?;
+                crate::extraction::standalone_constraint(source, s, domain)?;
             }
             let (solution, _) = parameter_range::constraint(input, s, name, budget)?;
             return Ok(Value::ParameterRange(name, solution));
@@ -3297,7 +3403,7 @@ pub(crate) fn parse<'input>(
                 && let Some(name) = affine::parameter(s, at) =>
         {
             let display = if mode != Extraction::Strict {
-                crate::extraction::check_affine_expression(input, s, domain, name, budget)?
+                crate::extraction::check_affine_expression(source, s, domain, name, budget)?
             } else {
                 None
             };
@@ -3314,17 +3420,17 @@ pub(crate) fn parse<'input>(
         {
             if notation == power::Notation::Named('n') && power::indexed(s) {
                 if mode != Extraction::Strict {
-                    crate::extraction::check_indexed_power(input, s, domain)?;
+                    crate::extraction::check_indexed_power(source, s, domain)?;
                 }
                 return power::indexed_power(input, s, offset, None, budget);
             }
             let (value, used) = power::parse(input, s, offset, notation, budget)?;
             if mode != Extraction::Strict {
                 if notation == power::Notation::Named('e') {
-                    crate::extraction::check_exponential(input, s, domain)?;
+                    crate::extraction::check_exponential(source, s, domain)?;
                 } else if let Value::NamedPolynomial(name, coefficients) = &value {
                     factorization::check_completion(
-                        input,
+                        source,
                         s,
                         domain,
                         *name,
@@ -3397,7 +3503,7 @@ pub(crate) fn parse<'input>(
             .tokens
             .iter()
             .any(|t| matches!(t.kind, Kind::Call(_)))
-        && let Err(reason) = crate::extraction::standalone_constraint(input, s, domain)
+        && let Err(reason) = crate::extraction::standalone_constraint(source, s, domain)
     {
         if !parser.standalone_symbolic || !matches!(domain, Domain::Math(_, AnswerType::Auto)) {
             return Err(reason);
@@ -3407,7 +3513,7 @@ pub(crate) fn parse<'input>(
     if written_parts {
         let parts = parser.ratio_parts()?;
         if mode == Extraction::Completion {
-            crate::extraction::check_ratio_heading(input, s, domain)?;
+            crate::extraction::check_ratio_heading(source, s, domain)?;
         }
         parser.budget.charge(0)?;
         return Ok(Value::WrittenParts(parts));
@@ -3545,7 +3651,7 @@ pub(crate) fn parse<'input>(
             parser.multivariate()?
         };
         if !coordinates && mode == Extraction::Completion && matches!(value, Value::Symbolic(..)) {
-            crate::extraction::standalone_constraint(input, s, domain)?;
+            crate::extraction::standalone_constraint(source, s, domain)?;
         }
         if spatial
             && !matches!(&value, Value::MultivariateEquation(e, _) if e.affine && e.uses_coordinates(3))
@@ -3650,7 +3756,7 @@ pub(crate) fn parse<'input>(
         && answer_type == AnswerType::Auto
         && let Value::Tuple(entries) = &value
     {
-        crate::extraction::check_automatic_tuple(input, s, domain, entries.len())?;
+        crate::extraction::check_automatic_tuple(source, s, domain, entries.len())?;
     }
     if mode == Extraction::Completion
         && answer_type == AnswerType::Auto

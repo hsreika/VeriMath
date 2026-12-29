@@ -1,6 +1,6 @@
 use super::{
-    after_lead, ambiguous, check_answer_history, declaration, may_introduce_record, pos,
-    without_connector,
+    AnswerSource, after_lead, ambiguous, check_answer_history, declaration, may_introduce_record,
+    pos, without_connector,
 };
 use crate::{Domain, Fault};
 
@@ -8,22 +8,6 @@ pub(super) mod claims;
 pub(super) mod conic;
 mod construction;
 pub(super) mod rewrites;
-
-/// Both slices belong to one validated response. Earlier claims live
-/// in the visible portion. Diagnostic offsets always use the full input.
-#[derive(Clone, Copy)]
-pub(crate) struct CartesianSource<'a> {
-    pub input: &'a str,
-    pub visible: &'a str,
-}
-
-impl<'a> CartesianSource<'a> {
-    fn prefix(self, answer: &str) -> &'a str {
-        debug_assert!(pos(self.input, self.visible) + self.visible.len() <= self.input.len());
-        debug_assert!(pos(self.visible, answer) + answer.len() <= self.visible.len());
-        super::visible_prefix(self.visible, answer)
-    }
-}
 
 pub(crate) struct WorkedEquations<'a> {
     pub given: Option<construction::GivenLine<'a>>,
@@ -167,7 +151,7 @@ fn restriction_word(word: &str) -> bool {
 /// A display before a boxed conclusion must be verified under the same
 /// polynomial grammar and budget. Return its original slice for diagnostics.
 pub(crate) fn check_equation<'a>(
-    source: CartesianSource<'a>,
+    source: AnswerSource<'a>,
     answer: &str,
     domain: &Domain,
 ) -> Result<Option<&'a str>, Fault> {
@@ -361,7 +345,7 @@ fn standard_form(math: &str, subject: &str) -> bool {
 /// equation for exact comparison. No answer key is consulted here.
 #[cold]
 pub(crate) fn worked_equations<'a>(
-    source: CartesianSource<'a>,
+    source: AnswerSource<'a>,
     answer: &str,
     equation: &crate::multivariate::Equation,
     budget: &mut crate::Budget,
@@ -743,7 +727,7 @@ fn derivation<'a>(prior: &'a str, subject: &str) -> Option<Vec<&'a str>> {
 /// An explicit polynomial output says nothing about a restricted arc or
 /// a locus. Do not transfer line headings to a nonlinear graph.
 pub(crate) fn check_graph<'a>(
-    source: CartesianSource<'a>,
+    source: AnswerSource<'a>,
     answer: &str,
     domain: &Domain,
     degree: usize,
@@ -832,7 +816,7 @@ pub(crate) fn check_graph<'a>(
 }
 
 pub(crate) fn check_cartesian_line<'a>(
-    source: CartesianSource<'a>,
+    source: AnswerSource<'a>,
     answer: &str,
     domain: &Domain,
     budget: &mut crate::Budget,
