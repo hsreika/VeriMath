@@ -2,6 +2,7 @@
 
 ## In development
 
+- Check punctuated scalar conclusions and labelled measurements against the preceding calculation. Distinguish mathematical alternatives from competing choice labels. [Examples and limits](docs/semantics.md#quantities-and-explicit-selections)
 - Compare sums and Greek parameters by name. Check inferred real equations and inequalities over their complete solution sets, including excluded values. [Examples and limits](docs/semantics.md#inferred-real-parameters)
 - Check equations at the submitted value before grading a calculated choice. Keep conflicting measurements and ambiguous object labels in review. [Examples and limits](docs/semantics.md#consistency-of-choice-deductions)
 - Evaluate exact sixth and twelfth roots of rationals and higher indices that reduce to supported factors. [Examples and limits](docs/semantics.md#higher-real-roots)

@@ -1,4 +1,5 @@
 mod letters;
+mod qualifier;
 
 // Keep slices of the submission so the choice parser can report byte offsets.
 fn word<'a>(text: &'a str, name: &str) -> Option<&'a str> {
@@ -487,6 +488,9 @@ pub(super) fn conclusion(prior: &str, line: &str, answer: &str, domain: &crate::
     let Some(claim) = conclusion_claim(&lower) else {
         return false;
     };
+    let original_claim = &line.trim()[..claim.len()];
+    let mut finite_disjunction = None;
+    let mut qualified_subject = false;
     if !claim.ends_with(|c: char| c.is_alphanumeric() || matches!(c, ')' | ']'))
         || !claim.contains(' ')
         || claim.contains(['?', '!', ';', ':', '"', '“', '”', '\x60', '$', '‘', '’'])
@@ -496,6 +500,15 @@ pub(super) fn conclusion(prior: &str, line: &str, answer: &str, domain: &crate::
             .split(|c: char| !(c.is_alphanumeric() || matches!(c, '\'' | '’')))
             .any(|w| {
                 if matches!(w, "not" | "or" | "given" | "possible") && modifies_subject(claim, w) {
+                    return false;
+                }
+                if matches!(w, "or" | "possible")
+                    && *finite_disjunction.get_or_insert_with(|| {
+                        qualifier::possible_scalar_values(claim, original_claim, prior)
+                    })
+                    || w == "not" && qualifier::property_negation(claim, original_claim)
+                {
+                    qualified_subject = true;
                     return false;
                 }
                 super::disclaims_answer(w)
@@ -539,9 +552,10 @@ pub(super) fn conclusion(prior: &str, line: &str, answer: &str, domain: &crate::
         rest = tail;
     }
     !rest.contains('\\')
+        && (!qualified_subject || qualifier::framed_work(prior))
         && explicit_history(
             prior,
-            &line.trim()[..claim.len()],
+            original_claim,
             *labels,
             lower[claim.len()..].starts_with(" is given by "),
         )

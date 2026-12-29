@@ -54,6 +54,22 @@ pub(crate) fn check_measurement(
             Ok(())
         };
     }
+    let (work, line) = prefix.rsplit_once('\n').unwrap_or(("", prefix));
+    if measurement_heading(line, base).is_none()
+        && let Some(role) = quantity(line, base)
+    {
+        if !role.ends_with("velocity") && negative(value, budget, at)? {
+            return Err(ambiguous(message).at(at));
+        }
+        return super::calculation::confirm_display(
+            input,
+            work,
+            magnitude,
+            domain,
+            Some((base, role)),
+            budget,
+        );
+    }
     let prior = labelled_history(
         prefix,
         at,
@@ -65,6 +81,13 @@ pub(crate) fn check_measurement(
         return Err(ambiguous(message).at(at));
     }
     Ok(())
+}
+
+fn negative(value: &Magnitude, budget: &mut Budget, at: usize) -> Result<bool, Fault> {
+    Ok(match value {
+        Magnitude::Rational(q) => q.is_negative(),
+        Magnitude::Irrational(c) => c.sign(budget).map_err(|e| e.at(at))?.is_lt(),
+    })
 }
 
 // Consume a complete word with a mandatory separator. Do not case-fold the
@@ -279,6 +302,122 @@ fn measurement_heading(line: &str, base: Unit) -> Option<&str> {
     }
     let value = value.trim_start();
     Some(value.strip_prefix(':').unwrap_or(value).trim())
+}
+
+// Only the submitted unit selects a dimension. A heading must also
+// name an object for which that measure makes sense.
+fn quantity(line: &str, unit: Unit) -> Option<&str> {
+    let statement = word(without_connector(line.trim()), "the")?;
+    let statement = statement
+        .trim_end_matches(':')
+        .trim_end()
+        .strip_suffix(" is")?;
+    let (name, object) = statement.split_once(" of ")?;
+    let object = word(object, "the").unwrap_or(object);
+    let mut role = name;
+    let flat = [
+        "triangle",
+        "square",
+        "rectangle",
+        "parallelogram",
+        "rhombus",
+        "trapezoid",
+        "sector",
+        "circle",
+        "polygon",
+    ];
+    let solid = [
+        "cone", "cylinder", "frustum", "pyramid", "prism", "sphere", "cube", "cuboid",
+    ];
+    let figure = |text: &str, shapes: &[&str]| {
+        let (shape, label) = text.split_once(' ').unwrap_or((text, ""));
+        shapes.contains(&shape)
+            && (label.is_empty()
+                || label
+                    .strip_prefix(r"\(")
+                    .and_then(|v| v.strip_suffix(r"\)"))
+                    .is_some_and(|label| {
+                        (1..=4).contains(&label.len())
+                            && label.bytes().all(|b| b.is_ascii_uppercase())
+                    }))
+    };
+    let plane = || {
+        let text = ["right ", "equilateral ", "isosceles "]
+            .iter()
+            .find_map(|p| object.strip_prefix(p));
+        text.map_or_else(|| figure(object, &flat), |s| figure(s, &["triangle"]))
+    };
+    let accepted = match (unit, name) {
+        (Unit::Scaled(Dimension::Length, _), "length") => match object {
+            "arc of the sector" => {
+                role = "arc length";
+                true
+            }
+            "edge of the cube" => {
+                role = "edge length";
+                true
+            }
+            "side of the square" | "side of the rhombus" | "side of the equilateral triangle" => {
+                role = "side length";
+                true
+            }
+            _ => {
+                let body = object
+                    .strip_prefix(r"\(")
+                    .and_then(|s| s.strip_suffix(r"\)"))
+                    .or_else(|| object.strip_prefix('$')?.strip_suffix('$'))?
+                    .trim();
+                let label = body
+                    .strip_prefix(r"\overline{")
+                    .and_then(|s| s.strip_suffix('}'))
+                    .unwrap_or(body);
+                let [a, b] = label.as_bytes() else {
+                    return None;
+                };
+
+                a != b && a.is_ascii_uppercase() && b.is_ascii_uppercase()
+            }
+        },
+        (Unit::Scaled(Dimension::Length, _), "perimeter") => plane(),
+        (Unit::Scaled(Dimension::Length, _), "slant height") => {
+            matches!(object, "cone" | "frustum")
+        }
+        (Unit::Scaled(Dimension::Length, _), "edge length") => object == "cube",
+        (Unit::Scaled(Dimension::Length, _), "side length") => {
+            matches!(object, "square" | "rhombus" | "equilateral triangle")
+        }
+        (Unit::Scaled(Dimension::Length, _), "arc length") => object == "sector",
+        (Unit::Scaled(Dimension::Length, _), "radius" | "diameter") => {
+            matches!(object, "ball" | "sphere" | "circle")
+        }
+        (Unit::Scaled(Dimension::Length, _), "height") => {
+            figure(object, &solid)
+                || matches!(
+                    object,
+                    "tower" | "building" | "tree" | "wall" | "flagpole" | "pole"
+                )
+        }
+        (Unit::Scaled(Dimension::Area, _), "area") => plane(),
+        (Unit::Scaled(Dimension::Area, _), "lateral surface area") => matches!(
+            object,
+            "cone" | "frustum" | "pyramid" | "cylinder" | "prism"
+        ),
+        (Unit::Scaled(Dimension::Area, _), "surface area") | (Unit::Cubic(_), "volume") => {
+            figure(object, &solid)
+        }
+        (Unit::Cubic(_), "capacity") => {
+            matches!(object, "bucket" | "tank" | "container" | "bottle")
+        }
+        (
+            Unit::Scaled(Dimension::Speed, _),
+            "instantaneous velocity" | "average velocity" | "velocity" | "speed",
+        ) => matches!(
+            object,
+            "car" | "diver" | "train" | "cyclist" | "vehicle" | "object"
+        ),
+        _ => false,
+    };
+    accepted.then_some(role)
 }
 
 pub(super) fn labelled_history<'a>(

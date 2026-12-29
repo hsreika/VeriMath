@@ -1836,15 +1836,25 @@ fn boxed_completion<'a>(
         // Require the whole submission or an explicit, unconditional answer heading.
         let lead = raw_context.trim_end();
         let (prior, heading) = lead.rsplit_once('\n').unwrap_or(("", lead));
+        let explicit_heading = declaration(heading, domain) == Some("");
+        let declared_scalar = !explicit_heading
+            && first == i
+            && matches!(domain, Domain::Math('x', AnswerType::Auto))
+            && units.found.is_none()
+            && calculation::closed_constant(answer.trim())
+            && calculation::punctuated_heading(without_connector(heading.trim()));
         if !lead.is_empty()
-            && (declaration(heading, domain) != Some("")
-                || !may_introduce_record(prior, domain, true)
+            && ((!explicit_heading && !declared_scalar)
+                || !declared_scalar && !may_introduce_record(prior, domain, true)
                 || approximation::needs_precision_rubric(prior, domain))
         {
             return Err(ambiguous(
                 "expected an explicit final answer before the punctuated math span",
             )
             .at(box_offset));
+        }
+        if declared_scalar {
+            calculation::confirm_display(input, prior, answer, domain, None, budget)?;
         }
     }
     let context = before_tex_spacing(raw_context);

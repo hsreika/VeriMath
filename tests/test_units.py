@@ -544,3 +544,136 @@ def test_repeated_sector_magnitudes_do_not_fill_two_dimensional_fields():
     for length_unit, area_unit in (("cm", "cm²"), ("cm²", "cm")):
         answer = rf"The arc length is \(\boxed{4}\) {length_unit}, and the area is \(\boxed{4}\) {area_unit}."
         assert grader.verify("4", answer).equivalent is None
+
+@pytest.mark.parametrize("heading,base,small,scale", [
+    (r"The length of \(AB\) is", "meters", "centimeters", 100),
+    (r"Thus, the length of \(\overline{CD}\) is", "meters", "centimeters", 100),
+    ("The length of the arc of the sector is", "meters", "centimeters", 100),
+    ("The length of the side of the square is", "meters", "centimeters", 100),
+    ("The edge length of the cube is", "meters", "centimeters", 100),
+    ("The slant height of the frustum is", "meters", "centimeters", 100),
+    ("The height of the tower is", "meters", "centimeters", 100),
+    ("The radius of the ball is", "meters", "centimeters", 100),
+    ("The lateral surface area of the cone is", "square meters", "square centimeters", 10000),
+    (r"The area of the right triangle \(ABC\) is", "square meters", "square centimeters", 10000),
+    ("The volume of the frustum is", "cubic meters", "cubic centimeters", 1000000),
+    ("The capacity of the bucket is", "cubic meters", "cubic centimeters", 1000000),
+])
+def test_new_physical_heading_requires_complete_magnitude_and_explicit_dimension(heading, base, small, scale):
+    v = Verifier(completion=True, cache_size=0)
+    for amount in (Fraction(0), Fraction(3, 2), Fraction(5, 3)):
+        reference = v.prepare(f"{amount} {base}")
+        exact = amount * scale
+        actual = heading + rf" \boxed{{{exact} {small}}}."
+        assert reference.verify(actual).equivalent is True, actual
+        assert reference.verify(heading + rf" \boxed{{{exact}}} {small}.").equivalent is True
+        assert reference.verify(heading + rf" \boxed{{{exact + 1} {small}}}.").equivalent is None
+        assert reference.verify(heading + rf" \boxed{{{exact}}}.").equivalent is None
+        assert v.verify(str(amount), actual).equivalent is None
+        assert reference.verify(heading + rf" \boxed{{{exact} seconds}}.").equivalent is None
+    assert v.verify(f"-3 {base}", heading + rf" \boxed{{-3 {base}}}.").equivalent is None
+    assert v.verify(f"3 {base}", heading + rf" approximately \boxed{{3 {base}}}.").equivalent is None
+    tiny = Verifier(completion=True, tokens=2)
+    assert tiny.verify(f"3 {base}", heading + rf" \boxed{{3 {base}}}.").equivalent is True
+    assert tiny.verify(f"3 {base}", heading + rf" \boxed{{(3) {base}}}.").status == "resource_limit_exceeded"
+
+
+@pytest.mark.parametrize("heading", [
+    r"The length of \(AB\) is", "The height of the tower is",
+])
+def test_new_physical_heading_does_not_license_qualified_or_partial_work(heading):
+    v = Verifier(completion=True)
+    text = heading + r" \boxed{3 meters}."
+    for prior in ["For example:", "Case 1.", "Part II:", "Problem 3.", "Only if this is true:",
+                  "Alternative scenario:", "I retract this.", "What follows is false.", "As a joke.",
+                  "No.", "Do not submit this.", "Use an approximate value.", "The result was rounded."]:
+        assert v.verify("3 meters", prior + "\n" + r"\[u=2\]" + "\n" + text).equivalent is None
+    for prefix in [r"\[x=\]", r"\[\text{perhaps}\]", r"\[x+\]", r"\[x=2\] unrelated text"]:
+        assert v.verify("3 meters", prefix + "\n" + text).equivalent is None
+    assert v.verify("3 meters", r"\[x=2\]" + "\n" + text).equivalent is None
+    assert v.verify("3 meters", r"\[1+2=3\]" + "\n" + text).equivalent is True
+
+
+@pytest.mark.parametrize("prior", [
+    r"The length of \(AB\) is 4 meters.",
+    r"Work complete. The length of \(BA\) was 4 meters.",
+    r"Work complete. **The length of \(AB\) equals** 4 meters.",
+    r"We checked. **The length of \(AB\)** is 4 meters.",
+    r"The length of \(AB\) is:" + "\n" + r"\[4 \text{m}\]",
+    r"\[AB=4\]", r"\[BA=4\]", r"\[4=AB\]", r"\[4=BA\]",
+    r"\(AB\) equals 4 meters.", r"\[\overline{BA}=4\]",
+    r"\[A B=4\]", r"\[4= B A\]", r"- AB = 4 meters.",
+])
+def test_new_named_segment_cannot_replace_an_earlier_independent_measurement(prior):
+    v = Verifier(completion=True)
+    answer = prior + "\nWe checked the work.\n" + r"The length of \(AB\) is \boxed{3 meters}."
+    result = v.verify("3 meters", answer)
+    assert (result.equivalent, result.side) == (None, "actual"), prior
+
+
+def test_new_named_segment_requires_unambiguous_prior_work():
+    v = Verifier(completion=True)
+    end = r"The length of \(AB\) is \boxed{3 meters}."
+    for prior in [r"\[AC+AB=5\]", r"\[5=AB+AC\]", r"\[AB^2=9\]", r"\[2BA=4\]", r"\[A\,B=5\]"]:
+        assert v.verify("3 meters", prior + "\nWe completed the calculation.\n" + end).equivalent is None, prior
+    assert v.verify("3 meters", r"\[XY=2\]" + "\n" + end).equivalent is None
+    assert v.verify("3 meters", r"\[x=3\]" + "\n" + end).equivalent is None
+    assert v.verify("3 meters", r"\[3*2/2=3\]" + "\n" + end).equivalent is True
+
+
+@pytest.mark.parametrize("prior", [
+    "The height of the tower is 4 meters.",
+    "Work complete. The height of the tower equals 4 meters.",
+    "We checked. **The height of the tower was** 4 meters.",
+    "We checked. **The height of the tower** is 4 meters.",
+    "We measured. The height was 4 meters.",
+    "Height of the tower: 4 meters.",
+    "We measured. Height of tower = 4 meters.",
+    "The height of the tower is:\n" + r"\[4 \text{m}\]",
+])
+def test_new_named_height_detects_competing_sentence_and_markdown_results(prior):
+    text = prior + "\nWe checked the work.\n" + r"The height of the tower is \boxed{3 meters}."
+    assert Verifier(completion=True).verify("3 meters", text).equivalent is None
+
+
+@pytest.mark.parametrize("name", [
+    r"The length of \(A\) is", r"The length of \(AA\) is", r"The length of \(ABC\) is",
+    r"The length of \(AB+CD\) is", r"The length of \(AB_1\) is",
+    "The length of the side of the triangle is", "The length of the arc of the circle is",
+    "The length of the unrelated item is", "The height of the tower and the length of the wall are",
+    "The height of the tower when x is 2 is", "The height of the tower or building is",
+    "The height of the tower is approximately", "The slant height of the cube is",
+])
+def test_new_measurement_grammar_never_invents_an_object_quantity_or_scope(name):
+    answer = name + r" \boxed{3 meters}."
+    assert Verifier(completion=True).verify("3 meters", answer).equivalent is None
+
+
+def test_new_velocity_is_signed_but_speed_is_a_magnitude():
+    v = Verifier(completion=True)
+    for heading in ["The velocity of the diver is", "The instantaneous velocity of the car is"]:
+        assert v.verify("-3 meters per second", heading + r" \boxed{-3 meters per second}.").equivalent is True
+        assert v.verify("3 meters per second", heading + r" \boxed{-3 meters per second}.").equivalent is None
+        assert v.verify("-3 meters", heading + r" \boxed{-3 meters}.").equivalent is None
+    assert v.verify("-3 meters per second", r"The speed of the cyclist is \boxed{-3 meters per second}.").equivalent is None
+    assert v.verify("-3 meters", r"The depth is \boxed{-3 meters}.").equivalent is True
+
+
+def test_calculation_for_a_physical_subject_checks_role_and_written_units():
+    grade = Verifier(completion=True)
+    answer = r"The height of the tower is \boxed{5 meters}."
+    key = grade.prepare("500 centimeters")
+    work = r"\[\text{Height}=2+3=5\,\text{m}\]"
+    labelled = r"\[\text{Height}=5\,\text{m}\]" + "\n" + answer
+    assert Verifier(completion=True, tokens=6).verify("5 meters", labelled).status == "resource_limit_exceeded"
+    assert Verifier(completion=True, tokens=7).verify("5 meters", labelled).equivalent is True
+    assert key.verify(work + "\n" + answer).equivalent is True
+    for other in [
+        work.replace("Height", "Length"), work.replace("{m}", "{cm}"),
+        work.replace("2+3", "2+4"), r"\[h=5\]",
+        "The tower height is 3 meters.\n" + work,
+        "To find the height of the wall, compute.\n" + work,
+        r"\[4\,\text{m}\]" + "\n" + work,
+        "I retract this.\n" + work, "Case 1.\n" + work,
+    ]:
+        assert key.verify(other + "\n" + answer).equivalent is None, other

@@ -642,3 +642,33 @@ def test_explicit_membership_cannot_be_narrowed_to_a_single_answer(extraction):
         for expected, answer in (("x=2", "x=2"), ("x=±2", full)):
             assert grade.verify(expected, claim + reply(answer)).equivalent is None, claim
     assert grade.verify("x=±2", "<think>x∉{2}</think>" + reply("x∈{-2,2}")).equivalent is True
+
+
+def test_punctuated_math_span_can_follow_checked_scalar_declaration():
+    grade = Verifier(completion=True)
+    for heading in ["Thus, the sum is:", "The value is", "The product is:"]:
+        for opening, closing in [(r"\[", r"\]"), ("$$", "$$")]:
+            answer = heading + "\n" + opening + r"\boxed{7}." + closing
+            assert grade.verify("7", answer).equivalent is True, answer
+            assert grade.verify("8", answer).equivalent is False, answer
+            for prior in ["The answer is 8.", "Only if x is positive.", "An approximate calculation.", r"\boxed{8}"]:
+                assert grade.verify("7", prior + "\n" + answer).equivalent is None
+
+
+def test_punctuated_amount_checks_every_link_in_the_only_calculation():
+    grade = Verifier(completion=True)
+    answer = "Thus, the sum is\n" + r"\[\boxed{7}.\]"
+    work = r"\[5+2=21/3=7\]" + "\n"
+    assert grade.prepare("7").verify(work + answer).equivalent is True
+    assert grade.verify("8", work + answer).equivalent is False
+    assert Verifier(completion=True, tokens=5).verify("7", work + answer).status == "resource_limit_exceeded"
+    for prior in [
+        r"\[2+4=7\]", r"\[5+2=6=7\]", r"\[z=7\]", r"\[1/0=7\]",
+        r"\[x=3\]" + "\n" + work, r"\[1+2=3\] " + work,
+        "Earlier the sum of the terms was 3.\n" + work,
+        "If y = 2.\n" + work, "I retract this.\n" + work,
+    ]:
+        assert grade.verify("7", prior + "\n" + answer).equivalent is None, prior
+    for heading in ["The sum we reject is", "The value in meters is", "The solution for item B is",
+                    "The value of the integral is", "The integral is", "The sum is::", "The: sum is"]:
+        assert grade.verify("7", answer.replace("the sum is", heading)).equivalent is None

@@ -336,6 +336,33 @@ In a longer explanation, a separate numeric conclusion labelled `Result:` immedi
 
 This check covers the default automatic scalar domain in completion mode. Each earlier numerical expression fits on one line and is limited to 512 bytes. At most eight expressions can corroborate the submitted scalar. They share the token and work limits. An unsupported comparison, a zero divisor or an undefined arithmetic step in a recognized record prevents a decision. The verifier does not infer the intent of arbitrary prose or validate every step of a proof.
 
+### Quantities and explicit selections
+
+On the v0.4 development branch, a period inside a math display can follow a boxed scalar after a heading such as `The sum is`. A physical heading can specify a measured object such as a segment, a shape or a moving vehicle. The submission must still state the unit. Length, area, volume and speed are nonnegative in these new forms. Velocity can be signed.
+
+```python
+from verimath import Verifier
+
+scalar = Verifier(completion=True)
+answer = "Thus, the sum is\n" + r"\[\boxed{7}.\]"
+assert scalar.verify("7", r"\[2+5=7\]" + "\n" + answer).equivalent is True
+assert scalar.verify("7", r"\[2+4=7\]" + "\n" + answer).equivalent is None
+
+area = r"The lateral surface area of the cone is \boxed{3} square meters."
+assert scalar.verify("30000 square centimeters", area).equivalent is True
+assert scalar.verify("3", area).equivalent is None
+
+choice = Verifier(choices="ABC", completion=True)
+response = r"The possible values of \(x\) are 3 or 5. The answer is \boxed{B}."
+assert choice.verify("B", response).equivalent is True
+assert choice.verify("C", response).equivalent is False
+assert choice.verify("B", response.replace("5.", "B.")).equivalent is None
+```
+
+Use these headings on their own or after **one complete arithmetic display**. The scalar headings cover a value, sum, product, total or result. An intermediate quantity such as `the value of the integral` still requires review. In the latter case VeriMath checks each step against the submitted amount before comparing it with the key. A label in the calculation must name the same quantity. Use the same unit in the calculation and the box. Extra context, qualifications or conflicting results can require review. Automatic measurement grading accepts a proven match and leaves a mismatch for review.
+
+In a declared choice question, two finite alternatives can describe possible values of a mathematical expression. A negation can distinguish mathematical properties, such as an even function that is not odd. The response still needs an explicit selection. Preceding work must start with a mathematical premise and stay within a limited vocabulary for calculations. Competing labels, retractions and ambiguous framing can require review. This checks the selected label only. It does not choose between alternatives or prove the reasoning in the option text.
+
 ### Earlier symbolic calculations
 
 On the v0.4 development branch, completion mode checks a separate display immediately before a submitted expression in inferred parameters. For example, when a response expands a square and then boxes the expansion, every term in that display must agree with the submission. VeriMath checks the response before comparing it with the reference.

@@ -1573,3 +1573,130 @@ def test_eccentricity_formula_names_the_symbol_without_choosing_the_letter():
     for intro in ["We consider a hyperbola. We draw a hyperbola.",
                   r"Consider the hyperbola \(x^2+y^2=1\)."]:
         assert v.verify("B", "\n".join([intro, formula, *finish])).equivalent is None
+
+@pytest.mark.parametrize("claim", [
+    r"The possible values of \(x\) are 3 or 5.",
+    r"The possible values of \(x^2+1\) are 1 or 5.",
+    r"The possible values of \(x-y\) are -3 or 4.5.",
+    r"Thus, the possible values of \(a_n\) are \(\frac{1}{2}\) or -3.",
+    r"The possible values of \(x\) are -3/2 or 5/7.",
+    r"The possible values of \(x\) are \(2\sqrt{3}\) or 1.",
+    "The possible lengths of the base are 3 or 5.",
+    "The possible lengths of the other side are 3 or 4.5.",
+    "The possible lengths of the diagonal of the rectangle are 3 or 5.",
+])
+def test_explicit_choice_can_follow_two_independent_scalar_possibilities(claim):
+    v = Verifier(completion=True, choices="ABC")
+    text = claim + r" Therefore, the correct answer is \(\boxed{B}\)."
+    assert [v.prepare(k).verify(text).equivalent for k in "ABC"] == [False, True, False]
+    assert Verifier(completion=True).verify("B", text).equivalent is None
+    assert Verifier(choices="ABC").verify("B", text).equivalent is None
+    for lead in ["For example:", "Part II:", "Do not submit this.", "I choose option C.", "Answer: A."]:
+        assert v.verify("B", lead + "\n" + text).equivalent is None
+    assert v.verify("B", text + " or C.").equivalent is None
+    assert v.verify("B", text.replace("{B}", "{B or C}")).equivalent is None
+    limited = Verifier(completion=True, choices="ABC", input_bytes=64)
+    assert limited.verify("B", " " * 65 + text).status == "resource_limit_exceeded"
+
+
+@pytest.mark.parametrize("claim", [
+    r"The possible values of x are 3 or 5.",
+    r"The possible values of \(x\) are 3 or 5 or 7.",
+    r"The possible values of \(x\) are 3 or maybe 5.",
+    r"The possible values of \(x\) are 3 or B.",
+    r"The possible values of \(x\) are 3 or \(y\).",
+    r"The possible values of \(x\) are 3 or \(5+\).",
+    r"The possible values of \(x\) are 3 or 1/0.",
+    r"The possible values of \(x\) are 3 or \(\frac{1}{0}\).",
+    r"The possible values of \(\somecommand{x}\) are 3 or 5.",
+    r"The possible values of \(\text{random text}\) are 3 or 5.",
+    r"The possible values of \(x\) are 3 or \(\infty\).",
+    r"The possible values of \(x\) are 3 or \((1,2)\).",
+    r"The possible values of \(x\) are 3,4 or 5.",
+    r"The result is 3 or 5.",
+    r"The possible results of \(x\) are 3 or 5.",
+    "The possible lengths of an unrelated answer are 3 or 5.",
+    "The possible lengths of the base and the side are 3 or 5.",
+    "The possible lengths of the other answer are 3 or 5.",
+    r"The possible lengths of the base are 3 or \(r\).",
+])
+def test_scalar_possibility_grammar_requires_two_complete_finite_operands_and_mathematical_subject(claim):
+    v = Verifier(completion=True, choices="ABC")
+    assert v.verify("B", claim + r" Therefore, the correct answer is \boxed{B}.").equivalent is None
+
+
+@pytest.mark.parametrize("claim", [
+    r"The function \(f(x)\) is even but not odd.",
+    r"The function \(f(x)=1\) is an even function but not an odd function.",
+    r"The function is odd but not even.",
+    r"The sequence \(a_n\) is an arithmetic sequence but not a geometric sequence.",
+    r"The sequence is a geometric sequence but not an arithmetic sequence.",
+])
+def test_explicit_choice_can_follow_exact_opposed_mathematical_properties(claim):
+    v = Verifier(completion=True, choices="ABC")
+    text = claim + r" Therefore, the correct answer is \boxed{B}."
+    assert [v.verify(k, text).equivalent for k in "ABC"] == [False, True, False]
+    for lead in ["For example:", "Part II:", "Do not submit this.", "I choose option C."]:
+        assert v.verify("B", lead + "\n" + text).equivalent is None
+
+
+@pytest.mark.parametrize("claim", [
+    "The result is even but not odd.",
+    "The function is even but not confirmed odd.",
+    "The function of this answer is even but not odd.",
+    r"The function \(\text{random text}\) is even but not odd.",
+    "The sequence may be geometric but not arithmetic.",
+    "The function is even but not odd if x=2.",
+])
+def test_opposed_property_is_not_a_general_negation_exception(claim):
+    v = Verifier(completion=True, choices="ABC")
+    assert v.verify("B", claim + r" Therefore, the correct answer is \boxed{B}.").equivalent is None
+
+
+def test_choice_modifiers_cannot_hide_an_earlier_selection_or_qualification():
+    grade = Verifier(choices="ABC", completion=True)
+    prompt = r"Given \(x^2-8x+15=0\), factor the equation." + "\n"
+    result = r"\[(x-3)(x-5)=0\]" + "\n"
+    conclusion = r"The possible values of \(x\) are 3 or 5. The correct answer is \boxed{B}."
+    key = grade.prepare("B")
+    assert key.verify(prompt + result + conclusion).equivalent is True
+    assert key.verify(prompt + result + conclusion.replace("{B}", "{C}")).equivalent is False
+    for extra in [
+        "The correct one is Z.", "I choose A.", "Exercise 2.", "Pending confirmation.",
+        "We withdrew the previous result.", "For instance:", "Check if this is permitted:",
+        "When the condition holds:", r"When \(y=1\):", "Under this condition:",
+        "The following is an unendorsed solution.", "This is a template.", "Here is a mock solution.",
+        "We cannot determine a solution.", "None of the above.", "This is a possibility.",
+        "Neither.", "c.", "🚫", "Permission to use the equation result is required:", "The result is not endorsed for the equation.",
+        "We rescinded the result of the equation.", "We check if the function result is approved:",
+        "We check if the sequence analysis is authorized:", "We determine if the equation is permitted:",
+        "We check if the function result is not for use:",
+        "Example:", "Not my selection.", "I have doubts.", "I will abstain.", r"\[x=4\]", r"\[4=x\]",
+    ]:
+        assert key.verify(prompt + extra + "\n" + result + conclusion).equivalent is None, extra
+
+
+def test_mathematical_alternatives_after_framed_work_keep_the_selected_label():
+    grade = Verifier(choices="ABCD", completion=True)
+    choices = [
+        (
+            r"Given \(x^2=9\), we solve the equation." + "\n" +
+            "\\[\nx^2-9=0\n\\]\n",
+            r"The possible values of \(x\) are -3 or 3.",
+        ),
+        (
+            r"To determine if the function \(f(x)=x^2\) is even or odd, we check parity." + "\n" +
+            r"For all \(x\), \(f(-x)=f(x)\)." + "\n",
+            r"The function \(f(x)\) is even but not odd.",
+        ),
+    ]
+    for work, claim in choices:
+        end = claim + r" The correct answer is \boxed{D}."
+        assert grade.verify("D", work + end).equivalent is True
+        assert grade.verify("A", work + end).equivalent is False
+        for extra in [
+            r"Example: the function is even.", "I choose C.", "Only if the equation is true.",
+            "Permission to use the result is required.", "We withdrew this.", "Unrelated problem.",
+            "Given a pending decision.", "c.", "Neither.", "Do not submit this.",
+        ]:
+            assert grade.verify("D", work + extra + "\n" + end).equivalent is None, extra

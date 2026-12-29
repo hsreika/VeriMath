@@ -1034,6 +1034,73 @@ pub(super) fn closed_constant(value: &str) -> bool {
     literal(value) || monomial(value).is_some()
 }
 
+pub(super) fn punctuated_heading(heading: &str) -> bool {
+    // An intermediate object ("the value of the integral", etc.) is
+    // not itself a final answer declaration.
+    let heading = heading.strip_suffix(':').unwrap_or(heading).trim_end();
+    [
+        "the value is",
+        "the sum is",
+        "the product is",
+        "the total is",
+        "the result is",
+    ]
+    .iter()
+    .any(|name| heading.eq_ignore_ascii_case(name))
+}
+
+// A preceding display must confirm the submitted value. Only a matching
+// measurement name may label an otherwise closed calculation.
+pub(super) fn confirm_display(
+    input: &str,
+    work: &str,
+    answer: &str,
+    domain: &crate::Domain,
+    measure: Option<(crate::units::Unit, &str)>,
+    budget: &mut crate::Budget,
+) -> Result<(), crate::Fault> {
+    if work.trim().is_empty() {
+        return Ok(());
+    }
+    let conflict = || {
+        super::ambiguous("expected a matching calculation before the quantity")
+            .at(super::pos(input, answer))
+    };
+    let (head, body) = terminal_math(work).ok_or_else(conflict)?;
+    if !head.trim().is_empty() {
+        return Err(conflict());
+    }
+    // Count each written unit, and any label and its equality sign,
+    // in the same budget as the arithmetic operands and links.
+    let mut extra_tokens = usize::from(measure.is_some());
+    let body = if let Some((unit, _)) = measure {
+        let mut suffix = crate::units::Suffix::new(input, domain);
+        let magnitude = suffix.peel(body)?;
+        extra_tokens += usize::from(suffix.found.is_some());
+        if suffix.found.is_some_and(|(label, _)| label != unit) {
+            return Err(conflict());
+        }
+        magnitude
+    } else {
+        body
+    };
+    let (head, steps) = body.split_once('=').ok_or_else(conflict)?;
+    let head = head.trim();
+    let label = measure.is_some_and(|(_, name)| {
+        head.strip_prefix(r"\text{")
+            .and_then(|s| s.strip_suffix('}'))
+            .is_some_and(|s| s.eq_ignore_ascii_case(name))
+    });
+    check_steps(
+        input,
+        if label { steps } else { body },
+        answer,
+        domain,
+        extra_tokens + 2 * usize::from(label),
+        budget,
+    )
+}
+
 // A named tangent can first be written as a quotient. Require the
 // same argument on all three functions and a later numerical result.
 // Confirmed includes just terminal equalities proven by the bounded
@@ -1184,6 +1251,17 @@ pub(super) fn check_display(
     domain: &crate::Domain,
     budget: &mut crate::Budget,
 ) -> Result<(), crate::Fault> {
+    check_steps(input, steps, answer, domain, 0, budget)
+}
+
+fn check_steps(
+    input: &str,
+    steps: &str,
+    answer: &str,
+    domain: &crate::Domain,
+    extra_tokens: usize,
+    budget: &mut crate::Budget,
+) -> Result<(), crate::Fault> {
     use crate::Status;
     let conflict = |s: &str| {
         super::ambiguous("expected a consistent closed calculation before the box")
@@ -1196,6 +1274,7 @@ pub(super) fn check_display(
     if used > 8 {
         return Err(conflict(steps));
     }
+    used += extra_tokens;
     let mut parse = |text: &str| {
         if !closed_step(text) || text.contains(['\r', '\n']) {
             return Err(conflict(text));
