@@ -115,14 +115,84 @@ fn statement_tail(line: &str, name: char) -> Option<&str> {
         let letter = crate::variable::greek(name)?;
         after_command(line, letter.command)
     })?;
+    Some(after_subject(tail))
+}
+
+fn after_subject(tail: &str) -> &str {
     let tail = skip_spacing(tail);
-    Some(skip_spacing(
-        tail.strip_prefix(r"\)")
-            .or_else(|| tail.strip_prefix(r"\]"))
-            .or_else(|| tail.strip_prefix("$$"))
-            .or_else(|| tail.strip_prefix('$'))
-            .unwrap_or(tail),
-    ))
+    tail.strip_prefix(r"\)")
+        .or_else(|| tail.strip_prefix(r"\]"))
+        .or_else(|| tail.strip_prefix("$$"))
+        .or_else(|| tail.strip_prefix('$'))
+        .map_or(tail, skip_spacing)
+}
+
+const ASSUMPTIONS: &[&str] = &[
+    "assume",
+    "assuming",
+    "suppose",
+    "given that",
+    "given",
+    "we require",
+];
+const NEGATIONS: &[&str] = &["is not equal to", "cannot equal", "must not equal"];
+
+// Only direct assumptions can make ordinary comparisons into premises.
+// Allow all the spacing, math openers, heading punctuation and bold
+// markers accepted by restriction. A candidate still has to parse.
+fn follows_assumption(before: &str) -> bool {
+    let head = before.trim_end_matches(|c: char| {
+        c.is_whitespace() || matches!(c, '\\' | '(' | '[' | '$' | '*' | ':')
+    });
+    head.as_bytes().last().is_some_and(u8::is_ascii_alphabetic)
+        && ASSUMPTIONS.iter().any(|lead| {
+            head.as_bytes()
+                .get(head.len().saturating_sub(lead.len())..)
+                .is_some_and(|s| s.eq_ignore_ascii_case(lead.as_bytes()))
+        })
+}
+
+// No pair or set-difference marker was present. A veto still needs
+// the subject in an assumption, exclusion, negative or set membership.
+// Test the spelling only. Closing markup may terminate an earlier
+// statement before the next line or the end of the visible prefix.
+fn possible_unmarked(prefix: &str, name: char) -> bool {
+    if !name.is_ascii_alphabetic() {
+        return true;
+    }
+    let bytes = prefix.as_bytes();
+    let mut assignment = false;
+    for at in memchr::memchr_iter(name as u8, bytes) {
+        if at > 0 && bytes[at - 1].is_ascii_alphanumeric() {
+            continue;
+        }
+        let tail = after_subject(&prefix[at + 1..]);
+        if tail.is_empty() {
+            continue;
+        }
+        if tail.starts_with(['!', '≠', '∉'])
+            || tail.starts_with(r"\ne")
+            || tail.starts_with(r"\notin")
+            || NEGATIONS.iter().any(|claim| {
+                tail.get(..claim.len())
+                    .is_some_and(|h| h.eq_ignore_ascii_case(claim))
+            })
+            || member_of(tail).is_some_and(restricted_set)
+            || follows_assumption(&prefix[..at])
+        {
+            return true;
+        }
+        assignment |= tail.starts_with('=');
+    }
+    // Each exclusion phrase contains "exc". A later assignment can
+    // belong to the same exclusion list as an earlier variable.
+    assignment
+        && memchr::memchr2_iter(b'x', b'X', bytes).any(|i| {
+            i > 0
+                && bytes
+                    .get(i - 1..i + 2)
+                    .is_some_and(|s| s.eq_ignore_ascii_case(b"exc"))
+        })
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -152,19 +222,7 @@ fn restriction(record: &str, name: char, scope: Scope, terminal: bool, markers: 
     let line = bold.map_or(line, |(head, _)| head);
     let initial = line.as_bytes().first().map(u8::to_ascii_lowercase);
     let assumption = matches!(initial, Some(b'a' | b's' | b'g' | b'w'))
-        .then(|| {
-            super::after_lead(
-                line,
-                &[
-                    "assume",
-                    "assuming",
-                    "suppose",
-                    "given that",
-                    "given",
-                    "we require",
-                ],
-            )
-        })
+        .then(|| super::after_lead(line, ASSUMPTIONS))
         .flatten();
     let exclusion = exclusion_body(line);
     let claim = assumption.or(exclusion).or_else(|| {
@@ -239,13 +297,7 @@ fn restriction(record: &str, name: char, scope: Scope, terminal: bool, markers: 
         return true;
     }
     if let Some(set) = membership {
-        return finite_members(set)
-            || set.starts_with(['ℕ', 'ℚ', 'ℤ'])
-            || after_command(set, r"\mathbb").is_some_and(|r| {
-                ["{N}", "{Q}", "{Z}"]
-                    .iter()
-                    .any(|k| r.trim_start().starts_with(k))
-            });
+        return restricted_set(set);
     }
     // A direct condition without a following calculation is different
     // from a derivation that treats x as an intermediate quantity.
@@ -286,6 +338,10 @@ fn member_marker(s: &str) -> bool {
             .strip_prefix(['∈', '∉'])
             .is_some_and(|tail| finite_members(skip_spacing(tail)))
     }) || MEMBER.find_iter(bytes).any(|i| {
+        // A word continuation cannot introduce a displayed finite set.
+        if bytes.get(i + 2).is_some_and(u8::is_ascii_alphabetic) {
+            return false;
+        }
         let lead = &s[..i];
         (lead
             .as_bytes()
@@ -308,7 +364,10 @@ fn breaks(line: &str) -> impl DoubleEndedIterator<Item = (&str, &str)> {
 // Most mathematical histories use LF only. Preserve the complete set of
 // vertical separators for mixed scripts, including unpaired CR.
 fn records(prior: &str) -> impl Iterator<Item = &str> {
-    let plain = prior.is_ascii() && memchr::memchr3(b'\r', 11, 12, prior.as_bytes()).is_none();
+    // Check the final byte of every possible UTF-8 line separator.
+    // A false hit only selects the fully decoded path.
+    let plain = memchr::memchr3(b'\r', 11, 12, prior.as_bytes()).is_none()
+        && memchr::memchr3(0x85, 0xa8, 0xa9, prior.as_bytes()).is_none();
     let (ascii, other) = if plain { (prior, "") } else { ("", prior) };
     ascii
         .rsplit('\n')
@@ -331,7 +390,7 @@ fn last_sentence(line: &str) -> &str {
 fn negative(tail: &str) -> bool {
     tail.starts_with('∉')
         || after_command(tail, r"\notin").is_some()
-        || super::after_lead(tail, &["is not equal to", "cannot equal", "must not equal"]).is_some()
+        || super::after_lead(tail, NEGATIONS).is_some()
         || tail.starts_with("!=")
         || tail.starts_with('≠')
         || after_command(tail, r"\ne").is_some()
@@ -353,6 +412,16 @@ fn finite_members(set: &str) -> bool {
         || [r"\{", r"\emptyset", r"\varnothing"]
             .iter()
             .any(|s| plain.starts_with(s))
+}
+
+fn restricted_set(set: &str) -> bool {
+    finite_members(set)
+        || set.starts_with(['ℕ', 'ℚ', 'ℤ'])
+        || after_command(set, r"\mathbb").is_some_and(|r| {
+            ["{N}", "{Q}", "{Z}"]
+                .iter()
+                .any(|k| r.trim_start().starts_with(k))
+        })
 }
 
 fn raw_claim(line: &str, name: char) -> bool {
@@ -514,7 +583,7 @@ pub(crate) fn interval_premise<'a>(
     let name = open_range::range_parameter(heading)
         .or_else(|| bare_label(heading, "the range of"))
         .unwrap_or(variable);
-    if !markers && excluded.is_none() && (open || name.is_ascii() && !prefix.contains(name)) {
+    if !markers && excluded.is_none() && (open || !possible_unmarked(prefix, name)) {
         return Ok(None);
     }
     let mut premise = None;

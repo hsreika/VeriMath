@@ -27,6 +27,20 @@ fn named_parameter_and_scalar_alternatives_share_one_submission() {
         Some(true)
     );
     assert_eq!(keys[1].compare(&keys[0]).equivalent(), None);
+
+    // A contradiction about a name prevents credit for that binding.
+    // The submitted number is still comparable as a scalar in either order.
+    let disputed = format!("a: 4.\n{answer}");
+    assert_eq!(keys[1].verify(&disputed).equivalent(), None);
+    for (alternatives, expected) in [
+        ([keys[1].clone(), keys[2].clone()], 1),
+        ([keys[2].clone(), keys[1].clone()], 0),
+    ] {
+        let (index, result) = v.verify_prepared_any(&alternatives, &disputed).unwrap();
+        assert_eq!(index, expected);
+        assert_eq!(result, keys[2].verify(&disputed));
+    }
+    assert_eq!(v.verify("4", &disputed).equivalent(), Some(false));
     assert_eq!(
         keys[1]
             .verify(&format!("Solving for \\(a\\):\n\\[a=3\\]\n{answer}"))

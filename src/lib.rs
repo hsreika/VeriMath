@@ -1233,11 +1233,42 @@ type CachedParse = Result<Arc<Value>, Arc<Verdict>>;
 
 const MAX_CACHE_SIZE: usize = 64;
 
+// Use the space of a string header for short keys. Each key owns
+// its exact bytes, independently of the length of the evicted entry.
+const INLINE_KEY_BYTES: usize = std::mem::size_of::<String>() - 2;
+enum ReferenceKey {
+    Inline {
+        len: u8,
+        bytes: [u8; INLINE_KEY_BYTES],
+    },
+    Long(Box<str>),
+}
+impl ReferenceKey {
+    fn new(key: &str) -> Self {
+        if key.len() > INLINE_KEY_BYTES {
+            return Self::Long(key.into());
+        }
+        let mut bytes = [0; INLINE_KEY_BYTES];
+        bytes[..key.len()].copy_from_slice(key.as_bytes());
+        Self::Inline {
+            len: key.len() as u8,
+            bytes,
+        }
+    }
+
+    fn matches(&self, key: &str) -> bool {
+        match self {
+            Self::Inline { len, bytes } => &bytes[..usize::from(*len)] == key.as_bytes(),
+            Self::Long(text) => text.as_ref() == key,
+        }
+    }
+}
+
 // Keep a one-byte fingerprint beside each FIFO entry. These bytes
 // can disprove a match, never establish one. Every hit still checks
 // the complete original text, including case, whitespace and Unicode.
 struct ReferenceCache {
-    entries: VecDeque<(String, CachedParse)>,
+    entries: VecDeque<(ReferenceKey, CachedParse)>,
     marks: [u8; MAX_CACHE_SIZE],
     revision: u64,
 }
@@ -1263,13 +1294,13 @@ impl ReferenceCache {
 
     fn get(&self, key: &str) -> Option<&CachedParse> {
         let (newest, value) = self.entries.back()?;
-        if newest == key {
+        if newest.matches(key) {
             return Some(value);
         }
         let marks = &self.marks[..self.entries.len() - 1];
         let upper = memchr::memrchr(Self::mark(key), marks)?;
         let (text, value) = &self.entries[upper];
-        if key == text {
+        if text.matches(key) {
             return Some(value);
         }
         // A collision falls back to at most one linear pass over earlier
@@ -1277,7 +1308,7 @@ impl ReferenceCache {
         self.entries
             .range(..upper)
             .rev()
-            .find(|(text, _)| key == text)
+            .find(|(text, _)| text.matches(key))
             .map(|(_, v)| v)
     }
 
@@ -1294,7 +1325,7 @@ impl ReferenceCache {
             .iter()
             .rev()
             .take(recent)
-            .any(|(text, _)| text == key)
+            .any(|(text, _)| text.matches(key))
         {
             return;
         }
@@ -1304,7 +1335,8 @@ impl ReferenceCache {
             self.marks.copy_within(1..capacity, 0);
         }
         self.marks[self.entries.len()] = Self::mark(key);
-        self.entries.push_back((key.to_owned(), value.clone()));
+        self.entries
+            .push_back((ReferenceKey::new(key), value.clone()));
     }
 }
 
@@ -1586,13 +1618,14 @@ impl Verifier {
         }
     }
 
-    fn parse_candidate(
+    fn parse_candidate<'a>(
         &self,
-        actual: &str,
+        actual: &'a str,
         budget: &mut Budget<'_>,
-    ) -> Result<(Value, parser::CandidateContext), Fault> {
+    ) -> Result<(Value, parser::CandidateContext<'a>), Fault> {
         let mut context = parser::CandidateContext {
             label: None,
+            scalar: None,
             standalone_polynomial: self.0.config.extraction == Extraction::Strict,
         };
         let value = parser::parse(
@@ -1631,10 +1664,15 @@ impl Verifier {
             return Err("all references must have been prepared by this verifier");
         }
         let mut budget = Budget::new(self.limits(), None);
-        let (value, context) = match self.parse_candidate(actual, &mut budget) {
+        let (value, mut context) = match self.parse_candidate(actual, &mut budget) {
             Ok(value) => value,
             Err(fault) => return Ok((0, fault.on("actual"))),
         };
+        // Alternatives share one candidate. Confirm its optional binding
+        // once and debit the same elapsed time to every comparison.
+        if let Err(e) = context.confirm_label(&self.0.domain, &mut budget) {
+            return Ok((0, e.on("actual")));
+        }
         let comparison_budget = budget.comparison_budgets();
         let mut fallback: Option<(usize, Verdict)> = None;
         for (index, reference) in references.iter().enumerate() {
@@ -1809,7 +1847,7 @@ impl Prepared {
     fn compare_candidate(
         &self,
         value: &Value,
-        context: parser::CandidateContext,
+        mut context: parser::CandidateContext<'_>,
         budget: &mut Budget<'_>,
     ) -> Result<Verdict, Fault> {
         let label = context.label;
@@ -1860,9 +1898,12 @@ impl Prepared {
                 "the parameter and its boxed range agree",
             ));
         }
-        if let Some(label) = label
-            && let Value::NamedTuple(fields) = self.reference.as_ref()
+        // A submitted name can establish an assignment only after
+        // confirming its independent history. A numeric comparison
+        // makes no assertion about that optional name.
+        if let Value::NamedTuple(fields) = self.reference.as_ref()
             && let [(name, expected)] = fields.as_slice()
+            && let Some(label) = context.confirm_label(&self.verifier.0.domain, budget)?
             && *name == label
         {
             budget.charge(1)?;
@@ -1934,8 +1975,33 @@ mod tests {
         );
         let entries = &v.0.references.lock().unwrap().entries;
         assert_eq!(entries.len(), 1);
-        assert_eq!(entries[0].0, "x/x");
+        assert!(entries[0].0.matches("x/x"));
         assert!(entries[0].1.is_err());
+    }
+
+    #[test]
+    fn reference_keys_preserve_utf8_and_embedded_zeros_at_the_inline_boundary() {
+        let edge = " ".repeat(INLINE_KEY_BYTES - 'π'.len_utf8()) + "π";
+        let cases = [
+            "",
+            "\0",
+            "π",
+            "π\0",
+            "∅",
+            &edge,
+            &format!("{edge}\0"),
+            &format!("{edge}π"),
+        ];
+        for input in cases {
+            let saved = ReferenceKey::new(input);
+            assert_eq!(
+                matches!(saved, ReferenceKey::Inline { .. }),
+                input.len() <= INLINE_KEY_BYTES
+            );
+            for query in cases {
+                assert_eq!(saved.matches(query), input == query);
+            }
+        }
     }
 
     #[test]
@@ -1960,7 +2026,7 @@ mod tests {
         let state = v.0.references.lock().unwrap();
         assert!(state.get(keys[0]).is_none());
         for (i, key) in keys[1..].iter().enumerate() {
-            assert_eq!(state.entries[i].0, *key);
+            assert!(state.entries[i].0.matches(key));
             assert!(state.get(key).is_some());
         }
     }
@@ -1978,8 +2044,8 @@ mod tests {
             state.insert("2", &b, state.revision, 2);
             state.insert("1", &a, revision, 2);
             assert_eq!(state.entries.len(), 2);
-            assert_eq!(state.entries[0].0, "1");
-            assert_eq!(state.entries[1].0, "2");
+            assert!(state.entries[0].0.matches("1"));
+            assert!(state.entries[1].0.matches("2"));
         }
     }
 

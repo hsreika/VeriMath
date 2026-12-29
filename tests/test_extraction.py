@@ -446,6 +446,21 @@ def test_distinguish_a_count_and_an_independently_named_root():
     assert v.verify("x=2", claim + r"\boxed{x=2}").equivalent is None
 
 
+def test_interval_restrictions_survive_layout_and_record_boundaries():
+    grade = Verifier(completion=True, answer_type="interval")
+    end = "\n" + r"Final answer: \boxed{[1,3]}"
+    assert grade.verify("[1,3]", "Intermediate x=2." + end).equivalent is True
+    assert grade.verify("(1,3]", end).equivalent is False
+    for claim in (
+        "**x cannot equal** 2", "**x must not equal** 2", "**x is not equal to** 2",
+        r"Thus, **Given that:** \( x \) > 2.", r"Given \[x\quad\] \quad > 1.",
+        r"Excluding \(y=3\) and \(x=2\).", "x in ℤ.", "The domain is x ∈ ℚ.",
+    ):
+        for separator in ("\n", "\r\n", "\x85", "\u2028", "\u2029"):
+            response = "Work." + separator + claim + end
+            assert grade.verify("[1,3]", response).equivalent is None, response
+
+
 def test_interval_respects_all_stated_exclusions():
     v = Verifier(completion=True, answer_type="interval")
     domain = "Thus, the domain is " + r"\(x \in \mathbb{R} \setminus \{0, 3\}\)." + "\n"

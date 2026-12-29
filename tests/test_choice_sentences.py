@@ -6,6 +6,18 @@ from verimath import Verifier
 from verimath.trl import make_reward
 
 
+@pytest.mark.parametrize("labels", ["ACX", "ABCEFG", "ABCDEFG", "ABCDEFGHIJKLMNOPQRSTUVWXYZ"])
+def test_prior_choice_may_even_be_outside_the_rubric(labels):
+    v = Verifier(choices=labels, completion=True)
+    end = "\n" + r"Final answer: \boxed{C}."
+    assert v.verify("C", "Work." + end).equivalent is True
+    assert v.verify("A", "Work." + end).equivalent is False
+    for earlier in ["I choose Z.", "I choose **Z**.", r"We picked option \(\mathrm{B}\)."]:
+        result = v.verify("C", "π. " + earlier + end)
+        assert result.equivalent is None
+        assert result.message == "multiple final answer declarations"
+
+
 @pytest.mark.parametrize("size", [255, 256, 257])
 def test_choice_history_keeps_the_entire_mixed_case_declaration(size):
     v = Verifier(choices="ABCD", completion=True)

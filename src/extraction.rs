@@ -42,7 +42,7 @@ mod box_instruction;
 mod named_tuple;
 mod open_range;
 mod tuple_set;
-pub(crate) use binding::{check_single, point_claims, point_label};
+pub(crate) use binding::{ScalarLabel, check_single, point_claims, point_label};
 pub(crate) use named_tuple::{check_named_tuple, tuple_heading_names};
 pub(crate) use open_range::{open_range_history, prior_bounds};
 
@@ -508,8 +508,6 @@ fn scan_declarations(
     selected: Option<&str>,
     filter_choices: bool,
 ) -> bool {
-    let conflicts =
-        |line: &str| selected.is_some_and(|value| choices::conflicting_statement(line, value));
     let mut awaiting_value = false;
     while !context.is_empty() {
         // Once a heading has been read, its value can be on an unmarked
@@ -526,6 +524,12 @@ fn scan_declarations(
         if line.trim().is_empty() {
             continue;
         }
+        // A conflicting selection requires a standalone uppercase
+        // letter. Even one outside the rubric can contradict the answer.
+        // An empty or malformed declaration still counts independently.
+        let plausible = selected.filter(|_| choices::mentions_label(line, choices::ALL_LABELS));
+        let conflicts =
+            |part: &str| plausible.is_some_and(|value| choices::conflicting_statement(part, value));
         let whole = completion_declaration(line, domain)
             .map(|(value, _)| value)
             .or_else(|| {
@@ -2112,7 +2116,7 @@ pub(crate) fn extract<'a>(
     if mode == Extraction::Strict {
         return Ok((strict(input, input.trim(), domain, units)?, input));
     }
-    // Keep the validated visible slice for a later scalar label check.
+    // Reuse the validated visible slice for later subject and shape checks.
     // All diagnostic offsets still refer to the original input.
     let visible = without_reasoning(input)?;
     let answer = extract_visible(input, visible, mode, domain, units, budget)?;

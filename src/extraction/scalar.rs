@@ -367,15 +367,15 @@ fn claims<'a>(lead: &'a str, domain: &Domain, at: usize) -> Result<Vec<&'a str>,
     Ok(out)
 }
 
-pub(crate) fn check_scalar(
+pub(crate) fn check_scalar<'a>(
     input: &str,
-    prior: &str,
-    answer: &str,
+    prior: &'a str,
+    answer: &'a str,
     domain: &Domain,
     value: &Value,
     mut used: usize,
     budget: &mut Budget,
-) -> Result<Option<char>, Fault> {
+) -> Result<Option<super::binding::ScalarLabel<'a>>, Fault> {
     let lead = prior.trim();
     if lead.is_empty() {
         return Ok(None);
@@ -389,7 +389,7 @@ pub(crate) fn check_scalar(
         if subject.trim_end().ends_with([')', '$']) {
             reject_final(lead, at)?;
             if used < budget.limits.tokens && input[..at].trim_end().ends_with(r"\boxed{") {
-                return Ok(super::binding::scalar_label(lead, answer, domain, at));
+                return Ok(super::binding::scalar_label(lead, answer, at));
             }
             return Ok(None);
         }

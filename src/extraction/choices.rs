@@ -559,19 +559,22 @@ fn explicit_history(prior: &str, claim: &str, labels: u32, comparison: bool) -> 
             }
             let mut buf = [0; 256];
             let lower = super::lowercase(text, &mut buf);
+            // Without apostrophes, both scanners see exactly the same words.
+            let contractions = lower.contains('\'') || !lower.is_ascii() && lower.contains('’');
             if lower.contains("only if")
                 || lower.contains("under the assumption")
                 || lower.contains("not certain")
                 || lower.contains("not sure")
-                || [
-                    "what follows is false",
-                    "this is false",
-                    "the following is false",
-                    "the response is false",
-                    "the next line is false",
-                ]
-                .iter()
-                .any(|phrase| lower.contains(phrase))
+                || lower.contains(" false")
+                    && [
+                        "what follows is false",
+                        "this is false",
+                        "the following is false",
+                        "the response is false",
+                        "the next line is false",
+                    ]
+                    .iter()
+                    .any(|phrase| lower.contains(phrase))
                 || lower.contains("do not")
                 || lower.contains("is right")
                 || lower.lines().any(|s| {
@@ -600,36 +603,37 @@ fn explicit_history(prior: &str, claim: &str, labels: u32, comparison: bool) -> 
                                         | "unconfirmed"
                                         | "no"
                                 )))
-                        || [
-                            "wrong",
-                            "incorrect",
-                            "invalid",
-                            "options",
-                            "choices",
-                            "pick",
-                            "letter",
-                            "chosen",
-                            "chose",
-                            "vote",
-                            "voted",
-                            "proposed",
-                            "reject",
-                            "withhold",
-                            "prefer",
-                            "preference",
-                            "assume",
-                            "might",
-                            "probably",
-                            "likely",
-                            "don't",
-                            "don’t",
-                            "guess",
-                            "rejected",
-                        ]
-                        .contains(&w)
+                        || matches!(
+                            w,
+                            "wrong"
+                                | "incorrect"
+                                | "invalid"
+                                | "options"
+                                | "choices"
+                                | "pick"
+                                | "letter"
+                                | "chosen"
+                                | "chose"
+                                | "vote"
+                                | "voted"
+                                | "proposed"
+                                | "reject"
+                                | "withhold"
+                                | "prefer"
+                                | "preference"
+                                | "assume"
+                                | "might"
+                                | "probably"
+                                | "likely"
+                                | "don't"
+                                | "don’t"
+                                | "guess"
+                                | "rejected"
+                        )
+                        || !contractions && ambiguous_word(&lower, w)
                 })
                 || !plain_format(text)
-                || !unambiguous_words(&lower)
+                || contractions && !unambiguous_words(&lower)
             {
                 return false;
             }
@@ -873,10 +877,37 @@ fn label_positions(
     })
 }
 
+pub(super) const ALL_LABELS: u32 = (1 << 26) - 1;
+
 pub(super) fn mentions_label(text: &str, labels: u32) -> bool {
-    label_positions(text, labels, char::is_alphanumeric)
-        .next()
-        .is_some()
+    // Only presence matters here. Keep ordered iteration for callers
+    // deriving mathematical roles from earlier occurrences.
+    // Small alphabets need at most two vectorized searches. Larger
+    // alphabets are cheaper to scan with one ordered pass.
+    let mut letters = labels & ALL_LABELS;
+    if letters.count_ones() > 6 {
+        return label_positions(text, letters, char::is_alphanumeric)
+            .next()
+            .is_some();
+    }
+    while letters != 0 {
+        let first = b'A' + letters.trailing_zeros() as u8;
+        let mut take = || {
+            if letters == 0 {
+                return first;
+            }
+            let letter = b'A' + letters.trailing_zeros() as u8;
+            letters &= letters - 1;
+            letter
+        };
+        if memchr::memchr3_iter(take(), take(), take(), text.as_bytes()).any(|at| {
+            !text[..at].ends_with(char::is_alphanumeric)
+                && !text[at + 1..].starts_with(char::is_alphanumeric)
+        }) {
+            return true;
+        }
+    }
+    false
 }
 
 #[test]
@@ -885,6 +916,20 @@ fn label_boundaries_match_unicode_word_splitting() {
     for before in neighbors {
         for after in neighbors {
             let text = format!("β. {before}B{after} A, 2B, {before}B{after}");
+            for labels in [
+                0,
+                2,
+                0b11_1110,
+                0b111_1110,
+                0b1111_1110,
+                1 << 25,
+                ALL_LABELS,
+            ] {
+                let expected = label_positions(&text, labels, char::is_alphanumeric)
+                    .next()
+                    .is_some();
+                assert_eq!(mentions_label(&text, labels), expected, "{text} {labels}");
+            }
             for joins in [char::is_alphabetic, char::is_alphanumeric] {
                 let expected = text
                     .split(|c| !joins(c))
@@ -912,40 +957,42 @@ fn plain_format(text: &str) -> bool {
 }
 
 fn unambiguous_words(lower: &str) -> bool {
-    !super::any_word(lower, false, |w| {
-        if super::binding::mathematical_part(lower, w) {
-            return false;
-        }
-        // An earlier calculation can assume a hypothesis or approximate
-        // intermediate values. The immediate introduction is checked separately.
-        (super::option_review::qualified(w) && !matches!(w, "if" | "when" | "unless"))
-            || (super::binding::uncertain_result(w) && !matches!(w, "assume" | "approximate"))
-            || matches!(
-                w,
-                "reject"
-                    | "select"
-                    | "submit"
-                    | "answer"
-                    | "choice"
-                    | "option"
-                    | "answers"
-                    | "part"
-                    | "parts"
-                    | "sample"
-                    | "demonstration"
-                    | "alternative"
-                    | "candidate"
-                    | "avoid"
-                    | "tentatively"
-                    | "choosing"
-                    | "selected"
-                    | "picked"
-                    | "disregarded"
-                    | "omit"
-                    | "instructions"
-                    | "misleading"
-            )
-    })
+    !super::any_word(lower, false, |w| ambiguous_word(lower, w))
+}
+
+fn ambiguous_word(lower: &str, w: &str) -> bool {
+    if super::binding::mathematical_part(lower, w) {
+        return false;
+    }
+    // An earlier calculation can assume a hypothesis or approximate
+    // intermediate values. The immediate introduction is checked separately.
+    (super::option_review::qualified(w) && !matches!(w, "if" | "when" | "unless"))
+        || (super::binding::uncertain_result(w) && !matches!(w, "assume" | "approximate"))
+        || matches!(
+            w,
+            "reject"
+                | "select"
+                | "submit"
+                | "answer"
+                | "choice"
+                | "option"
+                | "answers"
+                | "part"
+                | "parts"
+                | "sample"
+                | "demonstration"
+                | "alternative"
+                | "candidate"
+                | "avoid"
+                | "tentatively"
+                | "choosing"
+                | "selected"
+                | "picked"
+                | "disregarded"
+                | "omit"
+                | "instructions"
+                | "misleading"
+        )
 }
 
 fn calculated_result(statement: &str, lower: &str) -> bool {

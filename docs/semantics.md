@@ -1103,6 +1103,21 @@ Automatic grading can confirm the same explicit binding on both sides, such as `
 
 This rule covers single lowercase ASCII letters except `e`, `i`, `j`, `x` and `y`. The usual expression and equation rules still apply to the default variable and the Cartesian output coordinate. The verifier never takes a missing label from the reference.
 
+On the v0.4 development branch, a scalar key checks the number. A named key also needs evidence that the completion assigns that number to the stated parameter. When several keys are allowed, the verifier checks the submitted name once and uses the same evidence for every comparison.
+
+```python
+from verimath import Verifier
+
+grade = Verifier(completion=True)
+answer = r"The value of \(a\) is \boxed{4/6}."
+assert grade.verify("2/3", answer).equivalent is True
+assert grade.verify("1/3", answer).equivalent is False
+assert grade.verify("b=2/3", answer).equivalent is None
+allowed = grade.prepare_any(["b=2/3", "a=2/3"])
+index, result = allowed.verify(answer)
+assert index == 2 and result.equivalent is True
+```
+
 ### Parameter ranges and coordinate headings
 
 An unlabelled `(1,2)` can represent a point or an open interval. Supply the answer type from the question. With a tuple rubric the order matters. With an interval rubric the endpoints and their inclusion matter. In completion mode, an explicit conflicting heading such as “the point is” for an interval requires review, even if both numbers match. A range of possible x-coordinates of a point is still a range.

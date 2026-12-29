@@ -84,8 +84,13 @@ pub(crate) fn check_automatic_tuple(
 
 /// A heading can contradict an explicit rubric, but cannot supply the
 /// missing type of a bare reference pair. Inspect the final claim only.
-pub(crate) fn check_shape(input: &str, answer: &str, domain: &Domain) -> Result<(), Fault> {
-    let prefix = record_prefix(input, answer)?.trim_end();
+pub(crate) fn check_shape(
+    input: &str,
+    visible: &str,
+    answer: &str,
+    domain: &Domain,
+) -> Result<(), Fault> {
+    let prefix = super::visible_prefix(visible, answer).trim_end();
     let (prior, mut line) = prefix.rsplit_once('\n').unwrap_or(("", prefix));
     if declaration(line.trim(), domain) == Some("")
         && let Some(previous) = prior.trim_end().lines().next_back()
@@ -176,7 +181,8 @@ pub(crate) fn standalone_constraint(
 /// Read the name from the submission alone. After a derivation require
 /// a final solved inequality as independent support for the boxed range.
 pub(crate) fn parameter_heading<'a>(
-    input: &'a str,
+    input: &str,
+    visible: &'a str,
     answer: &str,
     domain: &Domain,
 ) -> Option<(char, Option<&'a str>)> {
@@ -184,7 +190,7 @@ pub(crate) fn parameter_heading<'a>(
     if !input[..at].trim_end().ends_with(r"\boxed{") {
         return None;
     }
-    let lead = record_prefix(input, answer).ok()?.trim();
+    let lead = super::visible_prefix(visible, answer).trim();
     let (prior, line) = lead.rsplit_once('\n').unwrap_or(("", lead));
     let name = super::open_range::range_parameter(line)?;
     if !crate::assignments::parameter(name) {

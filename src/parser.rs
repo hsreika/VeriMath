@@ -229,9 +229,7 @@ fn lex_expression<'a>(
     let tuple_set = matches!(domain, Domain::TupleSet);
     let inline_members = fields.is_some() || tuple_set;
     let greek = variable.and_then(crate::variable::greek);
-    // Short equations often need more than one token per coefficient.
-    // Reserve once for those, without scaling allocation with long inputs.
-    let mut tokens: Vec<Token<'a>> = Vec::with_capacity(s.len().min(24).min(b.limits.tokens) + 1);
+    let mut tokens: Vec<Token<'a>> = Vec::new();
     // Keep the constant-only exp(n) grammar (rational functions of e)
     // intact. A free generator or trig call selects the polynomial-phase algebra.
     let mut automatic_exp = None;
@@ -693,6 +691,11 @@ fn lex_expression<'a>(
                 }
             }
         };
+        // An unsupported first token needs no heap storage. For short
+        // equations reserve the remaining byte bound and one end token.
+        if tokens.is_empty() {
+            tokens.reserve_exact((1 + s.len() - len).min(24).min(b.limits.tokens) + 1);
+        }
         tokens.push(Token { kind, offset });
         s = &s[len..];
         offset += len;
@@ -704,7 +707,11 @@ fn lex_expression<'a>(
     {
         return Err(Fault::unsupported("unknown variable, function or command").at(at));
     }
-    tokens.push(Token { kind: End, offset });
+    let end = Token { kind: End, offset };
+    if tokens.is_empty() {
+        return Ok(vec![end]);
+    }
+    tokens.push(end);
     Ok(tokens)
 }
 
@@ -2831,14 +2838,30 @@ pub(crate) fn must_propagate(fault: &Fault) -> bool {
 // A surrounding calculation may hide a cancelled factor's exclusions
 // even if the final polynomial is defined everywhere.
 #[derive(Clone, Copy)]
-pub(super) struct CandidateContext {
+pub(super) struct CandidateContext<'a> {
     pub(super) label: Option<char>,
+    pub(super) scalar: Option<crate::extraction::ScalarLabel<'a>>,
     pub(super) standalone_polynomial: bool,
 }
 
-pub(crate) enum Operand<'a> {
+impl CandidateContext<'_> {
+    pub(super) fn confirm_label(
+        &mut self,
+        domain: &Domain,
+        budget: &mut Budget,
+    ) -> Result<Option<char>, Fault> {
+        if let Some(scalar) = self.scalar.take() {
+            budget.charge(0)?;
+            self.label = scalar.confirmed(domain);
+            budget.charge(0)?;
+        }
+        Ok(self.label)
+    }
+}
+
+pub(crate) enum Operand<'a, 'input> {
     Reference(Extraction),
-    Candidate(Extraction, &'a mut CandidateContext),
+    Candidate(Extraction, &'a mut CandidateContext<'input>),
 }
 
 fn listed_set_text(s: &str) -> bool {
@@ -2856,9 +2879,9 @@ fn listed_set_text(s: &str) -> bool {
             .starts_with(r"\{")
 }
 
-pub(crate) fn parse(
-    input: &str,
-    operand: Operand<'_>,
+pub(crate) fn parse<'input>(
+    input: &'input str,
+    operand: Operand<'_, 'input>,
     domain: &Domain,
     budget: &mut Budget,
 ) -> Result<Value, Fault> {
@@ -2955,7 +2978,7 @@ pub(crate) fn parse(
                     input, visible, s, domain, &value, tokens, budget,
                 )?;
             if !confirmed && let Operand::Candidate(Extraction::Completion, context) = operand {
-                context.label = crate::extraction::check_scalar(
+                context.scalar = crate::extraction::check_scalar(
                     input, prior, s, domain, &value, tokens, budget,
                 )?;
             }
@@ -2966,7 +2989,7 @@ pub(crate) fn parse(
     if mode == Extraction::Completion
         && matches!(answer_type, AnswerType::Tuple | AnswerType::Interval)
     {
-        crate::extraction::check_shape(input, s, domain)?;
+        crate::extraction::check_shape(input, visible, s, domain)?;
     }
     // Recognize a possible spatial relation before treating z=... as
     // a scalar assignment or y=... as a two-dimensional graph. The
@@ -3472,7 +3495,7 @@ pub(crate) fn parse(
         && mode == Extraction::Completion
         && (s.starts_with(['(', '[']) || s.starts_with(r"\left"))
         && s.contains([',', ';'])
-        && let Some((name, prior)) = crate::extraction::parameter_heading(input, s, domain)
+        && let Some((name, prior)) = crate::extraction::parameter_heading(input, visible, s, domain)
         && let Operand::Candidate(_, context) = operand
     {
         if let Some(reason) = call_context {
@@ -3634,7 +3657,7 @@ pub(crate) fn parse(
         && matches!(value, Value::Predicate(..) | Value::OpenRange(_))
         && s.contains([',', ';'])
     {
-        crate::extraction::check_shape(input, s, domain)?;
+        crate::extraction::check_shape(input, visible, s, domain)?;
     }
     if let Value::OpenRange(range) = &value
         && mode != Extraction::Strict
@@ -3753,7 +3776,7 @@ pub(crate) fn parse(
             && matches!(domain, Domain::Math('x', AnswerType::Auto))
             && matches!(value, Value::Scalar(_) | Value::Constant(_))
         {
-            context.label = crate::extraction::check_scalar(
+            context.scalar = crate::extraction::check_scalar(
                 input,
                 crate::extraction::visible_prefix(visible, s),
                 s,

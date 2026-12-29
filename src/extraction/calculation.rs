@@ -978,7 +978,11 @@ fn literal_order(first: &str, last: &str, negate_first: bool) -> Option<std::cmp
         }
     };
     let (a, b, r, p) = parts(first)?;
-    let (c, d, s, q) = parts(last)?;
+    let (c, d, s, q) = if first == last {
+        (a, b, r, p)
+    } else {
+        parts(last)?
+    };
     let a = if negate_first { -a } else { a };
     if a.signum() != c.signum() {
         return Some(a.signum().cmp(&c.signum()));

@@ -331,14 +331,34 @@ pub(super) fn subject_spelling(line: &str) -> Option<&str> {
 
 /// Only a complete, independently named conclusion supplies a field.
 /// Never infer the name of a boxed number from the reference answer.
-pub(super) fn scalar_label(lead: &str, answer: &str, domain: &Domain, at: usize) -> Option<char> {
+#[derive(Clone, Copy)]
+pub(crate) struct ScalarLabel<'a> {
+    prior: &'a str,
+    name: char,
+    answer: &'a str,
+    at: usize,
+}
+
+impl ScalarLabel<'_> {
+    pub(crate) fn confirmed(self, domain: &Domain) -> Option<char> {
+        check_scalar_history(self.prior, self.name, self.answer, domain, self.at).ok()?;
+        Some(self.name)
+    }
+}
+
+pub(super) fn scalar_label<'a>(
+    lead: &'a str,
+    answer: &'a str,
+    at: usize,
+) -> Option<ScalarLabel<'a>> {
     let (prior, line) = lead.rsplit_once('\n').unwrap_or(("", lead));
     let name = subject_spelling(line)?.parse::<char>().ok()?;
-    if !crate::assignments::parameter(name) {
-        return None;
-    }
-    check_scalar_history(prior, name, answer, domain, at).ok()?;
-    Some(name)
+    crate::assignments::parameter(name).then_some(ScalarLabel {
+        prior,
+        name,
+        answer,
+        at,
+    })
 }
 
 pub(crate) fn check_single(

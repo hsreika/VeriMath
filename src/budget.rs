@@ -57,15 +57,23 @@ pub(crate) struct Budget<'a> {
     pub limits: &'a Limits,
     remaining: u64,
     start: Instant,
+    deadline: Option<Instant>,
     cancelled: Option<&'a AtomicBool>,
 }
 
 impl<'a> Budget<'a> {
     pub fn new(limits: &'a Limits, cancelled: Option<&'a AtomicBool>) -> Self {
+        Self::starting(limits, cancelled, Instant::now())
+    }
+
+    fn starting(limits: &'a Limits, cancelled: Option<&'a AtomicBool>, start: Instant) -> Self {
         Self {
             limits,
             remaining: limits.work,
-            start: Instant::now(),
+            start,
+            // Skip the subtraction on every charge. For an unrepresentable
+            // deadline or a zero limit retain the original elapsed check.
+            deadline: start.checked_add(limits.timeout).filter(|end| *end > start),
             cancelled,
         }
     }
@@ -74,11 +82,15 @@ impl<'a> Budget<'a> {
         self.remaining
     }
 
+    #[inline]
     pub fn charge(&mut self, units: u64) -> Result<(), Fault> {
         if self.cancelled.is_some_and(|v| v.load(Ordering::Relaxed)) {
             return Err(Fault::new(Status::Cancelled, "verification was cancelled"));
         }
-        if self.start.elapsed() >= self.limits.timeout {
+        if self.deadline.map_or_else(
+            || self.start.elapsed() >= self.limits.timeout,
+            |end| Instant::now() >= end,
+        ) {
             return Err(Fault::new(
                 Status::Timeout,
                 "cooperative time limit reached",
@@ -95,8 +107,58 @@ impl<'a> Budget<'a> {
     pub(crate) fn comparison_budgets(&self) -> impl Fn() -> Self + '_ {
         let parse_time = self.start.elapsed();
         move || Self {
-            start: Instant::now() - parse_time,
-            ..*self
+            remaining: self.remaining,
+            ..Self::starting(self.limits, self.cancelled, Instant::now() - parse_time)
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn cancellation_precedes_timeout_and_exhaustion() {
+        let limits = Limits {
+            work: 0,
+            timeout: Duration::ZERO,
+            ..Limits::default()
+        };
+        let flag = AtomicBool::new(true);
+        let mut b = Budget::new(&limits, Some(&flag));
+        assert_eq!(b.charge(1).unwrap_err().status, Status::Cancelled);
+        flag.store(false, Ordering::Relaxed);
+        assert_eq!(b.charge(1).unwrap_err().status, Status::Timeout);
+        assert_eq!(
+            b.comparison_budgets()().charge(0).unwrap_err().status,
+            Status::Timeout
+        );
+    }
+
+    #[test]
+    fn comparisons_share_the_remaining_allowance_without_sharing_debits() {
+        for timeout in [Duration::from_secs(60), Duration::MAX] {
+            let limits = Limits {
+                work: 3,
+                timeout,
+                ..Limits::default()
+            };
+            let flag = AtomicBool::new(false);
+            let mut b = Budget::new(&limits, Some(&flag));
+            b.charge(2).unwrap();
+            let next = b.comparison_budgets();
+            for _ in 0..2 {
+                let mut cmp = next();
+                assert_eq!(cmp.remaining_work(), 1);
+                cmp.charge(1).unwrap();
+                assert_eq!(
+                    cmp.charge(1).unwrap_err().status,
+                    Status::ResourceLimitExceeded
+                );
+            }
+            flag.store(true, Ordering::Relaxed);
+            assert_eq!(next().charge(0).unwrap_err().status, Status::Cancelled);
+            assert_eq!(b.remaining_work(), 1);
         }
     }
 }

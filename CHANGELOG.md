@@ -2,6 +2,7 @@
 
 ## In development
 
+- Reuse parsed completion context and check a scalar’s optional parameter name only when a comparison needs it. Prepared alternatives share a single check of the submitted name. [Examples and limits](docs/semantics.md#single-solved-parameters)
 - Compare real exclusions and both roots of a leading ±. Support finite membership and nonmembership in the interval rubric. Check earlier stated exclusions before accepting an interval. [Examples and limits](docs/semantics.md#real-exclusions-and-paired-roots)
 - Compare real polynomial inequalities with unresolved endpoints, including isolated zeros and strict boundaries. [Examples and limits](docs/semantics.md#real-inequalities-without-explicit-endpoints)
 - Compare two real polynomial equations or exclusions when their real roots cannot be listed as supported endpoints. [Examples and limits](docs/semantics.md#real-equations-without-explicit-endpoints)
