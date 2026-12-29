@@ -140,6 +140,68 @@ def test_signed_cube_roots_by_exact_cubing(a, b, c, d):
     assert verify(str(real_root), f"({x**3})^(1/3)").equivalent is True
 
 
+@settings(max_examples=64, deadline=None, derandomize=True)
+@given(st.sampled_from([6, 12]), st.integers(1, 75), st.integers(1, 75),
+       st.integers(1, 75), st.integers(1, 75))
+def test_positive_roots_by_exact_powering(index, a, b, c, d):
+    x, y = Fraction(a, b), Fraction(c, d)
+    left, right = rf"\sqrt[{index}]{{{x}}}", rf"\sqrt[{index}]{{{y}}}"
+    product = f"({left}*{right})^{index}"
+    assert verify(str(x*y), product).equivalent is True
+    assert verify(str(x*y + Fraction(1, 107)), product).equivalent is False
+    assert verify(rf"\sqrt[{index}]{{{x/y}}}", f"{left}/{right}").equivalent is True
+    # The positive exponents differ by exactly 1/6 or 1/12.
+    other = f"sqrt({x})/cbrt({x})" if index == 6 else rf"cbrt({x})/\sqrt[4]{{{x}}}"
+    assert verify(other, left).equivalent is True
+
+
+def test_higher_root_domains_and_reducible_indices():
+    v = Verifier(workers=2)
+    cases = [
+        ("-2", "(-32)^(1/5)"), ("-1/2", "(-128)^(-1/7)"),
+        ("-cbrt(2)", r"\sqrt[9]{-8}"), ("2", r"\sqrt[5]{32}"),
+        (r"\sqrt[4]{2}", r"\sqrt[8]{4}"), ("sqrt(2)", "32^(1/10)"),
+        (r"1/\sqrt[6]{2}", r"\sqrt[18]{1/8}"), ("1/2", "64^(-1/6)"),
+        (r"\sqrt[12]{2}", r"\sqrt[60]{32}"), ("0", r"\sqrt[128]{0}"),
+        ("1", r"\sqrt[6]{3}*3^{-\frac{1}{6}}"),
+    ]
+    assert all(r.equivalent is True for r in v.verify_batch(cases))
+    assert v.prepare(r"\sqrt[6]{3}").compare(v.prepare("3^(-1/6)")).equivalent is False
+    for text in (r"\sqrt[6]{-1}", r"0*\sqrt[12]{-16}", r"\sqrt[8]{-625}",
+                 r"\sqrt[6]{-1}^0", "0^(-1/6)", r"1/(\sqrt[12]{64}-sqrt(2))"):
+        assert v.verify("0", text).status == "inconclusive", text
+    for text in ("2^(1/5)", r"\sqrt[9]{-9}", r"\sqrt[8]{1/3}", r"\sqrt[12]{x^2}",
+                 r"\sqrt[6]{x/x}", r"\sqrt[6]{cbrt(2)}", r"\sqrt[129]{1}",
+                 r"\sqrt[1]{1}", r"\sqrt[0]{1}", r"\sqrt[6]{1/(1-1)}"):
+        assert v.verify("1", text).equivalent is None, text
+    assert Verifier(answer_type="complex").verify("-2", "(-32)^(1/5)").equivalent is None
+    interval = Verifier(answer_type="interval")
+    assert interval.verify("[0,sqrt(2)]", r"[0,\sqrt[12]{64}]").equivalent is True
+    assert interval.verify("[0,2]", r"[0,\sqrt[6]{2}]").equivalent is None
+
+
+def test_higher_root_cost_enclosures_and_boxed_operands():
+    for d, near in ((6, "1.12"), (12, "1.06")):
+        term = rf"\sqrt[{d}]{{2}}"
+        for tolerance in ("0.01", "0.0001"):
+            delta = Fraction(tolerance)
+            inside = (Fraction(near) - delta)**d <= 2 <= (Fraction(near) + delta)**d
+            assert Verifier(abs_tol=str(tolerance)).verify(near, term).equivalent is inside
+        hard = "解答\n" + rf"\boxed{{\sqrt[{d}]{{4294967291}}}}"
+        result = Verifier(completion=True, work=100).verify("1", hard)
+        assert (result.status, result.side, result.offset) == (
+            "resource_limit_exceeded", "actual", hard.encode().index(b"\\sqrt"))
+        for huge in ("4294967296", "1/4294967296"):
+            assert verify("1", rf"\sqrt[{d}]{{{huge}}}").status == "resource_limit_exceeded"
+    v = Verifier(completion=True)
+    for index in ("sixth", "12th", "twenty-fourth", "n-th"):
+        assert v.verify("2", f"The {index} root is " + r"\boxed{2}.").equivalent is True
+        for s in (f"Take the {index} root", f"Apply the {index} root to",
+                  f"Evaluate the {index} root function at"):
+            for key in ("2", "64"):
+                assert v.verify(key, s + r" \boxed{64}.").equivalent is None
+
+
 def test_cubic_reciprocals_and_real_domain():
     assert verify("1/(cbrt(2)-cbrt(3))", "-cbrt(4)-cbrt(6)-cbrt(9)").equivalent is True
     assert verify("1/(cbrt(2)*sqrt(2)*sqrt(sqrt(2)))", "cbrt(4)*sqrt(sqrt(2))/4").equivalent is True

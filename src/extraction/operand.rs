@@ -6,6 +6,52 @@ fn one_of(word: &str, choices: &[&str]) -> bool {
         .any(|choice| word.eq_ignore_ascii_case(choice))
 }
 
+// Before a box an ordinal can introduce the radicand. This veto
+// also covers unsupported indices. An intervening 'is' ends the scan.
+fn root_modifier(word: &str) -> bool {
+    let tail = word.trim_start_matches(|c: char| c.is_ascii_digit());
+    if tail.len() < word.len() {
+        return one_of(tail, &["st", "nd", "rd", "th"]);
+    }
+    one_of(
+        word,
+        &[
+            "square",
+            "cube",
+            "nth",
+            "th",
+            "first",
+            "second",
+            "third",
+            "fourth",
+            "fifth",
+            "sixth",
+            "seventh",
+            "eighth",
+            "ninth",
+            "tenth",
+            "eleventh",
+            "twelfth",
+            "thirteenth",
+            "fourteenth",
+            "fifteenth",
+            "sixteenth",
+            "seventeenth",
+            "eighteenth",
+            "nineteenth",
+            "twentieth",
+            "thirtieth",
+            "fortieth",
+            "fiftieth",
+            "sixtieth",
+            "seventieth",
+            "eightieth",
+            "ninetieth",
+            "hundredth",
+        ],
+    )
+}
+
 fn log_name(word: &str) -> bool {
     one_of(word, &["ln", "log", "logarithm"])
 }
@@ -234,13 +280,25 @@ fn scan_operand(prefix: &str, domain: &crate::Domain) -> bool {
     }) else {
         return false;
     };
-    if last.eq_ignore_ascii_case("root")
-        && words
-            .clone()
-            .next()
-            .is_some_and(|w| one_of(w, &["square", "cube", "fourth", "nth"]))
-    {
+    if last.eq_ignore_ascii_case("root") && words.clone().next().is_some_and(root_modifier) {
         return true;
+    }
+    // "Apply the sixth root to ..." and "evaluate the sixth root
+    // function at ..." still supply the argument, not the result.
+    if one_of(
+        last,
+        &["to", "at", "of", "on", "for", "from", "using", "radicand"],
+    ) {
+        let mut lead = words.clone();
+        let mut name = lead.next();
+        if name.is_some_and(|word| one_of(word, &["function", "with"])) {
+            name = lead.next();
+        }
+        if name.is_some_and(|word| word.eq_ignore_ascii_case("root"))
+            && lead.next().is_some_and(root_modifier)
+        {
+            return true;
+        }
     }
     if prefix.ends_with(':') && last.eq_ignore_ascii_case("reciprocal") {
         let mut lead = words.clone();

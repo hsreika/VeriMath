@@ -1207,6 +1207,16 @@ Write a fraction exponent inside parentheses or braces, as in `(-8)^(-1/3)` or `
 
 An additional factor `cbrt(u/v)` uses coprime square-free positive integers. Each prime has cubic exponent −1, 0 or 1 modulo three. Combined with the square and fourth roots above, distinct keys have distinct prime exponents modulo integers because 3 and 4 are coprime. Their positive radical factors are real twelfth roots of rationals with pairwise irrational ratios. Coefficient comparison therefore decides exact equality. A two-term divisor is reduced with `(A+B)(A²−AB+B²)=A³+B³` before the existing division rules apply. For tolerance grading, integer cube roots bound the positive factor on the same dyadic grid as the square roots. [Independence theorem](https://arxiv.org/abs/math/0703522) · [Worked examples and benchmark](https://github.com/hsreika/VeriMath/blob/43603f8f095f6f89624083c78cb4a98267036953/benchmarks/radicals.md#signed-cube-roots-and-rational-powers)
 
+### Higher real roots
+
+On `development/v0.4`, sixth and twelfth roots of rational numbers use the same exact arithmetic. For example, `\sqrt[6]{3}` equals `sqrt(3)/cbrt(3)`, and `2^(1/12)` equals `cbrt(2)/\sqrt[4]{2}`. Both sides of each identity are positive and their sixth or twelfth powers agree.
+
+For a rational radicand, VeriMath also checks whether an index from 5 through 128 reduces to the supported roots. For instance, `(-32)^(1/5)` equals −2 and `\sqrt[8]{4}` equals `\sqrt[4]{2}`. The fifth root of 2 requires review. An even root of a negative real number is undefined, and the complex rubric does not use signed real roots for negative inputs.
+
+For each prime in the reduced radicand, divide its signed exponent by the root index. Each resulting denominator must divide 12. This lets VeriMath combine the square, cube and fourth roots described above. The numerator magnitude and denominator of the radicand must each fit in 32 bits. Factorization uses the same work budget as other radicals. A real interval boundary still needs to reduce to a rational or a supported quadratic surd.
+
+In a completion, box the whole result. In “Apply the sixth root to `\boxed{64}`”, the box marks the input to the operation. “The sixth root is `\boxed{2}`” supplies the result.
+
 ## Exact powers of π
 
 <span id="exact-powers-of"></span>

@@ -3,7 +3,7 @@ mod cube;
 use cube::CubeClass;
 
 use num_bigint::BigInt;
-use num_traits::{One, Signed, ToPrimitive, Zero};
+use num_traits::{One, Zero};
 
 use crate::algebra::{Q, checked};
 use crate::{Budget, Fault, Status};
@@ -106,20 +106,98 @@ impl Constant {
         self.0.keys().any(|basis| !basis.cube.is_one())
     }
 
+    // Each prime belongs to at most one side of a reduced rational.
+    // Its d-th root is
+    // representable precisely when 12*e/d is integral for every signed
+    // prime exponent e. Use the existing basis for the real root.
+    pub(crate) fn higher_root(q: Q, index: u32, b: &mut Budget) -> Result<Self, Fault> {
+        if q.is_negative() && index.is_multiple_of(2) {
+            return Err(Fault::new(
+                Status::Inconclusive,
+                "negative even root in the real domain",
+            ));
+        }
+        if q.is_zero() {
+            return Ok(Self::default());
+        }
+        let bound = || Fault::limit("radicand numerator or denominator exceeds 32 bits");
+        let unsupported = || Fault::unsupported("root outside the supported radical basis");
+        let (n, d) = q.factor_magnitudes();
+        let (n, d) = (n.ok_or_else(bound)?, d.ok_or_else(bound)?);
+        // Nonunit prime powers have at most bits - 1 factors.
+        if n.max(d) > 1 && u64::from(index / num_integer::gcd(index, 12)) >= q.bits() {
+            return Err(unsupported());
+        }
+        let mut basis = Basis::ONE;
+        let (mut top, mut bottom) = (1u64, 1u64);
+        for (v, sign) in [(n, 1i32), (d, -1)] {
+            let mut exact = true;
+            factor(v, b, |p, e| {
+                if !(12 * e).is_multiple_of(index) {
+                    exact = false;
+                    return;
+                }
+                // In twelfths a cube contributes 4, a fourth 3 and a
+                // square root 6. Remove the signed cube component mod 3.
+                let twelfths = sign * ((12 * e / index) as i32);
+                let cube = match twelfths.rem_euclid(3) {
+                    1 => {
+                        basis.cube.top *= p;
+                        1
+                    }
+                    2 => {
+                        basis.cube.bottom *= p;
+                        -1
+                    }
+                    _ => 0,
+                };
+                let quarters = (twelfths - 4 * cube) / 3;
+                let rest = quarters.rem_euclid(4);
+                if rest >= 2 {
+                    basis.radicand *= p;
+                }
+                if rest % 2 == 1 {
+                    basis.fourth *= p;
+                }
+                // Each key and coefficient component divides n*d:
+                // a prime contributes at most its original multiplicity.
+                let outside = quarters.div_euclid(4);
+                if outside < 0 {
+                    bottom *= p.pow(outside.unsigned_abs());
+                } else {
+                    top *= p.pow(outside as u32);
+                }
+            })?;
+            if !exact {
+                return Err(unsupported());
+            }
+        }
+        let coefficient = Q::from_unsigned(top, bottom);
+        let coefficient = checked(
+            if q.is_negative() {
+                -coefficient
+            } else {
+                coefficient
+            },
+            b,
+        )?;
+        Ok(Self(BTreeMap::from([(basis, coefficient)])))
+    }
+
     pub fn cube_root(q: Q, b: &mut Budget) -> Result<Self, Fault> {
         if q.is_zero() {
             return Ok(Self::default());
         }
         let bound = || Fault::limit("radicand numerator or denominator exceeds 32 bits");
-        let q = q.ratio();
-        let (a, n) = CubeClass::decompose(q.numer().magnitude().to_u32().ok_or_else(bound)?, b)?;
-        let (c, d) = CubeClass::decompose(q.denom().to_u32().ok_or_else(bound)?, b)?;
+        let (num, den) = q.factor_magnitudes();
+        let (a, n) = CubeClass::decompose(num.ok_or_else(bound)?, b)?;
+        let (c, d) = CubeClass::decompose(den.ok_or_else(bound)?, b)?;
         // The reduced numerator and denominator have disjoint prime factors.
         let cube = CubeClass {
             top: n.top * d.bottom,
             bottom: n.bottom * d.top,
         };
-        let coefficient = Q::new(a.into(), c.into());
+        let coefficient = Q::from_unsigned(a, c);
         let coefficient = checked(
             if q.is_negative() {
                 -coefficient
@@ -248,11 +326,11 @@ impl Constant {
             return Ok(Self::default());
         }
         let bound = || Fault::limit("radicand numerator or denominator exceeds 32 bits");
-        let q = q.ratio();
-        let (a, m) = square_parts(q.numer().to_u32().ok_or_else(bound)?, b)?;
-        let (c, n) = square_parts(q.denom().to_u32().ok_or_else(bound)?, b)?;
+        let (num, den) = q.factor_magnitudes();
+        let (a, m) = square_parts(num.ok_or_else(bound)?, b)?;
+        let (c, n) = square_parts(den.ok_or_else(bound)?, b)?;
         // m and n are coprime because the input fraction was reduced.
-        let coeff = checked(Q::new(a.into(), (c * n).into()), b)?;
+        let coeff = checked(Q::from_unsigned(a, c * n), b)?;
         let basis = Basis {
             power,
             radicand: m * n,

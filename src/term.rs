@@ -194,8 +194,9 @@ impl Term {
             2 => self.square_root(b),
             3 => Constant::cube_root(self.constant()?, b).map(Self::from_constant),
             4 => self.square_root(b)?.square_root(b),
+            5..=128 => Constant::higher_root(self.constant()?, index, b).map(Self::from_constant),
             _ => Err(Fault::unsupported(
-                "supported real root indices are 2, 3 and 4",
+                "real root index outside the supported range",
             )),
         }
     }

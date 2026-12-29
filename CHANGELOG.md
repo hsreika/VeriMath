@@ -2,6 +2,7 @@
 
 ## In development
 
+- Evaluate exact sixth and twelfth roots of rationals and higher indices that reduce to supported factors. [Examples and limits](docs/semantics.md#higher-real-roots)
 - Scale dense and sparse polynomials in place while preserving exact coefficient checks and work limits. [Examples and limits](docs/semantics.md#scaling-polynomials)
 - Reuse parsed completion context and check a scalar’s optional parameter name only when a comparison needs it. Prepared alternatives share a single check of the submitted name. [Examples and limits](docs/semantics.md#single-solved-parameters)
 - Compare real exclusions and both roots of a leading ±. Support finite membership and nonmembership in the interval rubric. Check point exclusions and earlier interval results before accepting a real solution set. [Examples and limits](docs/semantics.md#real-exclusions-and-paired-roots)

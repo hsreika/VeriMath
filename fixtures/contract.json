@@ -994,6 +994,55 @@
     "completion": true
   },
   {
+    "expected": "sqrt(3)/cbrt(3)",
+    "actual": "\\sqrt[6]{3}",
+    "status": "equivalent",
+    "reason": "Both values are positive and their sixth powers equal three.",
+    "completion": false
+  },
+  {
+    "expected": "cbrt(2)/\\sqrt[4]{2}",
+    "actual": "Final answer: \\boxed{2^{1/12}}.",
+    "status": "equivalent",
+    "reason": "The difference between one third and one fourth is one twelfth.",
+    "completion": true
+  },
+  {
+    "expected": "-2",
+    "actual": "(-32)^(1/5)",
+    "status": "equivalent",
+    "reason": "The fifth power of minus two is minus thirty-two.",
+    "completion": false
+  },
+  {
+    "expected": "\\sqrt[6]{3}",
+    "actual": "3^(-1/6)",
+    "status": "not_equivalent",
+    "reason": "The positive values have sixth powers three and one third.",
+    "completion": false
+  },
+  {
+    "expected": "0",
+    "actual": "0*\\sqrt[12]{-1}",
+    "status": "inconclusive",
+    "reason": "A negative radicand has no real twelfth root.",
+    "completion": false
+  },
+  {
+    "expected": "1",
+    "actual": "\\sqrt[5]{2}",
+    "status": "unsupported_expression",
+    "reason": "A fifth root of two cannot be expressed by the supported radical factors.",
+    "completion": false
+  },
+  {
+    "expected": "64",
+    "actual": "Apply the sixth root to \\boxed{64}.",
+    "status": "inconclusive",
+    "reason": "The boxed integer is the radicand. The root itself is two.",
+    "completion": true
+  },
+  {
     "expected": "cbrt(3)",
     "actual": "Final: \\boxed{\\sqrt[3]{3}}.",
     "status": "equivalent",
