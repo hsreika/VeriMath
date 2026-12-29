@@ -1,5 +1,5 @@
 [build-system]
-requires = ["maturin>=1.15,<2"]
+requires = ["maturin>=1.17,<2"]
 build-backend = "maturin"
 
 [project]
@@ -32,6 +32,7 @@ Repository = "https://github.com/hsreika/VeriMath"
 Issues = "https://github.com/hsreika/VeriMath/issues"
 
 [tool.maturin]
+locked = true
 manifest-path = "bindings/Cargo.toml"
 python-source = "python"
 module-name = "verimath._native"

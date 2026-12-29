@@ -77,7 +77,7 @@ jobs:
           archive: false
           if-no-files-found: error
       - run: python -m pip install "pip>=25.1"
-      - run: python -m pip install "maturin==1.16.0" --group test
+      - run: python -m pip install "maturin==1.17.3" --group test
       - if: matrix.floor_image == '' || matrix.python == '3.13'
         run: maturin build -i python --release --locked --out dist
       - name: Rebuild the Windows stable-ABI wheel and compare every byte
@@ -222,14 +222,16 @@ jobs:
           python -m mypy --strict --python-version 3.10 tests/typing_api.py
           python -m mypy --strict --follow-imports=silent python/verimath/inspect_ai.py
           maturin sdist --out dist
+          unpacked="$RUNNER_TEMP/unpacked-sdist"
+          mkdir "$unpacked"
+          tar -xzf dist/*.tar.gz -C "$unpacked" --strip-components=1
+          cargo metadata --manifest-path "$unpacked/bindings/Cargo.toml" --locked --format-version 1 > /dev/null
           python -m venv "$RUNNER_TEMP/source-env"
           source "$RUNNER_TEMP/source-env/bin/activate"
           python -m pip install "pip>=25.1"
           python -m pip install dist/*.tar.gz nbclient ipykernel --group test
           python -I tests/check_sdist.py dist/*.tar.gz
-          mkdir "$RUNNER_TEMP/unpacked-sdist"
-          tar -xzf dist/*.tar.gz -C "$RUNNER_TEMP/unpacked-sdist" --strip-components=1
-          cd "$RUNNER_TEMP/unpacked-sdist"
+          cd "$unpacked"
           python -m pytest -q tests
       - name: Save the tested Python source distribution
         if: matrix.os == 'ubuntu-latest' && matrix.python == '3.13' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/release/0.1.x' || github.ref == 'refs/heads/release/v0.2.0')

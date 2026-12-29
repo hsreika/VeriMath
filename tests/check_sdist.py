@@ -16,6 +16,9 @@ def inspect_archive(path):
         files = {PurePosixPath(member.name): member for member in archive if member.isfile()}
         root, = {name.parts[0] for name in files}
         contents = {name.relative_to(root) for name in files}
+        required = {PurePosixPath(name) for name in ("Cargo.toml", "Cargo.lock", "bindings/Cargo.toml")}
+        if not required <= contents or any(name.parts[0] == "bindings-node" for name in contents):
+            raise ValueError("Expected the locked Rust and Python workspace without the Node member")
         # These measured rollout records are inputs to test_trl_numeric_choices.
         replay_inputs = {PurePosixPath("benchmarks") / name for name in
                          ("trl-generated-results.json", "trl-device-results.json")}

@@ -21,7 +21,7 @@ cargo test --workspace --locked
 uvx --python 3.12 tox
 ~~~
 
-Tox builds the extension from the checkout and runs the Python tests. Use `uvx --python 3.12 tox -- tests/test_choices.py` for a focused change. Alternatively, install `maturin>=1.15,<2` and the test dependency group into a virtual environment, run `maturin develop --release --locked`, then run pytest. Rebuild after editing Rust. Run `cargo deny check` for dependency changes.
+Tox builds the extension from the checkout and runs the Python tests. Use `uvx --python 3.12 tox -- tests/test_choices.py` for a focused change. Alternatively, install `maturin>=1.17,<2` and the test dependency group into a virtual environment, run `maturin develop --release --locked`, then run pytest. Rebuild after editing Rust. Run `cargo deny check` for dependency changes.
 
 With the checkout wheel installed, run `python benchmarks/suite.py correctness --group structures --rust` for structured answers or omit the group for every labelled corpus. Run `python -I -X utf8 tests/check_python_guide.py` for public Python examples. The optional OpenR1, Datasets, Inspect AI, TRL and veRL integrations have separate environments in CI. [Runnable workflows](examples/README.md)
 
@@ -30,5 +30,7 @@ For coverage-guided testing install cargo-fuzz and a nightly toolchain, then run
 ## Packaging and review
 
 CI builds and installs wheels across Linux, macOS and Windows. Linux checks include ARM64, x86-64, the manylinux compatibility baseline and a clean source installation with its tests and notebook. Keep their fixture inputs available in the packages. The Node workflow exercises the installed package, types, browser module, offline checker and documentation.
+
+Build the Python source distribution with `maturin sdist --out dist`. The archive includes the Rust core and Python bindings. Maturin 1.17 or newer trims the workspace lockfile to those members. In a fresh extraction, run `maturin build --release --locked` without regenerating `Cargo.lock`. Keep the full checkout lockfile unchanged.
 
 Open a pull request to protected `main`. Keep it up to date and require both aggregate checks. Publication and a production website promotion follow the [release engineering procedure](docs/maintainers/release-engineering.md). Contributions to the portal follow the [website guide](docs/maintainers/website.md).
