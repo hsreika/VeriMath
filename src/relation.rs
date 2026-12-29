@@ -146,6 +146,21 @@ fn rational_between(
 }
 
 impl Solution {
+    /// Match a solved binding only at a single, isolated real point.
+    /// Containment alone would lose the other root of e.g. t^2=4.
+    pub(crate) fn singleton(&self) -> Option<&Point> {
+        match self.boundaries.as_slice() {
+            [
+                Boundary {
+                    point,
+                    included: true,
+                    right_included: false,
+                },
+            ] if !self.left_included => Some(point),
+            _ => None,
+        }
+    }
+
     pub fn size(&self) -> usize {
         1 + self.boundaries.len()
     }

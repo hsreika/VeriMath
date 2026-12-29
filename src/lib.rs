@@ -193,6 +193,12 @@ impl Default for Config {
 }
 
 #[derive(Debug, PartialEq, Eq)]
+pub(crate) enum NamedRelationKind {
+    Equation,
+    Order,
+}
+
+#[derive(Debug, PartialEq, Eq)]
 enum Value {
     Scalar(Poly),
     NamedPolynomial(char, Poly),
@@ -215,7 +221,7 @@ enum Value {
     BaseExp(Box<multivariate::BaseExp>),
     // Zero denotes the explicit variable schema in the verifier. Automatic
     // operands carry their own set of letters in alphabetic generator order.
-    Symbolic(u32, Box<multivariate::Fraction>),
+    Symbolic(u64, Box<multivariate::Fraction>),
     // An inferred third coordinate carries its byte position for comparisons
     // with a planar graph. It is not part of the normalized equation.
     MultivariateEquation(multivariate::Equation, Option<usize>),
@@ -235,6 +241,10 @@ enum Value {
     // A single open pair containing infinity has no declared solution-set domain.
     OpenRange(Solution),
     ParameterRange(char, Solution),
+    // The inferred variable and relation family cannot be erased when
+    // comparing to a declared predicate or an untyped interval.
+    NamedPredicate(char, NamedRelationKind, Solution),
+    NamedImplicitPredicate(Box<relation::ImplicitPredicate>),
     Choice(u8),
     Ratio(Vec<algebra::Q>),
     // Unscaled colon-separated terms. Only a completion explicitly naming
@@ -559,8 +569,70 @@ fn confirm_identity(result: Result<Verdict, Fault>) -> Verdict {
     }
 }
 
+fn compare_named_ranges(p: &Solution, q: &Solution, budget: &mut Budget) -> Verdict {
+    if let Err(fault) = budget.charge(1 + p.size().min(q.size()) as u64) {
+        return fault.on("comparison");
+    }
+    if p == q {
+        Verdict::new(
+            Status::Equivalent,
+            "the same parameter has the same real solution set",
+        )
+    } else {
+        Verdict::new(
+            Status::Inconclusive,
+            "expected the same explicit parameter and real relation",
+        )
+    }
+}
+
 fn compare(a: &Value, b: &Value, domain: &Domain, budget: &mut Budget) -> Verdict {
     match (a, b) {
+        (Value::NamedPredicate(a, kind, p), Value::NamedPredicate(b, other_kind, q))
+            if a == b && kind == other_kind =>
+        {
+            compare_named_ranges(p, q, budget)
+        }
+        (Value::NamedPredicate(a, NamedRelationKind::Order, p), Value::ParameterRange(b, q))
+        | (Value::ParameterRange(b, q), Value::NamedPredicate(a, NamedRelationKind::Order, p))
+            if a == b =>
+        {
+            compare_named_ranges(p, q, budget)
+        }
+        (
+            Value::NamedPredicate(name, NamedRelationKind::Equation, solution),
+            Value::NamedTuple(values),
+        )
+        | (
+            Value::NamedTuple(values),
+            Value::NamedPredicate(name, NamedRelationKind::Equation, solution),
+        ) if let [(field, constant)] = values.as_slice()
+            && name == field
+            && let Some(point) = solution.singleton() =>
+        {
+            if let Err(error) = budget.charge(1 + constant.0.len() as u64) {
+                return error.on("comparison");
+            }
+            match relation::Point::from_constant(constant, budget) {
+                Ok(value) if *point == value => Verdict::new(
+                    Status::Equivalent,
+                    "the same parameter has exactly the assigned value",
+                ),
+                Err(fault) if parser::must_propagate(&fault) => fault.on("comparison"),
+                _ => Verdict::new(
+                    Status::Inconclusive,
+                    "expected a single matching real solution for the parameter",
+                ),
+            }
+        }
+        (Value::NamedImplicitPredicate(p), Value::NamedImplicitPredicate(q)) => {
+            confirm_identity(Ok(p.compare(q, false, budget)))
+        }
+        (Value::NamedPredicate(..) | Value::NamedImplicitPredicate(_), _)
+        | (_, Value::NamedPredicate(..) | Value::NamedImplicitPredicate(_)) => Verdict::new(
+            Status::Inconclusive,
+            "expected the same explicit parameter and real relation",
+        ),
         (Value::ImplicitPredicate(p), Value::ImplicitPredicate(q)) => p.compare(
             q,
             matches!(domain, Domain::Math(_, AnswerType::Interval)),
@@ -772,7 +844,7 @@ fn compare(a: &Value, b: &Value, domain: &Domain, budget: &mut Budget) -> Verdic
         }
         (Value::Symbolic(names, p), Value::NamedPolynomial(name, q))
         | (Value::NamedPolynomial(name, q), Value::Symbolic(names, p))
-            if name.is_ascii_lowercase() && *names == 1 << (*name as u8 - b'a') =>
+            if parser::symbolic::generator(*name) == Some(*names) =>
         {
             confirm_identity(
                 multivariate::Polynomial::from_dense(q, budget)
@@ -1629,7 +1701,7 @@ impl Verifier {
         let mut context = parser::CandidateContext {
             label: None,
             scalar: None,
-            standalone_polynomial: self.0.config.extraction == Extraction::Strict,
+            standalone_math: self.0.config.extraction == Extraction::Strict,
         };
         let value = parser::parse(
             actual,
@@ -1791,8 +1863,11 @@ impl Prepared {
             | Value::InferredFunction(f)
             | Value::Exponential(f)
             | Value::RationalDefinition(_, f) => f.size(),
-            Value::ImplicitPredicate(p) => p.size(),
-            Value::Predicate(s, _) | Value::OpenRange(s) | Value::ParameterRange(_, s) => s.size(),
+            Value::ImplicitPredicate(p) | Value::NamedImplicitPredicate(p) => p.size(),
+            Value::Predicate(s, _)
+            | Value::OpenRange(s)
+            | Value::ParameterRange(_, s)
+            | Value::NamedPredicate(_, _, s) => s.size(),
             Value::NamedTuple(v) => v.iter().map(|(_, r)| 1 + r.0.len()).sum(),
             Value::NamedPoint(_, v)
             | Value::Tuple(v)
@@ -1866,7 +1941,17 @@ impl Verifier {
         budget: &mut Budget<'_>,
     ) -> Result<Verdict, Fault> {
         let label = context.label;
-        if !context.standalone_polynomial
+        if !context.standalone_math
+            && matches!(reference, Value::NamedPredicate(..))
+            && matches!(value, Value::NamedTuple(_))
+        {
+            budget.charge(0)?;
+            return Ok(Verdict::new(
+                Status::Inconclusive,
+                "expected a standalone parameter assignment",
+            ));
+        }
+        if !context.standalone_math
             && matches!(reference, Value::InferredFunction(_))
             && matches!(value, Value::Scalar(q) if q.0.len() > 1)
         {

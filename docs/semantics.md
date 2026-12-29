@@ -588,9 +588,32 @@ Declare up to eight independent real variables with `variables`. For example, wi
 
 Every division retains a nonzero condition on the divisor’s numerator, in addition to restrictions inherited from both operands. Multiplication by zero, reciprocation, differentiation and raising a fraction to the zeroth power preserve those conditions. When both exclusions use the same single variable, VeriMath removes multiplicities, divides out the common polynomial factor and tests each quotient for real roots using Sturm's theorem. It never identifies different variables by their order of appearance. For several variables the verifier can confirm equal excluded sets for proportional polynomials, monomials with the same variables and a polynomial paired with a positive integer power. The verifier can also remove a factor whose nonvanishing follows from a strict constant term with same-sign even powers, an exact univariate real-root test or completion of squares for quadratics. These tests are sufficient but incomplete. Comparing `x*y/x` with `y` requires review because the first expression excludes x = 0. Use the single-variable `rational_function` rubric for its more complete real-root analysis.
 
-Automatic mode can confirm a narrower class of identities such as `(a+b)^2` and `a^2+2*a*b+b^2`. Each expression must independently identify the same lowercase parameters. For instance, `(t^2+1)*(t+1)/(t^2+1)` agrees with `t+1` because its denominator has no real zero. Replacing the denominator and matching factor with `t^2-1` leaves two holes. A fraction, explicit multiplication, grouped product or power supplies evidence of algebraic notation. A bare sum, joined name or possible unit can require a declaration. Automatic inference cannot prove a mismatch on an unspecified domain. Use an explicit multiplication sign between names. In completion mode use a standalone expression or an unambiguous final heading. Competing conclusions, parameter bindings and possible domain restrictions can prevent extraction. When a preceding display supplies a result, the verifier checks it independently of the key. The derivation itself is outside the grading contract.
+Automatic mode can confirm a narrower class of identities such as `(a+b)^2` and `a^2+2*a*b+b^2`. Each expression must independently identify the same lowercase parameters. For instance, `(t^2+1)*(t+1)/(t^2+1)` agrees with `t+1` because its denominator has no real zero. Replacing the denominator and matching factor with `t^2-1` leaves two holes. A fraction, explicit multiplication, grouped product or power supplies evidence of algebraic notation. In v0.3.0, a bare sum, joined name or possible unit can require a declaration. Automatic inference cannot prove a mismatch on an unspecified domain. Use an explicit multiplication sign between names. In completion mode use a standalone expression or an unambiguous final heading. Competing conclusions, parameter bindings and possible domain restrictions can prevent extraction. When a preceding display supplies a result, the verifier checks it independently of the key. The derivation itself is outside the grading contract.
 
 For example, with `variables="x,y"`, the fraction `x*((x-y)^2+1)/((x-y)^2+1)` agrees with `x` everywhere. Its integral in x from 0 to 1 is `1/2`. Removing both `+1` terms excludes the line x = y. The verifier requires a proof that the original domain is unrestricted and exact polynomial division before integrating a fraction as a polynomial. A positive denominator alone does not make `1/(1+x^2)` a polynomial.
+
+### Inferred real parameters
+
+On the v0.4 development branch, a sum such as `a+b` can identify its own parameters. Both sides must use the same names before cancellation. Supported lowercase Greek letters have the same meaning as their TeX commands. For example, `θ` matches `\theta`, while `ϕ` and `φ` remain distinct. Write an explicit product between names. A single letter, a unit or a string of adjacent letters can be ambiguous.
+
+For an equation or inequality, each operand must identify one real parameter independently. The verifier compares complete solution sets, including endpoints and exclusions from each original denominator. A solved assignment agrees with an equation only for a singleton solution set. It cannot select a root from several. Inequalities can form a two-sided chain if both comparisons point in the same direction.
+
+```python
+from verimath import Verifier
+
+grade = Verifier()
+assert grade.verify("a+b", "b+a").equivalent is True
+assert grade.verify("2θ+1", r"1+\theta+\theta").equivalent is True
+assert grade.verify("t=2", "3*t+1=7").equivalent is True
+assert grade.verify("t=2", "t^2=4").equivalent is None
+assert grade.verify("(t+1)/(t-1)<0", "-1<t<1").equivalent is True
+assert grade.verify("t/t=1", "t=t").equivalent is None
+assert grade.verify("t!=0", "1/(1/t)=t").equivalent is True
+```
+
+Use a standalone answer or an unconditional final heading for these inferred comparisons and for expressions containing Greek parameters. A prior visible restriction or calculation can leave the interpretation unclear. The inferred comparison can confirm equality. Different solution sets, different names or an unproved domain require review. For a known variable and real domain, declare the variable explicitly to enable the usual predicate comparisons.
+
+The additional syntax is bounded to 1,024 bytes per expression and eight names for multivariate arithmetic. The ordinary token, depth, coefficient, degree and work limits still apply. A high-degree relation can require review when its endpoints cannot be represented and there is no direct polynomial proof.
 
 ### Simultaneous substitution
 

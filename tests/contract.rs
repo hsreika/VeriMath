@@ -537,6 +537,18 @@ fn configured_variable_is_shared_by_both_operands() {
             .unwrap();
         assert_eq!(reference.compare(&other_ref).status, Status::Inconclusive);
         let r = v.verify(&name, &format!("−{name}+{other}"));
+        // The default x grammar can now parse −x+a as a separate
+        // two-parameter expression. It cannot assign a to x, or
+        // establish a difference on an unspecified domain.
+        let r = if variable == 'x' {
+            assert_eq!(
+                (r.status, r.side, r.offset),
+                (Status::Inconclusive, None, None)
+            );
+            v.verify(&name, "−x+width")
+        } else {
+            r
+        };
         assert_eq!(
             (r.status, r.side, r.offset),
             (
@@ -984,7 +996,12 @@ fn multivariate_domains_and_limits() {
             .equivalent(),
         None
     );
-    assert_eq!(Verifier::default().verify("x+y", "y+x").equivalent(), None);
+    let inferred = Verifier::default();
+    assert_eq!(inferred.verify("x+y", "y+x").equivalent(), Some(true));
+    assert_eq!(inferred.verify("x+y", "y+z").equivalent(), None);
+    assert_eq!(inferred.verify("x+y", "x+y+z-z").equivalent(), None);
+    assert_eq!(inferred.verify("x+y", "x-y").equivalent(), None);
+    assert_eq!(grade("x,y").verify("x+y", "x-y").equivalent(), Some(false));
     for invalid in ["", "x,x", "x,", "x,pi", "e,x", "a,b,c,d,f,g,h,j,k"] {
         assert!(Verifier::with_variables(Config::default(), invalid).is_err());
     }

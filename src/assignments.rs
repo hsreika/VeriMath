@@ -11,6 +11,21 @@ struct Field {
 pub(crate) struct Fields(Vec<Field>);
 
 impl Fields {
+    /// Already validated, distinct scalar symbols in generator order.
+    pub(crate) fn inferred(letters: &[char]) -> Self {
+        debug_assert!((1..=8).contains(&letters.len()));
+        debug_assert!(letters.windows(2).all(|pair| pair[0] < pair[1]));
+        Self(
+            letters
+                .iter()
+                .map(|c| Field {
+                    name: c.to_string(),
+                    tex: variable::greek(*c).map(|g| g.command),
+                })
+                .collect(),
+        )
+    }
+
     pub fn parse(names: &str) -> Result<Self, &'static str> {
         if names.len() > 256 {
             return Err("assignment field declaration exceeds 256 bytes");

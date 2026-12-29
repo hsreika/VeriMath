@@ -67,7 +67,7 @@ def test_inferred_rings_are_independent_and_only_prove_identities():
         assert v.prepare(answer).compare(v.prepare(key)).equivalent is True
         assert v.verify(key, answer + "+1").equivalent is None
     for key, actual in [
-        ("a+b", "b+a"), ("a*b", "p*q"), ("a*b", "a*b+c-c"), ("a*b", "a-b"),
+        ("a+b", "b-a"), ("a*b", "p*q"), ("a*b", "a*b+c-c"), ("a*b", "a-b"),
         ("a*b", "ab"), ("a*b", "a(b)"), ("a*b", "a b"),
         ("a/b", "a*b/b^2 + 0/a"), ("1/a", "1/b"),
         ("(a+b)/b", "(a+b)*a/(b*a)"), ("a/b", "a/2b"),
@@ -75,6 +75,102 @@ def test_inferred_rings_are_independent_and_only_prove_identities():
         ("a^0+b", "b+1"), ("n^2", "n^3/n"),
     ]:
         assert v.verify(key, actual).equivalent is None, (key, actual)
+
+
+def test_binary_addition_identifies_the_parameter_ring_before_cancellation():
+    v = Verifier(workers=2)
+    for key, answer in [
+        ("a+b", "b+a"), ("a−b+c", "c+a-b"), ("(b-a)+c", "(-a)+b+c"),
+        ("2a+3b", "a+a+b+b+b"), ("a+b-b", "a-b+b"),
+        ("3t+2t-4t+1", "t+1"), ("t+t", "2*t"),
+        (r"n \cdot 3", "n+n+n"), ("-n-n", "-2×n"),
+        ("a+b+c+f+k+n+p+q", "q+p+n+k+f+c+b+a"),
+    ]:
+        assert v.verify(key, answer).equivalent is True, (key, answer)
+        assert v.prepare(answer).compare(v.prepare(key)).equivalent is True
+        assert v.verify(key, answer + "+1").equivalent is None
+    for key, text in [
+        ("a-b", "a+b"), ("a+b", "a+c"), ("a+b-b", "a+c-c"),
+        ("a+b-b", "a"), ("t-t+2", "2"), ("k+k", "3*k"),
+        ("+a", "+a"), ("-n", "-n"), ("t(2)", "2*t"),
+        ("2m+3s", "3s+2m"), ("e+f", "f+e"), ("k+j", "j+k"),
+        ("ab+c", "c+ab"), ("a b+c", "c+a b"), ("a+b", "a+b=1"),
+        ("a+b", "a+b, b+a"), ("t+1", "(t^2-1)/(t-1)"),
+        ("a+b+c+f+k+n+p+q+r", "r+q+p+n+k+f+c+b+a"),
+    ]:
+        assert v.verify(key, text).equivalent is None, (key, text)
+
+
+def test_inferred_addition_checks_visible_history_in_both_extraction_modes():
+    for mode in ("completion", "final_line"):
+        v = Verifier(extraction=mode)
+        end = "\nFinal answer: b+a"
+        for prior in ["Given a=1.", "For b>0.", "If a is positive.", "Do not submit this.",
+                      r"\[a-b\]", r"\[b+a=a-b\]", r"\[a+b=c+d\]",
+                      r"\[\frac{(a+b)*a}{a}\]", r"Answer: \boxed{a-b}."]:
+            result = v.verify("a+b", prior + end)
+            assert result.equivalent is None and result.side == "actual", (prior, result)
+        intro = "<think>Given a=7.</think>\n"
+        assert v.verify("a+b", intro + r"\[a+b=b+a\]" + end).equivalent is True
+        wrong = intro + r"\[a+b=a-b=b+a\]" + end
+        result = v.verify("a+b", wrong)
+        assert result.offset == wrong.encode().index(b"a-b")
+        assert result.equivalent is None
+        text = r"\[a+b=b+a\]" + end
+        assert Verifier(extraction=mode, tokens=9).verify("a+b", text).status == "resource_limit_exceeded"
+        assert Verifier(extraction=mode, tokens=10).verify("a+b", text).equivalent is True
+
+
+def test_earlier_expression_claim_in_a_sentence_cannot_be_overwritten():
+    for mode in ["completion", "final_line"]:
+        v = Verifier(extraction=mode)
+        for expression in ["n+n", "a+b", "a*b"]:
+            last = "\n" + r"Final answer: \boxed{" + expression + "}"
+            assert v.verify(expression, "We proceed." + last).equivalent is True
+            for subject in ["general term of the sequence", "simplified expression"]:
+                lead = "Work. The " + subject + r" is \(n+2\). We proceed."
+                assert v.verify(expression, lead + last).equivalent is None
+
+
+def test_automatic_algebra_distinguishes_greek_spellings_and_domains():
+    v = Verifier()
+    identities = [
+        (r"\alpha+\beta", "β+α"), ("x+θ", r"\theta+x"),
+        ("(α+β)^2", r"\alpha^2+2*\alpha*\beta+\beta^2"),
+        (r"\theta+\theta+1", "2θ+1"),
+        (r"\frac{\alpha}{a}", "2*α/(2*a)"),
+        ("1/(ϕ-a)", r"-1/(a-\phi)"),
+        ("1+φ", r"\varphi+1"), ("1+ε", r"\varepsilon+1"),
+        ("(2t-3)+(4t+1)", "6t-2"),
+    ]
+    for left, right in identities:
+        assert v.verify(left, right).equivalent is True, (left, right)
+        assert v.prepare(right).compare(v.prepare(left)).equivalent is True
+        assert v.verify(left, right + "+1").equivalent is None
+    for left, right in [
+        ("θ+1", r"\vartheta+1"), ("ϕ+1", r"\varphi+1"), ("ε+1", r"\epsilon+1"),
+        ("μ+1", "µ+1"), ("ο+1", "o+1"), ("α+β-β", "α+ϕ-ϕ"),
+        ("α+1", "(α^2-1)/(α-1)"), ("α+1", "α+1+0/(α-2)"),
+        ("α*β", "αβ"), ("α*β", r"\alpha\beta"), ("2*α", r"\alpha2"),
+        ("2*θ", r"\theta(2)"), ("2*θ", r"\theta\left(2\right)"),
+        ("α β+1", "α β+1"), ("aα+1", "aα+1"), ("αa+1", "αa+1"),
+        ("α²+1", "α²+1"), ("α١+1", "α١+1"), ("μm+1", "μm+1"), ("Ω+1", "Ω+1"), ("α", r"\alpha"),
+        (r"\alphab+1", r"\alphab+1"),
+    ]:
+        assert v.verify(left, right).equivalent is None, (left, right)
+
+
+def test_inferred_greek_names_never_depend_on_an_earlier_assignment():
+    for mode in ("completion", "final_line"):
+        v = Verifier(extraction=mode)
+        last = r"Final answer: \boxed{\alpha+1}"
+        assert v.verify("α+1", last).equivalent is True
+        for lead in [r"Let \(\alpha=2\).", r"\[α=2\]", "For α positive.", "Given ϕ=1."]:
+            text = lead + "\n" + last
+            r = v.verify("α+1", text)
+            assert r.equivalent is None and r.side == "actual"
+            assert r.offset == text.encode().rindex(b"\\alpha")
+        assert v.verify("α+1", "<think>α=0</think>" + last).equivalent is True
 
 
 def test_symbolic_completion_rejects_conflicts_and_hidden_restrictions():

@@ -1,7 +1,7 @@
 //! A failed automatic lookup can still be an identity in scalar parameters.
 //! Build the ring independently on each side, never from the answer key.
 use super::{Kind, Parser, Term, factorization, lex, power};
-use crate::{AnswerType, Budget, Domain, Extraction, Fault, Value, multivariate, units::Unit};
+use crate::{AnswerType, Budget, Domain, Extraction, Fault, Value, units::Unit};
 
 // This is a check on the whole operand, before cancellation. The ordinary
 // parser still checks parentheses, braced fractions, factor boundaries,
@@ -127,25 +127,98 @@ pub(super) fn confirm_rational_display(
     Ok(true)
 }
 
-pub(super) fn names(s: &str) -> Option<u32> {
+// The low bits follow Latin alphabetical order, with lowercase Greek
+// generators above them in code point order. The original schema is
+// part of the result even when coefficients cancel.
+const ASCII: usize = 26;
+const _: () = assert!(ASCII + crate::variable::LOWER_GREEK.len() <= u64::BITS as usize);
+
+pub(crate) fn generator(letter: char) -> Option<u64> {
+    if letter.is_ascii_lowercase() {
+        return Some(1 << (letter as u8 - b'a'));
+    }
+    let i = crate::variable::LOWER_GREEK.binary_search(&letter).ok()?;
+    Some(1 << (ASCII + i))
+}
+
+fn ordered(mut mask: u64, buffer: &mut [char; 8]) -> &[char] {
+    let letters = &mut buffer[..mask.count_ones() as usize];
+    for letter in &mut *letters {
+        let i = mask.trailing_zeros() as usize;
+        *letter = if i < ASCII {
+            char::from(b'a' + i as u8)
+        } else {
+            crate::variable::LOWER_GREEK[i - ASCII]
+        };
+        mask &= mask - 1;
+    }
+    letters
+}
+
+#[test]
+fn greek_generators_follow_their_declared_order_and_round_trip() {
+    use crate::variable::{LOWER_GREEK, greek, lowercase_command};
+    assert!(LOWER_GREEK.windows(2).all(|pair| pair[0] < pair[1]));
+    assert_eq!(generator('π'), None);
+    for (i, &letter) in LOWER_GREEK.iter().enumerate() {
+        let alias = greek(letter).unwrap().command;
+        assert_eq!(lowercase_command(alias), Some(letter));
+        let bit = 1 << (ASCII + i);
+        assert_eq!(generator(letter), Some(bit));
+        assert_eq!(ordered(bit | 1, &mut ['\0'; 8]), &['a', letter]);
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Surface {
+    Expression(u64),
+    Comparison(char),
+}
+
+pub(super) fn infer(s: &str) -> Option<Surface> {
     if s.len() < 3 {
         return None;
     }
     scan(s, false)
 }
 
-fn scan(s: &str, auxiliary: bool) -> Option<u32> {
+fn auxiliary(s: &str) -> Option<u64> {
+    match scan(s, true)? {
+        Surface::Expression(names) => Some(names),
+        Surface::Comparison(_) => None,
+    }
+}
+
+// Only a real occurrence of the same generator disambiguates t=2*t+1
+// from a closed assignment such as t=2\times3. Never search inside
+// command names, erase a second parameter or consult the other operand.
+pub(super) fn self_referential(s: &str, rhs: &str) -> bool {
+    let name = s.as_bytes()[0] as char;
+    s.len() <= 1024
+        && rhs.contains(name)
+        && auxiliary(rhs).is_some_and(|mask| Some(mask) == generator(name))
+}
+
+fn scan(s: &str, auxiliary: bool) -> Option<Surface> {
     if s.len() > 1024 || s.is_empty() {
         return None;
     }
-    let mut mask = 0_u32;
+    let mut mask = 0_u64;
     let mut fraction = false;
     let mut operation = false;
+    let mut additive = false;
+    let mut flat = true;
+    let mut occurrences = 0;
+    let mut variable_in_term = false;
+    let mut after_operand = false;
+    let mut relations = 0;
     let mut rest = s;
-    while let Some(&ch) = rest.as_bytes().first() {
-        match ch {
-            b'\\' => {
-                let len = 1 + rest.as_bytes()[1..]
+    while let Some(c) = rest.chars().next() {
+        let mut len = c.len_utf8();
+        let mut variable = None;
+        match c {
+            '\\' => {
+                len += rest.as_bytes()[1..]
                     .iter()
                     .take_while(|c| c.is_ascii_alphabetic())
                     .count();
@@ -153,23 +226,27 @@ fn scan(s: &str, auxiliary: bool) -> Option<u32> {
                     r"\frac" | r"\dfrac" | r"\tfrac" => fraction = true,
                     r"\left" | r"\right" => {}
                     r"\times" | r"\cdot" => operation = true,
-                    _ => return None,
+                    word if !auxiliary
+                        && relations < 2
+                        && super::TEX_INFIX
+                            .iter()
+                            .any(|(op, kind)| *op == word && matches!(kind, Kind::Relation(_))) =>
+                    {
+                        relations += 1;
+                    }
+                    word => variable = Some(crate::variable::lowercase_command(word)?),
                 }
-                rest = &rest[len..];
-                continue;
+                after_operand = false;
             }
-            b'e' | b'i' | b'j' => return None,
-            b'a'..=b'z' => {
-                let following = rest[1..].trim_start();
-                if following.starts_with(|c: char| c.is_ascii_alphanumeric() || c == '(')
-                    || (mask & (1 << (ch - b'a')) == 0 && Unit::parse(&rest[..1]).is_some())
-                {
-                    return None;
-                }
-                mask |= 1 << (ch - b'a');
+            'e' | 'i' | 'j' => return None,
+            'a'..='z' => variable = Some(c),
+            '0'..='9' => after_operand = true,
+            ' ' | '\t' => {}
+            '/' => {
+                fraction = true;
+                after_operand = false;
             }
-            b'/' => fraction = true,
-            b'^' => {
+            '^' => {
                 let exp = rest[1..].trim_start();
                 if !exp
                     .strip_prefix(['{', '('])
@@ -181,21 +258,79 @@ fn scan(s: &str, auxiliary: bool) -> Option<u32> {
                 {
                     return None;
                 }
+                flat = false;
                 operation = true;
+                after_operand = false;
             }
-            b'*' => operation = true,
-            b')' if rest[1..].trim_start().starts_with('(') => operation = true,
-            b'+' | b'-' | b'0'..=b'9' | b'(' | b')' | b'{' | b'}' | b'.' | b' ' | b'\t' => {}
-            _ if rest.starts_with('×') => operation = true,
-            _ if rest.starts_with('−') => {}
+            '*' | '×' => {
+                operation = true;
+                after_operand = false;
+            }
+            '(' | ')' | '{' | '}' => {
+                flat = false;
+                after_operand = matches!(c, ')' | '}');
+                operation |= c == ')' && rest[1..].trim_start().starts_with('(');
+            }
+            '+' | '-' | '−' => {
+                if after_operand {
+                    additive = true;
+                    variable_in_term = false;
+                }
+                after_operand = false;
+            }
+            '.' => after_operand = false,
+            '=' | '<' | '>' | '≤' | '≥' | '⩽' | '⩾' | '≠' if !auxiliary && relations < 2 =>
+            {
+                if matches!(c, '<' | '>') && rest[len..].starts_with('=') {
+                    len += 1;
+                }
+                relations += 1;
+                after_operand = false;
+            }
+            '!' if !auxiliary && relations < 2 && rest.starts_with("!=") => {
+                len = 2;
+                relations += 1;
+                after_operand = false;
+            }
+            _ if !c.is_ascii() => variable = Some(c),
             _ => return None,
         }
-        rest = &rest[rest.chars().next()?.len_utf8()..];
+        if let Some(letter) = variable {
+            let bit = generator(letter)?;
+            if rest[len..]
+                .trim_start()
+                .starts_with(|ch: char| ch.is_alphanumeric() || ch == '(')
+                || mask & bit == 0 && letter.is_ascii() && Unit::parse(&rest[..len]).is_some()
+            {
+                return None;
+            }
+            mask |= bit;
+            occurrences += 1;
+            flat &= !variable_in_term;
+            variable_in_term = true;
+            after_operand = true;
+        }
+        rest = &rest[len..];
+    }
+    if relations != 0 {
+        if mask.count_ones() != 1 {
+            return None;
+        }
+        let name = ordered(mask, &mut ['\0'; 8])[0];
+        // Do not take over the default variable or Cartesian output.
+        return (!matches!(name, 'x' | 'y')).then_some(Surface::Comparison(name));
     }
     match mask.count_ones() {
-        1..=8 if auxiliary => Some(mask),
-        1 if fraction && !super::power::indexed(s) => Some(mask),
-        2..=8 if operation || fraction => Some(mask),
+        1..=8 if auxiliary => Some(Surface::Expression(mask)),
+        1 if mask >> ASCII != 0 && (fraction || operation || additive) => {
+            Some(Surface::Expression(mask))
+        }
+        1 if fraction && !super::power::indexed(s) => Some(Surface::Expression(mask)),
+        1 if !fraction && additive && occurrences > 1 && (flat || !operation) => {
+            Some(Surface::Expression(mask))
+        }
+        1 if !fraction && !additive && flat && operation => Some(Surface::Expression(mask)),
+        2..=8 if fraction || operation || additive => Some(Surface::Expression(mask)),
         _ => None,
     }
 }
@@ -203,37 +338,41 @@ fn scan(s: &str, auxiliary: bool) -> Option<u32> {
 pub(super) fn parse(
     source: crate::extraction::AnswerSource<'_>,
     s: &str,
-    names: u32,
+    names: u64,
     mode: Extraction,
     outer: &Domain,
     budget: &mut Budget,
 ) -> Result<Value, Fault> {
-    let letters: Vec<_> = ('a'..='z')
-        .filter(|c| names & (1 << (*c as u8 - b'a')) != 0)
-        .collect();
-    let list = letters
-        .iter()
-        .map(char::to_string)
-        .collect::<Vec<_>>()
-        .join(",");
-    let domain = Domain::Multivariate(std::sync::Arc::new(
-        multivariate::declarations(&list).map_err(Fault::unsupported)?,
-    ));
+    let mut buffer = ['\0'; 8];
+    let letters = ordered(names, &mut buffer);
+    let domain = Domain::Multivariate(std::sync::Arc::new(crate::assignments::Fields::inferred(
+        letters,
+    )));
     let input = source.input;
     let (term, used) = expression(input, s, &domain, letters[0], false, budget)?;
-    let result = match (letters.as_slice(), term) {
+    let result = match (letters, term) {
         ([name], Term::Multivariate(p)) if p.nonconstant() => {
             Value::NamedPolynomial(*name, p.univariate(budget)?)
         }
         (_, term) => Value::Symbolic(names, Box::new(term.into_fraction()?)),
     };
-    if mode == Extraction::Completion {
-        if let Value::NamedPolynomial(name, poly) = &result
+    if mode != Extraction::Strict {
+        if names >> ASCII != 0 {
+            // Earlier work may bind this symbol using its other spelling.
+            // Accept only a standalone conclusion with no visible premises.
+            if !crate::extraction::standalone_answer(source.visible, s, outer) {
+                return Err(Fault::new(
+                    crate::Status::Inconclusive,
+                    "expected one unconditional symbolic expression",
+                )
+                .at(crate::extraction::pos(input, s)));
+            }
+        } else if let Value::NamedPolynomial(name, poly) = &result
             && poly.0.len() > 2
         {
             factorization::check_completion(source, s, outer, *name, poly, used, budget)?;
         } else if let Some(display) =
-            crate::extraction::check_symbolic(source, s, outer, &letters, &domain, budget)?
+            crate::extraction::check_symbolic(source, s, outer, letters, &domain, budget)?
         {
             let mut total = used;
             for (index, step) in display.split('=').map(str::trim).enumerate() {
@@ -245,7 +384,7 @@ pub(super) fn parse(
                     )
                     .at(at)
                 };
-                if index >= 8 || self::names(step) != Some(names) {
+                if index >= 8 || infer(step) != Some(Surface::Expression(names)) {
                     return Err(conflict());
                 }
                 let (previous, count) =
@@ -285,13 +424,13 @@ pub(crate) fn check_auxiliary(
     ring: &Domain,
     budget: &mut Budget,
 ) -> Result<bool, Fault> {
-    let mask = letters
-        .iter()
-        .fold(0_u32, |m, c| m | 1 << (*c as u8 - b'a'));
+    let mask = letters.iter().fold(0_u64, |m, c| {
+        m | generator(*c).expect("validated generator")
+    });
     let mut steps = math.split('=').map(str::trim);
     if !steps
         .clone()
-        .all(|step| scan(step, true).is_some_and(|m| m & !mask == 0))
+        .all(|step| auxiliary(step).is_some_and(|m| m & !mask == 0))
     {
         return Ok(false);
     }

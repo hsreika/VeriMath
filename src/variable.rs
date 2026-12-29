@@ -5,34 +5,54 @@ pub(crate) struct GreekLetter {
     pub at_zero: &'static str,
 }
 
-pub(crate) fn greek(letter: char) -> Option<GreekLetter> {
-    macro_rules! alphabet {
-        ($($symbol:literal => $name:ident),+ $(,)?) => {
+// Generate both lookups from the same spelling table. Keep variants
+// distinct and require the complete TeX control word.
+macro_rules! alphabet {
+    ($($letter:literal => $lower:ident,)* ; $($capital:literal => $upper:ident,)*) => {
+        pub(crate) const LOWER_GREEK: &[char] = &[$($letter,)*];
+
+        pub(crate) fn greek(letter: char) -> Option<GreekLetter> {
             match letter {
-                $($symbol => Some(GreekLetter {
-                    command: concat!("\\", stringify!($name)),
-                    at_zero: concat!($symbol, " = 0"),
-                }),)+
+                $($letter => Some(GreekLetter {
+                    command: concat!("\\", stringify!($lower)),
+                    at_zero: concat!($letter, " = 0"),
+                }),)*
+                $($capital => Some(GreekLetter {
+                    command: concat!("\\", stringify!($upper)),
+                    at_zero: concat!($capital, " = 0"),
+                }),)*
                 _ => None,
             }
-        };
-    }
-    // Lowercase π is always the mathematical constant.
-    alphabet!(
-        'α' => alpha, 'β' => beta, 'γ' => gamma, 'δ' => delta, 'ε' => varepsilon,
-        'ζ' => zeta, 'η' => eta, 'θ' => theta, 'ι' => iota, 'κ' => kappa,
-        'λ' => lambda, 'μ' => mu, 'ν' => nu, 'ξ' => xi, 'ο' => omicron,
-        'ρ' => rho, 'σ' => sigma, 'τ' => tau, 'υ' => upsilon, 'φ' => varphi,
-        'χ' => chi, 'ψ' => psi, 'ω' => omega,
-        'ϵ' => epsilon, 'ϑ' => vartheta, 'ϰ' => varkappa, 'ϖ' => varpi,
-        'ϱ' => varrho, 'ς' => varsigma, 'ϕ' => phi, 'ϴ' => varTheta,
-        'Α' => Alpha, 'Β' => Beta, 'Γ' => Gamma, 'Δ' => Delta, 'Ε' => Epsilon,
-        'Ζ' => Zeta, 'Η' => Eta, 'Θ' => Theta, 'Ι' => Iota, 'Κ' => Kappa,
-        'Λ' => Lambda, 'Μ' => Mu, 'Ν' => Nu, 'Ξ' => Xi, 'Ο' => Omicron,
-        'Π' => Pi, 'Ρ' => Rho, 'Σ' => Sigma, 'Τ' => Tau, 'Υ' => Upsilon,
-        'Φ' => Phi, 'Χ' => Chi, 'Ψ' => Psi, 'Ω' => Omega,
-    )
+        }
+
+        pub(crate) fn lowercase_command(word: &str) -> Option<char> {
+            match word {
+                $(concat!("\\", stringify!($lower)) => Some($letter),)*
+                _ => None,
+            }
+        }
+    };
 }
+
+// The lowercase table is ordered by code point. π always denotes the constant.
+alphabet!(
+    'α' => alpha, 'β' => beta, 'γ' => gamma, 'δ' => delta,
+    'ε' => varepsilon, 'ζ' => zeta, 'η' => eta, 'θ' => theta,
+    'ι' => iota, 'κ' => kappa, 'λ' => lambda, 'μ' => mu,
+    'ν' => nu, 'ξ' => xi, 'ο' => omicron, 'ρ' => rho,
+    'ς' => varsigma, 'σ' => sigma, 'τ' => tau, 'υ' => upsilon,
+    'φ' => varphi, 'χ' => chi, 'ψ' => psi, 'ω' => omega,
+    'ϑ' => vartheta, 'ϕ' => phi, 'ϖ' => varpi, 'ϰ' => varkappa,
+    'ϱ' => varrho, 'ϵ' => epsilon,
+    ;
+    'ϴ' => varTheta, 'Α' => Alpha, 'Β' => Beta, 'Γ' => Gamma,
+    'Δ' => Delta, 'Ε' => Epsilon, 'Ζ' => Zeta, 'Η' => Eta,
+    'Θ' => Theta, 'Ι' => Iota, 'Κ' => Kappa, 'Λ' => Lambda,
+    'Μ' => Mu, 'Ν' => Nu, 'Ξ' => Xi, 'Ο' => Omicron,
+    'Π' => Pi, 'Ρ' => Rho, 'Σ' => Sigma, 'Τ' => Tau,
+    'Υ' => Upsilon, 'Φ' => Phi, 'Χ' => Chi, 'Ψ' => Psi,
+    'Ω' => Omega,
+);
 
 pub(crate) fn at_zero(letter: char) -> Option<&'static str> {
     const LATIN: [&str; 26] = [

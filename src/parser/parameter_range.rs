@@ -82,6 +82,108 @@ pub(super) fn constraint(
     Ok((solution, used))
 }
 
+/// A complete relation in an independently discovered scalar symbol.
+/// Preserve the existing isolated-bound route where it applies, and use
+/// the ordinary exact predicate solver for other real relations.
+pub(super) fn inferred_relation(
+    input: &str,
+    s: &str,
+    name: char,
+    legacy_bound: bool,
+    budget: &mut Budget,
+) -> Result<Value, Fault> {
+    use super::power::{self, Notation};
+    use crate::NamedRelationKind;
+    let at = crate::extraction::pos(input, s);
+    let syntax = if legacy_bound {
+        AnswerType::Interval
+    } else {
+        AnswerType::Auto
+    };
+    let domain = Domain::Math(name, syntax);
+    let tokens = lex(s, at, Some(name), syntax, &domain, budget)?;
+    if legacy_bound && isolated(&tokens, name) {
+        let mut parser = Parser::new(input, &domain, tokens, budget);
+        let Value::Predicate(solution, _) = parser.answer(AnswerType::Interval)? else {
+            return Err(Fault::unsupported("expected a real solution set").at(at));
+        };
+        parser.budget.charge(0)?;
+        return Ok(Value::ParameterRange(name, solution));
+    }
+
+    // Restrict inference to rational polynomial arithmetic. Admit
+    // a single comparison or a monotone two-sided inequality, never
+    // function application or a chain of competing equalities.
+    let unsupported = |offset| {
+        Fault::unsupported("expected a rational comparison in the named parameter").at(offset)
+    };
+    budget.charge(tokens.len() as u64)?;
+    let mut relation = None;
+    let mut comparisons = 0;
+    let mut variable = false;
+    for (i, token) in tokens.iter().enumerate() {
+        match token.kind {
+            Kind::Variable(v) if v == name => {
+                variable = true;
+                if matches!(
+                    tokens[i + 1].kind,
+                    Kind::Variable(_) | Kind::LParen | Kind::LeftSize
+                ) {
+                    return Err(unsupported(tokens[i + 1].offset));
+                }
+            }
+            Kind::Relation(op) if comparisons < 2 => {
+                if let Some(first) = relation
+                    && !direction(Kind::Relation(first))
+                        .zip(direction(token.kind))
+                        .is_some_and(|(left, right)| left == right)
+                {
+                    return Err(unsupported(token.offset));
+                }
+                relation = Some(op);
+                comparisons += 1;
+            }
+            Kind::Pow if power::supported_power(&tokens, i, Notation::Named(name)) => {}
+            Kind::Number(_)
+            | Kind::Plus
+            | Kind::Minus
+            | Kind::Mul
+            | Kind::Div
+            | Kind::Frac
+            | Kind::LParen
+            | Kind::RParen
+            | Kind::LBrace
+            | Kind::RBrace
+            | Kind::LeftSize
+            | Kind::RightSize
+            | Kind::End => {}
+            _ => return Err(unsupported(token.offset)),
+        }
+    }
+    let op = relation
+        .filter(|_| variable)
+        .ok_or_else(|| unsupported(at))?;
+    let kind = if matches!(op, Op::Eq | Op::Ne) {
+        NamedRelationKind::Equation
+    } else {
+        NamedRelationKind::Order
+    };
+    let mut parser = Parser::new(input, &domain, tokens, budget);
+    // The scan has established a real comparison with no Euler or
+    // exponential tokens. Preserve every denominator through the
+    // ordinary rational solver, including removed factors.
+    parser.real_fraction = Some(true);
+    let result = match parser.parse_answer(AnswerType::Auto, Some(name))? {
+        Value::Predicate(solution, Some(v)) if v == name => {
+            Value::NamedPredicate(name, kind, solution)
+        }
+        Value::ImplicitPredicate(predicate) => Value::NamedImplicitPredicate(predicate),
+        _ => return Err(unsupported(at)),
+    };
+    parser.budget.charge(0)?;
+    Ok(result)
+}
+
 impl Parser<'_, '_, '_> {
     pub(super) fn boxed_range(
         &mut self,

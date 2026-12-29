@@ -4,6 +4,13 @@ use super::{
 };
 use crate::{Domain, Fault};
 
+pub(super) fn has_expression_claim(text: &str) -> bool {
+    text.lines().any(|row| {
+        affine_record(row).is_some()
+            || sentence_starts(row).any(|(_, tail)| affine_record(tail).is_some())
+    })
+}
+
 pub(super) fn affine_record(line: &str) -> Option<&str> {
     after_lead(
         without_connector(line.trim()),
@@ -183,10 +190,7 @@ pub(super) fn check_expression_history(
                             | "congruent"
                     )
             });
-    let prior_field = prior.lines().any(|row| {
-        affine_record(row).is_some()
-            || sentence_starts(row).any(|(_, tail)| affine_record(tail).is_some())
-    });
+    let prior_field = has_expression_claim(prior);
     if prior_field || qualified || !work.is_empty() && !may_introduce_record(prior, domain, true) {
         return Err(ambiguous("affine expression follows a competing or qualified result").at(at));
     }

@@ -244,9 +244,7 @@ pub(crate) fn check_indexed_power(
             && (suffix.starts_with('=')
                 || suffix.starts_with("is ")
                 || suffix.starts_with("equals "))
-    }) || prior
-        .lines()
-        .any(|row| super::affine::affine_record(row).is_some())
+    }) || super::affine::has_expression_claim(prior)
     {
         return Err(ambiguous("competing result or restricted index").at(at));
     }

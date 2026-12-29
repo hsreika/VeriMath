@@ -2943,7 +2943,7 @@ pub(crate) fn must_propagate(fault: &Fault) -> bool {
 pub(super) struct CandidateContext<'a> {
     pub(super) label: Option<char>,
     pub(super) scalar: Option<crate::extraction::ScalarLabel<'a>>,
-    pub(super) standalone_polynomial: bool,
+    pub(super) standalone_math: bool,
 }
 
 impl CandidateContext<'_> {
@@ -3117,6 +3117,7 @@ pub(crate) fn parse<'input>(
         && s.starts_with(crate::assignments::parameter)
         && let Some(rhs) = s[1..].trim_start().strip_prefix('=')
         && !rhs.contains('=')
+        && !symbolic::self_referential(s, rhs)
     {
         let name = s.as_bytes()[0] as char;
         if mode != Extraction::Strict {
@@ -3375,9 +3376,23 @@ pub(crate) fn parse<'input>(
                 && suffix.found.is_none()
                 && !listed_set
                 && mode != Extraction::Gsm8k
-                && let Some(names) = symbolic::names(s) =>
+                && let Some(surface) = symbolic::infer(s) =>
         {
-            return symbolic::parse(source, s, names, mode, domain, budget);
+            let name = match surface {
+                symbolic::Surface::Expression(names) => {
+                    return symbolic::parse(source, s, names, mode, domain, budget);
+                }
+                symbolic::Surface::Comparison(name) => name,
+            };
+            if mode != Extraction::Strict {
+                crate::extraction::standalone_constraint(source, s, domain)?;
+            }
+            let legacy_bound = fault
+                .offset
+                .and_then(|p| p.checked_sub(offset))
+                .and_then(|at| parameter_range::subject(s, at))
+                == Some(name);
+            return parameter_range::inferred_relation(input, s, name, legacy_bound, budget);
         }
         Err(fault)
             if fault.status == Status::UnsupportedExpression
@@ -3866,12 +3881,19 @@ pub(crate) fn parse<'input>(
         )?;
     }
     if let Operand::Candidate(_, context) = operand {
+        if mode != Extraction::Strict && single.is_some() {
+            context.standalone_math = crate::extraction::standalone_constraint(
+                source,
+                s,
+                &Domain::Math('x', AnswerType::Auto),
+            )
+            .is_ok();
+        }
         if mode != Extraction::Strict
             && matches!(domain, Domain::Math(_, AnswerType::Auto))
             && matches!(&value, Value::Scalar(p) if p.0.len() > 1)
         {
-            context.standalone_polynomial =
-                crate::extraction::standalone_answer(visible, s, domain);
+            context.standalone_math = crate::extraction::standalone_answer(visible, s, domain);
         }
         // For a literal after a confirmed repetition, the entire
         // prefix has already been proved. The scalar checker only

@@ -1155,7 +1155,7 @@ pub(crate) fn check_symbolic<'a>(
         || has_code_mark(work)
         || memchr::memchr2(b';', b'?', work.as_bytes()).is_some()
         || work.contains(r"\boxed")
-        || work.lines().any(|s| affine::affine_record(s).is_some())
+        || affine::has_expression_claim(work)
         || work
             .to_ascii_lowercase()
             .split(|c: char| !(c.is_alphabetic() || matches!(c, '\'' | '’')))
