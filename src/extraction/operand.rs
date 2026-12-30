@@ -229,9 +229,14 @@ fn qualified_report(prefix: &str) -> bool {
 /// A box naming an operand does not by itself assert a final value. Read
 /// backward from the box so an intervening "is" can introduce a genuine result.
 pub(super) fn before_box(prefix: &str, domain: &crate::Domain) -> bool {
-    // Both verbs terminate the backward operator scan immediately. They
-    // cannot be part of a log base. Keep the full scan as a debug oracle.
-    if prefix.ends_with(" is") || prefix.ends_with(" are") {
+    // These complete words stop the backward operator scan. Neither
+    // the word nor a trailing heading colon can end a log base.
+    let end = prefix.strip_suffix(':').unwrap_or(prefix);
+    if end.ends_with(" is")
+        || end.ends_with(" are")
+        || end.ends_with(" answer")
+        || end.ends_with(" Answer")
+    {
         debug_assert!(!scan_operand(prefix, domain));
         return false;
     }

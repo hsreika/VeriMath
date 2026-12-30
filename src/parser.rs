@@ -726,6 +726,14 @@ fn starts_angle_literal(tokens: &[Token]) -> bool {
     matches!(previous.next(), Some(Kind::Trig(_)))
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum RootScope {
+    Unchecked,
+    Blocked,
+    Polynomial,
+    Scalar,
+}
+
 struct Parser<'a, 'b, 'c> {
     input: &'a str,
     domain: &'a Domain,
@@ -733,7 +741,7 @@ struct Parser<'a, 'b, 'c> {
     cursor: usize,
     variable_in_scope: bool,
     standalone_symbolic: bool,
-    root_identity: Option<bool>,
+    root_scope: RootScope,
     real_fraction: Option<bool>,
     inferred_fraction: Option<usize>,
     in_derivative: bool,
@@ -756,7 +764,7 @@ impl<'a, 'b, 'c> Parser<'a, 'b, 'c> {
             cursor: 0,
             variable_in_scope: true,
             standalone_symbolic: false,
-            root_identity: None,
+            root_scope: RootScope::Unchecked,
             real_fraction: None,
             inferred_fraction: None,
             in_derivative: false,
@@ -948,7 +956,12 @@ impl<'a, 'b, 'c> Parser<'a, 'b, 'c> {
                 }
                 return Ok(Value::InferredFunction(f));
             }
-            if self.root_identity == Some(true)
+            if self.root_scope == RootScope::Scalar
+                && let Term::SignedRoot(root) = lhs
+            {
+                return Ok(Value::SignedRoot(root));
+            }
+            if self.root_scope == RootScope::Polynomial
                 && let Term::InferredRoot(root) = lhs
             {
                 return Ok(Value::InferredRoot(root));
@@ -1045,46 +1058,34 @@ impl<'a, 'b, 'c> Parser<'a, 'b, 'c> {
     // particular, don't extend arithmetic inside a predicate or a call.
     // Cache the syntax gate so a chain of bars needs just one scan.
     fn allows_root_identity(&mut self) -> Result<bool, Fault> {
+        self.allows_root(RootScope::Polynomial)
+    }
+
+    fn allows_root(&mut self, kind: RootScope) -> Result<bool, Fault> {
         use Kind::*;
         if !self.standalone_symbolic
             || self.in_derivative
             || self.inferred_fraction.is_some()
             || !matches!(self.domain, Domain::Math(_, AnswerType::Auto))
+            || kind == RootScope::Scalar
+                && (self.checking_calculation
+                    || !matches!(self.domain, Domain::Math('x', AnswerType::Auto)))
         {
             return Ok(false);
         }
-        if let Some(allowed) = self.root_identity {
-            return Ok(allowed);
+        if self.root_scope != RootScope::Unchecked {
+            return Ok(self.root_scope == kind);
         }
-        let allowed = self.tokens.iter().all(|t| {
-            matches!(
-                t.kind,
-                Number(_)
-                    | Variable(_)
-                    | Plus
-                    | Minus
-                    | Mul
-                    | Div
-                    | Pow
-                    | LParen
-                    | RParen
-                    | LBrace
-                    | RBrace
-                    | LBracket
-                    | RBracket
-                    | LeftSize
-                    | RightSize
-                    | Frac
-                    | Root(_)
-                    | TexRoot
-                    | Abs
-                    | Bar
-                    | LVert
-                    | RVert
-                    | LeftBar
-                    | RightBar
-                    | End
-            )
+        // Check the *entire* source before using a square as a certificate.
+        // Even a variable that cancelled inside the radicand disqualifies a scalar.
+        let allowed = self.tokens.iter().all(|t| match t.kind {
+            Number(_) | Plus | Minus | Mul | Div | Pow | LParen | RParen | LBrace | RBrace
+            | LBracket | RBracket | LeftSize | RightSize | Frac | Root(_) | TexRoot | End => true,
+            Pi => kind == RootScope::Scalar,
+            Variable(_) | Abs | Bar | LVert | RVert | LeftBar | RightBar => {
+                kind == RootScope::Polynomial
+            }
+            _ => false,
         }) && self
             .tokens
             .first()
@@ -1094,7 +1095,7 @@ impl<'a, 'b, 'c> Parser<'a, 'b, 'c> {
         if allowed {
             self.budget.charge(self.tokens.len() as u64)?;
         }
-        self.root_identity = Some(allowed);
+        self.root_scope = if allowed { kind } else { RootScope::Blocked };
         Ok(allowed)
     }
 
@@ -2703,7 +2704,7 @@ impl<'a, 'b, 'c> Parser<'a, 'b, 'c> {
         // that convention to infer a root identity if 0^0 may occur,
         // even when the potential zero appears after the root.
         if n == 0 && matches!(&base, Term::Polynomial(p) if p.0.len() != 1) {
-            self.root_identity = Some(false);
+            self.root_scope = RootScope::Blocked;
         }
         if n == 0
             && self.checking_calculation
@@ -2752,6 +2753,17 @@ impl<'a, 'b, 'c> Parser<'a, 'b, 'c> {
             Ok(Term::InferredRoot(Box::new(
                 crate::polynomial_root::Root::principal(arg.polynomial()?),
             )))
+        } else if index == 2
+            && let Term::Constant(c) = arg
+        {
+            use crate::constant::{Denesting, SignedRoot};
+            match c.reduce_square_root(self.budget)? {
+                Denesting::Exact(value) => Ok(Term::from_constant(value)),
+                Denesting::Outside(square, _) if self.allows_root(RootScope::Scalar)? => Ok(
+                    Term::SignedRoot(Box::new(SignedRoot::principal(square, self.budget)?)),
+                ),
+                Denesting::Outside(_, why) => Err(Fault::unsupported(why)),
+            }
         } else {
             arg.indexed_root(index, self.budget)
         }
@@ -2981,12 +2993,16 @@ fn listed_set_text(s: &str) -> bool {
             .starts_with(r"\{")
 }
 
-pub(crate) fn parse<'input>(
+pub(super) fn parse<'input>(
     input: &'input str,
     operand: Operand<'_, 'input>,
     domain: &Domain,
     budget: &mut Budget,
-) -> Result<Value, Fault> {
+) -> Result<crate::Parsed, Fault> {
+    let plain_value = |value| crate::Parsed {
+        value,
+        formal: false,
+    };
     if input.len() > budget.limits.input_bytes {
         return Err(Fault::limit("input byte limit exceeded"));
     }
@@ -3000,8 +3016,15 @@ pub(crate) fn parse<'input>(
     let plain = mode == Extraction::Strict && matches!(domain, Domain::Math('x', AnswerType::Auto));
     if plain && let Some((q, _)) = literal::short_number(input, 0, budget)? {
         budget.charge(0)?;
-        return Ok(Value::Scalar(q));
+        return Ok(plain_value(Value::Scalar(q)));
     }
+    // Locate the complete response before examining its final line.
+    // Keep the original input for field inference and diagnostic offsets.
+    let visible = if matches!(mode, Extraction::Completion | Extraction::FinalLine) {
+        crate::extraction::without_reasoning(input)?
+    } else {
+        input
+    };
     let written =
         if matches!(domain, Domain::Math('x', AnswerType::Auto)) && mode != Extraction::Gsm8k {
             crate::extraction::written_fields(input, mode, domain)
@@ -3011,21 +3034,14 @@ pub(crate) fn parse<'input>(
         };
     let domain = written.as_ref().unwrap_or(domain);
     let mut suffix = crate::units::Suffix::new(input, domain);
-    let external_index = if matches!(domain, Domain::Periodic(_)) && mode == Extraction::Completion
-    {
-        crate::extraction::periodic_index(input)
+    let (s, text) = if mode == Extraction::Gsm8k {
+        crate::extraction::gsm8k(input, matches!(operand, Operand::Reference(_)))?
     } else {
-        None
-    };
-    let (s, text, visible) = if mode == Extraction::Gsm8k {
-        let (s, text) = crate::extraction::gsm8k(input, matches!(operand, Operand::Reference(_)))?;
-        (s, text, input)
-    } else {
-        let (s, visible) = extract(input, mode, domain, &mut suffix, budget)?;
+        let s = extract(input, visible, mode, domain, &mut suffix, budget)?;
         if matches!(domain, Domain::Math('x', AnswerType::Auto)) {
             if mode == Extraction::Completion && suffix.found.is_none() && s.starts_with(r"\boxed{")
             {
-                return collection::ordered_integers(input, s, true, budget);
+                return collection::ordered_integers(input, s, true, budget).map(plain_value);
             }
             if matches!(
                 operand,
@@ -3043,13 +3059,88 @@ pub(crate) fn parse<'input>(
                         domain,
                     )?;
                 }
-                return collection::ordered_integers(input, s, false, budget);
+                return collection::ordered_integers(input, s, false, budget).map(plain_value);
             }
         }
         let s = suffix.peel(s)?;
-        (s, std::borrow::Cow::Borrowed(s), visible)
+        (s, std::borrow::Cow::Borrowed(s))
     };
-    let source = AnswerSource { input, visible };
+    let offset = s.as_ptr() as usize - input.as_ptr() as usize;
+    // In other modes the visible answer and any units must be checked
+    // first. Keep room for the end sentinel when binding a completion.
+    if (!plain || input.len() != s.len())
+        && matches!(domain, Domain::Math('x', AnswerType::Auto))
+        && suffix.found.is_none()
+        && mode != Extraction::Gsm8k
+        && let Some((q, tokens)) = literal::short_number(s, offset, budget)?
+    {
+        let value = Value::Scalar(q);
+        if mode != Extraction::Strict {
+            let prior = crate::extraction::visible_prefix(visible, s);
+            let history = crate::extraction::ScalarHistory::check(prior, 'x', s, offset)?;
+            let confirmed = crate::extraction::may_repeat_fraction(prior, 'x')
+                && symbolic::confirm_rational_display(
+                    input, visible, s, domain, &value, tokens, budget,
+                )?;
+            if !confirmed && let Operand::Candidate(Extraction::Completion, context) = operand {
+                context.scalar = crate::extraction::check_scalar(
+                    input, history, s, domain, &value, tokens, budget,
+                )?;
+            }
+        }
+        budget.charge(0)?;
+        return Ok(plain_value(value));
+    }
+    let mut formal = false;
+    let value = parse_expression(
+        Expression {
+            source: AnswerSource { input, visible },
+            s,
+            text,
+            suffix,
+            mode,
+            written: written.is_some(),
+        },
+        operand,
+        domain,
+        budget,
+        &mut formal,
+    )?;
+    Ok(crate::Parsed { value, formal })
+}
+
+// Keep the complete expression parser and its state off the literal path.
+struct Expression<'input> {
+    source: AnswerSource<'input>,
+    s: &'input str,
+    text: std::borrow::Cow<'input, str>,
+    suffix: crate::units::Suffix<'input>,
+    mode: Extraction,
+    written: bool,
+}
+
+fn parse_expression<'input>(
+    expression: Expression<'input>,
+    operand: Operand<'_, 'input>,
+    domain: &Domain,
+    budget: &mut Budget,
+    formal: &mut bool,
+) -> Result<Value, Fault> {
+    let Expression {
+        source,
+        s,
+        text,
+        mut suffix,
+        mode,
+        written,
+    } = expression;
+    let AnswerSource { input, visible } = source;
+    let external_index = if matches!(domain, Domain::Periodic(_)) && mode == Extraction::Completion
+    {
+        crate::extraction::periodic_index(input)
+    } else {
+        None
+    };
     let (variable, answer_type) = match domain {
         Domain::Choices(labels) => return choice::parse(input, s, *labels, budget),
         Domain::Math(variable, answer_type) => (Some(*variable), *answer_type),
@@ -3068,31 +3159,6 @@ pub(crate) fn parse<'input>(
         Domain::Numeric { .. } => (None, AnswerType::Auto),
     };
     let offset = s.as_ptr() as usize - input.as_ptr() as usize;
-    // In other modes the visible answer and any units must be checked
-    // first. Keep room for the end sentinel when binding a completion.
-    if (!plain || input.len() != s.len())
-        && matches!(domain, Domain::Math('x', AnswerType::Auto))
-        && suffix.found.is_none()
-        && mode != Extraction::Gsm8k
-        && let Some((q, tokens)) = literal::short_number(s, offset, budget)?
-    {
-        let value = Value::Scalar(q);
-        if mode != Extraction::Strict {
-            let prior = crate::extraction::visible_prefix(visible, s);
-            crate::extraction::check_scalar_subject(prior, 'x', s, offset)?;
-            let confirmed = crate::extraction::may_repeat_fraction(prior, 'x')
-                && symbolic::confirm_rational_display(
-                    input, visible, s, domain, &value, tokens, budget,
-                )?;
-            if !confirmed && let Operand::Candidate(Extraction::Completion, context) = operand {
-                context.scalar = crate::extraction::check_scalar(
-                    input, prior, s, domain, &value, tokens, budget,
-                )?;
-            }
-        }
-        budget.charge(0)?;
-        return Ok(value);
-    }
     if mode == Extraction::Completion
         && matches!(answer_type, AnswerType::Tuple | AnswerType::Interval)
     {
@@ -3137,7 +3203,7 @@ pub(crate) fn parse<'input>(
             return Ok(point);
         }
         if let Domain::Assignments(fields) = domain
-            && written.is_none()
+            && !written
             && single.is_none()
             && linear_system::starts(s, fields)
         {
@@ -3691,7 +3757,7 @@ pub(crate) fn parse<'input>(
         }
         value
     } else if let Domain::Assignments(fields) = domain {
-        parser.assignments(fields, written.is_some() || single.is_some())?
+        parser.assignments(fields, written || single.is_some())?
     } else if answer_type == AnswerType::MixedNumber {
         let q = if let Some(value) = parser.mixed_literal(text.trim(), None)? {
             value
@@ -3794,18 +3860,20 @@ pub(crate) fn parse<'input>(
             .at(crate::extraction::pos(input, s)));
         }
     }
-    if matches!(mode, Extraction::Completion | Extraction::FinalLine)
+    let scalar_history = if matches!(mode, Extraction::Completion | Extraction::FinalLine)
         && let Domain::Math(name, AnswerType::Auto) = domain
         && (matches!(&value, Value::Scalar(p) if p.0.len() <= 1)
-            || matches!(&value, Value::Constant(_)))
+            || matches!(&value, Value::Constant(_) | Value::SignedRoot(_)))
     {
-        crate::extraction::check_scalar_subject(
+        Some(crate::extraction::ScalarHistory::check(
             crate::extraction::visible_prefix(visible, s),
             *name,
             s,
             offset,
-        )?;
-    }
+        )?)
+    } else {
+        None
+    };
     // A simplified polynomial may have lost a real exclusion. Check
     // the preceding calculation independently of the reference.
     let repeated = if matches!(mode, Extraction::Completion | Extraction::FinalLine) {
@@ -3906,11 +3974,18 @@ pub(crate) fn parse<'input>(
         if mode == Extraction::Completion
             && !confirmed_literal
             && matches!(domain, Domain::Math('x', AnswerType::Auto))
-            && matches!(value, Value::Scalar(_) | Value::Constant(_))
+            && matches!(
+                value,
+                Value::Scalar(_) | Value::Constant(_) | Value::SignedRoot(_)
+            )
         {
             context.scalar = crate::extraction::check_scalar(
                 input,
-                crate::extraction::visible_prefix(visible, s),
+                scalar_history.unwrap_or_else(|| {
+                    crate::extraction::ScalarHistory::new(crate::extraction::visible_prefix(
+                        visible, s,
+                    ))
+                }),
                 s,
                 domain,
                 &value,
@@ -3918,6 +3993,17 @@ pub(crate) fn parse<'input>(
                 parser.budget,
             )?;
         }
+    }
+    if (matches!(&value, Value::Scalar(p) if p.0.len() <= 1)
+        || matches!(&value, Value::Constant(_)))
+        && matches!(domain, Domain::Math('x', AnswerType::Auto))
+    {
+        // Even a variable that cancelled is outside the closed grammar.
+        *formal = parser.root_scope == RootScope::Blocked
+            || parser
+                .tokens
+                .iter()
+                .any(|t| matches!(t.kind, Kind::Variable(_)));
     }
     parser.budget.charge(0)?;
     if let Domain::Numeric { unit, .. } = domain {

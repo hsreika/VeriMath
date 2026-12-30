@@ -321,6 +321,8 @@ A bare box on the next line can also confirm a complete display enclosed in `\[ 
 
 On the v0.4 development branch, automatic completion grading checks independent numeric results before comparing the submitted value with a reference. A response containing just one or more scalar records followed by a final answer must agree throughout. A record can be a bare calculation, a math display or a declaration such as `Result: 5` or `The calculated result is 5`.
 
+An adjacent instruction such as `Do not submit this.` still applies if a final heading follows it. In `I retract 9/3.` followed by `Final answer: \boxed{3}`, the values coincide and the response needs review. In `Reject x = 3.` followed by `Final answer: \boxed{0}`, the explicitly excluded value differs from the submitted one. The comparison uses the same token and work limits as the answer. If it cannot establish a difference, the verifier abstains. A conditional heading such as `If x > 0:` requires review. A complete case such as `When x = 2: 2 + 1 = 3` can precede an unconditional answer. These checks cover specific phrases in the adjacent statement. They do not infer intent from an entire derivation.
+
 ```python
 from verimath import Verifier
 
@@ -1260,11 +1262,31 @@ On `development/v0.4`, a square root can contain a rational number and one ratio
 
 For `sqrt(a+c*sqrt(d))`, the verifier tests whether `a²-c²d` is a nonnegative rational square. When the radicand is nonnegative and this test succeeds, the two new radicands are half the sum and half the difference of `a` and that rational square root. The larger root comes first. The sign of `c` chooses addition or subtraction, keeping the result nonnegative. The same bit, factoring and work limits apply to intermediate values.
 
-A negative real radicand remains undefined. `sqrt(1+sqrt(2))` is real but the test cannot reduce it, so it stays in review. Multiple distinct irrational terms and variable radicands also require review.
+A negative radicand has no real square root. When a nonnegative radicand cannot be reduced this way, the verifier can still compare some closed scalar expressions exactly.
+
+### Comparing real roots by sign and square
+
+The expressions `sqrt(1+sqrt(2))` and `1/sqrt(sqrt(2)-1)` have the same positive sign and square. The squares agree because `(1+sqrt(2))*(sqrt(2)-1) = 1`. Negating either expression changes its value while preserving its square.
+
+```python
+from verimath import Verifier
+
+grade = Verifier()
+root = grade.prepare("sqrt(1+sqrt(2))")
+assert root.verify("1/sqrt(sqrt(2)-1)").equivalent is True
+assert root.verify("-sqrt(1+sqrt(2))").equivalent is False
+assert root.verify("sqrt(1-sqrt(2))").equivalent is None
+assert grade.verify("sqrt(pi)", "pi/sqrt(pi)").equivalent is True
+assert grade.verify("sqrt(3)", "sqrt(1+sqrt(2))+1").equivalent is None
+```
+
+On `development/v0.4`, the default verifier first proves the radicand nonnegative. Products, quotients and integer powers carry the sign and exact square forward. Zero has one sign, and division requires a nonzero divisor. A comparison with an ordinary constant checks its sign and computes its square under the same limits.
+
+Use a single line of numerical arithmetic with supported radicals, fractions and π. This rule excludes variables, even if they cancel, as well as units, collections, equations, tolerances and functions applied to an unreduced root. Sums of unreduced roots and further nesting around one also require review. Normalizing a formal polynomial such as `x^0` or `0^0` to a constant does not supply evidence for a real square-root comparison. An uncertain sign, an undefined operation or a resource limit prevents a decision.
 
 ## Exact fourth roots
 
-Use `\sqrt[4]{12}` for the nonnegative real fourth root. It equals `sqrt(2*sqrt(3))`. An explicit index 2 uses the square-root rule. Square roots can now also take one rational multiple of a square root as their argument. This supports `sqrt(sqrt(2))`. A negative real radicand returns `inconclusive`, including when the surrounding expression multiplies it by zero. The engine abstains on unimplemented root indices, general nested sums, variable radicands and endpoints with a remaining fourth-root term.
+Use `\sqrt[4]{12}` for the nonnegative real fourth root. It equals `sqrt(2*sqrt(3))`. An explicit index 2 uses the square-root rule. Square roots can now also take one rational multiple of a square root as their argument. This supports `sqrt(sqrt(2))`. A negative real radicand returns `inconclusive`, including when the surrounding expression multiplies it by zero. The engine abstains on unimplemented root indices, sums of unreduced roots, variable radicands and endpoints with a remaining fourth-root term.
 
 In expressions containing only square roots, fourth roots and π, each basis term has the form `q * π^k * sqrt(d) * fourth_root(f)`, with square-free positive integers `d` and `f`. For each prime, membership in `d` contributes two quarters to its exponent and membership in `f` contributes one. Distinct pairs therefore give distinct exponent vectors modulo integers. Their ratios are irrational by unique prime factorization. The linear independence of pairwise rationally independent real fourth roots makes exact coefficient comparison possible. Integer powers of π add a separate transcendental factor. [Carr and O’Sullivan, On the Linear Independence of Roots](https://arxiv.org/abs/math/0703522)
 
@@ -1294,7 +1316,7 @@ In a completion, box the whole result. In “Apply the sixth root to `\boxed{64}
 
 The verifier accepts `pi`, `π` and `\pi` in exact scalar answers and in declared tuple or set entries. In v0.1.1 it represents a constant as a finite sum of terms `q * π^k * sqrt(d)`, with rational `q`, integer `k` and positive square-free `d`. Distinct powers of π are linearly independent over the algebraic numbers by the transcendence of π. Within each power, square-free radical coefficients have the independence described above. This makes equality of the normalized coefficients an exact test. [Lindemann, Ueber die Zahl π](https://doi.org/10.1007/BF01446522)
 
-On `development/v0.4`, a principal square root can remove a common even power of π. Because π is positive, `sqrt(c*pi^(2*k))` equals `sqrt(c)*pi^k` for an integer `k` and a supported nonnegative constant `c`. For example, `sqrt((3-2*sqrt(2))/pi^2)` equals `(sqrt(2)-1)/pi`. The degree limit applies before the exponent is halved. Odd or mixed powers inside the root still require review.
+On `development/v0.4`, a principal square root can remove a common even power of π. Because π is positive, `sqrt(c*pi^(2*k))` equals `sqrt(c)*pi^k` for an integer `k` and a supported nonnegative constant `c`. For example, `sqrt((3-2*sqrt(2))/pi^2)` equals `(sqrt(2)-1)/pi`. The degree limit applies before the exponent is halved. With odd or mixed powers, the default scalar verifier can sometimes [compare the sign and square](#comparing-real-roots-by-sign-and-square) directly. For example, `sqrt(pi)` equals `pi/sqrt(pi)`.
 
 The absolute value of every power is bounded by the verifier's degree limit. The 32-term cap applies across the entire constant. A divisor may contain one or two nonzero radical terms sharing the same power of π. For example, `1/(pi*(1+sqrt(2)))` reduces to `(sqrt(2)-1)/pi`. A zero divisor yields an inconclusive result. Multiple powers in a divisor, π-valued interval endpoints and nonrational variable coefficients are outside this fragment.
 

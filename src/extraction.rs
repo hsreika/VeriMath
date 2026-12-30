@@ -19,9 +19,7 @@ mod computed_choice;
 mod domain_intro;
 pub(crate) use domain_intro::check_domain_history;
 mod real_history;
-pub(crate) use real_history::{
-    IntervalPremises, IntervalRole, check_scalar_subject, interval_premise,
-};
+pub(crate) use real_history::{IntervalPremises, IntervalRole, interval_premise};
 mod listed_set;
 mod marked_quantity;
 mod operand;
@@ -30,7 +28,7 @@ mod scalar;
 mod shape;
 pub(crate) use listed_set::{check_integer_list, check_listed_set};
 pub(crate) use marked_quantity::check_measurement;
-pub(crate) use scalar::check_scalar;
+pub(crate) use scalar::{ScalarHistory, check_scalar};
 mod percentage;
 pub(crate) use percentage::check_percentage;
 pub(crate) use shape::{
@@ -340,9 +338,8 @@ fn heading_window(bytes: &[u8], possible: impl Fn(&[u8]) -> bool) -> usize {
 }
 
 // Every plain or Markdown math declaration contains "answer" or "final:".
-// Keep the entire first possible line and everything that follows it.
-// A heading can introduce an answer on the next line, so a later marker
-// cannot be considered in isolation.
+// Keep the entire first possible line. Resume skipping only after
+// the grammar has ruled out a heading awaiting a value.
 fn math_declaration_history(text: &str) -> Option<&str> {
     let bytes = text.as_bytes();
     let start = heading_window(bytes, |s| {
@@ -363,6 +360,31 @@ fn math_declaration_history(text: &str) -> Option<&str> {
                     .is_some_and(|s| s.eq_ignore_ascii_case(word))
         })?;
     Some(&text[text[..end].rfind('\n').map_or(0, |i| i + 1)..])
+}
+
+#[test]
+fn scalar_history_resumes_only_after_ruling_out_a_declaration() {
+    let domain = Domain::Math('x', AnswerType::Auto);
+    let prior = "We seek an answer.\nMore work.\nAn answer must be real.\n";
+    for (body, conflict) in [
+        ("A calculation follows.\nThe root is positive.", false),
+        ("Final answer:\n\n", false),
+        ("Final answer:\r\n  \n  3", true),
+        ("More steps.\n**Answer:** 3", true),
+        ("More steps.\nFinal: 3", true),
+    ] {
+        let text = format!("{prior}{body}");
+        assert_eq!(
+            scan_declarations(&text, &domain, None, false),
+            conflict,
+            "{text}"
+        );
+        assert_eq!(
+            scan_declarations(&text, &domain, None, true),
+            conflict,
+            "{text}"
+        );
+    }
 }
 
 #[test]
@@ -486,13 +508,7 @@ fn choice_history_indexes_both_alignments_and_keeps_the_first_line() {
 }
 
 fn already_answered(context: &str, domain: &Domain, selected: Option<&str>) -> bool {
-    let history = match domain {
-        Domain::Math(..) | Domain::Multivariate(_) => math_declaration_history(context),
-        _ => Some(context),
-    };
-    let conflict = history.is_some_and(|h| {
-        scan_declarations(h, domain, selected, matches!(domain, Domain::Choices(_)))
-    });
+    let conflict = scan_declarations(context, domain, selected, true);
     debug_assert_eq!(
         conflict,
         scan_declarations(context, domain, selected, false)
@@ -506,14 +522,19 @@ fn scan_declarations(
     mut context: &str,
     domain: &Domain,
     selected: Option<&str>,
-    filter_choices: bool,
+    filter: bool,
 ) -> bool {
     let mut awaiting_value = false;
     while !context.is_empty() {
         // Once a heading has been read, its value can be on an unmarked
         // line. Never skip the next nonempty line in that case.
-        if filter_choices && !awaiting_value {
-            let Some(history) = choice_declaration_history(context) else {
+        if filter && !awaiting_value {
+            let history = match domain {
+                Domain::Math(..) | Domain::Multivariate(_) => math_declaration_history(context),
+                Domain::Choices(_) => choice_declaration_history(context),
+                _ => Some(context),
+            };
+            let Some(history) = history else {
                 return false;
             };
             context = history;
@@ -827,7 +848,6 @@ fn qualified_intro(context: &str, domain: &Domain) -> bool {
             | "uncertain" | "unsure" | "doubt" | "suspect" | "whether" | "hypothetical"
             | "provisional" | "provisionally" => return !lead.ends_with(['.', ';']),
             "may" => return before_be,
-            w if disclaims_answer(w) => return true,
             "if" if bridge.is_some() => return true,
             "periodic" | "family" | "progression" | "solutions" | "solution"
                 if matches!(domain, Domain::Periodic(_)) => {}
@@ -865,7 +885,7 @@ fn qualified_intro(context: &str, domain: &Domain) -> bool {
             "of" | "to" | "equal" | "equals" | "choose" | "submit" | "use" | "select" | "write"
             | "give" | "take" | "report" | "pick" | "include" | "return" | "accept" | "exactly"
             | "actually" | "necessarily" => {}
-            _ => return false,
+            _ => return disclaims_answer(word),
         }
         before_be = word == "be";
     }
@@ -1540,19 +1560,20 @@ fn reasoning_end<'a>(text: &'a str, nested: &mut Option<usize>) -> Option<&'a st
     None
 }
 
-fn without_reasoning(input: &str) -> Result<&str, Fault> {
-    let mut s = input.trim_end();
-    if let Some(thinking) = s.trim_start().strip_prefix("<think>") {
+pub(crate) fn without_reasoning(input: &str) -> Result<&str, Fault> {
+    let s = if let Some(thinking) = input.trim_start().strip_prefix("<think>") {
         // A missing close takes precedence over a nested block.
         let mut nested = None;
         let final_text = reasoning_end(thinking, &mut nested).ok_or_else(|| {
-            ambiguous("reasoning block has no final answer").at(pos(input, s.trim_start()))
+            ambiguous("reasoning block has no final answer").at(pos(input, input.trim_start()))
         })?;
         if let Some(i) = nested {
             return Err(ambiguous("nested reasoning block").at(pos(input, thinking) + i));
         }
-        s = final_text.trim_end();
-    }
+        final_text.trim_end()
+    } else {
+        input.trim_end()
+    };
     let mut close = None;
     for i in memchr::memchr_iter(b'<', s.as_bytes()) {
         if s[i..].starts_with("<think>") {
@@ -2143,17 +2164,15 @@ fn check_field_history(prior: &str, domain: &Domain, at: usize) -> Result<(), Fa
 
 pub(crate) fn extract<'a>(
     input: &'a str,
+    visible: &'a str,
     mode: Extraction,
     domain: &Domain,
     units: &mut Suffix<'a>,
     budget: &mut crate::Budget,
-) -> Result<(&'a str, &'a str), Fault> {
+) -> Result<&'a str, Fault> {
     if mode == Extraction::Strict {
-        return Ok((strict(input, input.trim(), domain, units)?, input));
+        return strict(input, input.trim(), domain, units);
     }
-    // Reuse the validated visible slice for later subject and shape checks.
-    // All diagnostic offsets still refer to the original input.
-    let visible = without_reasoning(input)?;
     let answer = extract_visible(input, visible, mode, domain, units, budget)?;
     if matches!(
         domain,
@@ -2161,7 +2180,7 @@ pub(crate) fn extract<'a>(
     ) {
         check_domain_history(visible, answer, domain, pos(input, answer))?;
     }
-    Ok((answer, visible))
+    Ok(answer)
 }
 
 fn extract_visible<'a>(

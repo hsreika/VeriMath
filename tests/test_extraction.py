@@ -672,3 +672,95 @@ def test_punctuated_amount_checks_every_link_in_the_only_calculation():
     for heading in ["The sum we reject is", "The value in meters is", "The solution for item B is",
                     "The value of the integral is", "The integral is", "The sum is::", "The: sum is"]:
         assert grade.verify("7", answer.replace("the sum is", heading)).equivalent is None
+
+
+def test_final_scalar_heading_cannot_override_immediate_withdrawals_or_examples():
+    v = Verifier(completion=True)
+    for expr in ["3", r"\sqrt{2}", r"\sqrt{1+\sqrt{2}}"]:
+        for title in ("Final answer: ", "The answer is ", "**Answer:** ", ""):
+            final = title + r"\boxed{" + expr + "}."
+            for warning in [
+                "For example:", "Here is an example.", "This is an approximation.",
+                "This is only a sample.", "The following is a counterexample:",
+                "I am unsure.", "I retract this.", "We withdraw this answer.",
+                "Please disregard the next line.", "Do not submit this.",
+                "- Do not submit this.", "2) I retract this.", r"\[\text{I withdraw this.}\]",
+                r"I withdraw \(" + expr + r"\).", "Which? I withdraw this.",
+                r"$\text{This is an example.}$",
+                "$$\n" + r"\text{I withdraw this.}" + "\n$$", "Only when approved:",
+                "Note that this answer was withdrawn.", "I   WITHDRAW    this.",
+                "I withdraw the final answer.", "The final answer below is wrong:",
+                "I retract that answer.", "Example, not my answer:",
+                "None of the following is my answer.",
+                "Here is an example of the required notation:",
+                "Before submitting, note that this answer was withdrawn.",
+                "Ignore the following answer.", "Only if x>0.", "If x<1:",
+                "I am withdrawing this.", "We are not submitting the following.",
+                "I do not stand by this.", "This is not a final answer.",
+                "This is only an illustration.", "I take this back.", "Rejected:",
+                "We did not submit this.", "This is a tentative answer.",
+            ]:
+                assert v.verify(expr, warning + "\n" + final).equivalent is None, (title, warning)
+            for earlier in [
+                "We rejected option C.", "Do not submit 2.", "Ignore the first case.", r"I withdraw \(2\).",
+                "For example, take 1.\nWe now solve the equation.",
+                "<think>For example:</think>",
+            ]:
+                assert v.verify(expr, earlier + "\n" + final).equivalent is True, (title, earlier)
+
+
+def test_a_subject_before_a_box_cannot_hide_a_qualified_root():
+    v = Verifier(completion=True)
+    for label in ("For example, ", "Example: ", "Guess: ", "If x>0: ", "This is not my answer: "):
+        for heading in ("The answer is ", r"The value of \(t\) is "):
+            attempt = label + heading + r"\boxed{\sqrt{\pi}}."
+            for key in ("sqrt(pi)", "2"):
+                assert v.verify(key, attempt).equivalent is None, attempt
+    good = r"Thus, the number of incorrect solutions is \boxed{3}."
+    assert v.verify("3", good).equivalent is True
+
+
+def test_an_explicitly_excluded_operand_requires_a_proof_of_difference():
+    v = Verifier(completion=True)
+    for actual, rejected in [
+        ("3", r"\(x=3\)"), ("3", r"\(x=1+2\)"), ("3", r"\(9/3\)"), ("3", "sqrt(9)"), ("0", "0/2"),
+        (r"\sqrt{\pi}", "sqrt(pi)"), (r"\sqrt{1+\sqrt{2}}", r"\(1/\sqrt{\sqrt{2}-1}\)"),
+        ("sqrt(pi)*sqrt(pi)", "pi"), ("sqrt(pi)*sqrt(pi)", "1/0"),
+    ]:
+        answer = "I retract " + rejected + ".\nFinal answer: " + r"\boxed{" + actual + "}"
+        assert v.verify(actual, answer).equivalent is None, answer
+    for actual, rejected in [
+        ("0", r"\(x=3\)"), ("3", r"\(8/3\)"), (r"\sqrt{\pi}", "2"), ("sqrt(pi)*sqrt(pi)", "3"),
+    ]:
+        answer = "I withdraw " + rejected + ".\nFinal answer: " + r"\boxed{" + actual + "}"
+        assert v.verify(actual, answer).equivalent is True, answer
+    v = Verifier(completion=True, tokens=3)
+    r = v.verify("3", "I withdraw 8/3.\nFinal answer: " + r"\boxed{3}")
+    assert r.status == "resource_limit_exceeded", r
+
+
+def test_distinguish_illustrations_and_rejected_trials_from_submission_warnings():
+    v = Verifier(completion=True)
+    for statement in (
+        "An example of a set attaining the bound is {1, 2, 3}.",
+        "Only when n is odd do the signs agree.",
+        r"Only when \(n=3\), the sum is odd.",
+        r"- When \(x=2\): \(2+1=3\).",
+        r"If the first two terms are 1 and 2: \(1+2 = 3\).",
+    ):
+        assert v.verify("3", statement + "\n" + r"Final answer: \boxed{3}").equivalent is True
+
+    def grade(trial, subject="t"):
+        response = (
+            trial + " Thus, this solution is invalid.\n\n"
+            + rf"Therefore, the value of \({subject}\) is \(\boxed{{3}}\)."
+        )
+        return v.verify("3", response).equivalent
+
+    assert grade(r"One branch gives \(t=-3\).") is True
+    assert grade(r"One branch gives \(t=3\).") is None
+    assert grade(r"One branch gives \(t=03\).") is None
+    assert grade(r"One branch gives \(t=1+2\).") is None
+    assert grade(r"One branch gives \(t=2\).", "s") is None
+    assert grade(r"One branch gives \(t=2\) or \(t=3\).") is None
+    assert grade(r"Check \(1+1=2\).") is None

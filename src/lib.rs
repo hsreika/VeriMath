@@ -234,6 +234,7 @@ enum Value {
         missing_unit_at: Option<usize>,
     },
     Constant(constant::Constant),
+    SignedRoot(Box<constant::SignedRoot>),
     // Bare intervals can answer a predicate without naming its variable.
     // Two explicitly named predicates must agree on the subject.
     Predicate(Solution, Option<char>),
@@ -586,7 +587,16 @@ fn compare_named_ranges(p: &Solution, q: &Solution, budget: &mut Budget) -> Verd
     }
 }
 
-fn compare(a: &Value, b: &Value, domain: &Domain, budget: &mut Budget) -> Verdict {
+// A normalized constant can come from a formal polynomial operation
+// such as 0^0. Preserve that distinction across caching and preparation
+// before using it as a real number in a square-root proof.
+struct Parsed {
+    value: Value,
+    formal: bool,
+}
+
+fn compare(left: &Parsed, right: &Parsed, domain: &Domain, budget: &mut Budget) -> Verdict {
+    let (a, b) = (&left.value, &right.value);
     match (a, b) {
         (Value::NamedPredicate(a, kind, p), Value::NamedPredicate(b, other_kind, q))
             if a == b && kind == other_kind =>
@@ -1107,6 +1117,35 @@ fn compare(a: &Value, b: &Value, domain: &Domain, budget: &mut Budget) -> Verdic
                 Err(fault) => fault.on("comparison"),
             }
         }
+        (Value::SignedRoot(root), other) | (other, Value::SignedRoot(root)) => {
+            if left.formal || right.formal {
+                return Verdict::new(
+                    Status::Inconclusive,
+                    "a square-root proof requires closed real scalars",
+                );
+            }
+            let proof = match other {
+                Value::SignedRoot(q) => root.same_root(q, budget),
+                Value::Constant(q) => root.matches_constant(q, budget),
+                Value::Scalar(p) if p.0.len() <= 1 => {
+                    let q = constant::Constant::rational(p.0.first().cloned().unwrap_or_default());
+                    root.matches_constant(&q, budget)
+                }
+                _ => {
+                    return Verdict::new(
+                        Status::Inconclusive,
+                        "expected a closed real scalar for a square root",
+                    );
+                }
+            };
+            match proof {
+                Ok(true) => Verdict::new(Status::Equivalent, "same real sign and exact square"),
+                Ok(false) => {
+                    Verdict::new(Status::NotEquivalent, "real signs or exact squares differ")
+                }
+                Err(fault) => fault.on("comparison"),
+            }
+        }
         (Value::Constant(p), Value::Constant(q)) if p == q => Verdict::new(
             Status::Equivalent,
             if p.has_cube_root() {
@@ -1301,7 +1340,7 @@ fn compare(a: &Value, b: &Value, domain: &Domain, budget: &mut Budget) -> Verdic
     }
 }
 
-type CachedParse = Result<Arc<Value>, Arc<Verdict>>;
+type CachedParse = Result<Arc<Parsed>, Arc<Verdict>>;
 
 const MAX_CACHE_SIZE: usize = 64;
 
@@ -1426,7 +1465,7 @@ pub struct Verifier(Arc<Engine>);
 #[derive(Clone)]
 pub struct Prepared {
     verifier: Verifier,
-    reference: Arc<Value>,
+    reference: Arc<Parsed>,
 }
 
 /// Maximum number of pairs submitted to a single batch.
@@ -1609,7 +1648,7 @@ impl Verifier {
         &self,
         expected: &str,
         cancel: Option<&AtomicBool>,
-    ) -> Result<Arc<Value>, Verdict> {
+    ) -> Result<Arc<Parsed>, Verdict> {
         let config = &self.0.config;
         let mut b = Budget::new(&config.limits, cancel);
         if expected.len() > config.limits.input_bytes {
@@ -1697,7 +1736,7 @@ impl Verifier {
         &self,
         actual: &'a str,
         budget: &mut Budget<'_>,
-    ) -> Result<(Value, parser::CandidateContext<'a>), Fault> {
+    ) -> Result<(Parsed, parser::CandidateContext<'a>), Fault> {
         let mut context = parser::CandidateContext {
             label: None,
             scalar: None,
@@ -1835,6 +1874,7 @@ impl Prepared {
         let mut b = Budget::new(self.limits(), None);
         let cost = |value: &Value| match value {
             Value::Constant(r) => r.0.len(),
+            Value::SignedRoot(r) => r.size(),
             Value::Choice(_) | Value::Binary(..) | Value::Rational(_) => 1,
             Value::IndexedPower(..) => 3,
             Value::Ratio(parts) | Value::WrittenParts(parts) | Value::OrderedIntegers(parts) => {
@@ -1880,7 +1920,7 @@ impl Prepared {
                 .sum(),
         };
         let result = b
-            .charge(1 + cost(&self.reference).min(cost(&actual.reference)) as u64)
+            .charge(1 + cost(&self.reference.value).min(cost(&actual.reference.value)) as u64)
             .and_then(|()| {
                 let verdict = compare(&self.reference, &actual.reference, domain, &mut b);
                 b.charge(0)?;
@@ -1905,7 +1945,7 @@ impl Prepared {
 impl Verifier {
     fn verify_value(
         &self,
-        expected: &Value,
+        expected: &Parsed,
         actual: &str,
         cancel: Option<&AtomicBool>,
         witness: Option<&mut Option<MembershipWitness>>,
@@ -1922,7 +1962,7 @@ impl Verifier {
                         Value::Predicate(reference, _),
                         Value::Predicate(candidate, _),
                         Domain::Math(variable, _),
-                    ) = (expected, &value, domain)
+                    ) = (&expected.value, &value.value, domain)
                     && let Ok(point) = reference.distinguish(candidate, *variable, &mut b)
                     && b.charge(0).is_ok()
                 {
@@ -1935,11 +1975,12 @@ impl Verifier {
 
     fn compare_candidate(
         &self,
-        reference: &Value,
-        value: &Value,
+        expected: &Parsed,
+        actual: &Parsed,
         mut context: parser::CandidateContext<'_>,
         budget: &mut Budget<'_>,
     ) -> Result<Verdict, Fault> {
+        let (reference, value) = (&expected.value, &actual.value);
         let label = context.label;
         if !context.standalone_math
             && matches!(reference, Value::NamedPredicate(..))
@@ -2021,7 +2062,7 @@ impl Verifier {
                 ));
             }
         }
-        let verdict = compare(reference, value, &self.0.domain, budget);
+        let verdict = compare(expected, actual, &self.0.domain, budget);
         budget.charge(0)?;
         Ok(verdict)
     }

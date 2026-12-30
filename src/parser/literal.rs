@@ -194,7 +194,9 @@ mod tests {
                     );
                     let original = general(s, &domain, &mut Budget::new(&limits, None));
                     assert_eq!(
-                        candidate.map_err(|e| e.on("expected")),
+                        candidate
+                            .map(|parsed| parsed.value)
+                            .map_err(|e| e.on("expected")),
                         original.map_err(|e| e.on("expected")),
                         "{s} {limits:?}"
                     );

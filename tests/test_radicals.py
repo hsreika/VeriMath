@@ -71,7 +71,7 @@ def test_fraction_root_scope_and_diagnostics():
 def test_undefined_unsupported_and_ambiguous_inputs():
     for answer in ("sqrt(-1)", "0*sqrt(-1)", "1/(sqrt(8)-2sqrt(2))"):
         assert verify("0", answer).status == "inconclusive"
-    for answer in ("sqrt(x^2)", "sqrt(1+sqrt(2))", "1/2sqrt(3)", "x*sqrt(3)",
+    for answer in ("sqrt(x^2)", "sqrt(1+sqrt(2))+1", "1/2sqrt(3)", "x*sqrt(3)",
                    "1/(1+sqrt(2)+sqrt(3))", "x in [0,cbrt(2)]", "cbrt(2)<2"):
         assert verify("0", answer).status == "unsupported_expression"
     for answer in (r"\sqrt[5]{8}", r"\sqrt12", "sqrt(2", "sqrt2"):
@@ -214,7 +214,7 @@ def test_cubic_reciprocals_and_real_domain():
     for expression in ("0^(-1/3)", "0*cbrt(0/0)", "(-4)^(3/2)", "1/(cbrt(54)-3cbrt(2))",
                        "1^(0/0)"):
         assert verify("0", expression).status == "inconclusive", expression
-    for expression in ("x^(1/3)", "sqrt(cbrt(2))", "sin(pi*cbrt(2))", "2^(1/5)", "cbrt(2",
+    for expression in ("x^(1/3)", "sqrt(cbrt(2))+1", "sin(pi*cbrt(2))", "2^(1/5)", "cbrt(2",
                        r"8^{\frac{1+1}{3}}", "8^(1/3/2)", "1/(1+cbrt(2)+cbrt(3))"):
         assert verify("0", expression).equivalent is None, expression
     assert Verifier(abs_tol="0.001").verify("-1.26", "cbrt(-2)").equivalent is True
@@ -245,9 +245,10 @@ def test_quadratic_surd_roots_are_principal():
             result = verify("0", expr)
             assert result.status == "inconclusive" and result.side == "actual"
 
-    for unsupported in ("1+sqrt(2)", "-1+sqrt(2)", "3+sqrt(2)", "1+pi",
+    for unreduced in ("1+sqrt(2)", "-1+sqrt(2)", "3+sqrt(2)", "1+pi",
                         "sqrt(2)+sqrt(3)", "1+cbrt(2)", "1+sqrt(sqrt(2))"):
-        assert verify("0", f"sqrt({unsupported})").status == "unsupported_expression"
+        assert verify("0", f"sqrt({unreduced})").equivalent is False
+        assert verify("0", f"sqrt({unreduced})+1").equivalent is None
 
     text = "計算\nFinal answer: " + r"\boxed{\sqrt{17+2\sqrt{16*1}}}"
     v = Verifier(completion=True, bits=8)
@@ -491,3 +492,101 @@ def test_root_identity_needs_an_independent_unconditional_conclusion():
     for text in [answer + " if x>1.", answer + " cm", answer + "+1",
                  answer.replace(r"\boxed", r"2\boxed"), answer + r" or \boxed{x+1}"]:
         assert ref.verify(text).equivalent is None
+
+
+def test_closed_roots_are_compared_by_real_sign_and_square():
+    v = Verifier()
+    for left, right in [
+        ("sqrt(1+sqrt(2))", "1/sqrt(sqrt(2)-1)"),
+        (r"\sqrt{2+2\sqrt{2}}", "sqrt(2)*sqrt(1+sqrt(2))"),
+        ("(1+sqrt(2))^(-1/2)", "sqrt(sqrt(2)-1)"),
+        ("(1+sqrt(2))^(3/2)", "sqrt(7+5*sqrt(2))"),
+        ("sqrt(1+sqrt(2))*sqrt(sqrt(2)-1)", "1"),
+        ("sqrt((sqrt(2)+sqrt(3)-sqrt(5))^2)", "sqrt(2)+sqrt(3)-sqrt(5)"),
+        ("sqrt((sqrt(2)+sqrt(3)-4)^2)", "4-sqrt(2)-sqrt(3)"),
+        ("sqrt(cbrt(2))", "2^(1/6)"),
+        ("sqrt(pi-3)", "sqrt(4*pi-12)/2"),
+    ]:
+        a, b = v.prepare(left), v.prepare(right)
+        assert a.compare(b).equivalent is True, left
+        assert b.verify(left).equivalent is True, right
+        assert a.verify(f"-({right})").equivalent is False, right
+    assert verify("sqrt(2+sqrt(2))", "sqrt(2-sqrt(2))").equivalent is False
+    assert verify("sqrt(1+sqrt(2))", "0").equivalent is False
+    assert verify("0", "-(0*sqrt(1+sqrt(2)))").equivalent is True
+
+
+@settings(max_examples=60, deadline=None, derandomize=True)
+@given(st.sampled_from([2, 3, 5, 7, 11]), st.integers(1, 12), st.integers(1, 8),
+       st.integers(1, 9), st.integers(1, 8), st.booleans())
+def test_products_of_two_outer_roots_use_independent_quadratic_arithmetic(d, a, b, c, e, minus):
+    # Both radicands are positive. Multiply directly in Q(sqrt(d)).
+    first, second = f"sqrt({a}+{b}*sqrt({d}))", f"sqrt({c}+{e}*sqrt({d}))"
+    rational, radical = a*c + b*e*d, a*e + b*c
+    sign = "-" if minus else ""
+    key = Verifier().prepare(f"{sign}{first}*{second}")
+    assert key.verify(f"{sign}sqrt({rational}+{radical}*sqrt({d}))").equivalent is True
+    assert key.verify(f"{sign}sqrt({rational+1}+{radical}*sqrt({d}))").equivalent is False
+    assert key.verify(f"-({sign}sqrt({rational}+{radical}*sqrt({d})))").equivalent is False
+
+
+def test_outer_root_never_hides_a_singularity_or_an_unverified_domain():
+    r = "sqrt(1+sqrt(2))"
+    for invalid in [
+        "sqrt(3-pi)", "sqrt(1-sqrt(2))", "sqrt(-1-sqrt(2)-sqrt(3))",
+        "sqrt(-1+cbrt(1/2))", "sqrt(1/(pi-pi)+sqrt(2))",
+        f"1/(0*{r})", f"{r}/(sqrt(2)-sqrt(2))", f"{r}*0^0", "sqrt(0^0+sqrt(2))",
+        f"(0*{r})^0",
+    ]:
+        assert verify("0", f"0*({invalid})").equivalent is None, invalid
+    for outside in [
+        f"{r}+1", f"{r}-{r}", f"sqrt({r})", f"sqrt(x-x+1+sqrt(2))",
+        f"sin({r})", f"x*{r}", f"x<{r}", f"{r}=1",
+    ]:
+        assert verify(outside, outside).equivalent is None, outside
+    assert Verifier(abs_tol=".001").verify("1.554", r).equivalent is None
+    assert Verifier(answer_type="tuple").verify(f"({r},1)", f"({r},1)").equivalent is None
+    assert Verifier(answer_type="complex").verify("1", r).equivalent is None
+    assert Verifier(answer_type="set").verify("{1}", "{"+r+"}").equivalent is None
+
+
+def test_compare_outer_root_only_to_closed_reals_even_after_polynomial_reduction():
+    v = Verifier()
+    # A formal polynomial can become constant without being a closed
+    # numerical expression. Do not use that convention in a root proof.
+    real = "sqrt(pi)*sqrt(pi)"
+    for ordinary in [
+        "pi*0^0", "pi*((2-2)^0)", "pi*(x-x)^0", "pi*(x^0)", "pi + (x-x)",
+        "sqrt(0^0+1)", "0^0", "x-x+1",
+    ]:
+        key = v.prepare(ordinary)
+        root = v.prepare(real)
+        assert root.compare(key).equivalent is None, ordinary
+        assert key.compare(root).equivalent is None, ordinary
+        assert root.verify(ordinary).equivalent is None, ordinary
+        assert key.verify(real).equivalent is None, ordinary
+        assert v.verify(real, ordinary).equivalent is None, ordinary
+        assert v.verify(ordinary, real).equivalent is None, ordinary
+    assert v.verify("1", "0^0").equivalent is True
+    assert v.verify(real, "pi*(2^0)").equivalent is True
+    assert v.verify("pi", real).equivalent is True
+
+
+def test_signed_root_comparisons_recheck_limits_and_scalar_history():
+    v = Verifier()
+    tiny = Verifier(bits=8)
+    root = "sqrt(1+sqrt(2))"
+    for a, b in [(root, "1000"), ("-1", "sqrt(513+sqrt(2))"), (root, "sqrt(513+sqrt(2))")]:
+        r = tiny.prepare(a).compare(v.prepare(b))
+        assert (r.side, r.status) == ("comparison", "resource_limit_exceeded")
+    small = Verifier(degree=1).prepare("sqrt(pi)")
+    assert small.compare(v.prepare("sqrt(pi^3)")).status == "resource_limit_exceeded"
+    assert tiny.verify("0", "sqrt(17+sqrt(2))").status == "resource_limit_exceeded"
+    assert tiny.verify("1", "sqrt(pi)/sqrt(pi)").equivalent is True
+    grade = Verifier(completion=True)
+    box = r"Final answer: \boxed{\sqrt{1+\sqrt{2}}}."
+    assert grade.verify(root, box).equivalent is True
+    assert grade.verify(root, "Result: 1\n"+box).equivalent is None
+    assert grade.verify(root, "The final answer is 1.\n"+box).equivalent is None
+    assert grade.verify(root, r"Final answer: \sqrt{\boxed{1+\sqrt{2}}}").equivalent is None
+    assert grade.verify(root, "<think>Result: 1</think>"+box).equivalent is True

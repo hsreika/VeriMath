@@ -481,6 +481,9 @@ impl Conjunction {
     ) -> Result<(), Fault> {
         use Term::{Magnitude, Polynomial};
         match (lhs, rhs) {
+            (Term::SignedRoot(_), _) | (_, Term::SignedRoot(_)) => Err(Fault::unsupported(
+                "an unreduced square root requires a closed scalar comparison",
+            )),
             (Term::PrincipalRoot { radicand, negative }, q) => {
                 self.root_vs_term(&radicand, negative, op, q, b)
             }

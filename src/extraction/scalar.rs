@@ -1,4 +1,6 @@
 //! Earlier independent scalar conclusions in automatic completions.
+mod qualification;
+
 use super::{after_lead, ambiguous, declaration, pos, without_connector};
 use crate::{
     AnswerType, Budget, Domain, Fault, Value,
@@ -97,6 +99,63 @@ fn independent(text: &str) -> bool {
             .is_none()
 }
 
+// The scalar subject check and the final-result check consume the
+// same visible history. A negative preflight must exclude every marker
+// from both grammars. Only then can we skip both scans.
+pub(crate) struct ScalarHistory<'a> {
+    prior: &'a str,
+    inspect: bool,
+}
+
+// A real-set marker contains pm, bb or one of the Unicode bytes
+// checked by core_markers. Every "result" heading includes "sul".
+// The two-byte overlap covers matches across block boundaries.
+// Any hit falls back to the full grammar, including case and scope.
+fn may_have_claim(text: &str) -> bool {
+    let bytes = text.as_bytes();
+    let Some(last) = bytes.len().checked_sub(34) else {
+        return true;
+    };
+    let mut start = 0;
+    loop {
+        let w = &bytes[start..start + 34];
+        let mut possible = false;
+        for i in 0..32 {
+            let a = w[i];
+            let b = w[i + 1];
+            let c = w[i + 2];
+            possible |= (a == 0xb1)
+                | (a == 0x9d)
+                | ((b == b'p') & (c == b'm'))
+                | ((b == b'b') & (c == b'b'))
+                | (((a | 32) == b's') & ((b | 32) == b'u') & ((c | 32) == b'l'));
+        }
+        if possible {
+            return true;
+        }
+        if start == last {
+            return w[32..].iter().any(|&b| matches!(b, 0xb1 | 0x9d));
+        }
+        start = (start + 32).min(last);
+    }
+}
+
+impl<'a> ScalarHistory<'a> {
+    pub(crate) fn new(prior: &'a str) -> Self {
+        Self {
+            prior,
+            inspect: true,
+        }
+    }
+    pub(crate) fn check(prior: &'a str, variable: char, s: &str, at: usize) -> Result<Self, Fault> {
+        let inspect = may_have_claim(prior);
+        if inspect {
+            super::real_history::check_scalar_subject(prior, variable, s, at)?;
+        }
+        Ok(Self { prior, inspect })
+    }
+}
+
 // A final conclusion can be separated from the box by unrelated
 // prose. Preserve the first independent declaration for review when
 // the suffix grammar cannot check it.
@@ -188,12 +247,28 @@ fn without_stop(text: &str) -> &str {
         .trim_end()
 }
 
+// Look only at possible sentence terminators. The uncommon alternative
+// punctuation uses the same Unicode iterator as the other history checks.
+#[inline]
 fn last_record(text: &str) -> (&str, &str) {
-    let text = without_stop(text);
-    let (prior, line) = text.rsplit_once('\n').unwrap_or(("", text));
-    let line = line.trim_start();
-    if let Some((before, tail)) =
+    let text = match text.as_bytes().last() {
+        Some(b'.' | b';' | 0x80.. | b' ' | b'\t'..=b'\r') => without_stop(text),
+        _ => text,
+    };
+    let (prior, line) = match memchr::memrchr(b'\n', text.as_bytes()) {
+        Some(k) => (&text[..k], text[k + 1..].trim_start()),
+        None => ("", text.trim_start()),
+    };
+    let sentence = if memchr::memrchr3(b'?', 0xe3, 0xef, line.as_bytes()).is_some() {
         super::sentence_starts(line).rfind(|(before, after)| statement_boundary(before, after))
+    } else {
+        memchr::memrchr3_iter(b'.', b'!', b';', line.as_bytes()).find_map(|i| {
+            let (head, rest) = line.split_at(i + 1);
+            let tail = rest.trim_start();
+            (rest.len() != tail.len() && statement_boundary(head, tail)).then_some((head, tail))
+        })
+    };
+    if let Some((before, tail)) = sentence
         && !numbered(before)
     {
         (text[..pos(text, tail)].trim_end(), tail)
@@ -244,14 +319,14 @@ fn previous(text: &str) -> Option<(&str, &str, Scope)> {
 
 // This is a grammar for independent answers. Earlier prose or
 // assignments can give an intermediate quantity a different subject.
-fn can_start(lead: &str) -> bool {
+fn can_start(lead: &str, inspect: bool) -> bool {
     let Some(first) = lead.as_bytes().first() else {
         return false;
     };
     match first.to_ascii_lowercase() {
         b't' if !matches!(lead.as_bytes().get(1), Some(b'h' | b'H')) => false,
         b't' | b'r' | b'f' | b'h' | b's' | b'*' | b'#' => {
-            lead.starts_with("sqrt") || reported(lead).is_some()
+            lead.starts_with("sqrt") || inspect && reported(lead).is_some()
         }
         b'c' => lead.starts_with("cbrt"),
         b'p' => lead.starts_with("pi"),
@@ -283,21 +358,48 @@ fn reject_final(text: &str, at: usize) -> Result<(), Fault> {
     Ok(())
 }
 
-fn claims<'a>(lead: &'a str, domain: &Domain, at: usize) -> Result<Vec<&'a str>, Fault> {
+fn equals_claim(
+    value: &Value,
+    proof: crate::constant::Constant,
+    at: usize,
+    budget: &mut Budget,
+) -> Result<bool, Fault> {
+    Ok(match value {
+        Value::Constant(c) => &proof == c,
+        Value::SignedRoot(r) => r.matches_constant(&proof, budget).map_err(|e| e.at(at))?,
+        Value::Scalar(p) if p.0.len() <= 1 => {
+            matches!(&p.0, Coefficients::Constant(q) if proof.into_rational().as_ref() == Ok(q))
+        }
+        _ => return Err(ambiguous("expected a closed scalar comparison").at(at)),
+    })
+}
+
+fn claims<'a>(
+    lead: &'a str,
+    domain: &Domain,
+    inspect: bool,
+    excluded: &mut Option<&'a str>,
+    at: usize,
+) -> Result<Vec<&'a str>, Fault> {
     let mut out = Vec::new();
     if lead.is_empty() || lead.ends_with('=') {
         return Ok(out);
     }
-    let standalone = can_start(lead);
+    let standalone = can_start(lead, inspect);
     let mut rest = lead;
     let mut headings = 0;
+    let mut intro = None;
     while rest.ends_with([':', '*', '#', 's', 'S']) {
         let (before, last) = last_record(rest);
         if declaration(last, domain) != Some("") && !matches!(reported(last), Some(("", _))) {
             if rest.len() == lead.len() {
-                reject_final(rest, at)?;
+                *excluded = qualification::check(rest, last, "", at)?;
+                if inspect {
+                    reject_final(rest, at)?;
+                }
                 return Ok(out);
             }
+            intro = Some(last);
             break;
         }
         headings += 1;
@@ -306,7 +408,13 @@ fn claims<'a>(lead: &'a str, domain: &Domain, at: usize) -> Result<Vec<&'a str>,
         }
         rest = before;
     }
-    let first_final = earlier_final(rest);
+    if !rest.is_empty() {
+        *excluded = qualification::previous(rest, intro, "", at)?;
+    }
+    if !standalone && !inspect {
+        return Ok(out);
+    }
+    let first_final = if inspect { earlier_final(rest) } else { None };
     if !standalone && first_final.is_none() {
         // The allowed arithmetic spellings contain no u. After removing
         // the current title, the final u in a labelled numeric result
@@ -369,41 +477,72 @@ fn claims<'a>(lead: &'a str, domain: &Domain, at: usize) -> Result<Vec<&'a str>,
 
 pub(crate) fn check_scalar<'a>(
     input: &str,
-    prior: &'a str,
+    history: ScalarHistory<'a>,
     answer: &'a str,
     domain: &Domain,
     value: &Value,
     mut used: usize,
     budget: &mut Budget,
 ) -> Result<Option<super::binding::ScalarLabel<'a>>, Fault> {
-    let lead = prior.trim();
+    let lead = history.prior.trim();
     if lead.is_empty() {
         return Ok(None);
     }
     let at = pos(input, answer);
+    let mut confirm_exclusion = |s: &str| -> Result<(), Fault> {
+        let offset = pos(input, s);
+        let rejected =
+            || ambiguous("expected a submission distinct from the withdrawn value").at(offset);
+        if s.is_empty() || s.len() > 512 || crosses_line(s) {
+            return Err(rejected());
+        }
+        let proof = calculation_constant(input, s, domain, None, &mut used, budget)
+            .map_err(|e| if must_propagate(&e) { e } else { rejected() })?;
+        if equals_claim(value, proof, offset, budget)? {
+            return Err(rejected());
+        }
+        Ok(())
+    };
     // Only a heading ending in a delimited parameter and " is"
     // can label a number. An empty answer or result heading can
     // follow another complete scalar result.
     let heading = lead.trim_end_matches(':').trim_end();
     if let Some(subject) = heading.strip_suffix(" is") {
-        if subject.trim_end().ends_with([')', '$']) {
-            reject_final(lead, at)?;
-            if used < budget.limits.tokens && input[..at].trim_end().ends_with(r"\boxed{") {
+        let parameter = subject.trim_end().ends_with([')', '$']);
+        if parameter
+            || !subject.as_bytes().last_chunk::<6>().is_some_and(|word| {
+                word.eq_ignore_ascii_case(b"answer") || word.eq_ignore_ascii_case(b"result")
+            })
+        {
+            if !matches!(value, Value::Scalar(p) if p.0.len() > 1) {
+                let (prior, title) = last_record(lead);
+                if qualification::qualified_title(title) {
+                    return Err(ambiguous("qualified scalar heading").at(at));
+                }
+                if let Some(s) = qualification::previous(prior, None, title, at)? {
+                    confirm_exclusion(s)?;
+                }
+            }
+            if history.inspect {
+                reject_final(lead, at)?;
+            }
+            if parameter
+                && used < budget.limits.tokens
+                && input[..at].trim_end().ends_with(r"\boxed{")
+            {
                 return Ok(super::binding::scalar_label(lead, answer, at));
             }
-            return Ok(None);
-        }
-        if !subject.as_bytes().last_chunk::<6>().is_some_and(|word| {
-            word.eq_ignore_ascii_case(b"answer") || word.eq_ignore_ascii_case(b"result")
-        }) {
-            reject_final(lead, at)?;
             return Ok(None);
         }
     }
     if matches!(value, Value::Scalar(p) if p.0.len() > 1) {
         return Ok(None);
     }
-    let fields = claims(lead, domain, at)?;
+    let mut excluded = None;
+    let fields = claims(lead, domain, history.inspect, &mut excluded, at)?;
+    if let Some(s) = excluded {
+        confirm_exclusion(s)?;
+    }
     if fields.is_empty() {
         return Ok(None);
     }
@@ -424,14 +563,7 @@ pub(crate) fn check_scalar<'a>(
         };
         let proof = calculation_constant(input, s, syntax, None, used, budget)
             .map_err(|e| if must_propagate(&e) { e } else { conflict(s) })?;
-        let agrees = match value {
-            Value::Constant(c) => &proof == c,
-            Value::Scalar(p) => {
-                matches!(&p.0, Coefficients::Constant(q) if proof.into_rational().as_ref() == Ok(q))
-            }
-            _ => false,
-        };
-        if !agrees {
+        if !equals_claim(value, proof, pos(input, s), budget)? {
             return Err(conflict(s));
         }
         Ok(())
@@ -453,6 +585,28 @@ pub(crate) fn check_scalar<'a>(
         }
     }
     Ok(None)
+}
+
+#[test]
+fn scalar_history_prefilter_never_skips_a_claim_marker() {
+    for marker in [
+        r"\pm",
+        r"\mathbb",
+        "±",
+        "ℝ",
+        "Final result",
+        "fINAL ReSULT",
+        "result",
+        "RESULT",
+    ] {
+        for left in 0..68 {
+            for right in 0..37 {
+                let s = format!("{}{}{}", "a".repeat(left), marker, "x".repeat(right));
+                assert!(may_have_claim(&s), "{s}");
+            }
+        }
+    }
+    assert!(!may_have_claim(&"ordinary text ".repeat(8)));
 }
 
 #[test]

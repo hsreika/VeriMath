@@ -29,6 +29,7 @@ pub(crate) enum Term {
     Waves(Box<Waves>),
     BaseExp(Box<BaseExp>),
     Magnitude(Poly),
+    SignedRoot(Box<crate::constant::SignedRoot>),
     InferredRoot(Box<crate::polynomial_root::Root>),
     RationalMagnitude(Box<RationalFunction>),
     /// A signed principal root with the real domain of its radicand.
@@ -61,6 +62,9 @@ impl Term {
             )),
             Self::Waves(_) | Self::BaseExp(_) => Err(Fault::unsupported(
                 "an elementary function is not a polynomial operand",
+            )),
+            Self::SignedRoot(_) => Err(Fault::unsupported(
+                "this operation requires a root reducible in the constant basis",
             )),
             Self::InferredRoot(_) => Err(Fault::unsupported(
                 "a root identity requires a whole expression",
@@ -258,6 +262,34 @@ impl Term {
                 Multiply => p.mul_owned(q, b)?,
                 Divide => p.div(q, b)?,
             })),
+            (Self::SignedRoot(root), Self::SignedRoot(rhs)) if matches!(op, Multiply | Divide) => {
+                Ok(Self::SignedRoot(Box::new(root.product(
+                    *rhs,
+                    matches!(op, Divide),
+                    b,
+                )?)))
+            }
+            (Self::SignedRoot(root), factor) if matches!(op, Multiply | Divide) => {
+                Ok(Self::SignedRoot(Box::new(root.scale(
+                    factor.into_constant()?,
+                    matches!(op, Divide),
+                    b,
+                )?)))
+            }
+            (factor, Self::SignedRoot(root)) if matches!(op, Multiply | Divide) => {
+                let mut root = *root;
+                if matches!(op, Divide) {
+                    root.reciprocate(b)?;
+                }
+                Ok(Self::SignedRoot(Box::new(root.scale(
+                    factor.into_constant()?,
+                    false,
+                    b,
+                )?)))
+            }
+            (Self::SignedRoot(_), _) | (_, Self::SignedRoot(_)) => Err(Fault::unsupported(
+                "sum of unreduced square roots requires another representation",
+            )),
             (Self::InferredRoot(mut root), factor) if matches!(op, Multiply | Divide) => {
                 root.scale(factor.constant()?, matches!(op, Divide), b)?;
                 Ok(Self::InferredRoot(root))
@@ -321,6 +353,22 @@ impl Term {
             (a @ Self::Function(_), z) | (a, z @ Self::Function(_)) => Ok(Self::Function(
                 Box::new(a.into_function()?.calculate(op, *z.into_function()?, b)?),
             )),
+            (Self::Constant(p), rhs @ Self::Polynomial(_)) if matches!(op, Multiply | Divide) => {
+                Ok(Self::from_constant(p.scale_rational(
+                    rhs.constant()?,
+                    matches!(op, Divide),
+                    b,
+                )?))
+            }
+            (lhs @ Self::Polynomial(_), Self::Constant(p)) if matches!(op, Multiply | Divide) => {
+                let q = lhs.constant()?;
+                let p = if matches!(op, Divide) {
+                    p.inverse(b)?
+                } else {
+                    p
+                };
+                Ok(Self::from_constant(p.scale_rational(q, false, b)?))
+            }
             (left, right) => {
                 let (p, q) = (left.into_constant()?, right.into_constant()?);
                 Ok(Self::from_constant(match op {
@@ -349,6 +397,10 @@ impl Term {
             }
             Self::Fraction(f) => Ok(Self::Fraction(Box::new(f.neg()))),
             Self::Constant(r) => Ok(Self::Constant(r.neg())),
+            Self::SignedRoot(mut root) => {
+                root.negate();
+                Ok(Self::SignedRoot(root))
+            }
             Self::InferredRoot(mut root) => {
                 root.negate();
                 Ok(Self::InferredRoot(root))
@@ -377,6 +429,8 @@ impl Term {
             {
                 Ok(base)
             }
+            Self::SignedRoot(root) if n == 1 => Ok(Self::SignedRoot(root)),
+            Self::SignedRoot(root) => Ok(Self::SignedRoot(Box::new(root.pow(n, b)?))),
             Self::InferredRoot(root) if n % 2 == 1 => {
                 Ok(Self::InferredRoot(Box::new(root.odd_power(n, b)?)))
             }

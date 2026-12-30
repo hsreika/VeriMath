@@ -36,7 +36,9 @@ def test_pi_grammar_domains_and_public_routes():
     assert verify("pi", "22/7").equivalent is False
     assert verify("sqrt(10)", "pi").equivalent is False
     assert verify("1", "pi/(pi-pi)").status == "inconclusive"
-    for expr in ("sqrt(pi)", "1/(1+pi)", "pi*x", "1/2pi", "1/2π", "pine", r"\piano", "pi<4"):
+    assert verify("1", "sqrt(pi)").equivalent is False
+    assert verify("sqrt(pi)", "pi/sqrt(pi)").equivalent is True
+    for expr in ("sqrt(pi)+1", "1/(1+pi)", "pi*x", "1/2pi", "1/2π", "pine", r"\piano", "pi<4"):
         assert verify("1", expr).equivalent is None
     assert Verifier(degree=2).verify("1", "(1/pi)^3").status == "resource_limit_exceeded"
     assert Verifier(degree=0).verify("1", "pi").status == "resource_limit_exceeded"
@@ -73,8 +75,10 @@ def test_principal_root_of_common_even_pi_power(power):
     assert z.verify(f"-i*{p}", f"sqrt(-{q})").equivalent is False
     assert v.verify(f"sqrt(sqrt(3))*{p}", f"sqrt(sqrt(3)*{q})").equivalent is True
 
-    for bad in [f"sqrt(-2*{q})", f"sqrt(1+{q})", f"sqrt({q}*pi)",
-                f"sqrt({q}/({p}-{p}))"]:
+    assert v.verify(p, f"sqrt(1+{q})").equivalent is False
+    assert v.verify(p, f"sqrt({q}*pi)").equivalent is False
+    assert v.verify(f"{p}*sqrt(pi)", f"sqrt({q}*pi)").equivalent is True
+    for bad in [f"sqrt(-2*{q})", f"sqrt({q}/({p}-{p}))"]:
         assert v.verify(p, bad).equivalent is None
 
     # The original power is checked before the square root can lower it.

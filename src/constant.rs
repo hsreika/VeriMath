@@ -1,6 +1,8 @@
 use std::collections::BTreeMap;
 mod cube;
+mod signed_root;
 use cube::CubeClass;
+pub(crate) use signed_root::SignedRoot;
 
 use num_bigint::BigInt;
 use num_traits::{One, Zero};
@@ -33,6 +35,11 @@ impl Basis {
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct Constant(pub BTreeMap<Basis, Q>);
+
+pub(crate) enum Denesting {
+    Exact(Constant),
+    Outside(Constant, &'static str),
+}
 
 pub(crate) fn factor(
     mut n: u32,
@@ -232,52 +239,71 @@ impl Constant {
         Self::scaled_root(q, 1, 0, b)
     }
 
-    pub fn nested_root(mut self, b: &mut Budget) -> Result<Self, Fault> {
-        let Some((basis, coefficient)) = self.0.pop_first() else {
-            return Ok(Self::default());
+    pub fn nested_root(self, b: &mut Budget) -> Result<Self, Fault> {
+        match self.reduce_square_root(b)? {
+            Denesting::Exact(value) => Ok(value),
+            Denesting::Outside(_, why) => Err(Fault::unsupported(why)),
+        }
+    }
+
+    // Only a missing representation is recoverable. In particular, never
+    // reinterpret a failed factorization or a resource fault as an atom.
+    pub(crate) fn reduce_square_root(mut self, b: &mut Budget) -> Result<Denesting, Fault> {
+        use Denesting::{Exact, Outside};
+        let mut terms = self.0.iter();
+        let Some((&basis, coefficient)) = terms.next() else {
+            return Ok(Exact(Self::default()));
         };
-        // A common even power of pi is a positive square, including for
-        // negative exponents. Emit the half power directly on each root
-        // term without constructing an intermediate constant.
-        if self.0.len() == 1 {
-            // The rational factor sorts before every other radical with
-            // the same pi exponent. No other arrangement can qualify.
-            let scale = Basis {
-                power: basis.power,
-                ..Basis::ONE
-            };
-            if basis == scale
+        // A common even power of pi is positive. The rational factor
+        // sorts before every other radical with the same pi exponent.
+        if self.0.len() == 2 {
+            if basis
+                == (Basis {
+                    power: basis.power,
+                    ..Basis::ONE
+                })
                 && basis.power % 2 == 0
-                && let Some((other, coeff)) = self.0.pop_first()
+                && let Some((other, coeff)) = terms.next()
                 && other.power == basis.power
                 && other.fourth == 1
                 && other.cube.is_one()
             {
-                return Self::quadratic_root(
-                    coefficient,
-                    coeff,
-                    other.radicand,
-                    basis.power / 2,
-                    b,
-                );
+                if let Some(value) =
+                    Self::quadratic_root(coefficient, coeff, other.radicand, basis.power / 2, b)?
+                {
+                    return Ok(Exact(value));
+                }
+                return Ok(Outside(
+                    self,
+                    "nested square root requires a rational square norm",
+                ));
             }
-            return Err(Fault::unsupported(
+            return Ok(Outside(
+                self,
                 "expected a rational constant plus a single square root",
             ));
         }
-        if !self.0.is_empty() || basis.power % 2 != 0 || basis.fourth != 1 || !basis.cube.is_one() {
-            return Err(Fault::unsupported(
+        if self.0.len() != 1 || basis.power % 2 != 0 || basis.fourth != 1 || !basis.cube.is_one() {
+            return Ok(Outside(
+                self,
                 "nested square root requires a rational multiple of one square root",
             ));
         }
         // sqrt(c * sqrt(d)) = sqrt(c) * fourth_root(d), for real c >= 0.
-        Self::scaled_root(coefficient, basis.radicand, basis.power / 2, b)
+        let (_, coefficient) = self.0.pop_first().expect("one radical");
+        Self::scaled_root(coefficient, basis.radicand, basis.power / 2, b).map(Exact)
     }
 
     /// Compute the principal root of a + c sqrt(d). If the rational norm
     /// is a square, split a into u >= v with 4uv = c²d. Then
     /// sqrt(u) + sign(c) sqrt(v) has the desired square and is nonnegative.
-    fn quadratic_root(a: Q, c: Q, d: u64, power: i32, b: &mut Budget) -> Result<Self, Fault> {
+    fn quadratic_root(
+        a: &Q,
+        c: &Q,
+        d: u64,
+        power: i32,
+        b: &mut Budget,
+    ) -> Result<Option<Self>, Fault> {
         let negative = || {
             Fault::new(
                 Status::Inconclusive,
@@ -287,8 +313,8 @@ impl Constant {
         if a.is_negative() && c.is_negative() {
             return Err(negative());
         }
-        let aa = checked(&a * &a, b)?;
-        let cc = checked(&c * &c, b)?;
+        let aa = checked(a * a, b)?;
+        let cc = checked(c * c, b)?;
         let square = checked(cc * Q::from_unsigned(d, 1), b)?;
         let norm = checked(aa - square, b)?;
         if (a.is_negative() && norm.is_positive()) || (c.is_negative() && norm.is_negative()) {
@@ -298,20 +324,16 @@ impl Constant {
         // rational norm cannot vanish. A negative norm may still describe
         // a positive real radicand outside the supported basis.
         let Some(diff) = crate::algebra::exact_square_root(&norm, b)? else {
-            return Err(Fault::unsupported(
-                "nested square root requires a rational square norm",
-            ));
+            return Ok(None);
         };
         let two = Q::from_unsigned(2, 1);
-        let sum = checked(&a + &diff, b)?;
-        let difference = checked(a - diff, b)?;
+        let sum = checked(a + &diff, b)?;
+        let difference = checked(a - &diff, b)?;
         let u = checked(sum / &two, b)?;
         let v = checked(difference / two, b)?;
-        Self::scaled_root(u, 1, power, b)?.add(
-            Self::scaled_root(v, 1, power, b)?,
-            c.is_negative(),
-            b,
-        )
+        Self::scaled_root(u, 1, power, b)?
+            .add(Self::scaled_root(v, 1, power, b)?, c.is_negative(), b)
+            .map(Some)
     }
 
     /// pi^power times sqrt(q) times the positive fourth root of fourth.
@@ -406,6 +428,33 @@ impl Constant {
         }
     }
 
+    /// A rational scale leaves every radical and pi basis key intact.
+    /// Keep the intermediate norm check of inverse_quadratic, and charge
+    /// the same coefficient check and insertion as a generic product.
+    pub fn scale_rational(mut self, q: Q, divide: bool, b: &mut Budget) -> Result<Self, Fault> {
+        if q.is_zero() {
+            return if divide {
+                Err(Fault::new(Status::Inconclusive, "division by zero"))
+            } else {
+                Ok(Self::default())
+            };
+        }
+        let scale = if divide {
+            let norm = checked(&q * &q, b)?;
+            checked(q / norm, b)?
+        } else {
+            q
+        };
+        for (key, coeff) in &mut self.0 {
+            if key.power.unsigned_abs() as usize > b.limits.degree {
+                return Err(Fault::limit("degree limit exceeded"));
+            }
+            *coeff = checked(&*coeff * &scale, b)?;
+            b.charge(1)?;
+        }
+        Ok(self)
+    }
+
     pub fn mul(&self, other: &Self, b: &mut Budget) -> Result<Self, Fault> {
         let mut out = Self::default();
         for (&i, a) in &self.0 {
@@ -415,14 +464,19 @@ impl Constant {
                     return Err(Fault::limit("degree limit exceeded"));
                 }
                 let (common, square) = combine(i.radicand, j.radicand)?;
-                let mut coeff = a * c * Q::from_integer(common.into());
+                let mut coeff = a * c;
+                if common != 1 {
+                    coeff *= Q::from_unsigned(common, 1);
+                }
                 let cube = i.cube.product(j.cube, &mut coeff)?;
                 let (radicand, fourth) = if i.fourth == 1 || j.fourth == 1 {
                     (square, i.fourth.max(j.fourth))
                 } else {
                     let (carry, fourth) = combine(i.fourth, j.fourth)?;
                     let (integer, radicand) = combine(square, carry)?;
-                    coeff *= Q::from_integer(integer.into());
+                    if integer != 1 {
+                        coeff *= Q::from_unsigned(integer, 1);
+                    }
                     (radicand, fourth)
                 };
                 out.accumulate(
@@ -503,7 +557,7 @@ impl Constant {
         let Some((&d, a)) = terms.next() else {
             return Err(Fault::new(Status::Inconclusive, "division by zero"));
         };
-        let mut norm = checked(&*a * &*a * Q::from_integer(d.radicand.into()), b)?;
+        let mut norm = checked(&*a * &*a * Q::from_unsigned(d.radicand, 1), b)?;
         if let Some((&e, c)) = terms.next() {
             if terms.next().is_some() {
                 return Err(Fault::unsupported(
@@ -516,12 +570,18 @@ impl Constant {
                 ));
             }
             norm = checked(
-                norm - checked(&*c * &*c * Q::from_integer(e.radicand.into()), b)?,
+                norm - checked(&*c * &*c * Q::from_unsigned(e.radicand, 1), b)?,
                 b,
             )?;
             *c = -std::mem::take(c);
         }
         // Distinct square-free keys cannot have a rational square ratio.
+        if d.power == 0 {
+            for coeff in self.0.values_mut() {
+                *coeff = checked(std::mem::take(coeff) / &norm, b)?;
+            }
+            return Ok(self);
+        }
         let mut inverse = BTreeMap::new();
         for (basis, coeff) in self.0 {
             let key = Basis {
@@ -546,5 +606,48 @@ impl Constant {
             }
         }
         Ok(out)
+    }
+}
+
+#[test]
+fn rational_scaling_preserves_generic_products_and_limits() {
+    let radical = Constant(BTreeMap::from([
+        (
+            Basis {
+                radicand: 2,
+                ..Basis::ONE
+            },
+            Q::from_unsigned(3, 5),
+        ),
+        (Basis::PI, -Q::one()),
+    ]));
+    for scale in [Q::zero(), -Q::one(), Q::from_unsigned(7, 3)] {
+        for divide in [false, true] {
+            for work in 0..=7 {
+                for (degree, bits) in [(0, 32), (1, 4), (1, 32)] {
+                    let limits = crate::Limits {
+                        degree,
+                        bits,
+                        work,
+                        ..Default::default()
+                    };
+                    let mut fast = Budget::new(&limits, None);
+                    let mut general = Budget::new(&limits, None);
+                    let actual = radical
+                        .clone()
+                        .scale_rational(scale.clone(), divide, &mut fast);
+                    let c = Constant::rational(scale.clone());
+                    let factor = if divide {
+                        c.inverse(&mut general)
+                    } else {
+                        Ok(c)
+                    };
+                    let expected = factor.and_then(|f| radical.mul(&f, &mut general));
+                    let error = |e: Fault| (e.status, e.detail, e.offset);
+                    assert_eq!(actual.map_err(error), expected.map_err(error));
+                    assert_eq!(fast.remaining_work(), general.remaining_work());
+                }
+            }
+        }
     }
 }
